@@ -276,14 +276,16 @@ flowchart TD
 ```mermaid
 flowchart TD
     T(["Evaluator tick"]) --> A["取 waiting 且 idle ≥ classify_after_seconds"]
-    A --> B{"有候选?"}
+    A --> A0{"completed_at 已设置?"}
+    A0 -->|是| T
+    A0 -->|否| B{"有候选?"}
     B -->|否| T
     B -->|是| C{"硬阻塞?"}
     C -->|是| ES1["escalate(blocker) 不调 LLM"]
     C -->|否| D{"nudge_count ≥ max_nudges?"}
     D -->|是| ES2["escalate(heartbeat) 不调 LLM"]
-    D -->|否| E{"done 且 plan 已暴露 且无 open plan 且已 nudge?"}
-    E -->|是| ES3["escalate(done) 不调 LLM"]
+    D -->|否| E{"wait_reason=ask_user / permission?"}
+    E -->|是| ES4["escalate(question / permission)"]
     E -->|否| F{"异常检测命中?"}
     F -->|response_timeout| F1["anomaly.detected → cancel + escalate(blocker)"]
     F -->|response_duplicate| F2["anomaly.detected → nudge；超 max_repeats → escalate(loop)"]
@@ -291,16 +293,14 @@ flowchart TD
     G --> H{"verdict"}
     H -->|continue| H1["nudge（注入提醒回合）"]
     H -->|needs_human| H2["escalate(blocker)"]
-    H -->|done| H3["escalate(done) / 关闭监督"]
     H -->|errored/坏 JSON| H4["不动作 + 指标 +1，下窗口再试"]
     ES1 --> N["Notifier 按 notify_order"]
     ES2 --> N
-    ES3 --> N
+    ES4 --> N
     F1 --> N
     F2 --> N
     H1 --> T
     H2 --> N
-    H3 --> N
     H4 --> T
     N --> R{"至少一个通知成功?"}
     R -->|是| R1["escalation.awaiting_reply"]
@@ -313,6 +313,8 @@ flowchart TD
     RU --> RX(["escalation.resolved + 清 token"])
     RV --> RX
 ```
+
+**没有 DONE 分支。** 完成只来自显式声明（agent 经 `acp_session_complete`，或人经 API/CLI）：应用后写 `supervision_state.completed_at`、发 `supervision.completed`、关闭当前 episode 的 open escalation（`resolution=completed`），之后 tick 直接跳过。运行时不得从 `end_turn`、plan 或分类器推断完成（[15 §7.1](15-pause-vs-done.md)）。
 
 确定性优先：超时用计时器、重复用归一相似度，LLM 分类器只做模糊停车的补充，失败时**不**当作 continue。阈值与动作落 `SupervisionPolicy`；`enabled=false` 只记事件不动作。
 

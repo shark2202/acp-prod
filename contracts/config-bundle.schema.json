@@ -197,6 +197,7 @@
         "payload_mode": { "enum": ["json_block", "template_only", "raw"], "default": "json_block" },
         "limits": {
           "type": "object",
+          "description": "运行上限。agent 自建 trigger 时服务端填充默认 max_runs/expires_at，且不允许无限；连续自触发达到预算后自动停用并发布 trigger.paused_budget。",
           "additionalProperties": false,
           "properties": {
             "max_runs": { "type": "integer", "minimum": 1 },

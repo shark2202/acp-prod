@@ -145,6 +145,7 @@ erDiagram
 | `workdir` | string | 会话根目录（逻辑路径，不暴露宿主机绝对路径） |
 | `permission_policy` | enum | `approve-all / approve-reads / deny-all` + per-tool 规则 |
 | `supervision_enabled` | bool | |
+| `supervision_state` | object | 每会话监督 episode 状态（`held` / `nudge_count` / `last_report_sig` / `completed_at` 等，见 §7）；`completed_at` 非空表示当前 episode 已完成，完成**不是** `status` 值 |
 | `metadata` | object | 调用方自定义，≤ 4 KiB |
 | `usage` | object | tokens / cost / turns（最近一次快照） |
 | `created_at / updated_at / last_active_at` | timestamp | |
@@ -371,6 +372,29 @@ webhook 端点的“抑制”是另一回事：它不是收件人名单，而是
 | `response_timeout` | 见下 | 响应超时识别：首 token 阈值、整回合阈值、动作 |
 | `response_duplicate` | 见下 | 响应重复识别：相似度阈值、连续次数、动作 |
 
+> **完成不是策略字段。** `SupervisionPolicy` 不包含完成开关；完成由显式声明（agent 经 `acp_session_complete`，或人经 API/CLI）产生，运行时写 `supervision_state` 并发 `supervision.completed`（见本节 Completion、[15 §7.1](15-pause-vs-done.md)）。`enabled` / `max_nudges` / `modules.actions` 只影响自动 nudge/escalate 判定。
+
+### SupervisionState（per session，运行态）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `held` | bool | 是否已暂停自动决策 |
+| `episode_id` | string? | 当前监督 episode 的稳定 ID；新外部回合生成新 ID |
+| `nudge_count` | int | 当前 episode 已提醒次数 |
+| `last_report_sig` | string? | `hash(wait_reason + 归一化最后 assistant 文本)`，窗口去重 |
+| `last_evaluated_at` | timestamp? | 上次评估时间 |
+| `completed_at` | timestamp? | agent 声明完成的时间；非空表示当前 episode 已完成 |
+| `completed_by` | enum? | `agent`（MCP 声明）/ `human`（API/CLI 声明） |
+| `completion_summary` | string? | agent 提供的完成摘要（脱敏，≤ 2 KiB；入审计与事件摘要，不入通知） |
+| `completion_pending_turn_id` | string? | 回合内声明、待该回合成功结束时应用的完成 |
+
+约束：
+
+- **episode 边界**：任何**外部来源**的新回合（`source ∈ {api, web, trigger, webhook, channel, email, supervision_reply, approval_reply}`）开启新 episode，清空 `completed_at` / `completion_pending_turn_id` / `nudge_count` / `last_report_sig`；`source=supervision` 的 nudge 回合不开启新 episode。
+- **完成幂等**：同一 episode 内重复声明返回同一完成结果，不重复发事件。
+- **完成不关闭会话**：完成的是当前监督 episode，不是 `AgentSession`。
+- **运行态不入文件**：`supervision_state` 只落 DB，不写回 `sessions.json` / `supervision.json`（[14 §1/§10](14-config-reference.md)）。
+
 ### Anomaly（内嵌异常识别）
 
 Sentinel 内建两类**确定性**异常检测，不依赖 LLM，作为 `session.parked` 之外的唤醒源：
@@ -388,15 +412,29 @@ Sentinel 内建两类**确定性**异常检测，不依赖 LLM，作为 `session
 | --- | --- |
 | `id` (`esc_...`) | |
 | `session_id` | |
-| `kind` | `blocker / heartbeat / loop / done / question / permission` |
+| `kind` | `blocker / heartbeat / loop / question / permission`（完成不是 escalation，见下方 Completion） |
 | `status` | `open / notifying / awaiting_reply / nudged / resolved / expired / cancelled` |
-| `resolution` | 解决原因（如 `superseded`）；仅在 `status=resolved / expired / cancelled` 时有值 |
+| `resolution` | 解决原因：`completed`（agent 声明完成）/ `superseded`（新判定取代）/ …；仅在 `status=resolved / expired / cancelled` 时有值 |
 | `reason` | 分类器/确定性规则的结论 |
 | `question` | 对人展示的问题 |
 | `token` | HMAC 短 token，用于回复关联；不出现在平台消息里超过必要范围 |
 | `notifications` | 每个通知通道的投递记录与 thread anchor |
 | `reply` | 人的回复（脱敏后） |
 | `created_at / updated_at / resolved_at` | |
+
+### Completion（agent 声明）
+
+完成不是 Sentinel 的判定结果，也不是会话状态；它只来自显式完成声明（agent 经 MCP / 人经 API/CLI）。
+
+- **完成声明入口**：MCP 工具 `acp_session_complete`（`surface=mcp`，scope `self`，风险 `low`，无 Approval）；等价 API `POST /v1/sessions/{id}/complete`（scope `supervision:*`，人可经 API/CLI 声明）。
+- **只作用于本会话**：token 绑定 session；越权 404。
+- **回合内声明**：记录 `completion_pending_turn_id`；该回合以 `succeeded` 结束时应用，`failed` / `cancelled` 时丢弃 pending，不完成。
+- **非回合内声明**：会话为 `waiting` / `idle` 时立即应用。
+- **应用动作**：写 `completed_at` / `completed_by`，发 `supervision.completed`（可带 `summary`），关闭当前 episode 的 open escalation（`resolution=completed`），不再 nudge/escalate。
+- **与审批**：若 open escalation 是 `permission`（绑定 Approval），返回 `409 approval_pending`，不完成——完成声明不能代替审批。
+- **不关闭会话**：完成的是当前监督 episode；下一次外部输入开启新 episode。
+- **幂等**：同一 episode 重复调用返回同一结果，不重复发事件。
+- **不可推断**：运行时不得从 `stop_reason=end_turn`、plan 未暴露、分类器输出或 NOOP 推断完成（[15 §0/§10](15-pause-vs-done.md)）。
 
 ### Approval
 
@@ -431,6 +469,7 @@ Sentinel 内建两类**确定性**异常检测，不依赖 LLM，作为 `session
 - `seq` 在 workspace 内单调递增；SSE 的 `id:` 与 WS 的 `resume_from` 都是它（共用游标，可跨协议续传）。
 - `data` 因类型而异；完整目录见 [contracts/event-catalog.md](../contracts/event-catalog.md)。
 - 大对象（转录全文、附件、原始 JSON-RPC）不入事件，只放 `storage_ref`。
+- 完成信号是 `supervision.completed`（`by=agent|human`），不是 `AgentSession.status`；完整目录见 [contracts/event-catalog.md](../contracts/event-catalog.md)。
 
 ### EventSubscription（客户回调）
 
@@ -458,4 +497,6 @@ Sentinel 内建两类**确定性**异常检测，不依赖 LLM，作为 `session
 5. 任何 webhook delivery 都有唯一键；重复请求不产生第二个 delivery。
 6. 任何出站消息（email/webhook）都在投递前完成配额预留（email 另查抑制名单、webhook 另查 URL 策略）；失败释放配额。
 7. 对外永不暴露内部 session_id、宿主机路径、agent 原始 argv 中的密钥、完整环境变量。
+8. 完成只由显式完成声明（MCP/API/CLI）产生；运行时不得从 `end_turn`、plan、分类器或 NOOP 推断完成。
+9. 被监督方不能回复自己的升级、不能修改自己的监督策略；完成声明不能批准 permission。
 8. 事件顺序只在会话内保证；跨会话消费者必须自己处理乱序。

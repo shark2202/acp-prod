@@ -25,7 +25,7 @@ Hive 证明了“一个 agent 循环 + 外部事件入口 + 持久监督”可�
 | **Webhook** | 外部系统事件唤醒 agent | 独立入口资源 + 签名/去重/重放/投递记录，可扇出到多个触发器 |
 | **Sender** | agent 主动发出结构化消息（当前以邮件为主） | 发件器池、配额预留、抑制名单、发送日志、会话线程 |
 | **Channel** | 与人进行长连接双向对话 | 可插拔模块（builtin/source/process）+ 统一协议；入站消息进会话，出站事件回平台 |
-| **Sentinel** | 无人值守时的持续监督与升级 | park 检测、内建异常识别（响应超时 / 响应重复）、分类器、升级记录、通知路由、回复唤醒、人工审批 |
+| **Sentinel** | 无人值守时的持续监督与升级 | park 检测、内建异常识别（响应超时 / 响应重复）、分类器、升级记录、通知路由、回复唤醒、人工审批；**完成由显式声明产生（agent 经 `acp_session_complete`，人经 API/CLI）**，运行时不做完成推断 |
 
 ## 架构总览
 
@@ -85,7 +85,7 @@ flowchart LR
 | [12-access-plane.md](docs/12-access-plane.md) | 接入平面：CLI / HTTP API / WebSocket / JSON 文件 / SQLite 五面统一契约与跨面一致性 |
 | [13-cfg-dfg.md](docs/13-cfg-dfg.md) | 控制流图（CFG）与数据流图（DFG）：回合、生命周期、五大机制、热更新、失败恢复、信任边界、接入面全生命周期 |
 | [14-config-reference.md](docs/14-config-reference.md) | 配置项与环境变量全量参考：每个配置文件字段、默认值、引用规则与环境变量清单 |
-| [15-pause-vs-done.md](docs/15-pause-vs-done.md) | 暂停 / 完成判定：Sentinel 如何区分待处理、可继续与完成（信号、判序、分类器、动作、去重、验收） |
+| [15-pause-vs-done.md](docs/15-pause-vs-done.md) | 暂停 / 完成判定：Sentinel 如何区分待处理与可继续；**完成判定归 agent**（显式声明、信号、判序、分类器、动作、去重、验收） |
 | [16-cli-reference.md](docs/16-cli-reference.md) | CLI 全量参考：全部命令、参数、映射端点、scope、退出码与脚本约定 |
 | [contracts/openapi.yaml](contracts/openapi.yaml) | OpenAPI 3.1 骨架：Agents / Sessions / Turns / Events / Approvals 及机制核心端点 |
 | [contracts/config-bundle.schema.json](contracts/config-bundle.schema.json) | 配置文件 JSON Schema：Sender / Trigger / Webhook / Channel / Binding / Supervision |
@@ -111,7 +111,7 @@ flowchart LR
 - v1 不做 ACP 远程传输（Streamable HTTP/WebSocket 尚未稳定）；agent 进程与 supervisor 同机。
 - v1 不做 Hive 的 colony 多 worker 扇出；一个会话就是一个 agent 会话。
 - 不捆绑 UI：开会话、发消息、管触发器、处理升级、审批权限，全部经同一套公开 API 完成；TUI 只是最顺手的客户端，不是特权入口。
-- MCP 不暴露原始文件读写、shell、任意 URL、审批决定或出站回调订阅；agent 不能批准自己的高风险动作。
+- MCP 不暴露原始文件读写、shell、任意 URL、审批决定、升级回复或出站回调订阅；agent 不能批准自己的高风险动作、不能回复自己的升级、不能修改自己的监督策略；完成只能声明本会话。
 - 文件面 v1 只支持严格 JSON（不支持 YAML/TOML），不承载投递记录、升级状态、发送历史等运行时事实。
 
 ## 成功标准
@@ -121,5 +121,5 @@ flowchart LR
 1. 同一套 API 能接入至少 3 个真实 ACP agent，且能力差异可被诚实暴露。
 2. 会话常驻后，短回合的首 token 延迟显著低于每回合冷启动（目标：p50 降低 60% 以上）。
 3. 外部事件到 agent 回合的链路可重放、可去重、可审计，进程重启不丢事件、不重复执行。
-4. 无人值守的 park 能被 Sentinel 正确升级，人的一次回复能续跑同一会话，且不重复通知、不重复升级。
+4. 无人值守的 park 能被 Sentinel 正确升级，人的一次回复能续跑同一会话，且不重复通知、不重复升级；agent 能显式声明完成，完成后不再被 nudge/escalate。
 5. 同一份定义可以被“人改 JSON 文件 / 人用 TUI 或 API / agent 用 MCP”三种方式修改，最终收敛到同一资源与同一 generation；并发冲突不会被静默覆盖。

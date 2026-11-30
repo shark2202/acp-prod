@@ -31,7 +31,7 @@ Hive 在自己的架构里把这些问题解过一遍：单执行原语、事件
 | **自动化/运维团队** | 让 agent 接告警、CI、工单、值班群 | Webhook 入口、重试与去重、无人值守升级、审计 |
 | **Agent 工具厂商** | 把自己的 ACP agent 分发到更多场景 | 一个协议接入、能力诚实暴露、可观测的调用方 |
 | **TUI 用户（业务 / 运维 / 开发）** | 在自己惯用的终端 agent（Claude Code / Codex / Pi-Agent）里设计配置、排查、处理升级 | 写 JSON、调 API、看事件流、审批；不需要专用 UI |
-| **Agent 自身（通过 MCP）** | 自主创建触发器、Webhook、发件器、通道，调整监督策略 | 稳定的工具契约、最小权限、不能自批高风险动作 |
+| **Agent 自身（通过 MCP）** | 自主创建触发器、Webhook、发件器、通道，声明任务完成 | 稳定的工具契约、最小权限、不能自批高风险动作、不能回复自己的升级或修改监督策略 |
 
 前三类用户以 API（在自己 TUI 里调用 API / 编辑 JSON）为主，第四类通过 MCP 操作。它们都是**同一控制面的不同客户端**；产品不提供自带 UI。
 
@@ -51,7 +51,7 @@ Hive 在自己的架构里把这些问题解过一遍：单执行原语、事件
 - 对外契约收敛为两类入口：**JSON 文件**（声明式配置）+ **HTTP API**（`/v1`，含 WebSocket 双向实时；CLI 是它的薄客户端）。第三方系统用同一套 API；外部事件走 `https://<host>/hooks/{key}`。五个接入面（CLI / API / WS / 文件 / SQLite）的统一契约见 [12-access-plane.md](12-access-plane.md)。
 - **控制面是 TUI**：人在 Claude Code / Codex / Pi-Agent 等既有终端 agent 里完成设计与配置——编辑 JSON、调用 API、查看事件流。**TUI 与 ACP 共用同一 agent 内核**（同一个 agent 二进制 / adapter），运行时把这个内核变成可常驻、可被事件唤醒、可被 API 驱动的服务，而不是另造一个引擎。
 - 声明式配置：工作区有一份人类可编辑的 JSON 配置目录（`triggers.json`、`senders.json`、`webhooks.json`、`channels.json`、`supervision.json` 等），支持 Git 评审、离线编辑与冲突检测。
-- MCP：每个 ACP 会话可以注入 `acp_prod` MCP server，agent 用工具自主创建/修改自己的触发器、Webhook、发件器、通道与监督策略；高风险动作进入人工审批。
+- MCP：每个 ACP 会话可以注入 `acp_prod` MCP server，agent 用工具自主创建/修改自己的触发器、Webhook、发件器、通道，并在任务完成时用 `acp_session_complete` 显式声明；高风险动作进入人工审批。**升级回复与监督策略修改不暴露给 agent**（防止被监督方自解升级/关闭监督）。
 - 可观测性通过 events（WS 主 / SSE 降级 / API）、结构化日志、Prometheus 指标、审计暴露；任何图形界面都由 SDK/第三方基于 API 自建，`web` channel 只是默认通知出口，不是产品 UI。
 - 环境隔离：**dev / test / uat / prod 是硬边界**；默认一环境一部署（独立 DB、存储、密钥、config、ingress），配置跨环境提升只走显式 export/apply，运行态不共享。
 - **v1 基线：单机模式（参考 Hive）**——一个二进制进程 + **JSON 文件 + SQLite（WAL）** + 本机 ACP agent；零外部依赖，配置以文件为权威，运行时状态、事件、队列、outbox 都落在同一个 SQLite 文件与本地目录。这是默认与首选形态。

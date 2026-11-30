@@ -25,7 +25,7 @@
 | `supervision.json` | `SupervisionFile` | SupervisionPolicy | 是 | 默认策略 + per-session 覆盖（Sentinel） |
 | `sessions.json` | `ItemsFile` → `SessionSpec` | AgentSession（托管句柄） | 是（可选） | 声明要托管的 **managed** 会话（agent 绑定 + 固有配置）；底层 ACP 会话由 agent 持有；gateway 会话运行时产生、不入本文件 |
 
-运行时事实（delivery、escalation、message、event、turn、audit）**不在文件里**，只落 SQLite/对象存储。
+运行时事实（delivery、escalation、message、event、turn、audit、`supervision_state`）**不在文件里**，只落 SQLite/对象存储。
 
 ### `sessions.json`（`SessionSpec`）
 
@@ -41,7 +41,7 @@
 | `enabled` | boolean | `true` | 否 | `false`：应不存在，reconciler 关闭会话（`closed`），保留记录与审计 |
 | `metadata` | object | — | 否 | 调用方自定义 |
 
-运行态（`id`/`status`/`usage`/`acp_session_id`/转录）**不入本文件**，由运行时写入 DB 且不写回。本文件**只声明 managed 会话**；`gateway` 模式（外部 ACP client 经网关创建，见 [02 §3.7](02-architecture.md)）的会话在运行时产生、**不出现在本文件**。acp_prod **从不创建会话**——reconciler `ensure`：声明有而 DB 无 → 向绑定的 agent 发起 `session/new` 请求（会话由 agent 创建并持有，acp_prod 只托管句柄）；属性漂移 → `workdir`/`permission_policy` 在安全点更新，`agent` 变更报 `config_conflict`；声明删除 / `enabled=false` → 关闭会话。
+运行态（`id`/`status`/`usage`/`acp_session_id`/`supervision_state`（含 `completed_at`）/转录）**不入本文件**，由运行时写入 DB 且不写回。本文件**只声明 managed 会话**；`gateway` 模式（外部 ACP client 经网关创建，见 [02 §3.7](02-architecture.md)）的会话在运行时产生、**不出现在本文件**。acp_prod **从不创建会话**——reconciler `ensure`：声明有而 DB 无 → 向绑定的 agent 发起 `session/new` 请求（会话由 agent 创建并持有，acp_prod 只托管句柄）；属性漂移 → `workdir`/`permission_policy` 在安全点更新，`agent` 变更报 `config_conflict`；声明删除 / `enabled=false` → 关闭会话。
 
 ## 2. 通用信封与 Item
 
@@ -199,9 +199,11 @@ Agent 是注册项，不是进程。`argv` 只允许管理员写；API 调用方
 | `webhook_filter.conditions[]` | {`path`, `equals`} | — | 否 | JSONPath 等值过滤 |
 | `prompt_template` | string | — | 是 | 注入回合的模板 |
 | `payload_mode` | `json_block` \| `template_only` \| `raw` | `json_block` | 否 | payload 注入方式 |
-| `limits.max_runs` | integer ≥1 | — | 否 | 最大运行次数 |
-| `limits.expires_at` | string(date-time) | — | 否 | 过期时间 |
+| `limits.max_runs` | integer ≥1 | `1000`（agent 自建时） | 否 | 最大运行次数；agent 自建不可无限 |
+| `limits.expires_at` | string(date-time) | `now+30d`（agent 自建时） | 否 | 过期时间；agent 自建不可无限 |
 | `enabled` | boolean | `true` | 否 | 是否启用 |
+
+> **自建触发器预算**：通过 MCP/API 由 agent 创建的 trigger 由服务端填充 `max_runs` / `expires_at` 默认值；连续自触发达到预算后自动停用并发 `trigger.paused_budget`，需 operator 重新启用。`acp_trigger_run` 受每会话自触发速率限制（[09 §5.4](09-config-and-mcp.md)、[08 R31](08-risks-and-decisions.md)）。
 
 ## 7. `webhooks.json`（`WebhookEndpointSpec`）
 
@@ -268,6 +270,21 @@ Agent 是注册项，不是进程。`argv` 只允许管理员写；API 调用方
 | `response_duplicate.consecutive` | integer ≥2 | `2` | 连续重复次数 |
 | `response_duplicate.max_repeats` | integer ≥2 | `3` | 最大重复 |
 | `response_duplicate.action` | `nudge` \| `cancel` \| `escalate` | `escalate` | 命中动作 |
+
+> **完成不是配置项。** `supervision.json` 没有 completion 开关；完成由显式声明（agent 经 MCP 工具 `acp_session_complete`，或人经 API/CLI `POST /v1/sessions/{id}/complete`）产生，运行时写 `supervision_state.completed_at` 并发 `supervision.completed`。完成声明独立于分类器与 `modules.actions`；`enabled` / `max_nudges` 只影响自动 nudge/escalate。
+
+### 10.1 完成声明（运行时状态，非配置）
+
+| 项 | 说明 |
+| --- | --- |
+| MCP 工具 | `acp_session_complete`（scope `self`，风险 `low`，无 Approval） |
+| API | `POST /v1/sessions/{id}/complete`（scope `supervision:*`） |
+| 持久化 | `supervision_state.episode_id` / `completed_at` / `completed_by` / `completion_summary` / `completion_pending_turn_id` |
+| 事件 | `supervision.completed`（`by=agent` 或 `human`，可带 `summary`） |
+| 与策略 | 不是 Sentinel 的自动判定；不受 `modules.actions`、分类器影响；`enabled` / `max_nudges` 只管自动 nudge/escalate |
+| 与 escalation | 应用时关闭当前 episode 的 open escalation（`resolution=completed`）；open `permission` 升级返回 `409 approval_pending` |
+| 与状态 | 不是 `AgentSession.status` 值；不关闭会话，下一次外部输入开启新 episode |
+| 文件面 | 运行态字段不入 `supervision.json`，也不写回文件（[03 §7](03-domain-model.md)、[15 §7.1](15-pause-vs-done.md)） |
 
 ### 10.2 模块注册（`plugins.json`）与 Sentinel 模块
 

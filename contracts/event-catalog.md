@@ -83,6 +83,7 @@
 | `trigger.skipped` | 会话忙/关闭 | `reason` |
 | `trigger.misfired` | 错过并处理 | `policy`, `missed_count` |
 | `trigger.completed` | one-shot/达到 max_runs | `run_count` |
+| `trigger.paused_budget` | agent 自建触发器连续自触发达预算上限，自动停用 | `trigger_id`, `reason`, `run_count` |
 | `trigger.run_failed` | ephemeral `session/new`/握手失败 | `run_id`, `code` |
 
 ### 3.4 Webhook
@@ -129,9 +130,9 @@
 
 | 类型 | 触发 | 关键 data |
 | --- | --- | --- |
-| `supervision.evaluated` | 一次评估 | `verdict`, `reason`, `classifier_used`, `errored` |
+| `supervision.evaluated` | 一次评估 | `verdict`（`continue` / `needs_human` / `errored`）, `reason`, `classifier_used`, `errored` |
 | `supervision.nudged` | 注入催办 | `nudge_count` |
-| `supervision.done` | 监督判定完成 | `reason` |
+| `supervision.completed` | 显式声明完成（`acp_session_complete` 或 API/CLI） | `by`（`agent` / `human`）, `summary?`, `session_id`, `source`（`mcp` / `api` / `cli`） |
 | `anomaly.detected` | 内嵌异常识别命中 | `kind`（`response_timeout` / `response_duplicate`）, `session_id`, `turn_id`, `detail`, `action` |
 | `anomaly.resolved` | 后续回合恢复正常 | `kind`, `session_id` |
 | `escalation.opened` | 创建升级 | `escalation_id`, `kind`, `question` |
@@ -139,7 +140,7 @@
 | `escalation.notify_failed` | 某通道失败 | `escalation_id`, `channel`, `code` |
 | `escalation.replied` | 收到回复 | `escalation_id`, `session_id`, `source` |
 | `escalation.reply_failed` | 回复无法唤醒 | `escalation_id`, `code` |
-| `escalation.resolved` | 解决 | `escalation_id`, `resolution` |
+| `escalation.resolved` | 解决 | `escalation_id`, `resolution`（`completed` / `superseded` / `expired` / `cancelled` / `resolved`） |
 | `escalation.expired` | 超时 | `escalation_id` |
 | `approval.requested` | 权限请求 | `approval_id`, `tool`, `risk` |
 | `approval.decided` | 审批完成 | `approval_id`, `decision`, `by` |

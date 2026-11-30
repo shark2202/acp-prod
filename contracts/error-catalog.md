@@ -129,6 +129,7 @@
 | `escalation_closed` | 409 | 否 | 升级已解决/取消 |
 | `escalation_reply_failed` | 409 | 是 | 回复无法唤醒（resume 失败等） |
 | `supervision_disabled` | 409 | 否 | 未启用监督 |
+| `approval_pending` | 409 | 否 | 完成声明被 open `permission` escalation 阻挡；完成不能代替审批 |
 | `classifier_unavailable` | 503 | 是 | 分类器不可用（不自动动作） |
 | `approval_not_found` | 404 | 否 | 审批不存在 |
 

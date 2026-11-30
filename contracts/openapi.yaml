@@ -707,6 +707,38 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/sessions/{session_id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [Supervision]
+      operationId: completeSession
+      description: >-
+        声明本会话当前监督 episode 完成。完成判定归 agent：运行时不做推断。
+        回合内调用记录 pending，回合成功结束时应用；存在 open permission escalation 时返回 409。
+        不关闭 AgentSession；下一次外部输入开启新 episode。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionCompleteRequest'
+      responses:
+        '200':
+          description: Completion recorded (or accepted pending turn end)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionCompletion'
+        '409':
+          description: Approval pending; completion cannot replace a permission decision
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/escalations:
     get:
       tags: [Supervision]
@@ -1726,6 +1758,39 @@ components:
               enum: [nudge, cancel, escalate]
               default: escalate
 
+    SessionCompleteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        summary:
+          type: string
+          maxLength: 2048
+        idempotency_key:
+          type: string
+
+    SessionCompletion:
+      type: object
+      required: [session_id, status]
+      properties:
+        session_id:
+          type: string
+        status:
+          type: string
+          enum: [completed, pending_turn_end]
+        episode_id:
+          type: string
+        completed_at:
+          type: string
+          format: date-time
+        completed_by:
+          type: string
+          enum: [agent, human]
+        summary:
+          type: string
+        escalation_id:
+          type: string
+          description: 被关闭的 open escalation（resolution=completed），没有则为空。
+
     Escalation:
       type: object
       required: [id, session_id, kind, status]
@@ -1736,13 +1801,15 @@ components:
           type: string
         kind:
           type: string
-          enum: [blocker, heartbeat, loop, done, question, permission]
+          description: 完成不是 escalation；完成由 supervision.completed 表达。
+          enum: [blocker, heartbeat, loop, question, permission]
         status:
           type: string
           enum: [open, notifying, awaiting_reply, nudged, resolved, expired, cancelled]
         resolution:
           type: string
-          description: 解决原因（如 superseded）；仅在 resolved/expired/cancelled 时有值。
+          description: 解决原因；仅在 resolved/expired/cancelled 时有值。
+          enum: [completed, superseded, expired, cancelled, resolved]
         reason:
           type: string
         question:

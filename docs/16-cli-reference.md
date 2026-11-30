@@ -101,7 +101,7 @@ acp-prod
 ├── config
 │   ├── get | export | status | validate
 │   └── apply | resolve | rollback
-├── sessions    ls | get | create | delete | resume | snapshot
+├── sessions    ls | get | create | delete | resume | snapshot | complete
 │   └── supervision get | set                † 会话监督策略
 ├── turns       create | ls | get | cancel
 ├── events      tail | history
@@ -309,6 +309,7 @@ acp-prod sessions create   --agent <key> [--name <n>] [--permission-policy <p>]
 acp-prod sessions delete   <session_id> [--yes]
 acp-prod sessions resume   <session_id> [--wait]
 acp-prod sessions snapshot <session_id>
+acp-prod sessions complete <session_id> [--summary <s>] [--idempotency-key <k>]
 acp-prod sessions supervision get <session_id>
 acp-prod sessions supervision set <session_id> [--file|--json] [<策略 flag>]
 ```
@@ -321,6 +322,7 @@ acp-prod sessions supervision set <session_id> [--file|--json] [<策略 flag>]
 | `delete` | `--yes` | `DELETE /v1/sessions/{id}` | `sessions:write` |
 | `resume` | `--wait` | `POST /v1/sessions/{id}/resume` | `sessions:write` |
 | `snapshot` | — | `GET /v1/sessions/{id}/snapshot` | `sessions:read` |
+| `complete` | `--summary`、`--idempotency-key` | `POST /v1/sessions/{id}/complete` | `supervision:*` |
 | `supervision get`† | — | `GET /v1/sessions/{id}/supervision` | `supervision:*` |
 | `supervision set`† | 策略 flag / `--file` / `--json` | `PUT /v1/sessions/{id}/supervision` | `supervision:*` |
 
@@ -758,6 +760,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 | `config resolve/rollback` | `POST /v1/config/resolve`、`/rollback` | `admin:*` |
 | `sessions ls/get/snapshot` | `GET /v1/sessions`、`/{id}`、`/snapshot` | `sessions:read` |
 | `sessions create/delete/resume` | `POST/DELETE /v1/sessions`、`POST /resume` | `sessions:write` |
+| `sessions complete`† | `POST /v1/sessions/{id}/complete` | `supervision:*` |
 | `sessions supervision get/set`† | `GET/PUT /v1/sessions/{id}/supervision` | `supervision:*` |
 | `turns create/cancel` | `POST .../turns`、`POST /v1/turns/{id}/cancel` | `turns:write` |
 | `turns ls/get` | `GET .../turns`、`GET /v1/turns/{id}` | `sessions:read` |

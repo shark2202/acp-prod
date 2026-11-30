@@ -223,6 +223,7 @@ WS 的 `command` 是**多路复用便利**，允许的方法白名单最小化�
 | `method` | 等价 HTTP | scope | 幂等 |
 | --- | --- | --- | --- |
 | `session.snapshot` | `GET /v1/sessions/{id}/snapshot` | `sessions:read` | 只读 |
+| `session.complete` | `POST /v1/sessions/{id}/complete` | `supervision:*` | 需 `idempotency_key` |
 | `turn.create` | `POST /v1/sessions/{id}/turns` | `turns:write` | 需 `idempotency_key` |
 | `turn.cancel` | `POST /v1/turns/{id}/cancel` | `turns:write` | 天然幂等 |
 | `approval.decide` | `POST /v1/approvals/{id}/decide` | `sessions:write` | 需 `idempotency_key` |
@@ -419,6 +420,8 @@ acp-prod
 | 注入回合 | ✗ | `POST .../turns` | `turns create` | `turn.create` | ✗ |
 | 订阅事件 | ✗ | `GET .../events`（SSE） | `events tail` | `subscribe` | ✗（进程内） |
 | 读快照 | ✗ | `GET .../snapshot` | `sessions snapshot` | `session.snapshot` | ✗ |
+| 声明完成 | ✗ | `POST .../complete` | `sessions complete` | `session.complete` | ✗ |
+| 回复升级（人） | ✗ | `POST .../reply` | `escalations reply` | `escalation.reply` | ✗ |
 | 审批 | ✗ | `POST .../decide` | `approvals decide` | `approval.decide` | ✗ |
 | 备份 | ✗ | ✗ | `db backup` | ✗ | `VACUUM INTO`（进程内） |
 
@@ -468,7 +471,7 @@ sequenceDiagram
 | SQLite | 文件系统权限（0600）+ 本机 | 单环境 | 仅 runtime | 非本进程不可写 |
 | CLI | keychain/0600 token | profile（env） | 同 token | 同 HTTP |
 | Webhook 入口 | endpoint HMAC secret | endpoint（env） | 无 | 错签 401 |
-| MCP | scoped token | ws+env+session | `mcp:self/operator/admin` | 撤销 → 401 |
+| MCP | scoped token | ws+env+session | `mcp:self/operator/admin`；self 不能 reply escalation / 改 supervision policy，只能声明本会话完成 | 撤销 → 401 |
 | ACP 网关 | 传输层 Bearer / mTLS | ws+env+scopes | `session:new` / `session:prompt` 等 | 撤销 → 连接拒绝 |
 
 授权规则：
@@ -536,6 +539,7 @@ sequenceDiagram
 6. SQLite：外部进程无法写入（权限/单写者）；`db backup` 可在新实例还原并通过 `integrity_check`；启动对账不重复 apply。
 7. 跨环境：dev token 访问 prod → 404；WS 握手跨环境 → 404；文件 config root 分环境互不读取。
 8. 文件非法/并发冲突：整份拒绝或显式 409，线上资源不变；`resolve` 后五面一致。
+9. 完成声明：MCP `acp_session_complete`、API/CLI `POST /v1/sessions/{id}/complete`、WS `session.complete` 落到同一 `supervision_state.completed_at` 与同一 `supervision.completed` 事件；幂等键一致；MCP self 只能声明本会话。
 
 ## 14. 非目标
 

@@ -22,7 +22,7 @@
 | **通道插件隔离** | 插件是独立进程，只说 `hive-channel/1`；宿主只做发现、启停、会话代理、输出提取 | 平台 SDK 崩溃不拖垮宿主；换平台不改内核。ACP Prod 泛化为 builtin/source/process 三种集成形态（05 §4.9） |
 | **通道只暴露 6 个方法** | `OpenSession / Send / Subscribe / SetTitle / Judge / Unsubscribe` | 插件不依赖 agent 内部结构；这是最重要的接缝 |
 | **每会话有序输出 + 有界队列** | 256 条，满则丢最旧，seq 缺口提示 | 慢平台不阻塞 agent；丢帧可被调用方感知 |
-| **Sentinel 的 park 状态机** | park → classify → nudge / escalate / done → 等回复 → resume | 无人值守的核心；直接复用其判定顺序与降级语义 |
+| **Sentinel 的 park 状态机** | park → classify → nudge / escalate → 等回复 → resume；完成由显式声明产生 | 无人值守的核心；直接复用其判定顺序与降级语义；**完成判定不移植为运行时推断**（[15](15-pause-vs-done.md)） |
 | **确定性优先于 LLM** | 硬阻塞、预算耗尽、loop breaker 不调分类器 | 分类器失败时系统仍能正常工作 |
 | **升级记录落盘** | 每个 escalation 一个 JSON，跨重启可恢复回复 | 回复可能晚于进程重启；内存状态不可靠 |
 | **事件是信号，不是账本** | 环缓冲 + SSE；业务真相在 tracker/tasks/conversation | 避免把“必须送达”的业务状态放在会丢的通道里 |

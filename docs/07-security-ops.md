@@ -11,6 +11,7 @@
 | **聊天平台消息** | 群成员可能不是授权用户 | allowlist + 绑定校验；不信任文本 |
 | **邮件回复** | 发件人可伪造 | provider 验签 + token 路由；不信任正文 |
 | **API 调用方** | key 可能泄露/越权 | scope + workspace 隔离 + 速率限制 |
+| **agent 的 MCP 自服务** | agent 可能借工具回复自己的升级、改监督策略、无限自触发或虚假声明完成 | scope 收敛（self 不能 reply/改 policy）、完成声明审计、自触发预算、审批不可自批 |
 
 **最重要的一条**：ACP 权限不是沙箱。我们作为 client **不提供任何 `fs/*` / `terminal/*` 回调**（全部禁用，见 [10 §7](10-acp-capabilities.md)），因此 ACP 权限只约束 `session/request_permission` 审批边界；agent 自己的工具仍按它自己的权限运行。产品文案和 UI 不能暗示“已隔离”。
 
@@ -48,6 +49,8 @@
 ### 2.5 MCP token 与配置文件
 
 - MCP token 绑定 workspace + environment + session + scopes；默认 `mcp:self`，短过期、可撤销；提权只能由人经 API 完成。
+- `mcp:self` **不能**回复 escalation、**不能**修改 supervision policy；只能声明本会话完成（`acp_session_complete`），完成声明入审计但**不能**代替审批。升级回复只属于人（API/WS/channel/email）。
+- 完成声明是 agent 的自我判断，运行时只记录不推断；虚假完成是残余风险，用审计、事件与抽查控制（不承诺完成正确性）。
 - token 只经 ACP `session/new` 的 `mcpServers.env` 注入；不进日志、不进事件、不写进配置文件。
 - 配置文件（含 `secret_ref` 的）权限 0600、目录 0750；只存引用不存明文；`config_root` 建议在 agent 工作目录之外或只读挂载，agent 的唯一配置入口是 MCP。
 - 文件监听与 API/MCP 写入通过锁与 `generation` CAS 串行化；变更在单事务内原子提交并在安全点生效（不撕裂运行中回合/消息），冲突显式报 `config_conflict`，不静默覆盖线上触发器或发件器（docs/02 §5.2）。
@@ -133,7 +136,7 @@
 | Webhook | 接收/验签失败/重复/无匹配/入队失败、接收延迟、delivery 积压 |
 | Message | email/webhook 发送/送达/重试/退信/投诉/抑制/配额拒绝、投递延迟 |
 | Channel | 入站/出站/去重/拒绝、插件重启、队列溢出（seq 缺口） |
-| Sentinel | 评估次数、nudge/escalate/done/noop、分类器失败、升级打开/解决时长、重复升级 |
+| Sentinel | 评估次数、nudge/escalate/noop、分类器失败、完成声明次数与来源、升级打开/解决时长、重复升级 |
 | Outbox | 待投递、重试、死信、投递延迟 |
 
 ### 7.2 日志

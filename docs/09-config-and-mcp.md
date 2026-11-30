@@ -358,8 +358,9 @@ flowchart LR
 | --- | --- | --- |
 | 身份 | `acp_whoami` | read |
 | 会话 | `acp_session_get`, `acp_session_list`（operator） | read |
+| 会话完成 | `acp_session_complete`（声明本会话当前任务完成；MCP 侧完成声明入口） | low；无 Approval；只作用于本会话 |
 | 事件 | `acp_events_tail`（有界，默认 50 条） | read |
-| 触发器 | `acp_trigger_list/get/create/update/delete/run/activate/deactivate` | create/update/run 中；delete 高 |
+| 触发器 | `acp_trigger_list/get/create/update/delete/run/activate/deactivate` | create/update/run 中；delete 高；自建触发器受预算与速率限制 |
 | Webhook | `acp_webhook_endpoint_list/get/create/update/delete/rotate_secret` | rotate/delete 高 |
 | Webhook 投递 | `acp_webhook_delivery_list/get/replay` | replay 中 |
 | 发件器 | `acp_sender_list/get/create/update/delete/verify` | create/delete 高 |
@@ -368,14 +369,16 @@ flowchart LR
 | 抑制名单 | `acp_suppression_list/add/remove` | add 中；remove 高 |
 | 通道 | `acp_channel_list/get/create/update/delete/start/stop` | create/delete 高 |
 | 通道绑定 | `acp_channel_binding_list/get/create/update/delete` | 中 |
-| 监督 | `acp_supervision_get/set` | 中 |
-| 升级 | `acp_escalation_list/get/reply` | reply 中 |
+| 监督 | `acp_supervision_get`（self，只读）；`acp_supervision_set`（operator，高，需 Approval） | self 不能改监督策略 |
+| 升级 | `acp_escalation_list/get`（只读）；**不提供 reply** | — |
 | 审批 | `acp_approval_list/get` | 只读；**不提供 decide** |
 | 配置 | `acp_config_export`, `acp_config_validate` | read |
 
 **明确不暴露给 agent 的工具**：
 
 - 任何审批决定（`approval.decide`）：agent 不能批准自己触发的权限或升级。
+- **升级回复（`acp_escalation_reply`）**：升级是给人处理的状态；agent 不能回复自己的升级，否则监督闭环失效。
+- **监督策略修改（`acp_supervision_set` 的 self 路径）**：self 只能读；改策略需 operator + Approval，且不允许借策略变更关闭监督。
 - 出站回调订阅（`event_subscription.*`）：避免 agent 通过回调把数据外传。
 - 工作区成员/API Key/MCP token 管理。
 - **插件安装/卸载/升级、修改插件 `entrypoint`/argv**：插件是可执行代码，只允许管理员经文件/API 管理；agent 只能在已注册模块内通过 `supervision.json` 选择。
@@ -385,9 +388,9 @@ flowchart LR
 
 | 预设 | 适用 | 能做什么 |
 | --- | --- | --- |
-| `mcp:self` | 普通 agent 会话 | 管理**自己会话**的触发器与 Webhook；读取自己的状态/升级；不能创建发件器/通道、不能发消息（email/webhook） |
-| `mcp:operator` | 运维/自动化 agent | 管理发件器、通道、绑定、监督；可发消息（email/webhook，受配额与审批） |
-| `mcp:admin` | 受信管理 agent | 全部机制；仍不能决定审批、不能管理身份 |
+| `mcp:self` | 普通 agent 会话 | 管理**自己会话**的触发器与 Webhook；读取自己的状态/升级；声明本会话完成；**不能**回复 escalation、**不能**修改 supervision policy、不能创建发件器/通道、不能发消息（email/webhook） |
+| `mcp:operator` | 运维/自动化 agent | 管理发件器、通道、绑定、监督（修改 policy 需 Approval）；可发消息（email/webhook，受配额与审批）；仍不能回复 escalation（升级回复只属于人） |
+| `mcp:admin` | 受信管理 agent | 全部机制；仍不能决定审批、不能管理身份、不能回复 escalation |
 
 默认注入 `mcp:self`。提权必须由人通过 API 修改 token 或会话配置。
 
@@ -400,6 +403,7 @@ flowchart LR
 - `acp_channel_delete` / `acp_sender_delete`。
 - `acp_trigger_delete`（可选，按策略）。
 - `acp_suppression_remove`。
+- `acp_supervision_set`（operator；修改监督策略必须人工批准，且不能借策略变更关闭监督）。
 
 审批通过 API 由人完成；超时按拒绝处理。
 
@@ -471,10 +475,11 @@ flowchart LR
 ### 8.2 MCP 面
 
 - ACP `session/new` 注入 `acp_prod` MCP；agent 能列出工具并调用 `acp_whoami`。
-- agent 用 `acp_trigger_create` 为自己会话创建触发器 → API 可见，审计 `surface=mcp`。
+- agent 用 `acp_trigger_create` 为自己会话创建触发器 → API 可见，审计 `surface=mcp`；自建触发器带默认预算，连续自触发达上限自动停用。
 - agent 用 `acp_webhook_endpoint_create` + `acp_trigger_create` 完成自服务闭环。
-- `mcp:self` 下调用 `acp_sender_create` / `acp_message_send` → `403 insufficient_scope`。
-- `acp_message_send`（operator）触发 Approval；agent 不能通过 `acp_approval_*` 自批。
+- agent 用 `acp_session_complete` 声明本会话完成 → `supervision.completed`、open escalation `resolution=completed`、不再 nudge；重复调用幂等；存在 open permission escalation → `409 approval_pending`。
+- `mcp:self` 下调用 `acp_sender_create` / `acp_message_send` / `acp_supervision_set` → `403 insufficient_scope`；`acp_escalation_reply` 不存在（`-32601 Method not found`）。
+- `acp_message_send` / `acp_supervision_set`（operator）触发 Approval；agent 不能通过 `acp_approval_*` 自批。
 - 工具返回不含 secret / 内部路径 / 跨租户数据。
 - 大量创建/删除触发限流与只读降级，告警可见。
 

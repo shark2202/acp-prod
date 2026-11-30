@@ -90,6 +90,7 @@
 - Ingress：HMAC、时间戳、去重、body 上限、delivery 持久化、202。
 - 触发器匹配：endpoint + method + JSONPath 条件。
 - 注入：模板渲染、payload 模式、结构化元数据、批量 drain（同一时刻多事件合并成一条消息）。
+- MCP 自建触发器预算：服务端填充默认 `max_runs`/`expires_at`，连续自触发达上限自动停用（`trigger.paused_budget`）。
 - Webhook 投递 API + 导出：状态、匹配结果、重放。
 
 出口标准：
@@ -108,12 +109,13 @@
 
 - `SupervisionPolicy` per session；默认关闭，显式开启。
 - park 检测：`status=waiting` + `wait_reason` + 空闲阈值。
-- 确定性规则：硬阻塞、预算耗尽、loop breaker、完成。
-- 分类器：可注入的 `ClassifyFn`、JSON 契约、失败不动作、独立模型可选。
+- 确定性规则：硬阻塞、预算耗尽、loop breaker；**不做完成推断**。
+- 分类器：可注入的 `ClassifyFn`、JSON 契约（`continue|needs_human|errored`）、失败不动作、独立模型可选。
 - Escalation：持久记录、token、状态机、同会话唯一 open、旧升级以 `resolution=superseded` 关闭。
 - Notifier：`inbox`（API 收件箱）+ `callback`（出站 webhook）；投递记录与重试。
-- 回复：`POST /v1/escalations/{id}/reply`（TUI/SDK 或客户系统回传）、allowlist、resume。
-- 持久化：`held / nudge_count / last_report_sig`。
+- 回复：`POST /v1/escalations/{id}/reply`（TUI/SDK 或客户系统回传）、allowlist、resume；**MCP 不暴露 reply**。
+- 完成：显式声明（agent 经 `acp_session_complete`，或人经 API/CLI）；写 `completed_at`、发 `supervision.completed`、关闭当前 episode 的 open escalation（`resolution=completed`）。
+- 持久化：`held / nudge_count / last_report_sig / completed_at`。
 - 升级 API + inbox：列表、详情、回复、解决（TUI/SDK 消费）。
 
 出口标准：
@@ -122,6 +124,7 @@
 - 分类器坏 JSON/超时 → 不 nudge、不升级，指标可见；确定性路径仍触发。
 - 重启后：未解决升级仍在；回复仍能关联；不重复通知。
 - 会话被回收后回复 → resume 成功；不支持 resume → 明确失败。
+- agent 声明完成 → `supervision.completed`、不再 nudge；重复声明幂等；新外部输入开启新 episode；`mcp:self` 改 supervision policy → 403，`acp_escalation_reply` 不存在（`-32601`）。
 
 ### M4 · Sender + Channel
 

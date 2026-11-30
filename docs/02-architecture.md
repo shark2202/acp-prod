@@ -372,7 +372,7 @@ Supervisor 在 `session/new` 的 `mcpServers` 中加入 `acp_prod`（stdio），
 
 这也是 ACP 注入能力的边界：`session/new` 还携带 `cwd`、`systemPrompt`、`additionalDirectories`，但 **ACP 没有 skill 原语**。MCP 是标准注入通道；skill 只能经由文件发现、MCP prompts/resources 或 `systemPrompt` 文本投递，且需能力协商（详见 [09-config-and-mcp.md](09-config-and-mcp.md) §5.8）。ACP 协议本身的能力与协作边界（含 v1/v2 差异）见 [10-acp-capabilities.md](10-acp-capabilities.md)。
 
-工具按域分组（`acp_trigger_*`、`acp_webhook_*`、`acp_sender_*`、`acp_channel_*`、`acp_supervision_*`），默认 `mcp:self` 只能管理自己会话的触发器/Webhook；发件器、通道、消息发送需要 `mcp:operator`，高风险动作进入 Approval。审批决定、出站回调订阅、身份管理**不暴露**给 agent。
+工具按域分组（`acp_trigger_*`、`acp_webhook_*`、`acp_sender_*`、`acp_channel_*`、`acp_supervision_*`、`acp_session_complete`），默认 `mcp:self` 只能管理自己会话的触发器/Webhook、读取自己的状态/升级、**声明本会话完成**；**不能**回复 escalation、**不能**修改 supervision policy；发件器、通道、消息发送需要 `mcp:operator`，高风险动作进入 Approval。审批决定、出站回调订阅、身份管理**不暴露**给 agent（[09 §5.4/§5.5](09-config-and-mcp.md)）。
 
 ## 5.2 热更新与一致性
 
@@ -460,10 +460,10 @@ MCP token 的 scope **不热更新**：收紧权限需重新签发，避免“�
 
 - 轮询 `status=waiting` 且 `wait_since + classify_after_seconds <= now` 的会话；不是事件回调。
 - 判定顺序（与 Hive 对齐）：硬阻塞 → 预算耗尽 → loop breaker → 分类器。
-- 产出：`nudge`（注入一条提醒回合）、`escalate`（创建 Escalation 并通知）、`done`（关闭监督）、`noop`。
-- 状态 `nudge_count / held / last_report_sig` 持久化，重启不重复。
+- 产出：`nudge`（注入一条提醒回合）、`escalate`（创建 Escalation 并通知）、`noop`（只记录）。**完成不由 Evaluator 推断**：`end_turn`、无 open plan、分类器结论都不产生完成；完成只来自显式声明（agent 经 `acp_session_complete`，或人经 API/CLI）（[15 §7.1](15-pause-vs-done.md)）。
+- 状态 `nudge_count / held / last_report_sig / completed_at` 持久化，重启不重复；完成后不再 nudge/escalate，新外部回合开启新 episode。
 - 通知通过 Notifier registry；默认 `callback + inbox`，可切 `email / channel`。
-- **模块化**：Sentinel 是管道——detector / classifier / action 内建在 Kernel，**Notifier 是唯一可插拔模块**；内置确定性 detector 优先，失败不动作。Notifier 支持 `builtin` / `source` / `process` 三种集成形态（§4.9），per-session 选择。Kernel/Notifier 边界与不变量 K1–K5 见 [05-mechanisms.md](05-mechanisms.md) §5.11 / §5.12。
+- **模块化**：Sentinel 是管道——detector / classifier / action 内建在 Kernel，**Notifier 是唯一可插拔模块**；内置确定性 detector 优先，失败不动作。Notifier 支持 `builtin` / `source` / `process` 三种集成形态（§4.9），per-session 选择。Kernel/Notifier 边界与不变量 K1–K6 见 [05-mechanisms.md](05-mechanisms.md) §5.11 / §5.12。
 
 ## 10. 存储模型
 

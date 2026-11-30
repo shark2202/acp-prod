@@ -507,7 +507,7 @@ manifest（`plugins.json` 或插件目录的 `plugin.json`）——`process` 形
 
 ### 5.1 解决什么
 
-Agent 在无人值守时会“停下来”：问问题、卡住、失败、或者以为自己做完了。Sentinel 的职责是**在正确的时机做正确的动作**：催一下、升级给人、标记完成，或者什么都不做。
+Agent 在无人值守时会“停下来”：问问题、卡住、失败、或者以为自己做完了。Sentinel 的职责是**在正确的时机做正确的动作**：催一下、升级给人，或者什么都不做。**完成判定归 agent**：运行时不做完成推断，只接收显式完成声明（agent 经 `acp_session_complete`，或人经 API/CLI）（[15 §0](15-pause-vs-done.md)）。
 
 ### 5.2 状态来源
 
@@ -518,17 +518,18 @@ Agent 在无人值守时会“停下来”：问问题、卡住、失败、或�
 ### 5.3 判定顺序（确定性优先）
 
 ```text
-每 tick 取 waiting 且 idle >= classify_after_seconds、且 last_report_sig 未在本窗口评估过的会话：
+每 tick 取 waiting 且 idle >= classify_after_seconds、且 last_report_sig 未在本窗口评估过、
+且 supervision_state.completed_at is null 的会话：
+  0. completed_at != null               → NOOP（episode 已完成，不再 nudge/escalate）
   1. 硬阻塞（工具错误/失败停止）        → escalate(blocker)      不调 LLM
   2. nudge_count >= max_nudges          → escalate(heartbeat)    不调 LLM
-  3. turn_done 且 plan 已暴露 且无 open plan 且已 nudge → escalate(done)  不调 LLM
-     （plan 未暴露时跳过本步，交分类器；不得以“无 open plan”推断完成）
-  4. 其余模糊停车                        → classifier（一次 LLM 调用）
+  3. 其余模糊停车                        → classifier（一次 LLM 调用）
        continue    → nudge（注入提醒回合）
        needs_human → escalate(blocker)
-       done        → escalate(done) / 关闭监督
        errored     → 不动作，记录指标，下个窗口再试
 ```
+
+**没有 DONE 分支。** `end_turn`、无 open plan、分类器结论都不产生完成；完成只来自 `acp_session_complete`（[15 §7.1](15-pause-vs-done.md)）。
 
 这个顺序直接继承 Hive 的 Sentinel 设计：**确定性路径必须独立于 LLM 工作**。
 
@@ -550,19 +551,19 @@ Sentinel 内建两个**确定性**检测器，独立于 LLM，命中即产生 `a
 
 ### 5.3.2 暂停 / 完成判定（摘要，完整设计见 [15](15-pause-vs-done.md)）
 
-仅对 `status=waiting` 的会话，回答三件事：**暂停待处理 / 还能继续 / 已完成**。
+仅对 `status=waiting` 的会话，回答两件事：**暂停待处理 / 还能继续**。**完成不是 Sentinel 的判定结果**——它由显式完成声明（agent 经 `acp_session_complete`，或人经 API/CLI）产生。
 
-- 确定性优先（不调 LLM）：硬阻塞→`escalate(blocker)`；催满→`escalate(heartbeat)`；`turn_done` + plan 已暴露 + 无 open plan + 已 nudge→DONE。
+- 确定性优先（不调 LLM）：硬阻塞→`escalate(blocker)`；催满→`escalate(heartbeat)`。
 - 再按 `wait_reason`（`ask_user`/`permission`→待人，`channel_reply`→等通道）与 `stop_reason` 分流；`end_turn` 不等于完成、`waiting` 不等于卡住。
-- 仅模糊停车才调分类器（LLM 可选，失败 NOOP）。
-- 完成以 `escalation.kind=done`/关闭监督表达，不是 `AgentSession.status`；plan 未暴露时不得推断完成；不假设 goal。
+- 仅模糊停车才调分类器（LLM 可选，输出 `continue|needs_human|errored`，失败 NOOP）。
+- 完成以 `supervision_state.completed_at` + `supervision.completed` 表达，不是 `AgentSession.status`，也不是 `Escalation.kind`；运行时不得从 `end_turn`/plan/分类器推断完成。
 
 完整信号、判序、动作、去重、验收与开放问题见 [15-pause-vs-done.md](15-pause-vs-done.md)。
 
 ### 5.4 分类器契约
 
 - 输入：§5.2 的可观测信号——`wait_reason`、`stop_reason`、最后一条 assistant 文本、最近用户文本、待回答问题、最近错误、open plan（**仅当已暴露**）、运行中子任务（若 agent 暴露）；**不喂 `goal` / `open tasks`，不得假设或编造**（[15 §2](15-pause-vs-done.md)）。
-- 输出：严格 JSON `{"verdict":"continue|needs_human|done","reason":"..."}`。
+- 输出：严格 JSON `{"verdict":"continue|needs_human|errored","reason":"..."}`；**不包含 `done`**，返回 `done` 视为未知 verdict → `errored`。
 - 调用形态：一次性、无工具、无历史、JSON mode、输出预算受限。
 - 模型：默认复用会话的模型；可配置独立小模型（`classifier_model`）。
 - 失败：nil/异常/坏 JSON/未知 verdict → `errored`，**不**当作 continue；记录事件与指标。
@@ -635,7 +636,7 @@ sequenceDiagram
 
 ### 5.8 持久化与去重
 
-- `supervision_state` 持久化 `held / nudge_count / last_report_sig / last_evaluated_at`，重启不重复升级。
+- `supervision_state` 持久化 `held / nudge_count / last_report_sig / last_evaluated_at / completed_at / completed_by / completion_summary`，重启不重复升级；完成声明幂等，新外部回合开启新 episode（[15 §3](15-pause-vs-done.md)）。
 - 同一 `last_report_sig`（相同 park 原因 + 相同最后文本）在一个窗口内只评估一次。
 - 通知投递有 `notification_id` 唯一键；重试不重复发送同一条平台消息。
 - 升级 token 是 HMAC 短串，一次性；解析成功后删除。
@@ -652,6 +653,7 @@ sequenceDiagram
 - 会话 park 超过阈值 → 产生 `session.parked` → 评估 → 通知 → `escalation.awaiting_reply`。
 - 人在 TUI/Slack/Email 回复 → 同一会话继续 → `escalation.resolved`；重启后回复仍能关联。
 - 分类器失败 → 不 nudge、不升级，指标 +1，确定性路径仍工作。
+- agent 调用 `acp_session_complete` → `supervision.completed`、open escalation `resolution=completed`、不再 nudge；重复调用幂等；回合失败不完成；存在 open permission escalation → `409 approval_pending`。
 - 同一会话不出现两个 open 升级；重复窗口不重复通知。
 - 会话被回收后回复能 resume；不支持 resume 时明确失败，不静默新建。
 
@@ -818,13 +820,14 @@ notifier 看不到运行时内部结构，只拿到 Kernel 组装的**只读、�
 
 铁律：**Notifier 的任何失败只能导致“不动作 / 保持 open”，绝不能导致“错误地继续”或“错误地关闭”。** 确定性判定路径不依赖 notifier，也不依赖 classifier。
 
-#### 5.12.6 不变量（K1–K5）
+#### 5.12.6 不变量（K1–K6）
 
 - **K1** 只有 Kernel 能迁移 escalation 状态、注入 Turn、取消会话；notifier 永不产生这些副作用。
 - **K2** notifier 只收发消息、只返回 `Delivery`/`Reply`；无 DB/EventLog/session 直连，不见内部 `session_id`。
 - **K3** 同一 `notification_id` 最多一次外发；同一窗口同签名只评估一次。
 - **K4** 入站回复一律不可信，由 Kernel 路由 `token→唯一 open→thread→丢弃`；notifier 不解释 token、不改状态。
 - **K5** 换任何 notifier（内置或外部）都不改变判定顺序、verdict 与动作 verb；notifier 失败恒为 fail-safe（不动作 / 保持 open）。
+- **K6** 完成只能由显式声明（`acp_session_complete` 或 API/CLI）产生；classifier、detector、notifier 与 `end_turn` 都不能产生完成；完成声明不能批准 permission。
 
 ## 6. 机制组合：一条完整业务链
 
@@ -846,8 +849,9 @@ sequenceDiagram
     S->>S: agent 分析、改代码、跑测试
     alt 成功
         S->>EM: 发送修复摘要邮件
-        S->>SE: 回合结束、进入 waiting(done?)
-        SE->>SE: 判定 done → 关闭监督
+        S->>SE: 回合结束、进入 waiting（未完成）
+        Agent->>SE: acp_session_complete（回合成功结束）
+        SE->>SE: 记录 supervision.completed → 关闭 episode 监督
         SE->>W: 事件 + 收件箱归档
     else 需要人确认（改依赖版本）
         S->>SE: park(ask_user)

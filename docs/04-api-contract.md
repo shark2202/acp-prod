@@ -206,11 +206,12 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/v1/sessions/{session_id}/supervision` | 读取策略 |
-| PUT | `/v1/sessions/{session_id}/supervision` | 设置策略 |
+| PUT | `/v1/sessions/{session_id}/supervision` | 设置策略（**MCP self 不可调用**；agent 不能修改自己的监督策略） |
+| POST | `/v1/sessions/{session_id}/complete` | **完成声明**：agent 声明当前监督 episode 完成；不是审批，不关闭会话（[15 §7.1](15-pause-vs-done.md)） |
 | GET | `/v1/escalations?status=open` | 升级收件箱 |
 | GET | `/v1/escalations/{escalation_id}` | 详情（含通知记录、thread anchor） |
 | POST | `/v1/escalations/{escalation_id}/resolve` | 人工标记解决 |
-| POST | `/v1/escalations/{escalation_id}/reply` | 以人的身份回复并唤醒会话 |
+| POST | `/v1/escalations/{escalation_id}/reply` | 以人的身份回复并唤醒会话（**MCP 不暴露 reply**） |
 | POST | `/v1/escalations/{escalation_id}/reopen` | 重新打开（可选） |
 
 ### 2.10 Events / Callbacks / Usage / Audit
@@ -597,6 +598,31 @@ POST /v1/escalations/esc_01J.../reply
   "resumed_session": true
 }
 ```
+
+完成声明（agent 或人；完成判定归 agent，运行时只记录）：
+
+```http
+POST /v1/sessions/sess_01J.../complete
+{
+  "summary": "已修复 CI 失败并跑通测试",
+  "idempotency_key": "complete-sess_01J-20261130"
+}
+```
+
+```json
+{
+  "session_id": "sess_01J...",
+  "status": "completed",
+  "episode_id": "sep_01J...",
+  "completed_at": "2026-11-30T10:20:00Z",
+  "completed_by": "agent",
+  "escalation_id": "esc_01J..."
+}
+```
+
+- 回合内声明返回 `status=pending_turn_end`，回合成功结束后再写 `completed_at`；回合失败/取消则丢弃。
+- 存在 open `permission` escalation → `409 approval_pending`；完成不能代替审批。
+- 重复 `idempotency_key` 返回同一结果；新外部回合开启新 episode。
 
 ### 3.7 出站回调
 

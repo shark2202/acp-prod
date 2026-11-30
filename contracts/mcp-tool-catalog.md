@@ -32,6 +32,7 @@
 | `acp_whoami` | self | read | — | 返回 workspace、session、scopes |
 | `acp_session_get` | self | read | `session_id` | 本会话详情；越权返回 404 |
 | `acp_session_list` | operator | read | `status?`, `limit`, `cursor` | 工作区内会话 |
+| `acp_session_complete` | self | low | `summary?`, `idempotency_key?` | **MCP 侧完成声明入口**：声明本会话当前监督 episode 完成；只作用于本会话；无 Approval；不关闭 AgentSession；存在 open permission escalation 时 `409 approval_pending` |
 | `acp_events_tail` | self | read | `session_id?`, `limit<=50` | 有界事件尾读 |
 
 ### 2.2 触发器
@@ -45,6 +46,8 @@
 | `acp_trigger_delete` | self | high | 可选（按策略） | `trigger_id` |
 | `acp_trigger_run` | self | medium | — | `trigger_id`, `payload?` |
 | `acp_trigger_activate` / `acp_trigger_deactivate` | self | low | — | `trigger_id` |
+
+**自建触发器预算**：`acp_trigger_create/update` 由服务端填充默认 `max_runs` 与 `expires_at`（不可设为无限）；连续自触发达到上限时自动停用并发布 `trigger.paused_budget`，需 operator 重新启用；`acp_trigger_run` 受每会话自触发速率限制（见 [14 §6](../docs/14-config-reference.md)）。
 
 ### 2.3 Webhook（入站）
 
@@ -104,10 +107,9 @@
 | 工具 | scope | 风险 | Approval | 主要参数 |
 | --- | --- | --- | --- | --- |
 | `acp_supervision_get` | self | read | — | `session_id` |
-| `acp_supervision_set` | self | medium | — | `session_id`, `policy`（`SupervisionPolicy`） |
+| `acp_supervision_set` | operator | high | 是（修改监督策略必须人工批准，且不能借策略变更关闭监督） | `session_id`, `policy`（`SupervisionPolicy`） |
 | `acp_escalation_list` | self | read | — | `status?`, `limit` |
 | `acp_escalation_get` | self | read | — | `escalation_id` |
-| `acp_escalation_reply` | self | medium | — | `escalation_id`, `text` |
 | `acp_approval_list` | self | read | — | `status?`, `limit` |
 | `acp_approval_get` | self | read | — | `approval_id` |
 | `acp_config_export` | self | read | — | `include_secret_refs?` |
@@ -116,6 +118,7 @@
 **明确不提供的工具**：
 
 - `acp_approval_decide` 及任何审批决定 —— agent 不能批准自己触发的权限或升级。
+- `acp_escalation_reply` —— 升级是给人处理的状态；agent 不能回复自己的升级，否则监督闭环失效。
 - `event_subscription.*` —— 防止 agent 通过出站回调把数据外传。
 - 工作区成员、API Key、MCP token 管理。
 - 原始文件读写、shell、任意 URL 请求。
@@ -124,9 +127,9 @@
 
 | 预设 | 适用 | 能做什么 |
 | --- | --- | --- |
-| `mcp:self` | 普通 agent 会话 | 管理**自己会话**的触发器与 Webhook；读自己的状态/升级；不能创建发件器/通道、不能发消息 |
-| `mcp:operator` | 运维 / 自动化 agent | 管理发件器、通道、绑定、监督；可发消息（受配额与审批） |
-| `mcp:admin` | 受信管理 agent | 全部机制；仍不能决定审批、不能管理身份 |
+| `mcp:self` | 普通 agent 会话 | 管理**自己会话**的触发器与 Webhook；读自己的状态/升级；**声明本会话完成**；不能回复 escalation、不能修改 supervision policy、不能创建发件器/通道、不能发消息 |
+| `mcp:operator` | 运维 / 自动化 agent | 管理发件器、通道、绑定、监督（`acp_supervision_set` 需 Approval）；可发消息（受配额与审批）；仍不能回复 escalation |
+| `mcp:admin` | 受信管理 agent | 全部机制；仍不能决定审批、不能管理身份、不能回复 escalation |
 
 默认注入 `mcp:self`。提权必须由人通过 API 修改 token 或会话配置。
 
@@ -141,6 +144,7 @@
 - `acp_channel_create/update/delete`、`acp_channel_delete`。
 - `acp_trigger_delete`（可选，按策略）。
 - `acp_suppression_remove`。
+- `acp_supervision_set`（operator；修改监督策略必须人工批准，且不能借策略变更关闭监督）。
 
 ## 5. 错误与降级
 
@@ -152,6 +156,8 @@
 | 目标 URL 解析到私网（webhook） | `422 webhook_url_not_allowed` |
 | 配额耗尽 | `429 quota_exceeded` |
 | 高频写触发限流 | `429`，并将 token 降级为只读 + 告警 |
+| 完成时存在 open `permission` escalation | `409 approval_pending`（完成不能代替审批） |
+| 完成声明作用于其他会话 | `404`（self token 只绑定本会话） |
 
 ## 6. 与 ACP 能力的关系（MCP 与 skill）
 

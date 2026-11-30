@@ -286,7 +286,7 @@
 **后果**：
 - 正面：机制稳定、通知传输可替换且可独立发版；“模块化 ≠ 独立进程”，默认内建即可运行；失败域只在投递侧。
 - 负面：外部 notifier 仍需信封 schema 与协议版本协商；需要契约测试与兼容策略。
-- 约束：`notification_id` 幂等；入站回复不可信、由 Kernel 路由；不变量 K1–K5。详见 [05-mechanisms.md](05-mechanisms.md) §5.12 与 [13-cfg-dfg.md](13-cfg-dfg.md) §8.2。
+- 约束：`notification_id` 幂等；入站回复不可信、由 Kernel 路由；不变量 K1–K6。详见 [05-mechanisms.md](05-mechanisms.md) §5.12 与 [13-cfg-dfg.md](13-cfg-dfg.md) §8.2。
 
 ### ADR-023：禁用 ACP 的 `fs/*` 与 `terminal/*` 客户端方法
 
@@ -320,7 +320,7 @@
 
 **背景**：参考实现 Hive（`go_hive`）里有两类 judge，用途不同：一是 **agent-loop judge**，在 agent loop 内部按 `AgentSpec.SuccessCriteria` 评回合/阶段质量，返回 `ACCEPT / RETRY / ESCALATE`，`RETRY` 把 `[Judge feedback]` 注入对话再跑一轮（`go_hive/go-hive/internal/agentloop/judge.go`、`conversation_judge.go`）；二是 **stall-check 概率裁判**，走 `typesafe` 协议 `POST {api_base}/systemone`，body 为 `{state, model, questions.answer:{type:"noul", instructions, criteria?}}`，取 `answers.answer.noul` 概率（0–1），20s 超时、失败只记日志、`p ≥ threshold` 才提醒，默认关且只提醒不代做（`go_hive/go-hive/internal/server/judge.go`、`docs/stall-check.html`）。二者解决的问题不同；Hive 文档里没有 "jev" 一词，对应的是 `typesafe` / `noul` / `systemone`。
 
-在 ACP Prod 的边界里：agent loop 内部实现（LLM 调用、工具、记忆、反思、judge）全部归 ACP agent，运行时只做 harness（[01](01-hive-reference.md)）；AgentSession 是托管句柄而非状态本体，会话状态/目标在 agent 侧（[03](03-domain-model.md)），运行时只消费 `session/update` 与 `stopReason`。运行时的判停位置是 **Sentinel**：park 检测 + 确定性 detector（`response_timeout` / `response_duplicate`）+ 可注入 classifier（`ClassifyFn`、可选 `classifier_model`）→ `nudge / cancel / escalate / resolve`（[05 §5.3–5.4](05-mechanisms.md)、[11 FR-SEN4/12/13/14](11-prd.md)）；v1 是单机 file + SQLite、要求零外部依赖（[06 §0](06-roadmap.md)）；只有 Notifier 是可插拔 Provider（[05 §5.11](05-mechanisms.md)、ADR-021/022）。
+在 ACP Prod 的边界里：agent loop 内部实现（LLM 调用、工具、记忆、反思、judge）全部归 ACP agent，运行时只做 harness（[01](01-hive-reference.md)）；AgentSession 是托管句柄而非状态本体，会话状态/目标在 agent 侧（[03](03-domain-model.md)），运行时只消费 `session/update` 与 `stopReason`。运行时的判停位置是 **Sentinel**：park 检测 + 确定性 detector（`response_timeout` / `response_duplicate`）+ 可注入 classifier（`ClassifyFn`、可选 `classifier_model`）→ `nudge / cancel / escalate / resolve`（[05 §5.3–5.4](05-mechanisms.md)、[11 FR-SEN4/12/13/14](11-prd.md)）；**完成判定归 agent（ADR-026）**，Sentinel 不做完成推断；v1 是单机 file + SQLite、要求零外部依赖（[06 §0](06-roadmap.md)）；只有 Notifier 是可插拔 Provider（[05 §5.11](05-mechanisms.md)、ADR-021/022）。
 
 **决策**：
 
@@ -334,6 +334,42 @@
 - 正面：守住"agent loop 归 agent"的边界；v1 零外部依赖、可单机跑通；唯一可插拔边界仍是 Notifier；判定保持确定性优先、可审计。
 - 负面：运行时不原生提供 success-criteria 级质量判定，依赖 agent 自身；若客户确需独立于会话模型的强判别，须自行部署并只以 `ClassifyFn` 适配器方式接入。
 - 约束：不实现 agent-loop judge；不内置 `systemone`/`typesafe` 客户端为必需路径；外部 judge 仅可作可选适配器、默认关、fail-safe、state 有界；确定性 detector 的结论不可被 classifier/judge 推翻。
+
+### ADR-026：完成判定归 agent
+
+**状态**：已定。
+
+**背景**：运行时只观测到 `status=waiting`、`stop_reason`、可选的 plan；它不知道 agent 的 `goal` 与内部任务状态。此前用“`end_turn` + 无 open plan + 已 nudge”推断 `done`，本质是把 agent 的内部判断偷换成运行时推断：plan 未暴露时无法判，plan 暴露时也可能误判；分类器返回 `done` 更不可靠。
+
+**决策**：
+- **完成判定归 agent**。运行时不做完成推断；`end_turn`、无 open plan、分类器结论都不产生完成。
+- 完成声明入口：agent 经 MCP `acp_session_complete`（scope `self`、风险 low、无 Approval），人经 API `POST /v1/sessions/{id}/complete`（scope `supervision:*`）；两条路径都只是显式声明，运行时都不做推断。
+- 声明应用后写 `supervision_state.completed_at` / `completed_by`（`agent` 或 `human`）、发 `supervision.completed`、关闭当前 episode 的 open escalation（`resolution=completed`），不再 nudge/escalate；**不关闭 AgentSession**，下一次外部输入开启新 episode。
+- 回合内声明挂起，回合成功时应用；回合失败/取消丢弃；open `permission` escalation 返回 `409 approval_pending`，完成不能代替审批。
+- Sentinel 的 verdict 收敛为 `continue | needs_human | errored`；`Escalation.kind` 移除 `done`；完成不是 escalation，也不是 `AgentSession.status`。
+
+**后果**：
+- 正面：职责边界清晰（agent 拥有任务状态，运行时拥有监督机制）；不再依赖 plan 是否暴露；完成可审计、幂等。
+- 负面：agent 可能虚假声明完成；运行时无法校验任务质量。以审计、事件、抽查控制，不承诺完成正确性。
+- 约束：运行时不得从 `end_turn`/plan/分类器推断完成；完成声明不能批准 permission；完成后新一轮外部输入必须重置 episode。
+
+### ADR-027：MCP 自服务边界收敛（被监督方不能自解升级/自关监督）
+
+**状态**：已定。
+
+**背景**：MCP 自服务的初衷是让 agent 管理自己的触发器、Webhook 与完成声明；但若把“升级回复”和“监督策略修改”也暴露给 `mcp:self`，被监督方可以回复自己的升级、关闭监督或放宽阈值，Sentinel 的人工闭环与无人值守保证会失效。自建触发器若没有预算，还会退化为无限自转。
+
+**决策**：
+- **`mcp:self` 不暴露 `acp_escalation_reply`**：升级回复只属于人（API / WS / channel / email）；agent 不能回复自己的升级。
+- **`mcp:self` 不暴露 `acp_supervision_set`**：self 只能读监督策略；修改策略需要 `operator` + Approval，且不能借策略变更关闭监督。
+- **完成声明单独存在**：`acp_session_complete` 是 self 的低风险工具，只作用于本会话、不涉及审批、不改变策略。
+- **自建触发器预算**：`acp_trigger_create/update` 由服务端填充默认 `max_runs`/`expires_at`（不可无限）；连续自触发达到上限自动停用并发 `trigger.paused_budget`；`acp_trigger_run` 受每会话自触发速率限制。
+- **审批不可自批**：`acp_approval_*` 仍只读；`approval.decide` 永不作为 MCP 工具或 Sentinel 动作。
+
+**后果**：
+- 正面：被监督方不能自解升级/自关监督；自转有界；MCP 权限面可审计。
+- 负面：agent 不能自行放宽被卡住的策略，需要人介入；自建触发器的默认预算可能需要在部署时调参。
+- 约束：self 越权返回 403（已移除的 `acp_escalation_reply` 返回 `-32601`）；升级回复只经人类接入面；完成声明只作用于本会话。
 
 ## 2. 风险登记
 
@@ -354,7 +390,7 @@
 | R14 | 供应商锁定（某 agent/平台） | 中 | 中 | 协议中立；多 adapter；能力探测 | 单一 adapter 占比过高 |
 | R15 | 商业模式不成立（自托管/托管两难） | 中 | 高 | 先验证自托管付费意愿；托管版按用量 | 试用转化低 |
 | R16 | 文件/API 双写冲突导致丢写 | 中 | 高 | `generation` + `file_hash` + 锁 + 显式 `config_conflict` | 冲突率上升；`.conflicts/` 增长 |
-| R17 | agent 借 MCP 提权或自批高风险动作 | 中 | 极高 | scoped token、默认 `mcp:self`、审批不可自批、限流降级 | 大量 create/delete；越权 403 |
+| R17 | agent 借 MCP 提权、自批高风险动作、自解升级或自关监督 | 中 | 极高 | scoped token、默认 `mcp:self`、审批不可自批、**self 不暴露 escalation reply / supervision set**、完成声明审计、限流降级 | 大量 create/delete；越权 403；完成声明与实际情况不符 |
 | R18 | outbound webhook SSRF / 数据外传 | 中 | 高 | URL 固定、私网拒绝、不跟随重定向、payload 上限、审计 | 私网解析拒绝激增；异常外发量 |
 | R19 | skill 注入在不同 agent 间不一致 | 高 | 中 | 能力协商、per-agent 文档、诚实暴露 | 某 agent 找不到或误解 skill |
 | R20 | dev/test 与 prod 串环境（误操作/数据外泄） | 中 | 极高 | 一环境一部署、`environment_id` 双过滤、独立密钥/ingress、跨环境 404、显式提升 | 跨环境 404 激增；prod 出现未知 source |
@@ -367,6 +403,8 @@
 | R27 | CLI 与 API 契约漂移（独立语义或版本落后） | 中 | 中 | CLI 只做公开 `/v1`/WS 的薄投影、复用同组契约测试 fixture、CI 校验退出码与错误 `code` 映射、禁止本地权威状态 | CLI 行为与 API 不一致；E2E 断言漂移 |
 | R28 | 插件供应链/隔离失败（恶意或有 bug 的 channel/Sentinel 插件数据外泄或拖垮运行时） | 中 | 极高 | 仅管理员安装、签名/allowlist、process 隔离（builtin/source 用 panic 隔离）、无 DB 直连、资源上限与超时、detector 禁 LLM/网络、失败域隔离、审计 | 非白名单插件、资源异常、越权网络/文件访问 |
 | R29 | 插件协议/版本漂移（能力缺失或行为不兼容） | 中 | 中 | manifest 声明协议与能力、握手协商、未知字段忽略、不兼容即 `failed`、契约测试覆盖内置插件 | 插件握手失败；升级后行为异常 |
+| R30 | agent 虚假声明完成（任务实际未完成却调用 `acp_session_complete`） | 中 | 中 | 完成判定归 agent 是产品边界；完成入审计与事件、`summary` 可追溯、抽样复核；不承诺完成正确性 | 完成后很快出现同一问题；人工复核不通过 |
+| R31 | agent 自建触发器无限自转（拉高成本/占用队列） | 中 | 高 | 默认 `max_runs`/`expires_at`、连续自触发上限、每会话自触发速率限制、超限自动停用 + `trigger.paused_budget`、告警 | 单会话 trigger run 激增；连续自触发回合数上升 |
 
 ## 3. 开放问题
 
