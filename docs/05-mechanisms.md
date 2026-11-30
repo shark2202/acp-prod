@@ -512,16 +512,17 @@ Agent 在无人值守时会“停下来”：问问题、卡住、失败、或�
 ### 5.2 状态来源
 
 - 会话 `status=waiting` + `wait_reason`（`ask_user / permission / channel_reply / supervision / empty`）。
-- 回合结束时的 `stop_reason`、是否有未完成计划、最近工具错误、运行中的子任务（若 agent 暴露）。
+- 回合结束时的 `stop_reason`、是否有未完成计划（**仅当 agent 暴露 plan 时已知**）、最近工具错误、运行中的子任务（若 agent 暴露）。
 - 这些由 Supervisor 在回合结束时写入，并在 `session.parked` 事件中发布。
 
 ### 5.3 判定顺序（确定性优先）
 
 ```text
-每 tick 取 waiting 且 idle >= classify_after_seconds 的会话：
+每 tick 取 waiting 且 idle >= classify_after_seconds、且 last_report_sig 未在本窗口评估过的会话：
   1. 硬阻塞（工具错误/失败停止）        → escalate(blocker)      不调 LLM
   2. nudge_count >= max_nudges          → escalate(heartbeat)    不调 LLM
-  3. turn_done 且无 open plan 且已 nudge → escalate(done)        不调 LLM
+  3. turn_done 且 plan 已暴露 且无 open plan 且已 nudge → escalate(done)  不调 LLM
+     （plan 未暴露时跳过本步，交分类器；不得以“无 open plan”推断完成）
   4. 其余模糊停车                        → classifier（一次 LLM 调用）
        continue    → nudge（注入提醒回合）
        needs_human → escalate(blocker)
@@ -560,7 +561,7 @@ Sentinel 内建两个**确定性**检测器，独立于 LLM，命中即产生 `a
 
 ### 5.4 分类器契约
 
-- 输入：goal、open tasks、park reason、最后一条 assistant 文本、最近用户文本、待回答问题、最近错误、运行中子任务。
+- 输入：§5.2 的可观测信号——`wait_reason`、`stop_reason`、最后一条 assistant 文本、最近用户文本、待回答问题、最近错误、open plan（**仅当已暴露**）、运行中子任务（若 agent 暴露）；**不喂 `goal` / `open tasks`，不得假设或编造**（[15 §2](15-pause-vs-done.md)）。
 - 输出：严格 JSON `{"verdict":"continue|needs_human|done","reason":"..."}`。
 - 调用形态：一次性、无工具、无历史、JSON mode、输出预算受限。
 - 模型：默认复用会话的模型；可配置独立小模型（`classifier_model`）。

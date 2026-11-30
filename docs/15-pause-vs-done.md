@@ -35,7 +35,7 @@
 
 - **会话**：`status`、`wait_reason ∈ {ask_user, permission, channel_reply, supervision, empty}`、`idle_since`（[03](03-domain-model.md)）。
 - **上一回合**：`stop_reason ∈ {end_turn, max_tokens, max_turn_requests, refusal, cancelled}`（v2 另含 `error`）、最后 assistant 文本、最近用户/触发输入、待回答问题、最近错误、运行中子任务（若 agent 暴露）（[10 §5.3](10-acp-capabilities.md)）。
-- **计划**：仅当 agent 经 ACP 暴露 plan 时才有 open/closed；**未暴露 = 未知，不得当作"无 open plan"**（[10 §5.5](10-acp-capabilities.md)）。
+- **计划**：仅当 agent 经 ACP 暴露 plan 时才有 open/closed；**未暴露 = 未知，不得当作"无 open plan"**（[10 §12](10-acp-capabilities.md)）。
 
 **不可用 / 不得假定**：
 

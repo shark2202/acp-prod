@@ -282,7 +282,7 @@ flowchart TD
     C -->|是| ES1["escalate(blocker) 不调 LLM"]
     C -->|否| D{"nudge_count ≥ max_nudges?"}
     D -->|是| ES2["escalate(heartbeat) 不调 LLM"]
-    D -->|否| E{"done 且无 open plan 且已 nudge?"}
+    D -->|否| E{"done 且 plan 已暴露 且无 open plan 且已 nudge?"}
     E -->|是| ES3["escalate(done) 不调 LLM"]
     E -->|否| F{"异常检测命中?"}
     F -->|response_timeout| F1["anomaly.detected → cancel + escalate(blocker)"]
