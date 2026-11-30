@@ -388,7 +388,7 @@ Supervisor 在 `session/new` 的 `mcpServers` 中加入 `acp_prod`（stdio），
 
 ### 5.2.2 提交协议（原子 + CAS）
 
-1. **解析与校验**：JSON schema + 语义校验 + 引用解析；任一 item 非法则整个 bundle 拒绝，落 `.acp-prod/rejected/`，线上资源不变。
+1. **解析与校验**：把 config root 的目录快照（或一次 `config/apply` 请求）解析为候选终态，做 JSON schema + 语义校验 + 跨文件引用解析；任一文件非法则整个 bundle 拒绝，落 `.acp-prod/rejected/`，线上资源不变。校验与文件写入顺序无关；被拒文件在下一次变更、显式 apply 或重启对账时重新进入管线。
 2. **diff 与 CAS**：与当前资源逐 key 比对，读取 `expected_generation` / `file_hash`；若既非幂等（内容未变）又与最新 generation 不一致 → `409 config_conflict`，保留落败版本。
 3. **单事务提交**：在一个事务内更新资源行、递增每个受影响的 `generation`、追加领域事件、写 outbox、更新 `applied.json`。SQLite 用 `BEGIN IMMEDIATE`（单写者），Postgres 用行锁/CAS；要么全成，要么全不成。
 4. **提交后通知**：发布一次进程内 `config.changed {keys, generation}` 信号；worker 失效各自的资源缓存。单机下信号即时；规模化下 worker 轮询 DB 变更（或 `LISTEN/NOTIFY`）收敛。

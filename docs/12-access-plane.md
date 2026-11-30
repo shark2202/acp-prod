@@ -262,7 +262,7 @@ flowchart LR
 
 文件面是**声明式权威源**，设计见 09 §2–§4；这里只列接入平面相关约束。
 
-- 布局：`<config_root>/acp_prod.json` + `senders.json` / `sender-pools.json` / `triggers.json` / `webhooks.json` / `channels.json` / `bindings.json` / `sessions.json` / `supervision.json` / `plugins.json` + `.acp-prod/`（`state.db`、`applied.json`、`conflicts/`、`rejected/`）。`plugins.json` 与 `plugins/` 仅管理员维护，不对 agent 暴露。
+- 布局：`<config_root>/acp_prod.json` + `agents.json` / `senders.json` / `sender-pools.json` / `triggers.json` / `webhooks.json` / `channels.json` / `bindings.json` / `sessions.json` / `supervision.json` / `plugins.json` + `.acp-prod/`（`state.db`、`applied.json`、`conflicts/`、`rejected/`）。`plugins.json` 与 `plugins/` 仅管理员维护，不对 agent 暴露。除 `acp_prod.json` 外均可缺失（缺失 = 空集合），详见 [09 §2](09-config-and-mcp.md)。
 - 单一环境：一个 config root 属于一个 `environment`；多环境用 `envs/<env>/`，互不读取。
 - 写入语义：`file_authoritative` 下文件即真相，API/CLI/MCP 写入后回写文件；`db_authoritative` 下文件经 `config/apply` 导入。
 - 监听：fsnotify + 500ms 防抖；忽略 `.acp-prod/`、临时文件、回写回声（`file_hash`）。

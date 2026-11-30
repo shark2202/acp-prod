@@ -14,7 +14,7 @@
 | 文件 | schema `$def` | 承载资源 | 权威 | 说明 |
 | --- | --- | --- | --- | --- |
 | `acp_prod.json` | `GlobalConfig` | 全局默认 | 是（`file_authoritative`） | workspace / environment / authority / deletion_policy / hot_reload / 运行时默认 |
-| `agents.json` | 无（见 [03-domain-model.md](03-domain-model.md) §3） | Agent | 是（可选） | 管理员维护的 adapter 定义：`adapter` / `argv` / `cwd` / `env_allow` / `env_block` |
+| `agents.json` | `ItemsFile` → `AgentSpec` | Agent | 是（可选） | 管理员维护的 adapter 定义：`adapter` / `argv` / `cwd` / `access_mode` / `env_allow` / `env_block` / `auth_ref`；`id` / `status` 等运行态字段不入文件 |
 | `senders.json` | `ItemsFile` → `EmailSenderSpec` \| `WebhookSenderSpec` | Sender | 是 | 出站投递抽象：email 与 outbound webhook |
 | `sender-pools.json` | `ItemsFile` → `SenderPoolSpec` | SenderPool | 是 | 发件器池、选择策略、兜底 |
 | `triggers.json` | `ItemsFile` → `TriggerSpec` | Trigger | 是 | schedule / webhook / manual 三类触发 |
@@ -26,6 +26,9 @@
 | `sessions.json` | `ItemsFile` → `SessionSpec` | AgentSession（托管句柄） | 是（可选） | 声明要托管的 **managed** 会话（agent 绑定 + 固有配置）；底层 ACP 会话由 agent 持有；gateway 会话运行时产生、不入本文件 |
 
 运行时事实（delivery、escalation、message、event、turn、audit、`supervision_state`）**不在文件里**，只落 SQLite/对象存储。
+
+- **可选与缺失**：除 `acp_prod.json` 外，所有文件均可缺失；缺失或 `"items": []` 表示该资源集合为空，不报错。
+- **权限**：含 `secret_ref` / `credential_ref` / `auth_ref` 的文件 0600，其余 0644；目录 0750。
 
 ### `sessions.json`（`SessionSpec`）
 
@@ -111,22 +114,42 @@
 
 ### 3.2 `agents.json`（可选，管理员维护）
 
-Agent 是注册项，不是进程。`argv` 只允许管理员写；API 调用方不能传任意 argv。字段见 [03-domain-model.md](03-domain-model.md) §3：
+Agent 是注册项，不是进程；文件用统一 `ItemsFile` 信封，`Item.key` 即 Agent key（`target.agent` / `sessions.agent` 引用它）。`argv` 只允许管理员写；API 调用方不能传任意 argv。完整资源字段见 [03-domain-model.md](03-domain-model.md) §3。
 
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `id` | `agent_...` | 是 | 对外主键 |
-| `name` | string | 是 | 别名（claude / codex / …） |
-| `adapter` | string | 是 | 内置 registry key 或自定义 |
-| `argv` | string[] | 是 | 启动命令（管理员写；受 `env_allow`/`env_block` 约束） |
-| `cwd` | string | 否 | 默认工作目录（须在允许根内） |
-| `access_mode` | `managed` \| `gateway` \| `both` | 否 | 会话接入方式，默认 `managed`；含 `gateway` 才对外暴露 ACP 网关端点（[02 §3.7](02-architecture.md)） |
-| `env_allow` | string[] | 否 | 允许继承/注入的环境变量名 |
-| `env_block` | string[] | 否 | 显式屏蔽 |
-| `auth_ref` | SecretRef | 否 | 凭据引用（不返回明文） |
-| `capabilities` | object | 否 | 握手探测的能力快照（只读） |
-| `status` | `available` \| `unavailable` \| `misconfigured` | 否 | 运行态 |
-| `last_error` | string? | 否 | 最近启动/握手错误 |
+```json
+{
+  "version": 1,
+  "items": [
+    {
+      "key": "claude",
+      "name": "Claude Code",
+      "spec": {
+        "adapter": "claude-acp",
+        "argv": ["claude-code-acp"],
+        "cwd": "/workspaces",
+        "access_mode": "managed",
+        "env_allow": ["PATH", "HOME"],
+        "env_block": ["AWS_*"],
+        "auth_ref": "env:CLAUDE_API_KEY"
+      }
+    }
+  ]
+}
+```
+
+| 字段 | 类型 / 枚举 | 默认 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| `key`（Item） | Key | — | 是 | Agent key；workspace 内唯一、不可变 |
+| `name`（Item） | string | — | 否 | 展示名（claude / codex / …） |
+| `spec.adapter` | string | — | 是 | 内置 registry key 或自定义 |
+| `spec.argv` | string[] | — | 是 | 启动命令；受 `env_allow` / `env_block` 约束 |
+| `spec.cwd` | string | — | 否 | 默认工作目录（须在允许根内） |
+| `spec.access_mode` | `managed` \| `gateway` \| `both` | `managed` | 否 | 会话接入方式；含 `gateway` 才对外暴露 ACP 网关端点（[02 §3.7](02-architecture.md)） |
+| `spec.env_allow` | string[] | — | 否 | 允许继承/注入的环境变量名 |
+| `spec.env_block` | string[] | — | 否 | 显式屏蔽 |
+| `spec.auth_ref` | SecretRef | — | 否 | 凭据引用（不返回明文） |
+
+`id`（`agent_...`）、`capabilities`、`status`、`last_error` 是服务端/运行态字段，由运行时维护，**不入文件**（[03 §3](03-domain-model.md)）。
 
 ## 4. `senders.json`
 

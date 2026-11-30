@@ -43,13 +43,33 @@
     └── rejected/              # 校验失败的文件副本与错误
 ```
 
+**文件属性**（除 `acp_prod.json` 外均可缺失；缺失或 `"items": []` 都表示该资源集合为空，不报错）：
+
+| 文件 | 必填 | 维护者 | 权限 | 缺失时 |
+| --- | --- | --- | --- | --- |
+| `acp_prod.json` | 是 | 人 | 0644 | — |
+| `agents.json` | 否 | 管理员 | 0600（含 `auth_ref`） | 空 Agent 集合（未注册 agent 不可接入） |
+| `senders.json` | 否 | 人 / operator(MCP) | 0600（含 `secret_ref` / `credential_ref`） | 空集合 |
+| `sender-pools.json` | 否 | 人 / operator(MCP) | 0644 | 空集合 |
+| `triggers.json` | 否 | 人 / agent(MCP) | 0644 | 空集合 |
+| `webhooks.json` | 否 | 人 / agent(MCP) | 0600（含 `secret_ref`） | 空集合 |
+| `channels.json` | 否 | 人 / operator(MCP) | 0600（含 `credential_ref`） | 空集合 |
+| `bindings.json` | 否 | 人 / operator(MCP) | 0644 | 空集合 |
+| `sessions.json` | 否 | 人 / 管理员 | 0644 | 空集合（不托管任何会话） |
+| `supervision.json` | 否 | 人 / operator(MCP) | 0644 | 使用内置默认策略 |
+| `plugins.json` | 否 | 管理员 | 0644 | 仅内置插件 |
+| `plugins/` | 否 | 管理员 | 0750 | — |
+| `.acp-prod/` | 自动 | 进程 | 0750 | 首次启动自动创建 |
+
+维护者一列是**上限**：具体能写什么由 token scope 决定（§5.4）；`plugins.json` 与 `plugins/` 不对 agent 暴露。
+
 **环境隔离**：默认 `<config_root>` 属于单一环境（写在 `acp_prod.json` 的 `environment`），一个环境一份 config root 与 `.acp-prod/` 状态。同一仓库管理多环境时用 `envs/<env>/` 分目录，互不读取；`applied.json`、`conflicts/`、`rejected/` 也按环境分开。跨环境提升用 `POST /v1/config/apply` 显式导入另一环境的导出，不共享文件监听状态与 generation。
 
 > 每个文件、每个字段的类型/默认值/必填，以及全部环境变量，见 [14-config-reference.md](14-config-reference.md)；本节只讲布局与语义。
 
 ### 2.1 单文件结构
 
-每个资源文件统一：
+每个资源文件统一（含 `agents.json`）：
 
 ```json
 {
@@ -226,9 +246,10 @@
 
 ### 2.3 引用规则
 
-- 文件内引用用 `key`：`trigger.session` → Session 的 `key`；`trigger.webhook_filter.endpoint` → WebhookEndpoint 的 `key`；`binding.channel` / `binding.session` 同理。
-- `session` 必须已存在，或由同一份配置中的会话定义（若未来支持声明式会话）。v1 不声明会话；会话由 API 创建，但必须有稳定的 `key`。
-- 引用不存在 → 整个文件 apply 失败（不部分应用），错误带 JSON Pointer，例如 `/items/0/spec/session`。
+- 文件间引用用 `key`：`trigger.session` → Session 的 `key`；`trigger.webhook_filter.endpoint` → WebhookEndpoint 的 `key`；`binding.channel` / `binding.session` 同理。
+- `session` 必须已存在，或由同一配置树中的 `sessions.json` 声明（`ItemsFile` → `SessionSpec`，见 [14 §1](14-config-reference.md)）。`sessions.json` 只声明 **managed** 会话；gateway（外部 ACP client 经网关创建）的会话在运行时产生、不入文件，因此不能被声明式 trigger 按 key 定向。
+- 引用完整性按**候选终态**校验，与文件写入顺序无关：一次目录快照或一次 apply 请求内的所有文件一起解析、一起校验；跨文件悬空引用整份拒绝（不部分应用）。
+- 引用不存在 → 整个 bundle 拒绝，错误带 JSON Pointer，例如 `/items/0/spec/session`。
 - 重命名 = 改 `name`；改 `key` 视为新资源（旧资源需显式删除）。API 会拒绝修改已存在资源的 `key`。
 
 ## 3. 文件与数据库的关系
@@ -237,7 +258,7 @@
 
 | 权威模式 | 适用 | 权威源 | 文件监听 | API/MCP 写入 |
 | --- | --- | --- | --- | --- |
-| `file_authoritative` | **v1 单机（默认）**、开发者、GitOps | 文件 | 开启（防抖 500ms） | 写入后回写文件（带锁） |
+| `file_authoritative` | **v1 单机（默认）**、开发者、GitOps | 文件 | 开启（目录级，防抖 500ms） | 写入后回写文件（带锁） |
 | `db_authoritative` | 规模化、多租户、多人协作 | 数据库（SQLite/Postgres） | 关闭或只读 | 只写数据库；通过 `POST /v1/config/apply` 导入文件 |
 
 默认：**v1 单机（file + SQLite）用 `file_authoritative`**（文件即真相，参考 Hive）；规模化/多团队可切 `db_authoritative`。权威模式由 `acp_prod.json` 的 `authority` 配置（与运行环境 `environment` 是两个独立维度），切换需要迁移确认。
@@ -246,10 +267,9 @@
 
 ```mermaid
 flowchart LR
-    F["文件变更 / apply 请求"] --> P["解析 JSON"]
-    P --> V["Schema + 语义校验"]
-    V --> R["解析引用 / 规范化"]
-    R --> D["与当前资源 diff"]
+    F["文件变更 / apply 请求"] --> P["解析为候选终态"]
+    P --> V["Schema + 语义 + 跨文件引用校验"]
+    V --> D["与当前资源 diff"]
     D --> C{"冲突?"}
     C -->|否| A["事务写入 + 事件 + 审计"]
     C -->|是| X["409 config_conflict<br/>保留 .conflicts/"]
@@ -257,9 +277,11 @@ flowchart LR
     A --> S["更新 .acp-prod/applied.json"]
 ```
 
-- **全有或全无**：一个文件内的 items 要么全部应用，要么全部失败；不部分生效。
+- **全有或全无（bundle 级）**：原子单位是 **bundle**——`config_root` 在一次防抖窗口内的快照，或一次 `POST /v1/config/apply` 请求携带的文件集合。bundle 内任一文件非法则整个 bundle 不提交，线上继续用上一次已提交的 generation；不存在“文件 A 生效、文件 B 失败”的半套配置。
+- **与文件顺序无关**：watcher 先把目录快照解析为**候选终态**，再做 schema、语义与跨文件引用校验。`triggers.json` 先于 `sessions.json` 写入，或 `sessions.json` 引用 `supervision.json` 的 per-session 策略，都不改变结果。
+- **被拒文件自动重试**：被拒文件不写入 `applied.json`；下一次任一文件变更、显式 apply 或重启对账都会重新解析整个目录，依赖补齐后自动生效，无需 touch 原文件。
 - **幂等**：相同内容重复 apply 不产生新 generation；`file_hash` 未变则跳过。
-- **原子**：写临时文件 → fsync → rename；权限 0600（含 secret_ref 的文件）/ 0644（普通定义）。
+- **原子**：写临时文件 → fsync → rename；权限 0600（含 `secret_ref` / `credential_ref` / `auth_ref` 的文件）/ 0644（普通定义）。
 - **可预览**：`POST /v1/config/apply?dry_run=true` 返回 diff 与校验结果，不落库。
 - **可回滚**：每次 apply 生成 `generation`；API 支持 `POST /v1/config/rollback` 到上一个 generation（仅定义资源）。
 
@@ -278,8 +300,8 @@ flowchart LR
 
 规则：
 
-1. **文件监听**读取文件，计算 hash；若与 `applied.json` 相同 → 忽略。
-2. 若 DB 的 `generation` 自上次 apply 后变化，且文件也变化 → **冲突**：不自动覆盖，返回/记录 `config_conflict`，把文件版本存到 `.acp-prod/conflicts/`。
+1. **文件监听**计算目录内各文件的 hash；若与 `applied.json` 全部相同 → 忽略；否则把整个目录快照作为一个 bundle 走 §3.2 管线。
+2. 若 DB 的 `generation` 自上次 apply 后变化，且文件也变化 → **冲突**：不自动覆盖，返回/记录 `config_conflict`，把文件版本存到 `.acp-prod/conflicts/`。冲突与原子单位一致：bundle 内任一 key 冲突 → 整个 bundle 409，不部分提交。
 3. 冲突解决：`POST /v1/config/resolve {key, strategy: "take_file" | "take_api"}`；SDK/TUI 显示冲突并提供二选一。
 4. `file_authoritative` 下，API/MCP 写入成功后回写文件；回写与监听通过 `.acp-prod/.lock` 串行化，回写后更新 hash，避免回声。
 5. 删除：文件删除 item → 是否删除资源由 `deletion_policy` 决定：`orphan`（默认，保留并标记 `file_missing`，API 可见）或 `delete`（显式配置）。
@@ -293,7 +315,7 @@ flowchart LR
 配置变更无需重启进程即可生效；权威源（文件或 DB）与运行时缓存的关系由同一套提交协议保证。完整机制见 [02-architecture.md](02-architecture.md) §5.2，这里只列出与配置面直接相关的保证：
 
 - **统一入口**：文件 watcher、`POST /v1/config/apply`、各资源 `PATCH`、MCP 工具都落到同一个 reconciler 与同一事务；不存在绕过校验的旁路。
-- **原子提交**：一个文件/bundle 全有或全无；`generation` 在提交事务内递增，事件与 outbox 同事务写入。
+- **原子提交**：一个 bundle（目录快照或一次 apply 请求）全有或全无；`generation` 在提交事务内递增，事件与 outbox 同事务写入。
 - **防抖与去回声**：500ms 防抖；`.acp-prod/` 与临时文件忽略；回写后更新 `file_hash` 消除监听回声。
 - **CAS 与冲突**：写入携带 `expected_generation`；文件与 API 并发修改同一资源 → `409 config_conflict`，落败版本进 `.acp-prod/conflicts/`，服务继续用已提交版本。
 - **安全点生效**：修改只影响未来的调度/请求/回合；运行中的回合、已 reserve 的消息、已打开的 Escalation 不被撕裂（详见 02 §5.2.3）。
@@ -313,7 +335,7 @@ flowchart LR
 - `secret_ref` / `credential_ref` 的解析发生在使用点；API/MCP 响应只返回值是否存在，不返回内容。
 - Webhook 的 HMAC secret 由系统生成时，只返回一次；文件里存 `secret_ref`，而不是 secret 本身。
 - 导出配置时默认脱敏；只有显式 `include_secret_refs=true` 才导出引用名（仍不含值）。
-- 含 `secret_ref` 的文件权限 0600；普通定义 0644；目录 0750。
+- 含 `secret_ref` / `credential_ref` / `auth_ref` 的文件权限 0600；普通定义 0644；目录 0750。
 - 语法、后端选择（`ACP_PROD_SECRET_BACKEND`）、`cred://` 信封加密、解析失败语义与“仅运行时 / 给 agent”两条注入路径的完整设计见 [14-config-reference.md §11](14-config-reference.md)。
 
 ## 5. MCP 面
@@ -466,7 +488,10 @@ flowchart LR
 ### 8.1 文件面
 
 - 手写 `triggers.json`（合法）→ 500ms 内生效；API 可见；`next_run_at` 正确。
-- 非法 JSON / 引用不存在 / cron 非法 → 整个文件拒绝，`.acp-prod/rejected/` 有副本与 JSON Pointer 错误，线上资源不变。
+- 非法 JSON / 引用不存在 / cron 非法 → 整个 bundle 拒绝，`.acp-prod/rejected/` 有副本与 JSON Pointer 错误，线上资源不变。
+- 全新安装：先写 `triggers.json`（引用的 session 尚未写入）→ 第一轮整份拒绝；随后写入 `sessions.json` → 无需再改 `triggers.json`，watcher 自动重试并生效。
+- 多文件互引（`triggers.json` → `webhooks.json` / `sessions.json`，`bindings.json` → `channels.json` / `sessions.json`，`sessions.json` → `agents.json` / `supervision.json`）→ 整套校验通过，与文件写入顺序无关。
+- 缺失可选文件或 `"items": []` → 正常启动，对应资源为空。
 - 文件删除 item（默认 `orphan`）→ 资源保留但标记 `file_missing`，API 告警；切换 `delete` 后删除。
 - API 创建触发器（file_authoritative）→ 文件被回写；再次手改文件 → 正常 apply，不产生回声。
 - 并发：文件与 API 同时改同一资源 → `409 config_conflict`，无静默丢失；resolve 后一致。
@@ -506,6 +531,7 @@ flowchart LR
 ## 9. 非目标
 
 - v1 只支持 JSON，不支持 YAML/TOML（避免额外依赖与缩进歧义）。
+- 不做逐文件独立提交：文件面的一次 apply 是 bundle 级原子操作（候选终态校验 + 单事务提交）。
 - 文件不承载运行时记录（delivery、escalation、message、event）。
 - 不提供任意文件同步守护进程（如双向 rsync）；GitOps 通过 `config/apply` 显式触发。
 - 不允许 MCP 读写原始文件、执行 shell、访问任意 URL。

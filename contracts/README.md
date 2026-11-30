@@ -5,7 +5,7 @@
 | 文件 | 作用 | 状态 |
 | --- | --- | --- |
 | `openapi.yaml` | OpenAPI 3.1 骨架：M0/M1 核心资源（agents / sessions / turns / events / approvals / messages），其余资源在 M2–M4 按同一风格扩展 | 骨架 |
-| `config-bundle.schema.json` | 声明式配置文件的 JSON Schema：Sender（email/webhook）/ SenderPool / Trigger / WebhookEndpoint / Channel / ChannelBinding / Supervision | 骨架 |
+| `config-bundle.schema.json` | 声明式配置文件的 JSON Schema：Agent / Sender（email/webhook）/ SenderPool / Trigger / WebhookEndpoint / Channel / ChannelBinding / Session / Supervision / Plugin | 骨架 |
 | `mcp-tool-catalog.md` | MCP 工具目录：工具、参数、scope 与风险等级 | 骨架 |
 | `event-catalog.md` | 事件类型、信封、投递与去重语义 | 可用 |
 | `error-catalog.md` | 错误码、HTTP 状态、可重试性 | 可用 |

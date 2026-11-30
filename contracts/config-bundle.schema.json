@@ -23,7 +23,7 @@
     },
     "ItemsFile": {
       "type": "object",
-      "description": "senders.json / sender-pools.json / triggers.json / webhooks.json / channels.json / bindings.json / sessions.json 的统一信封。",
+      "description": "agents.json / senders.json / sender-pools.json / triggers.json / webhooks.json / channels.json / bindings.json / sessions.json 的统一信封。",
       "required": ["version", "items"],
       "additionalProperties": false,
       "properties": {
@@ -51,9 +51,31 @@
             { "$ref": "#/$defs/WebhookEndpointSpec" },
             { "$ref": "#/$defs/ChannelSpec" },
             { "$ref": "#/$defs/ChannelBindingSpec" },
-            { "$ref": "#/$defs/SessionSpec" }
+            { "$ref": "#/$defs/SessionSpec" },
+            { "$ref": "#/$defs/AgentSpec" }
           ]
         }
+      }
+    },
+
+    "AgentSpec": {
+      "type": "object",
+      "description": "agents.json：Agent 注册项（管理员维护）。Item.key 即 Agent key，供 target.agent / sessions.agent 引用；id、capabilities、status、last_error 是服务端/运行态字段，不在文件里。",
+      "required": ["adapter", "argv"],
+      "additionalProperties": false,
+      "properties": {
+        "adapter": { "type": "string", "minLength": 1, "description": "内置 registry key 或自定义 adapter 名。" },
+        "argv": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "启动命令；仅管理员可写，受 env_allow / env_block 约束。"
+        },
+        "cwd": { "type": "string", "description": "默认工作目录；须在允许根内，可被会话覆盖。" },
+        "access_mode": { "enum": ["managed", "gateway", "both"], "default": "managed", "description": "会话接入方式；含 gateway 才暴露 ACP 网关端点。" },
+        "env_allow": { "type": "array", "items": { "type": "string" }, "description": "允许继承/注入的环境变量名。" },
+        "env_block": { "type": "array", "items": { "type": "string" }, "description": "显式屏蔽的环境变量名。" },
+        "auth_ref": { "$ref": "#/$defs/SecretRef", "description": "Agent 凭据引用（不存明文）。" }
       }
     },
 
