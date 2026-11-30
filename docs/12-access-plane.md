@@ -30,7 +30,7 @@
 | **CLI** | 人、脚本、CI | `acp-prod` 命令 | ✅ | ✅（经 API） | 薄客户端，无业务逻辑 |
 | **HTTP API** | TUI/SDK/第三方 | `/v1` REST | ✅ | ✅ | **控制面唯一公开契约** |
 | **WebSocket** | TUI/SDK/实时消费者 | `/v1/ws` 双向帧 | ✅（事件流） | ✅（少量命令，映射 API） | 实时绑定，非第二套 API |
-| **JSON 文件** | 人、Git、配置管理 | `<config_root>/*.json` | ✅ | ✅（`file_authoritative`） | 声明式**权威源**（单机默认） |
+| **JSON 文件** | 人、Git、配置管理 | `<config_root>/*.json` | ✅ | ✅（`file` provider） | 声明式**权威源**（单机默认） |
 | **SQLite** | **仅 runtime 进程** | `<config_root>/.acp-prod/state.db` | 进程内 | 进程内 | 运行时事实源；**不是公共接口** |
 | MCP（参考 09） | ACP agent | MCP 工具 | ✅ | ✅（映射 API） | 适配器，权限预设门控 |
 | **ACP 网关**（02 §3.7） | 外部 ACP client（TUI/IDE） | ACP JSON-RPC（stdio/HTTP） | ✅ | ✅（映射资源服务） | **透传入口**：对外 ACP server、对内 ACP client；按 `Agent.access_mode` 开启；**每个 agent 一个端点**（连接层选 agent，ACP 报文无 agent 字段） |
@@ -260,13 +260,14 @@ flowchart LR
 
 ## 4. JSON 文件绑定
 
-文件面是**声明式权威源**，设计见 09 §2–§4；这里只列接入平面相关约束。
+文件面是 `file` provider 的权威源实现，设计见 09 §2–§4；Provider 端口与 `db` 实现见 [02 §5.2.6](02-architecture.md)。这里只列接入平面相关约束。
 
+- **Provider 抽象**：文件与 DB 是同一 `ConfigProvider` 端口的两种实现；`authority` / `--authority` 只选择预设，接入面不感知实现。
 - 布局：`<config_root>/acp_prod.json` + `agents.json` / `senders.json` / `sender-pools.json` / `triggers.json` / `webhooks.json` / `channels.json` / `bindings.json` / `sessions.json` / `supervision.json` / `plugins.json` + `.acp-prod/`（`state.db`、`applied.json`、`conflicts/`、`rejected/`）。`plugins.json` 与 `plugins/` 仅管理员维护，不对 agent 暴露。除 `acp_prod.json` 外均可缺失（缺失 = 空集合），详见 [09 §2](09-config-and-mcp.md)。
 - 单一环境：一个 config root 属于一个 `environment`；多环境用 `envs/<env>/`，互不读取。
-- 写入语义：`file_authoritative` 下文件即真相，API/CLI/MCP 写入后回写文件；`db_authoritative` 下文件经 `config/apply` 导入。
-- 监听：fsnotify + 500ms 防抖；忽略 `.acp-prod/`、临时文件、回写回声（`file_hash`）。
-- 失败：非法文件整份拒绝 → `.acp-prod/rejected/`（带 JSON Pointer）；并发冲突 → `.acp-prod/conflicts/` + `config_conflict`。
+- 写入语义：`file` provider 下文件即真相，API/CLI/MCP 写入后回写文件；`db` provider 下只写数据库，文件经 `config/apply` 导入。
+- 监听（file provider）：fsnotify + 500ms 防抖；忽略 `.acp-prod/`、临时文件、回写回声（`file_hash`）。
+- 失败：非法快照整份拒绝 → `.acp-prod/rejected/`（带 JSON Pointer）；并发冲突 → `.acp-prod/conflicts/` + `config_conflict`。
 - 删除：默认 `orphan`（标记 `file_missing`），可选 `delete`。
 - 安全：只放 `secret_ref`/`credential_ref`；含引用的文件 0600、目录 0750；`config_root` 建议在 agent 工作目录外或只读挂载。
 
@@ -433,7 +434,7 @@ acp-prod
 - 并发写：`expected_generation`/`If-Match`/`file_hash` 三选一做 CAS；冲突显式 `409 config_conflict`/`412`，落败版本保留。
 - 读己之写：写成功后，同 token 的后续读（API/WS/CLI）看到新 generation；WS 订阅者通过 `config.applied` 事件感知。
 - 事件与审计：每次写入发同一组领域事件与同一条审计（`surface` 区分）。
-- 回写：`file_authoritative` 下 API/CLI/MCP 写入回写文件；回写失败 `writeback_pending`，启动对账修复。
+- 回写：`file` provider 下 API/CLI/MCP 写入回写文件；回写失败 `writeback_pending`，启动对账修复。
 - **文件编辑不区分作者**：agent 直接改文件会被当作“人类文件变更”，所以建议 config root 对 agent 只读（09 §5.7）。
 
 ### 7.3 快照与实时

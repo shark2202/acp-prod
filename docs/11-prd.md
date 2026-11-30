@@ -279,7 +279,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | --- | --- | --- | --- | --- |
 | FR-CFG1 | 声明式定义可由文件 / API / MCP 管理，写同一资源服务 | P0 | M2–M4 | 三面同权，无隐藏特权通道 |
 | FR-CFG2 | 文件面布局固定；`key` 稳定不可变；引用不存在整份失败（带 JSON Pointer） | P0 | M2 | 不部分应用 |
-| FR-CFG3 | 两种权威模式 `file_authoritative`/`db_authoritative`；v1 单机默认前者 | P0 | M2 | 切模式需迁移确认 |
+| FR-CFG3 | ConfigProvider 端口：`file`（v1 默认）与 `db` 两种实现；`authority` 只选择预设 | P0 | M2 | 切 provider 需迁移确认 |
 | FR-CFG4 | 文件监听 500ms 防抖；忽略 `.acp-prod/` 与回写回声 | P0 | M2 | `file_hash` 相同则跳过 |
 | FR-CFG5 | 统一 reconciler：解析→校验→diff→CAS→单事务→通知→回写 | P0 | M2 | 全有或全无；读者看不到半套 |
 | FR-CFG6 | 热更新在安全点生效，不撕裂运行中回合/已 reserve 消息/已开升级 | P0 | M2 | 见 02 §5.2.3 表 |

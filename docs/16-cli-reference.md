@@ -295,7 +295,7 @@ acp-prod config rollback [--to <generation>] [--yes]
 | `resolve` | `--key`、`--take` | `POST /v1/config/resolve` | 冲突裁决：`take_file` / `take_api` |
 | `rollback` | `--to` | `POST /v1/config/rollback` | 回滚到上一个（或指定）generation |
 
-约束：`validate` 的本地模式只校验语法与 Schema；引用存在性、cron 合法性等需 `--via-api` 或 `apply --dry-run` 才能完整验证。`apply` 在 `file_authoritative` 下成功后回写文件（[09 §3.1](09-config-and-mcp.md)）。
+约束：`validate` 的本地模式只校验语法与 Schema；引用存在性、cron 合法性等需 `--via-api` 或 `apply --dry-run` 才能完整验证。`apply` 在 `file` provider 下成功后回写文件（[09 §3.1](09-config-and-mcp.md)）。
 
 ## 8. 会话与回合
 

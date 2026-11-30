@@ -424,7 +424,7 @@ flowchart TD
     D -->|是, 非幂等| D1["409 config_conflict → .conflicts/"] --> Z
     D -->|否| E["单事务: 资源行 + generation++ + 事件 + outbox + applied.json"]
     E --> G["发布 config.changed{keys, generation}"]
-    G --> H{"file_authoritative?"}
+    G --> H{"Capabilities.Writeback?"}
     H -->|是| H1["原子回写: tmp → fsync → rename; 更新 file_hash"]
     H -->|否| H2["仅 DB 生效"]
     H1 --> I["worker 失效缓存，在安全点收敛"]
@@ -636,7 +636,7 @@ flowchart LR
     REC --> EVT["config.applied/rejected/conflict"]
     EVT --> WORKER["worker 失效缓存（安全点）"]
     DB --> WORKER
-    REC -->|file_authoritative| FILE
+    REC -->|Writeback=true| FILE
 ```
 
 ### 16.7 事件/outbox 数据流
@@ -867,9 +867,11 @@ flowchart LR
 
 WS 只读事件日志 + 订阅状态，不直接写库；写只发生在命令帧被映射到 REST 语义之后，同样走资源服务与幂等。关闭码 4400–4499 语义见 [12-access-plane.md §3](12-access-plane.md)。
 
-### 21.4 JSON 文件（声明式配置面）——全生命周期
+### 21.4 JSON 文件（`file` provider）——全生命周期
 
-文件面的生命周期分五段：**生成/创建 → 使用（生效）→ 变更/冲突 → 退役/删除 → 反初始化**。生成来源只有三种：人编辑、`config export`、以及 API/MCP 写入后在 `file_authoritative` 模式下的 writeback。
+JSON 文件与 DB 是同一 **ConfigProvider** 端口的两种实现（[02 §5.2.6](02-architecture.md)）；本节只描述 `file` provider 的生命周期，`db` provider 复用同一 apply 管线，只是没有 watcher / writeback。
+
+文件面的生命周期分五段：**生成/创建 → 使用（生效）→ 变更/冲突 → 退役/删除 → 反初始化**。生成来源只有三种：人编辑、`config export`、以及 API/MCP 写入后在 `Capabilities.Writeback=true` 下的 writeback。
 
 **CFG（生命周期）**：
 
@@ -889,7 +891,7 @@ flowchart TD
     C -->|是| CF(["409 config_conflict → .conflicts/；已提交版本继续服务"])
     C -->|否| AP["3 单事务 apply → 新 generation"]
     AP --> HR["config.changed 安全点生效"]
-    HR --> RW["file_authoritative 回写 + 更新 file_hash"]
+    HR --> RW["Writeback 回写 + 更新 file_hash"]
     RW --> USE(["4 使用中"])
     USE --> DEL{"删除方式"}
     DEL -->|默认：删除 item| OR["orphan：保留资源 + 标记 file_missing"]
@@ -899,7 +901,7 @@ flowchart TD
     RES -->|回收| DE
     RES -->|保留| OR
     DE --> DEC{"5 反初始化?"}
-    DEC -->|切 db_authoritative| EX2["config export → 落库确认"]
+    DEC -->|切 db provider| EX2["config export → 落库确认"]
     DEC -->|禁用热更新| DIS["关闭 watcher；文件转只读参考"]
     EX2 --> ARC["归档配置目录"]
     DIS --> ARC
@@ -922,25 +924,25 @@ flowchart LR
     VAL --> EV["事件 + outbox + 审计 surface=file"]
     VAL -->|拒绝| REJ[".rejected/"]
     VAL -->|冲突| CON[".conflicts/"]
-    T -.->|file_authoritative 回写| FILES
+    T -.->|Writeback 回写| FILES
     FILES --> RM{"删除 item / 文件"}
     RM -->|orphan| ORP["保留资源 + file_missing 标记"]
     RM -->|delete| DEL["删除资源 + 事件"]
     ORP --> RES2["resolve：恢复 / 回收 / 保留"]
     DEL --> DEC["反初始化"]
     RES2 --> DEC
-    DEC --> EXPO["export → db_authoritative"]
+    DEC --> EXPO["export → db provider"]
     DEC --> ARC["本地归档目录"]
     T -.-> DEC
 ```
 
 | 阶段 | 触发 | 控制流 | 数据/落盘 | 审计事件 | 不变量 |
 | --- | --- | --- | --- | --- | --- |
-| 生成/创建 | 人编辑 / config export / writeback | 生成文件集 → 初次 apply | `*.json`、`applied.json`、`file_hash` | `config.applied` | 文件是声明式定义的投影，不是事实源 |
+| 生成/创建 | 人编辑 / config export / writeback | 生成文件集 → 初次 apply | `*.json`、`applied.json`、`file_hash` | `config.applied` | 文件是权威源；运行时读 DB 快照 |
 | 使用 | 文件变更 | watcher → 校验 → diff → 单事务 → 安全点 | 资源表、generation、events/outbox | `config.changed` | 读者看不到半套 |
 | 变更/冲突 | 并发改同一资源 | generation CAS | `.conflicts/`；拒绝进 `.rejected/` | `config.conflict` / `config.rejected` | 不静默覆盖 |
 | 退役/删除 | 删除 item / 整份文件 | 默认 `orphan`，显式 `delete` | `file_missing` 标记 / 删除资源 | 资源事件 + 审计 | 默认不自动删线上资源 |
-| 反初始化 | 切 `db_authoritative`、禁用热更新 | export → 落库、关 watcher | 归档目录 | `config.*` | 切换前必须 export；文件退为只读参考 |
+| 反初始化 | 切 `db` provider、禁用热更新 | export → 落库、关 watcher | 归档目录 | `config.*` | 切换前必须 export；文件退为只读参考 |
 
 文件只承载**声明式定义**，不承载 delivery / escalation / message / event 等运行时事实；回写消除监听回声。
 

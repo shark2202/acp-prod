@@ -338,28 +338,28 @@ Event bus 与 ACP agent loop **必须隔离**，但 v1 用**进程 + goroutine +
 
 接入面并不止这三者：**CLI** 与 **WebSocket** 同样是同一资源服务的客户端，**SQLite** 则是该服务背后的本地持久层（非公共接口）。五面（CLI / API / WS / JSON 文件 / SQLite）的统一契约、写面标记（`surface ∈ {file,api,mcp,cli,ws}`）与跨面一致性见 [12-access-plane.md](12-access-plane.md)。
 
-### 5.1.2 两种权威模式
+### 5.1.2 ConfigProvider：权威源是端口
 
-| 模式 | 权威源 | 文件监听 | API/MCP 写入 |
+| Provider（`authority` 预设） | 权威源 | Watch | Writeback |
 | --- | --- | --- | --- |
-| `file_authoritative` | 文件 | 开启（500ms 防抖） | 写库后回写文件，锁串行化 |
-| `db_authoritative` | 数据库（SQLite/Postgres） | 关闭 | 只写库；文件通过显式 `config/apply` 导入 |
+| `file`（`file_authoritative`） | 文件 | fsnotify + 500ms 防抖 | 写库后回写文件，锁串行化 |
+| `db`（`db_authoritative`） | 数据库（SQLite/Postgres） | `LISTEN/NOTIFY` / 轮询 | 只写库；文件通过显式 `config/apply` 导入 |
 
-v1 单机（file + SQLite）默认 `file_authoritative`（文件即真相，参考 Hive）；规模化 / 多租户云默认 `db_authoritative`。两种模式的热更新路径一致：变更都经同一个 reconciler 以 generation CAS 原子生效（见 §5.2）。
+v1 单机（file + SQLite）默认 `file`（文件即真相，参考 Hive）；规模化 / 多租户云可切 `db`。两种实现的热更新路径一致：变更都经同一个 reconciler 以 generation CAS 原子生效（§5.2）；接口与职责边界见 §5.2.6。
 
 ### 5.1.3 Reconciler 管线
 
 ```mermaid
 flowchart LR
-    F["文件变更"] --> P["解析 JSON"]
-    P --> V["Schema + 语义校验"]
-    V --> R["引用解析 / 规范化"]
+    F["Provider 变更"] --> P["Load → 候选快照"]
+    P --> V["Schema + 语义 + 跨文件引用"]
+    V --> R["规范化"]
     R --> D["diff"]
     D --> C{"generation / hash 冲突?"}
     C -->|否| A["事务 apply + 事件 + 审计"]
     C -->|是| X["409 config_conflict<br/>.conflicts/"]
-    A --> W["file_authoritative 回写"]
-    A --> S[".acp-prod/applied.json"]
+    A --> W["Writeback（file）"]
+    A --> S["applied.json（file）"]
 ```
 
 - 全有或全无；幂等；原子写；支持 dry-run 与 rollback。
@@ -382,17 +382,18 @@ Supervisor 在 `session/new` 的 `mcpServers` 中加入 `acp_prod`（stdio），
 
 无论变更来自文件、`/v1` API 还是 MCP 工具，都进入同一个 reconciler 与同一个提交事务（§5.1.3、docs/09 §3.2）：
 
-- **文件**：fsnotify 监听 config root，500ms 防抖合并；忽略 `.acp-prod/`、临时文件与回写回声（用 `file_hash` 比对）。
-- **API/MCP**：直接调用资源服务，同样经过校验、diff、CAS 与事件；`file_authoritative` 下成功后回写文件。
-- 同一份配置的并发入口被 `.acp-prod/.lock` 与进程内 apply 互斥串行化，避免两条路径交叉写。
+- **`file` provider**：fsnotify 监听 config root，500ms 防抖合并；忽略 `.acp-prod/`、临时文件与回写回声（用 `file_hash` 比对）。
+- **`db` provider**：不监听文件；变更经 `config/apply` 或直接写库，Postgres `LISTEN/NOTIFY` / 轮询收敛。
+- **API/MCP**：直接调用资源服务，同样经过校验、diff、CAS 与事件；`Capabilities.Writeback=true`（file）时提交后回写文件。
+- 同一份配置的并发入口由 provider 串行化（file：`.acp-prod/.lock`；db：事务 / 行锁），避免两条路径交叉写。
 
 ### 5.2.2 提交协议（原子 + CAS）
 
-1. **解析与校验**：把 config root 的目录快照（或一次 `config/apply` 请求）解析为候选终态，做 JSON schema + 语义校验 + 跨文件引用解析；任一文件非法则整个 bundle 拒绝，落 `.acp-prod/rejected/`，线上资源不变。校验与文件写入顺序无关；被拒文件在下一次变更、显式 apply 或重启对账时重新进入管线。
-2. **diff 与 CAS**：与当前资源逐 key 比对，读取 `expected_generation` / `file_hash`；若既非幂等（内容未变）又与最新 generation 不一致 → `409 config_conflict`，保留落败版本。
-3. **单事务提交**：在一个事务内更新资源行、递增每个受影响的 `generation`、追加领域事件、写 outbox、更新 `applied.json`。SQLite 用 `BEGIN IMMEDIATE`（单写者），Postgres 用行锁/CAS；要么全成，要么全不成。
+1. **解析与校验**：`provider.Load()` 得到候选快照（file：目录快照；db：当前已提交快照），或一次 `config/apply` 请求，解析为候选终态，做 JSON schema + 语义校验 + 跨文件引用解析；任一资源非法则整个 bundle 拒绝，落 `.acp-prod/rejected/`，线上资源不变。校验与文件写入顺序无关；被拒快照在下一次变更、显式 apply 或重启对账时重新进入管线。
+2. **diff 与 CAS**：与当前资源逐 key 比对，读取 `expected_generation`（file provider 另读 `file_hash`）；若既非幂等（内容未变）又与最新 generation 不一致 → `409 config_conflict`，保留落败版本。
+3. **单事务提交**：在一个事务内更新资源行、递增每个受影响的 `generation`、追加领域事件、写 outbox；file provider 在提交后更新 `applied.json`。SQLite 用 `BEGIN IMMEDIATE`（单写者），Postgres 用行锁/CAS；要么全成，要么全不成。
 4. **提交后通知**：发布一次进程内 `config.changed {keys, generation}` 信号；worker 失效各自的资源缓存。单机下信号即时；规模化下 worker 轮询 DB 变更（或 `LISTEN/NOTIFY`）收敛。
-5. **回写（file_authoritative）**：原子写临时文件 → fsync → rename，更新 `file_hash`。回写失败标记 `writeback_pending` 并重试；重启时按 DB 的已提交 generation 修复文件，绝不把陈旧文件再 apply 回去。
+5. **回写（`Capabilities.Writeback`）**：原子写临时文件 → fsync → rename，更新 `file_hash`。回写失败标记 `writeback_pending` 并重试；重启时按 DB 的已提交 generation 修复文件，绝不把陈旧文件再 apply 回去。
 
 ### 5.2.3 生效边界（安全点）
 
@@ -414,23 +415,125 @@ MCP token 的 scope **不热更新**：收紧权限需重新签发，避免“�
 - **原子**：一个 bundle 全有或全无，读者看不到半套配置。
 - **单调**：每个资源的 `generation` 严格递增；worker 永不回退到更旧 generation。
 - **快照读**：一次调度、一次监督评估、一个回合注入读取同一快照；单次操作内不会读到撕裂的配置。SQLite WAL 下读事务与提交并发，读到的要么是提交前、要么是提交后。
-- **幂等**：相同 `file_hash`/内容不产生新 generation、不重复发事件。
+- **幂等**：相同快照 hash / 内容不产生新 generation、不重复发事件。
 - **不丢写**：CAS 失败显式 `config_conflict`，绝不静默覆盖；`take_file`/`take_api` 解决后收敛。
 - **有界陈旧**：单机进程内通知即时；规模化下由轮询间隔界定，事件带 `generation` 供消费者判断滞后。
 - **可回滚**：保留上一代定义；`config/rollback` 生成新的 generation（审计可追溯），不是时间倒流。
-- **重启安全**：启动时重算文件 hash、与 `applied.json`/DB 对账；离线期间的变更在开始服务前应用；若冲突，以最后一次已提交 generation 服务并暴露 `config_conflict`（失败安全，不 fail-open）。
+- **重启安全**：启动时由 provider 重算快照 hash 并与已提交 generation 对账；file provider 额外与 `applied.json` 对账；离线期间的变更在开始服务前应用；若冲突，以最后一次已提交 generation 服务并暴露 `config_conflict`（失败安全，不 fail-open）。
 
 ### 5.2.5 失败处理
 
 | 情况 | 行为 |
 | --- | --- |
-| 文件非法（JSON/schema/引用） | 整份拒绝，保留最后良好配置；发 `config.rejected`；运行中会话不受影响 |
+| 快照非法（JSON/schema/引用） | 整份拒绝，保留最后良好配置；发 `config.rejected`；运行中会话不受影响 |
 | 文件与 API/DB 并发冲突 | 409 `config_conflict`，两版都保留；`status` 可见；服务继续用已提交版本 |
-| 提交事务失败 | 什么都不生效；watcher 退避重试；重试幂等 |
-| 回写文件失败 | DB 已提交；标记 `writeback_pending` 重试；重启对账修复 |
+| 提交事务失败 | 什么都不生效；provider 退避重试；重试幂等 |
+| 回写失败（file provider） | DB 已提交；标记 `writeback_pending` 重试；重启对账修复 |
 | 运行时读取到未知 generation | 忽略并重新拉取；不基于过期缓存决策 |
 
 热点反复变更由防抖与批量合并吸收；apply 有最小间隔与速率上限，避免抖动风暴。
+
+### 5.2.6 ConfigProvider 抽象（file / db）
+
+配置的**权威源**不是一个写死的“文件模式 / DB 模式”，而是一个端口（port）：
+
+```go
+// ConfigProvider 是声明式配置的唯一权威入口。
+// Reconciler 只依赖本接口，不直接读文件、不直接写 SQL。
+type ConfigProvider interface {
+    Name() string
+    Capabilities() Capabilities
+
+    // Load 返回当前权威快照（解析前）。
+    Load(ctx context.Context) (Snapshot, error)
+
+    // Watch 推送变更；Capabilities.Watch=false 时返回 nil。
+    Watch(ctx context.Context) (<-chan Change, error)
+
+    // Publish 把已提交快照写回权威介质；Writeback=false 时 no-op。
+    Publish(ctx context.Context, snap Snapshot) error
+
+    // Export 以 bundle 形式导出，供 GitOps / 跨环境导入。
+    Export(ctx context.Context, opts ExportOptions) (Bundle, error)
+}
+
+type Capabilities struct {
+    Watch      bool // fsnotify / LISTEN/NOTIFY / poll
+    Writeback  bool // file provider：API 写入后回写文件
+    CAS        bool // expected_generation
+    Namespaces bool // envs/<env> 或 workspace+environment 列
+}
+
+// Snapshot 是权威介质的原样快照：Core 负责解析与校验，Provider 不做语义判断。
+type Snapshot struct {
+    Provider   string            // "file" | "db"
+    Generation uint64            // 已提交代次；首次启动为 0
+    Hash       string            // 整个快照的内容哈希（幂等/对账）
+    Files      []RawFile         // 逻辑路径 + 原始字节；db 为行序列化
+    Locators   map[string]string // key → "file:triggers.json#ci-fix" | "db:triggers"
+}
+
+type RawFile struct {
+    Path  string // 逻辑路径，不含宿主机绝对路径
+    Bytes []byte
+}
+
+type Change struct {
+    Reason   string   // "fs" | "notify" | "poll" | "apply"
+    Locators []string // 受影响文件的逻辑路径；空 = 全量
+    Hash     string   // 变更后的快照哈希（若可得）
+}
+```
+
+职责边界（违反即架构缺陷）：
+
+| 归 Provider | 归 Core（Validator + Reconciler） |
+| --- | --- |
+| 介质 I/O、原子写、文件锁 | 解析、schema、语义、跨文件引用 |
+| 监听 / 防抖 / 轮询 / LISTEN | diff、generation、CAS、幂等 |
+| 内容哈希、快照哈希 | 事件、outbox、审计、安全点 |
+| 环境命名空间、导出 / 迁移 | 权限、审批、scope、secret 解析 |
+
+- **Provider 永不**：解析引用、解析 secret、发事件、写 EventLog、决定策略、暴露宿主机路径。
+- **Core 永不**：`import "os"` / `fsnotify` / 直接 SQL（经 ResourceStore 抽象）；不因 `authority` 分支——启动时把 `authority` 解析成 `Provider + Capabilities`，之后只问能力。
+- **单一写者**：每个 `(workspace, environment)` 一个 provider 实例；file 用 `.acp-prod/.lock`，db 用事务 / 行锁。
+- **错误模型**：`ErrConflict{Key, Expected, Actual}`、`ErrRejected{Files, Pointers}`、`ErrUnsupported{Capability}`；Core 映射为 409 / 422 / 501。
+- **来源可信度**：`Snapshot.Locators` 只存逻辑定位（`file:triggers.json#ci-fix` / `db:triggers`），不落宿主机绝对路径。
+- **依赖方向（可 CI 校验）**：`internal/config/provider` 定义端口与错误；`provider/file`、`provider/db` 各自实现；`internal/config/reconciler` 只 import 端口。`provider` 不 import `reconciler` / `validate` / `eventlog`；CI 用 `go list -deps` 断言 reconciler 不依赖 `os` / `fsnotify` / `database/sql`。
+
+管线：
+
+```mermaid
+sequenceDiagram
+    participant SRC as ConfigProvider (file | db)
+    participant CORE as Validator + Reconciler
+    participant STORE as ResourceStore
+    participant LOG as EventLog
+    participant RT as Runtime
+    SRC->>CORE: Change{locators, hash}
+    CORE->>SRC: Load() → 候选 Snapshot
+    CORE->>CORE: schema + 语义 + 引用完整性（候选终态）
+    CORE->>STORE: diff + CAS(expected_generation)
+    alt 冲突
+        CORE-->>SRC: ErrConflict（409，保留落败版本）
+    else 提交
+        CORE->>STORE: 单事务写资源 + generation++
+        CORE->>LOG: config.changed + 审计(surface, source)
+        CORE->>SRC: Publish(已提交快照，含新 generation)（file 回写；db no-op）
+        LOG-->>RT: 安全点失效缓存
+    end
+```
+
+**两种实现**：
+
+| Provider | 适用 | Watch | Writeback | 状态 |
+| --- | --- | --- | --- | --- |
+| `file`（v1 默认） | 单机、开发者、GitOps | fsnotify + 500ms 防抖 | 是（原子回写 + `applied.json`） | 已定 |
+| `db`（未来） | 多团队、多租户、规模化和 HA | Postgres `LISTEN/NOTIFY`；SQLite / HA 用 `poll_interval_seconds` | 否（DB 即介质） | 迁移路径已定 |
+
+`db` 实现的数据模型：`config_resources(workspace_id, environment, kind, key, name, labels, spec, generation, source, managed_by, updated_at)` + `config_snapshots(workspace_id, environment, generation, hash, applied_at, actor, surface)`；`expected_generation` 用 `UPDATE ... WHERE generation = ?` 做 CAS；`Load` 读同一组表，`Export` 生成同一份 bundle。**`db` provider 不另建库**：它读写的 `config_resources` 就是 ResourceStore 的声明式资源表，因此 `Publish` 为 no-op；`file` provider 则在 ResourceStore 之外另写文件。**两者不双写**：`acp-prod config migrate --to db` 走 `file.Export` → 同一 apply 管线写入 DB；回滚走 `db.Export` → apply 回文件。
+
+`authority` 字段保留为**预设**（兼容 v1）：`file_authoritative` → `file`，`db_authoritative` → `db`；未来可加 `config_provider` 显式字段。`GET /v1/config/status` 暴露 provider 名、capabilities、generation、冲突与 `writeback_pending`。
 
 ## 6. Webhook Ingress
 
@@ -487,7 +590,7 @@ MCP token 的 scope **不热更新**：收紧权限需重新签发，避免“�
 
 ### 11.1 单机模式（v1 默认 / 基线，参考 Hive）
 
-**这是 v1 的默认与首选形态。** 一个进程内跑 API、Ingress、Scheduler、Supervisor、Channel Host、Sender、Evaluator；JSON 配置文件为权威（`file_authoritative`），SQLite（WAL）+ 本地目录承载资源、事件、队列、outbox 与转录引用。同一进程可选承载 **ACP 网关 HTTP 监听**（设 `ACP_PROD_GATEWAY_ADDR` 时，按 `/acp/agents/{key}` 暴露，§3.7）；stdio 网关前端由 TUI/IDE 按 agent 条目拉起，薄桥接到该 runtime。优点是零外部依赖、单命令启动、改完文件即热更新（§5.2）；限制是单点与单写者容量，需要更高吞吐或 HA 时切规模化形态，资源与事件语义完全一致。没有内置 UI：客户端（TUI/SDK）从另一侧连入。
+**这是 v1 的默认与首选形态。** 一个进程内跑 API、Ingress、Scheduler、Supervisor、Channel Host、Sender、Evaluator；JSON 配置文件为权威（`file` provider），SQLite（WAL）+ 本地目录承载资源、事件、队列、outbox 与转录引用。同一进程可选承载 **ACP 网关 HTTP 监听**（设 `ACP_PROD_GATEWAY_ADDR` 时，按 `/acp/agents/{key}` 暴露，§3.7）；stdio 网关前端由 TUI/IDE 按 agent 条目拉起，薄桥接到该 runtime。优点是零外部依赖、单命令启动、改完文件即热更新（§5.2）；限制是单点与单写者容量，需要更高吞吐或 HA 时切规模化形态，资源与事件语义完全一致。没有内置 UI：客户端（TUI/SDK）从另一侧连入。
 
 ### 11.2 规模化模式（可选，后置）
 

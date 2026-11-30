@@ -58,7 +58,7 @@
 
 **背景**：需要可靠事件与任务队列，又不想一开始就背 Kafka/NATS；产品参考 Hive，v1 目标是单机可跑。
 
-**决策**：v1 默认 **单机 file + SQLite**：JSON 文件是配置权威（`file_authoritative`），SQLite（WAL）是运行时事实源与队列（事务 + 租约列抢占，单写者），状态变更与 outbox 同事务。Postgres 是规模化形态的等价替换（`SKIP LOCKED`、分区）；换存储不改资源与事件语义。两者都不引入独立消息队列。
+**决策**：v1 默认 **单机 file + SQLite**：JSON 文件是配置权威（`file` provider，见 ADR-028），SQLite（WAL）是运行时事实源与队列（事务 + 租约列抢占，单写者），状态变更与 outbox 同事务。Postgres 是规模化形态的等价替换（`SKIP LOCKED`、分区）；换存储不改资源与事件语义。两者都不引入独立消息队列。
 
 **后果**：
 - 正面：少一个基础设施；事务一致；调试简单。
@@ -370,6 +370,26 @@
 - 正面：被监督方不能自解升级/自关监督；自转有界；MCP 权限面可审计。
 - 负面：agent 不能自行放宽被卡住的策略，需要人介入；自建触发器的默认预算可能需要在部署时调参。
 - 约束：self 越权返回 403（已移除的 `acp_escalation_reply` 返回 `-32601`）；升级回复只经人类接入面；完成声明只作用于本会话。
+
+### ADR-028：配置权威源抽象为 ConfigProvider，file / db 为可替换实现
+
+**状态**：已定。
+
+**背景**：若把 `authority: file_authoritative | db_authoritative` 直接散落在 watcher、回写、对账与 API 各处，新增 DB 权威源会复制出第二套提交管线，且文件专属产物（`applied.json`、`conflicts/`、`rejected/`、`.lock`、防抖）会渗进核心。
+
+**决策**：
+- 定义 **ConfigProvider** 端口：`Load / Watch / Publish / Export` + `Capabilities{Watch, Writeback, CAS, Namespaces}`；Core（Validator + Reconciler + ResourceStore + EventLog）只依赖接口与能力。
+- `file` 为 v1 默认（Watch + Writeback）；`db` 为未来实现（Watch 经 `LISTEN/NOTIFY` 或轮询，无 Writeback）。
+- `authority` 保留为**预设**：启动时解析为 `Provider + Capabilities`，其余代码不再分支。
+
+**边界**：Provider 管介质 I/O、监听/防抖、原子写、哈希、环境命名空间与迁移；Core 管解析、schema、语义、跨文件引用、diff、generation/CAS、事件、审计与安全点。Provider 不解析引用与 secret、不发事件、不暴露宿主机路径；Core 不 import `os`/`fsnotify`、不直接 SQL。
+
+**替代方案**：① 保留 `authority` 条件分支（两套管线，拒绝）；② 独立配置服务（v1 过度，拒绝）；③ 文件与 DB 双写（一致性不可证，拒绝）。
+
+**后果**：
+- 正面：新增 DB 权威源不改 reconciler；文件专属细节下沉到 `file` provider；`GET /v1/config/status` 可暴露 provider 与能力。
+- 负面：需要一次 provider 抽象重构；`db` 实现必须在 CAS、幂等与审计上对齐 `file`。
+- 迁移：`config export` → 同一 apply 管线导入目标 provider，**不双写**；回滚走反向导出。
 
 ## 2. 风险登记
 

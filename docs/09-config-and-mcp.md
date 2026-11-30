@@ -254,34 +254,36 @@
 
 ## 3. 文件与数据库的关系
 
-### 3.1 两种权威模式（authority）
+### 3.1 ConfigProvider 与权威模式
 
-| 权威模式 | 适用 | 权威源 | 文件监听 | API/MCP 写入 |
-| --- | --- | --- | --- | --- |
-| `file_authoritative` | **v1 单机（默认）**、开发者、GitOps | 文件 | 开启（目录级，防抖 500ms） | 写入后回写文件（带锁） |
-| `db_authoritative` | 规模化、多租户、多人协作 | 数据库（SQLite/Postgres） | 关闭或只读 | 只写数据库；通过 `POST /v1/config/apply` 导入文件 |
+配置权威源由 **ConfigProvider** 端口提供；完整接口、职责边界与 `db` 数据模型见 [02 §5.2.6](02-architecture.md)。v1 定义两种实现，`acp_prod.json.authority` 只是选择预设：
 
-默认：**v1 单机（file + SQLite）用 `file_authoritative`**（文件即真相，参考 Hive）；规模化/多团队可切 `db_authoritative`。权威模式由 `acp_prod.json` 的 `authority` 配置（与运行环境 `environment` 是两个独立维度），切换需要迁移确认。
+| Provider（`authority` 预设） | 适用 | 权威源 | Watch | Writeback | API/MCP 写入 |
+| --- | --- | --- | --- | --- | --- |
+| `file`（`file_authoritative`，**v1 默认**） | 单机、开发者、GitOps | 文件 | fsnotify + 500ms 防抖（目录级） | 是（原子回写 + `applied.json`） | 提交后回写文件（带锁） |
+| `db`（`db_authoritative`，未来） | 规模化、多租户、HA | 数据库（SQLite/Postgres） | `LISTEN/NOTIFY` 或 `poll_interval_seconds` | 否（DB 即介质） | 只写数据库；文件经 `POST /v1/config/apply` 导入 |
+
+默认：**v1 单机（file + SQLite）用 `file`**（文件即真相，参考 Hive）；规模化/多团队可切 `db`。`authority` 与 `environment` 是两个独立维度；切换 provider 需迁移确认——`config export` → 同一 apply 管线导入目标 provider，**不双写**。
 
 ### 3.2 统一 apply 管线
 
 ```mermaid
 flowchart LR
-    F["文件变更 / apply 请求"] --> P["解析为候选终态"]
+    F["Provider 变更 / apply 请求"] --> P["解析为候选终态"]
     P --> V["Schema + 语义 + 跨文件引用校验"]
     V --> D["与当前资源 diff"]
     D --> C{"冲突?"}
     C -->|否| A["事务写入 + 事件 + 审计"]
     C -->|是| X["409 config_conflict<br/>保留 .conflicts/"]
-    A --> W["file_authoritative: 回写规范化文件"]
-    A --> S["更新 .acp-prod/applied.json"]
+    A --> W["Writeback: 回写规范化文件"]
+    A --> S["更新 applied.json（file）"]
 ```
 
-- **全有或全无（bundle 级）**：原子单位是 **bundle**——`config_root` 在一次防抖窗口内的快照，或一次 `POST /v1/config/apply` 请求携带的文件集合。bundle 内任一文件非法则整个 bundle 不提交，线上继续用上一次已提交的 generation；不存在“文件 A 生效、文件 B 失败”的半套配置。
-- **与文件顺序无关**：watcher 先把目录快照解析为**候选终态**，再做 schema、语义与跨文件引用校验。`triggers.json` 先于 `sessions.json` 写入，或 `sessions.json` 引用 `supervision.json` 的 per-session 策略，都不改变结果。
-- **被拒文件自动重试**：被拒文件不写入 `applied.json`；下一次任一文件变更、显式 apply 或重启对账都会重新解析整个目录，依赖补齐后自动生效，无需 touch 原文件。
-- **幂等**：相同内容重复 apply 不产生新 generation；`file_hash` 未变则跳过。
-- **原子**：写临时文件 → fsync → rename；权限 0600（含 `secret_ref` / `credential_ref` / `auth_ref` 的文件）/ 0644（普通定义）。
+- **全有或全无（bundle 级）**：原子单位是 **bundle**——provider 的一次变更快照（file：目录快照；db：一次已提交快照），或一次 `POST /v1/config/apply` 请求携带的文件集合。bundle 内任一文件非法则整个 bundle 不提交，线上继续用上一次已提交的 generation；不存在“文件 A 生效、文件 B 失败”的半套配置。
+- **与介质顺序无关**：provider 先把变更快照解析为**候选终态**，再做 schema、语义与跨文件引用校验。file provider 下 `triggers.json` 先于 `sessions.json` 写入、或 `sessions.json` 引用 `supervision.json` 的策略，都不改变结果；db provider 由事务保证。
+- **被拒快照自动重试**：被拒快照不提交；下一次任一变更（file：文件变更；db：`config/apply`）、显式 apply 或重启对账都会重新解析整个快照，依赖补齐后自动生效，无需重写原配置。
+- **幂等**：相同内容重复 apply 不产生新 generation；快照 hash（file 为 `file_hash`）未变则跳过。
+- **原子**：file provider 写临时文件 → fsync → rename（权限 0600（含 `secret_ref` / `credential_ref` / `auth_ref` 的文件）/ 0644（普通定义））；db provider 用单事务提交。
 - **可预览**：`POST /v1/config/apply?dry_run=true` 返回 diff 与校验结果，不落库。
 - **可回滚**：每次 apply 生成 `generation`；API 支持 `POST /v1/config/rollback` 到上一个 generation（仅定义资源）。
 
@@ -300,11 +302,11 @@ flowchart LR
 
 规则：
 
-1. **文件监听**计算目录内各文件的 hash；若与 `applied.json` 全部相同 → 忽略；否则把整个目录快照作为一个 bundle 走 §3.2 管线。
-2. 若 DB 的 `generation` 自上次 apply 后变化，且文件也变化 → **冲突**：不自动覆盖，返回/记录 `config_conflict`，把文件版本存到 `.acp-prod/conflicts/`。冲突与原子单位一致：bundle 内任一 key 冲突 → 整个 bundle 409，不部分提交。
+1. **file provider 监听**计算目录内各文件的 hash；若与 `applied.json` 全部相同 → 忽略；否则把整个目录快照作为一个 bundle 走 §3.2 管线。db provider 无监听，按 generation 由 `LISTEN/NOTIFY` 或轮询收敛。
+2. 若已提交的 `generation` 自上次快照后变化，且候选快照也变化（file：文件；db：库）→ **冲突**：不自动覆盖，返回/记录 `config_conflict`，把落败版本存到 `.acp-prod/conflicts/`（db provider 落 `config_snapshots` 审计）。冲突与原子单位一致：bundle 内任一 key 冲突 → 整个 bundle 409，不部分提交。
 3. 冲突解决：`POST /v1/config/resolve {key, strategy: "take_file" | "take_api"}`；SDK/TUI 显示冲突并提供二选一。
-4. `file_authoritative` 下，API/MCP 写入成功后回写文件；回写与监听通过 `.acp-prod/.lock` 串行化，回写后更新 hash，避免回声。
-5. 删除：文件删除 item → 是否删除资源由 `deletion_policy` 决定：`orphan`（默认，保留并标记 `file_missing`，API 可见）或 `delete`（显式配置）。
+4. `Capabilities.Writeback=true`（file）下，API/MCP 写入成功后回写文件；回写与监听通过 `.acp-prod/.lock` 串行化，回写后更新 hash，避免回声。
+5. 删除（file provider）：文件删除 item → 是否删除资源由 `deletion_policy` 决定：`orphan`（默认，保留并标记 `file_missing`，API 可见）或 `delete`（显式配置）。db provider 的删除就是资源行删除，受同一策略与审计约束。
 
 ### 3.4 为什么默认不自动删除
 
@@ -314,13 +316,13 @@ flowchart LR
 
 配置变更无需重启进程即可生效；权威源（文件或 DB）与运行时缓存的关系由同一套提交协议保证。完整机制见 [02-architecture.md](02-architecture.md) §5.2，这里只列出与配置面直接相关的保证：
 
-- **统一入口**：文件 watcher、`POST /v1/config/apply`、各资源 `PATCH`、MCP 工具都落到同一个 reconciler 与同一事务；不存在绕过校验的旁路。
-- **原子提交**：一个 bundle（目录快照或一次 apply 请求）全有或全无；`generation` 在提交事务内递增，事件与 outbox 同事务写入。
-- **防抖与去回声**：500ms 防抖；`.acp-prod/` 与临时文件忽略；回写后更新 `file_hash` 消除监听回声。
-- **CAS 与冲突**：写入携带 `expected_generation`；文件与 API 并发修改同一资源 → `409 config_conflict`，落败版本进 `.acp-prod/conflicts/`，服务继续用已提交版本。
+- **统一入口**：provider 监听 / `POST /v1/config/apply`、各资源 `PATCH`、MCP 工具都落到同一个 reconciler 与同一事务；不存在绕过校验的旁路。
+- **原子提交**：一个 bundle（provider 快照或一次 apply 请求）全有或全无；`generation` 在提交事务内递增，事件与 outbox 同事务写入。
+- **防抖与去回声（file provider）**：500ms 防抖；`.acp-prod/` 与临时文件忽略；回写后更新 `file_hash` 消除监听回声。
+- **CAS 与冲突**：写入携带 `expected_generation`；provider 与 API 并发修改同一资源 → `409 config_conflict`，落败版本进 `.acp-prod/conflicts/`（db 记审计），服务继续用已提交版本。
 - **安全点生效**：修改只影响未来的调度/请求/回合；运行中的回合、已 reserve 的消息、已打开的 Escalation 不被撕裂（详见 02 §5.2.3）。
-- **重启对账**：启动时重算 hash 并与 `applied.json`/DB 对账；离线期间的变更在服务前应用；冲突时失败安全。
-- **可观测**：`config.applied` / `config.rejected` / `config.conflict` 事件 + `GET /v1/config/status` 暴露 generation、冲突、`file_missing`、`writeback_pending`。
+- **重启对账**：启动时由 provider 重算快照 hash 并与已提交 generation 对账（file 额外与 `applied.json`）；离线期间的变更在服务前应用；冲突时失败安全。
+- **可观测**：`config.applied` / `config.rejected` / `config.conflict` 事件 + `GET /v1/config/status` 暴露 provider、capabilities、generation、冲突、`file_missing`、`writeback_pending`。
 
 可调参数（`acp_prod.json` 的 `hot_reload`）：`enabled`（默认 true）、`debounce_ms`（默认 500）、`poll_interval_seconds`（规模化下的收敛兜底，默认 30）、`writeback`（`atomic` 默认）。
 
@@ -439,7 +441,7 @@ flowchart LR
 
 ### 5.7 MCP 与文件的关系
 
-- MCP 调用走 API → 资源服务；在 `file_authoritative` 模式下会回写文件。
+- MCP 调用走 API → 资源服务；`Capabilities.Writeback=true`（file）时会回写文件。
 - agent 不应直接编辑配置文件（即使它有终端权限）；直接编辑会被当作“人类文件变更”走监听与冲突检测，无法区分作者。
 - 建议把 `config_root` 放在 agent 工作目录之外，或对 agent 只读挂载；agent 的唯一配置入口是 MCP。
 
@@ -476,7 +478,7 @@ flowchart LR
 | GET | `/v1/config` | 当前配置清单（资源 key、source、generation、file_path） |
 | GET | `/v1/config/export` | 导出为文件格式；`include_secret_refs` 可选 |
 | POST | `/v1/config/apply` | 应用文件/bundle；支持 `dry_run`、`mode=merge\|replace` |
-| GET | `/v1/config/status` | 校验状态、冲突、`file_missing`、最近 apply |
+| GET | `/v1/config/status` | 校验状态、provider/capabilities、冲突、`file_missing`、`writeback_pending`、最近 apply |
 | POST | `/v1/config/resolve` | 解决冲突：`take_file` / `take_api` |
 | POST | `/v1/config/rollback` | 回滚到上一个 generation |
 | POST | `/v1/mcp-tokens` | 创建 MCP token（scope、绑定 session、过期） |
@@ -485,15 +487,16 @@ flowchart LR
 
 ## 8. 验收
 
-### 8.1 文件面
+### 8.1 文件面（file provider）
 
 - 手写 `triggers.json`（合法）→ 500ms 内生效；API 可见；`next_run_at` 正确。
 - 非法 JSON / 引用不存在 / cron 非法 → 整个 bundle 拒绝，`.acp-prod/rejected/` 有副本与 JSON Pointer 错误，线上资源不变。
 - 全新安装：先写 `triggers.json`（引用的 session 尚未写入）→ 第一轮整份拒绝；随后写入 `sessions.json` → 无需再改 `triggers.json`，watcher 自动重试并生效。
 - 多文件互引（`triggers.json` → `webhooks.json` / `sessions.json`，`bindings.json` → `channels.json` / `sessions.json`，`sessions.json` → `agents.json` / `supervision.json`）→ 整套校验通过，与文件写入顺序无关。
 - 缺失可选文件或 `"items": []` → 正常启动，对应资源为空。
+- db provider：`config/apply` 导入同一份 bundle → 与 file provider 相同的 generation 语义；无 watcher/writeback，重启不重复应用。
 - 文件删除 item（默认 `orphan`）→ 资源保留但标记 `file_missing`，API 告警；切换 `delete` 后删除。
-- API 创建触发器（file_authoritative）→ 文件被回写；再次手改文件 → 正常 apply，不产生回声。
+- API 创建触发器（file provider）→ 文件被回写；再次手改文件 → 正常 apply，不产生回声。
 - 并发：文件与 API 同时改同一资源 → `409 config_conflict`，无静默丢失；resolve 后一致。
 - 重启：`.acp-prod/applied.json` 恢复；不重复 apply；不重复事件。
 

@@ -13,7 +13,7 @@
 
 | 文件 | schema `$def` | 承载资源 | 权威 | 说明 |
 | --- | --- | --- | --- | --- |
-| `acp_prod.json` | `GlobalConfig` | 全局默认 | 是（`file_authoritative`） | workspace / environment / authority / deletion_policy / hot_reload / 运行时默认 |
+| `acp_prod.json` | `GlobalConfig` | 全局默认 | 是（`file` provider） | workspace / environment / authority / deletion_policy / hot_reload / 运行时默认 |
 | `agents.json` | `ItemsFile` → `AgentSpec` | Agent | 是（可选） | 管理员维护的 adapter 定义：`adapter` / `argv` / `cwd` / `access_mode` / `env_allow` / `env_block` / `auth_ref`；`id` / `status` 等运行态字段不入文件 |
 | `senders.json` | `ItemsFile` → `EmailSenderSpec` \| `WebhookSenderSpec` | Sender | 是 | 出站投递抽象：email 与 outbound webhook |
 | `sender-pools.json` | `ItemsFile` → `SenderPoolSpec` | SenderPool | 是 | 发件器池、选择策略、兜底 |
@@ -71,12 +71,12 @@
 | `version` | const `1` | — | 是 | 文件版本 |
 | `workspace` | string | — | 否 | 工作区标识（与部署一致） |
 | `environment` | `dev` \| `test` \| `uat` \| `prod` | — | 否 | 本 config_root 所属环境；一环境一份 |
-| `authority` | `file_authoritative` \| `db_authoritative` | `file_authoritative` | 否 | 配置权威源模式（与运行环境无关） |
+| `authority` | `file_authoritative` \| `db_authoritative` | `file_authoritative` | 否 | 选择 ConfigProvider 预设（`file` / `db`）；能力见 [02 §5.2.6](02-architecture.md)（与运行环境无关） |
 | `deletion_policy` | `orphan` \| `delete` | `orphan` | 否 | 文件删除 item 时的默认行为 |
-| `hot_reload.enabled` | boolean | `true` | 否 | 运行中应用配置变更 |
+| `hot_reload.enabled` | boolean | `true` | 否 | 运行中应用配置变更；`false` 时 file provider 不 Watch，仅显式 apply 生效 |
 | `hot_reload.debounce_ms` | integer 50–5000 | `500` | 否 | 文件监听防抖 |
 | `hot_reload.poll_interval_seconds` | integer 1–300 | `30` | 否 | 规模化模式 worker 收敛兜底轮询 |
-| `hot_reload.writeback` | const `atomic` | `atomic` | 否 | `file_authoritative` 下的回写策略 |
+| `hot_reload.writeback` | const `atomic` | `atomic` | 否 | `file` provider 下的回写策略 |
 | `defaults` | object | `{}` | 否 | 运行时默认值，见 §3.1 |
 
 ### 3.1 `defaults.*` 运行时默认（v1 规范集合）
@@ -449,7 +449,7 @@ apply 时做**引用完整性校验**：悬空引用整份拒绝（进 `.rejecte
 | `ACP_PROD_CONFIG_ROOT` | `$PWD` | 配置文件目录（含 `*.json` 与 `.acp-prod/`） |
 | `ACP_PROD_ENV` | 取自 `acp_prod.json.environment` | `dev`/`test`/`uat`/`prod`，必须与 token 绑定一致 |
 | `ACP_PROD_WORKSPACE` | 取自配置 | 工作区 |
-| `ACP_PROD_AUTHORITY` | `file_authoritative` | 覆盖配置权威模式（谨慎） |
+| `ACP_PROD_AUTHORITY` | `file_authoritative` | 覆盖 ConfigProvider 预设（谨慎） |
 | `ACP_PROD_LISTEN` | `127.0.0.1:8080` | API / WS 监听地址（单机默认只回环） |
 | `ACP_PROD_DATA_DIR` | `${ACP_PROD_CONFIG_ROOT}/.acp-prod/data` | 转录 / 附件根 |
 | `ACP_PROD_STATE_DIR` | `${ACP_PROD_CONFIG_ROOT}/.acp-prod` | `applied.json`、`file_hash`、`conflicts/`、`rejected/` |
@@ -621,5 +621,5 @@ stdio 传输无监听地址：由 TUI/IDE 作为 agent 条目拉起 `acp-prod ga
 
 - `contracts/config-bundle.schema.json` 的每个字段都在 §3–§10 出现，且默认值一致；CI 做 schema ↔ 本文对账。
 - 每个环境变量在 §13 有默认值、必填性与“是否敏感”标记；未知 `ACP_PROD_*` 被忽略并告警。
-- 启动时打印**脱敏**配置摘要（generation、authority、environment、hot_reload、监听地址），不打印任何 secret。
+- 启动时打印**脱敏**配置摘要（generation、provider/authority、environment、hot_reload、监听地址），不打印任何 secret。
 - 用一份“全字段样例配置”跑 `config validate` 通过；逐项删除必填字段应失败并给出字段路径。
