@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://acp-prod.dev/schemas/mcp-servers.schema.json",
+  "title": "ACP MCP Servers Injection",
+  "description": "session/new 与 session/resume 的 mcpServers 归一化信封。name 在数组内唯一；acp_prod 始终注入且不可被同名覆盖。v1 以 stdio 为基线；v2 支持 stdio 与 http（以连接协商为准）。",
+  "type": "array",
+  "maxItems": 32,
+  "items": {
+    "oneOf": [
+      { "$ref": "#/$defs/StdioServer" },
+      { "$ref": "#/$defs/HttpServer" }
+    ]
+  },
+  "$defs": {
+    "Name": {
+      "type": "string",
+      "description": "在 mcpServers 内唯一；acp_prod 为保留名。",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$"
+    },
+    "EnvVar": {
+      "type": "object",
+      "required": ["name", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+        "value": { "type": "string", "maxLength": 8192 }
+      }
+    },
+    "Header": {
+      "type": "object",
+      "required": ["name", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9-]+$" },
+        "value": { "type": "string", "maxLength": 8192 }
+      }
+    },
+    "StdioServer": {
+      "type": "object",
+      "required": ["name", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/Name" },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "description": "绝对路径；acp_prod 自身由 supervisor 解析运行时可执行文件，不写死部署路径。"
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "type": "string", "maxLength": 4096 }
+        },
+        "env": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/EnvVar" },
+          "description": "凭据只经此注入；不得进入日志、事件或配置文件。"
+        },
+        "cwd": {
+          "type": "string",
+          "description": "MCP server 工作目录；缺省取会话 cwd。"
+        }
+      }
+    },
+    "HttpServer": {
+      "type": "object",
+      "required": ["name", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/Name" },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "仅 HTTPS；凭据经 headers 注入。"
+        },
+        "headers": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/Header" }
+        }
+      }
+    }
+  }
+}

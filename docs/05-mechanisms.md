@@ -41,7 +41,7 @@ Trigger
 
 | 项 | 行为 |
 | --- | --- |
-| cron | 5/6/7 字段，与 croniter 兼容；**统一 UTC**；API 的 `timezone` 只用于展示 |
+| cron | 5/6/7 字段，与 croniter 兼容；**统一 UTC**；`timezone` 只用于展示 |
 | interval | > 0 秒；首次触发等待一个 interval，不立即执行 |
 | at | 一次性日历时间点，RFC 3339 **UTC 到秒**（如 `2026-12-01T09:00:00Z`）；创建/更新时必须是未来；`next_run_at = scheduled_for = at`。启动对账遇到已过去的 `at` 按 `misfire_policy` 处理，不回滚配置 |
 | delay | 一次性延迟（`1s–365d`，`d`=24h，如 `90s` / `30m` / `2h` / `7d`）；apply 提交时物化 `next_run_at = scheduled_for = now(UTC) + delay`，截到秒；**不因重启或重复 apply 重算** |
@@ -547,7 +547,7 @@ Sentinel 内建两个**确定性**检测器，独立于 LLM，命中即产生 `a
 | 检测器 | 判定 | 默认阈值 | 默认动作 |
 | --- | --- | --- | --- |
 | `response_timeout` | 回合内首个内容增量（text/thought/tool）迟迟不来 → 首 token 超时；或整回合超出墙钟 → 回合超时 | `first_token_seconds=120`；`turn_timeout_seconds=900`（检测器自身的更严阈值，须 ≤ supervisor 的 `turn_timeout` = 30 min，见 [02-architecture.md](02-architecture.md) §3.2；命中即提前升级） | `session/cancel` + `anomaly.detected` → `escalate(blocker)` |
-| `response_duplicate` | 本回合最终 assistant 文本与上一回合归一化（去空白/markdown 噪声）后相似度 ≥ 阈值且连续 N 回合；或连续 N 个完全相同的工具调用序列 | `similarity_threshold=0.95`、`consecutive=2`、`max_repeats=3` | 先 `nudge`；超过 `max_repeats` 仍重复 → `escalate(loop)` |
+| `response_duplicate` | 本回合最终 assistant 文本与上一回合归一化（去空白/markdown 噪声）后相似度 ≥ 阈值且连续 N 回合；或连续 N 个完全相同的工具调用序列（即 loop breaker） | `similarity_threshold=0.95`、`consecutive=2`、`max_repeats=3` | 先 `nudge`；超过 `max_repeats` 仍重复 → `escalate(loop)` |
 
 规则：
 
@@ -583,7 +583,7 @@ stateDiagram-v2
     [*] --> open: 判定需要人
     open --> notifying: 选择 Notifier
     notifying --> awaiting_reply: 至少一个通知送达
-    notifying --> awaiting_reply: 全部失败但记录仍 open
+    notifying --> open: 全部失败（退避重试）
     awaiting_reply --> nudged: 再次催办（可选）
     awaiting_reply --> resolved: 收到回复 / 人工解决
     nudged --> awaiting_reply: 继续等待

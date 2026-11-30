@@ -194,9 +194,9 @@ Agent 通过 `session/request_permission` 请求授权：
 
 ## 8. MCP
 
-- Client 通过 `session/new` / `session/resume` 的 `mcpServers` 把 MCP server 交给 Agent；**Agent 作为 MCP host** 去连接。
+- Client 通过 `session/new` / `session/resume` 的 `mcpServers` 把 MCP server 交给 Agent；**Agent 作为 MCP host** 去连接。v1 以 stdio 为基线；v2 支持 stdio 与 http。
 - v2 传输：`stdio`（绝对 `command`、`args`、`env`）与 `http`（`url`、`headers`）；**v2 不定义 `sse`**。能力由 `session.mcp.stdio` / `session.mcp.http` 声明。
-- `name` 在 `mcpServers` 内唯一；`resume` 时 `mcpServers` 是**完整集合**，Agent 不应隐式恢复旧列表。
+- `name` 在 `mcpServers` 内唯一；`resume` 时 `mcpServers` 是**完整集合**，Agent 不应隐式恢复旧列表。acp_prod 的注入清单、保留名与合并规则见 [09 §5.2.1](09-config-and-mcp.md)。
 - 安全：`command`/`args` 分开传、不经 shell；`env`/`headers` 是凭据；连接失败应继续并告知用户（notice）。
 - ACP **没有 skill 原语**；skill 只能经文件发现、MCP prompts/resources 或 `systemPrompt` 投递（见 [09-config-and-mcp.md](09-config-and-mcp.md) §5.8）。
 

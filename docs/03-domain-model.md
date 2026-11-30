@@ -143,7 +143,7 @@ erDiagram
 | `runtime_node` | string? | 当前持有进程的节点（不对外暴露） |
 | `acp_session_id` | string? | agent 返回的 session id（内部） |
 | `workdir` | string | 会话根目录（逻辑路径，不暴露宿主机绝对路径） |
-| `permission_policy` | enum | `approve-all / approve-reads / deny-all` + per-tool 规则 |
+| `permission_policy` | enum | `approve-all / approve-reads / deny-all` + per-tool 规则；默认 `approve-reads`（ephemeral 默认 `deny-all`） |
 | `supervision_enabled` | bool | |
 | `supervision_state` | object | 每会话监督 episode 状态（`held` / `nudge_count` / `last_report_sig` / `completed_at` 等，见 §7）；`completed_at` 非空表示当前 episode 已完成，完成**不是** `status` 值 |
 | `metadata` | object | 调用方自定义，≤ 4 KiB |
@@ -182,7 +182,7 @@ erDiagram
 | `target` | object | 执行目标：`{kind:"session", session:<key>}` 复用既有会话；`{kind:"ephemeral", agent:<key>, …}` 每次触发新建一次性会话（见下方目标语义） |
 | `name` | string | |
 | `type` | enum | `schedule / webhook / manual` |
-| `schedule` | object? | `cron` / `interval_seconds` / `at` / `delay`（四选一）、`one_shot`、`concurrency` |
+| `schedule` | object? | `cron` / `interval_seconds` / `at` / `delay`（四选一）、`one_shot`、`concurrency`、`timezone`（仅展示） |
 | `webhook_filter` | object? | 按 endpoint、path、method、JSONPath 条件过滤 |
 | `prompt_template` | string | 注入的任务指令；服务端模板，不执行代码 |
 | `payload_mode` | enum | `json_block / template_only / raw` |

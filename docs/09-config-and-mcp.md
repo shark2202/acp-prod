@@ -383,7 +383,7 @@ flowchart LR
     {
       "name": "acp_prod",
       "command": "/usr/local/bin/acp-prod",
-      "args": ["mcp", "--workspace", "acme"],
+      "args": ["mcp", "--workspace", "acme", "--env", "prod"],
       "env": [
         { "name": "ACP_PROD_MCP_TOKEN", "value": "<scoped token>" }
       ]
@@ -395,6 +395,31 @@ flowchart LR
 - token 绑定 workspace + session + scopes，只对该会话有效。
 - agent 不需要知道 API base URL、数据库或文件路径；它只看到工具。
 - 每次调用记录 `surface=mcp`、`session_id`、`tool`、`decision`、`latency`、`result`。
+- 示例里的 `command` 是部署路径示例；实际由 supervisor 用**运行时可执行文件**解析，不写死。
+
+#### 5.2.1 注入清单（canonical）
+
+| 项 | `acp_prod`（始终注入） | gateway 外部 client 提供的 server |
+| --- | --- | --- |
+| 注入路径 | managed / API / gateway | 仅 gateway（外部 client 的 `session/new` / `resume`） |
+| name | `acp_prod`（保留名） | client 提供；不得与 `acp_prod` 或其他 server 重名 |
+| transport | stdio（v1 / v2 均支持） | v1：以 stdio 为基线；v2：stdio / http（按连接协商） |
+| command | supervisor 解析**运行时可执行文件**，不写死部署路径 | 绝对路径；不经 shell |
+| args | `mcp --workspace <ws> --env <env>` | 原样；受数量 / 长度上限 |
+| env | `ACP_PROD_MCP_TOKEN=<session-scoped token>` | 原样；凭据值不落日志 / 事件 / 配置 |
+| scope | token 绑定 workspace + env + session + scopes | 不适用（由外部 client 自己的凭据负责） |
+| 生命周期 | `session/new` 注入；`resume` 重新注入完整集合 | 同左；不隐式恢复旧列表 |
+| 合并 | 始终存在；**不可被同名覆盖** | 与 `acp_prod` 合并；重名 → 422 `mcp_server_name_conflict` |
+| 第三方 | v1 managed / API **不支持**额外 MCP server | 允许；受部署 allowlist 与上限约束 |
+
+规则：
+
+- **唯一名**：`^[a-z0-9][a-z0-9._-]{0,62}$`；数组内重名由 Supervisor 在注入前拒绝，不依赖 agent 去重。
+- **上限**（可配）：每会话 ≤ 32 个 server；每个 server ≤ 64 args / 64 env / 32 headers；单个值 ≤ 8 KiB。
+- **完整集合**：`resume` 时 `mcpServers` 是完整集合；未出现在本次列表的 server 不被隐式恢复（[10 §8](10-acp-capabilities.md)）。
+- **失败语义**：外部 server 连接失败不阻塞会话；发 `mcp.server.failed` notice / 事件，记录 `server`、`transport`、`error_class`，不泄露 env / headers。
+- **安全**：`acp_prod` 的 token 只经 `mcpServers.env` 注入，不进日志 / 事件 / 配置文件；外部 server 的 command / url 由部署 allowlist 与网关鉴权约束。
+- **schema**：归一化信封见 [contracts/mcp-servers.schema.json](../contracts/mcp-servers.schema.json)。
 
 ### 5.3 工具目录
 
@@ -471,7 +496,7 @@ flowchart LR
 
 `session/new`（以及 `load` / `resume`）的会话入参包含 `cwd`、`mcpServers`，以及（按 ACP v1 会话建立规范）`systemPrompt`、`additionalDirectories`。由此：
 
-- **MCP 注入是 ACP 的标准能力。** 运行时把自己或第三方的 MCP server 通过 `mcpServers` 下发给 agent，agent 作为 MCP host 去连接。这正是本产品 MCP 面（`acp_prod`）的注入方式，也是 Hive 给 ACP queen 注入 queen-mail MCP 的同一机制。
+- **MCP 注入是 ACP 的标准能力。** 运行时始终注入自己的 `acp_prod` MCP server；gateway 路径还会合并外部 client 带来的第三方 MCP server（managed/API 路径 v1 不支持额外 server，见 §5.2.1）。agent 作为 MCP host 去连接。这也是 Hive 给 ACP queen 注入 queen-mail MCP 的同一机制。
 - **skill 不是 ACP 原语。** ACP 没有“技能”对象。把技能交给 agent 只有三条现实路径，且都要按能力协商、不可假设：
   1. **文件发现**：把 skill 目录放进 agent 会扫描的位置（`.agents/skills/`、项目级目录、各 agent 自己的 skills 目录）。这是 agent 自身行为，不是 ACP。
   2. **MCP 承载**：把 skill 暴露成 MCP prompts / resources，对支持 MCP 的 agent 天然可用。

@@ -229,7 +229,7 @@ sequenceDiagram
 **收敛与不变量**（两种模式**不**是两套实现）：
 
 - 两种模式都产出同一个 **AgentSession 托管句柄**（`mode=managed|gateway`，见 [03 §3](03-domain-model.md)），**acp_prod 从不创建会话**——它只请求或代理 `session/new`，会话始终由 agent 创建并持有（§3.1）。
-- **MCP 注入在三条路径上一致**：managed（含 API `POST /v1/sessions`，二者是同一条 reconciler → supervisor 路径）与 gateway 都**向真正的 acp-server 的 `session/new` / `session/resume` `mcpServers` 注入 acp_prod 自身的 MCP server**（stdio + 会话级 scoped token，见 [09 §5.2](09-config-and-mcp.md)、§5.1.4）。差别只在入口：gateway 的 `session/new` 由外部 client 发起，acp_prod 把它带来的 `mcpServers`/`cwd` **与自己的 `acp_prod` MCP 合并、按所选 agent 归一化**后转给 acp-server（外部 client 不能借这些字段选中后端 agent，见上文）；合并**不替换** acp_prod MCP，`resume` 时按“完整集合”语义重新注入（[10 §8](10-acp-capabilities.md)）。API 的 `POST /v1/sessions` 与 managed 完全等价，没有第二套注入逻辑。
+- **MCP 注入在三条路径上一致**：managed（含 API `POST /v1/sessions`，二者是同一条 reconciler → supervisor 路径）与 gateway 都**向真正的 acp-server 的 `session/new` / `session/resume` `mcpServers` 注入 acp_prod 自身的 MCP server**（stdio + 会话级 scoped token，见 [09 §5.2.1](09-config-and-mcp.md)、§5.1.4）。差别只在入口：gateway 的 `session/new` 由外部 client 发起，acp_prod 把它带来的 `mcpServers`/`cwd` **与自己的 `acp_prod` MCP 合并、按所选 agent 归一化**后转给 acp-server（外部 client 不能借这些字段选中后端 agent，见上文）；合并**不替换** acp_prod MCP，重名 server 由网关拒绝（422 `mcp_server_name_conflict`），`resume` 时按“完整集合”语义重新注入（[10 §8](10-acp-capabilities.md)）。API 的 `POST /v1/sessions` 与 managed 完全等价，没有第二套注入逻辑。
 - 外部 client 的 `session/prompt` 与 API / trigger / webhook / channel 注入的回合**共用同一条 per-session FIFO 队列**（§3.1）与同一事件日志、审计（`surface=runtime` / `surface=acp-gateway`）；不另开执行路径，仍是单一执行原语（[05 §1](05-mechanisms.md)）。
 - **client-of-record**：对 agent 只保留一条内部 client 连接。外部连接断开会话仍托管（`idle`，进程按 `idle_ttl` 回收），重连接走 `session/load|resume`；agent 不支持 resume 时**明确报错**，不静默新建（§3.3）。
 - **外部认证 → 租户**：网关在传输层认证（Bearer / mTLS），映射到 `workspace + environment + scopes`；只能对作用域内的 agent 发起 `session/new`，越权返回 404 不泄露存在性（[12 §8](12-access-plane.md)）。
@@ -318,7 +318,7 @@ Event bus 与 ACP agent loop **必须隔离**，但 v1 用**进程 + goroutine +
 
 - 每个启用中的 Trigger 有一行 `next_run_at`。
 - 调度循环用 `SELECT ... FOR UPDATE SKIP LOCKED` 抢占到期行（单机 SQLite 用事务 + 租约列抢占，单写者），计算下一次时间，写入队列/注入回合。
-- **cron 统一 UTC**（与 Hive 一致）；API 接受 `timezone` 字段仅用于展示与“人类可读的下次时间”，实际计算仍以 UTC 为准，避免夏令时歧义。
+- **cron 统一 UTC**（与 Hive 一致）；`timezone` 字段仅用于展示与“人类可读的下次时间”，实际计算仍以 UTC 为准，避免夏令时歧义。
 - **一次性时间调度**：`at`（RFC 3339 UTC 到秒）直接作为 `next_run_at`，创建/更新时必须是未来时间（启动对账遇到已过去的 `at` 按 `misfire_policy` 处理）；`delay`（`1s–365d`）在提交时物化为 `next_run_at = scheduled_for = now(UTC) + delay`，截到秒，**重启与重复 apply 不重算**。两者隐含 `one_shot=true`。
 - **错过策略**（`misfire_policy`）：
   - `skip`（默认）：把 `last_run_at` 戳到当前，不补跑。
@@ -369,7 +369,7 @@ flowchart LR
 
 ### 5.1.4 MCP 注入
 
-Supervisor 在 `session/new` 的 `mcpServers` 中加入 `acp_prod`（stdio），注入一个绑定 workspace + session 的 scoped token。agent 只看到工具，不知道 API base URL、数据库或配置文件路径。
+Supervisor 在 `session/new` 的 `mcpServers` 中加入 `acp_prod`（stdio），注入一个绑定 workspace + session 的 scoped token。agent 只看到工具，不知道 API base URL、数据库或配置文件路径。注入清单、合并规则与失败语义见 [09 §5.2.1](09-config-and-mcp.md)。
 
 这也是 ACP 注入能力的边界：`session/new` 还携带 `cwd`、`systemPrompt`、`additionalDirectories`，但 **ACP 没有 skill 原语**。MCP 是标准注入通道；skill 只能经由文件发现、MCP prompts/resources 或 `systemPrompt` 文本投递，且需能力协商（详见 [09-config-and-mcp.md](09-config-and-mcp.md) §5.8）。ACP 协议本身的能力与协作边界（含 v1/v2 差异）见 [10-acp-capabilities.md](10-acp-capabilities.md)。
 
@@ -563,7 +563,7 @@ sequenceDiagram
 ## 9. Supervision Evaluator
 
 - 轮询 `status=waiting` 且 `wait_since + classify_after_seconds <= now` 的会话；不是事件回调。
-- 判定顺序（与 Hive 对齐）：硬阻塞 → 预算耗尽 → loop breaker → 分类器。
+- 判定顺序（与 Hive 对齐）：硬阻塞 → 预算耗尽 → `response_duplicate`（loop breaker）→ 分类器。
 - 产出：`nudge`（注入一条提醒回合）、`escalate`（创建 Escalation 并通知）、`noop`（只记录）。**完成不由 Evaluator 推断**：`end_turn`、无 open plan、分类器结论都不产生完成；完成只来自显式声明（agent 经 `acp_session_complete`，或人经 API/CLI）（[15 §7.1](15-pause-vs-done.md)）。
 - 状态 `nudge_count / held / last_report_sig / completed_at` 持久化，重启不重复；完成后不再 nudge/escalate，新外部回合开启新 episode。
 - 通知通过 Notifier registry；默认 `callback + inbox`，可切 `email / channel`。

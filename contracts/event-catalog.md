@@ -166,6 +166,12 @@
 
 > 另有进程内 `config.changed {keys[], generation}` 缓存失效信号：提交成功后发布，供 worker 失效资源缓存；它是内部信号，**不写入**公共事件日志与 outbox（[02 §5.2](../docs/02-architecture.md)、[13](../docs/13-cfg-dfg.md)）。
 
+### 3.10 MCP 注入
+
+| 类型 | 触发 | 关键 data |
+| --- | --- | --- |
+| `mcp.server.failed` | 注入的 MCP server 连接/握手失败（不阻塞会话） | `session_id`, `server`, `transport`, `error_class`, `surface`（`mcp`） |
+
 ## 4. 订阅过滤
 
 - 精确：`turn.completed`

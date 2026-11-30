@@ -228,7 +228,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | ID | 需求 | 优先级 | 里程碑 | 验收要点 |
 | --- | --- | --- | --- | --- |
 | FR-SND1 | Sender 是出站投递抽象：`type=email\|webhook`；Message `kind` 一致 | P0 | M4 | kind≠type 在 API/MCP 层拒绝 |
-| FR-SND2 | email：SMTP/ESP，SPF/DKIM/DMARC 校验；可接收回复 | P0 | M4 | 未验证 sender 不能启用 |
+| FR-SND2 | email：SMTP/ESP；`/verify` 返回 SPF/DKIM/DMARC 域名记录检查；可接收回复 | P0 | M4 | 未验证 sender 不能启用 |
 | FR-SND3 | webhook：固定 HTTPS URL、签名、timeout、重试、SSRF 拒绝 | P0 | M4 | URL 不可原地改；私网默认拒绝；不跟随重定向 |
 | FR-SND4 | 发送前事务性 reserve：抑制(email)/URL 策略(webhook)/幂等/日配额/可用性 | P0 | M4 | 失败 `suppressed/duplicate/quota_exceeded` 不投递，释放配额 |
 | FR-SND5 | 状态机 `accepted/reserved/sending/sent/delivered/retrying/failed/...` | P0 | M4 | 每 Message 有终态；attempts 可查 |
@@ -256,7 +256,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | --- | --- | --- | --- | --- |
 | FR-SEN1 | SupervisionPolicy per session，默认关闭，显式开启 | P0 | M3 | 字段符合 03 §7 / schema |
 | FR-SEN2 | park 检测：`status=waiting` + `wait_reason` + 空闲阈值 | P0 | M3 | 非事件回调，轮询评估 |
-| FR-SEN3 | 判定顺序确定性优先：硬阻塞→预算→loop breaker→分类器 | P0 | M3 | 分类器失败时确定性路径仍工作 |
+| FR-SEN3 | 判定顺序确定性优先：硬阻塞→预算→`response_duplicate`（loop breaker）→分类器 | P0 | M3 | 分类器失败时确定性路径仍工作 |
 | FR-SEN4 | 分类器严格 JSON 枚举输出 `continue / needs_human / errored`（**不含 `done`**）；失败记 `errored`，**不**当作 continue | P0 | M3 | 限速同会话同窗口一次；返回 `done` 按未知 verdict 处理 |
 | FR-SEN5 | Escalation 持久化、token、状态机、同会话唯一 open；旧升级 `superseded` | P0 | M3 | 重启后未解决升级仍在 |
 | FR-SEN6 | Notifier registry：默认 `inbox+callback`；email/channel 后接 | P0 | M3/M4 | 至少一个成功即 `awaiting_reply`；通知失败不回滚升级 |
@@ -270,8 +270,13 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | FR-SEN14 | Sentinel Kernel/Notifier 解耦：唯一接口 `Send`/`ReplySink`，notifier 无策略/无状态/无 DB/session 直连；三种形态互换；失败 fail-safe | P0 | M3 | 换 Notifier 不改变判定顺序与不变量 K1–K6（05 §5.12） |
 | FR-SEN15 | nudge 是「注入新回合」而非状态变更：经同一 per-session FIFO 向会话注入一条 `source=supervision` 的回合（区别于人类回复的 `source=supervision_reply`），agent 用原有工具集续跑，不恢复旧回合、不改 system prompt；Kernel 生成的固定信封正文只由 acp_prod 可观测的信号拼成（可选 `nudge_append` 见 FR-SEN16）——`wait_reason`、上一回合 `stop_reason`、最后一条 assistant 文本、最近用户/触发输入、ACP 暴露的未完成 plan（若有）、最近错误——**不得假设或编造会话的 goal/open tasks**（acp_prod 不拥有 agent 侧状态）；无 goal/plan 时用通用指令「继续原任务，受阻则说明阻塞点」；每次注入 `nudge_count++` 并发 `supervision.nudged`，与 FR-SEN10 触发的 nudge 共用 `nudge_count`，达 `max_nudges` 转 `escalate(heartbeat)`；**nudge 是可选动作、非强制**：`SupervisionPolicy.enabled=false` 或 `modules.actions` 不含 `nudge` 时不注入任何回合（会话保持 parked、不被系统打扰），classifier `continue` 退化为 `noop`（只记事件、不注入、不升级）；nudge 不创建 Escalation、不通知人、不改升级状态 | P0 | M3 | 无 goal/open plan 的会话制造模糊停车 → 仍注入一条 `source=supervision` 回合且提醒不编造目标；`nudge_count` 递增、事件可见；到 `max_nudges` 转升级；计数随重启持久（FR-SEN8）；关闭 nudge（`enabled=false` 或不含 `nudge`）→ 模糊停车不产生 `source=supervision` 回合、不注入提示词；注入仅由 Kernel 执行，Notifier 不可注入（K1） |
 | FR-SEN16 | nudge 正文可配置但受限：在 FR-SEN15 的固定信封之后，允许 per-policy 可选 `nudge_append` 追加一段文本（本阶段只做追加，不做整段自由模板，避免 nudge 退化为触发器）；`nudge_append` 仅做白名单变量纯替换——`{{wait_reason}}`/`{{stop_reason}}`/`{{last_assistant}}`/`{{recent_input}}`/`{{plan}}`/`{{last_error}}`/`{{reason}}`（无 `goal`），不支持表达式/函数/代码，长度 ≤ 2 KiB；未配置时用固定信封、零配置可用；判定仍归 Kernel——append 只改措辞，不改变是否/何时 nudge 及 nudge/cancel/escalate 选择；写入时静态校验，未知变量/超长/非法整份拒绝（JSON Pointer），运行时不静默失败；`nudge_append` 仅经管理员面（文件/API）写入，`acp_supervision_set`（含 self）不得设置该字段；正文视为不可信但定界，不夹带 secret | P1 | M3 | 不配 append → 固定信封照常 nudge；配合法 append → 注入回合按变量替换追加；引用 `goal`/未知变量、含表达式或函数、超 2 KiB → 写入拒绝并给 JSON Pointer；`acp_supervision_set` 设置 `nudge_append` → 字段级拒绝；改 append 不影响 `nudge_count`、动作判定与 `supervision.nudged` |
-| FR-SEN17 | 「暂停待处理」与「还能继续」必须可区分，且不能只看 `status=waiting`：① 确定性优先（不调 LLM，规则见 FR-SEN3/9/10）：硬阻塞/失败停止→`escalate(blocker)`；催满（`nudge_count ≥ max_nudges`）→`escalate(heartbeat)`；② 可观测信号区分「在等什么」：`wait_reason=ask_user/permission`→待人（blocker/question）、`channel_reply`→等通道、`supervision/empty`→模糊；`stop_reason`：`end_turn`=自然结束（**≠完成**）、`max_tokens/max_turn_requests`=截断未完成、`refusal/error`=失败/待人；③ 仅对模糊停车调分类器（FR-SEN4）：`continue`→nudge（若启用，FR-SEN15）、`needs_human`→`escalate(blocker)`、`errored`→不动作。**完成不由 Sentinel 推断**：`end_turn`、无 open plan、分类器结论都不产生完成；完成只来自 FR-SEN18 的显式完成声明。同一 `last_report_sig` 窗口只判一次（FR-SEN8）；不假设会话存在 goal；详细设计见 [15](15-pause-vs-done.md) | P0 | M3 | 仅 `status=waiting` 不能判定暂停或完成；工具错误或催满→escalate；`end_turn`+无 open plan（且 plan 已暴露）→交分类器而非 done；`max_tokens/max_turn_requests`→不判 done；分类器 `done` 按未知 verdict→`errored`；plan 未暴露时不据其判 done；同签名窗口不重复判定 |
+| FR-SEN17 | 「暂停待处理」与「还能继续」必须可区分，且不能只看 `status=waiting`：① 确定性优先（不调 LLM，规则见 FR-SEN3/9/10）：硬阻塞/失败停止→`escalate(blocker)`；催满（`nudge_count ≥ max_nudges`）→`escalate(heartbeat)`；② 可观测信号区分「在等什么」：`wait_reason=ask_user`→`question`、`permission`→`permission`（复用 Approval）、`channel_reply`→等通道、`supervision/empty`→模糊；`stop_reason`：`end_turn`=自然结束（**≠完成**）、`max_tokens/max_turn_requests`=截断未完成、`refusal/error`=失败/待人；③ 仅对模糊停车调分类器（FR-SEN4）：`continue`→nudge（若启用，FR-SEN15）、`needs_human`→`escalate(blocker)`、`errored`→不动作。**完成不由 Sentinel 推断**：`end_turn`、无 open plan、分类器结论都不产生完成；完成只来自 FR-SEN18 的显式完成声明。同一 `last_report_sig` 窗口只判一次（FR-SEN8）；不假设会话存在 goal；详细设计见 [15](15-pause-vs-done.md) | P0 | M3 | 仅 `status=waiting` 不能判定暂停或完成；工具错误或催满→escalate；`ask_user→question`、`permission→permission`；`end_turn`+无 open plan（且 plan 已暴露）→交分类器而非 done；`max_tokens/max_turn_requests`→不判 done；分类器 `done` 按未知 verdict→`errored`；plan 未暴露时不据其判 done；同签名窗口不重复判定 |
 | FR-SEN18 | **完成判定归 agent**：完成声明入口是 `acp_session_complete`（MCP scope `self`、风险 low、无 Approval；对应 API `POST /v1/sessions/{id}/complete`，scope `supervision:*`；人可经 API/CLI 声明）。应用后写 `supervision_state.completed_at/completed_by`（`agent` 或 `human`）、发 `supervision.completed`、关闭当前 episode 的 open escalation（`resolution=completed`）；不关闭 AgentSession。回合内声明在 `succeeded` 时应用，`failed/cancelled` 丢弃；存在 open `permission` escalation 时返回 `409 approval_pending`；同 episode 幂等；新外部回合开启新 episode。运行时不得从 `end_turn`/plan/分类器推断完成 | P0 | M3 | agent 声明→`supervision.completed` 且不再 nudge；重复声明只有一条事件；回合失败不完成；permission 未决→409；完成后新外部输入重置 episode；MCP 只能声明本会话 |
+
+> **FR-SEN15/16/17 的验收拆分（任一子项不过 = 整体不过）**：
+> - FR-SEN15：a) 注入回合 `source=supervision`；b) 正文不编造 goal/open tasks；c) 每次 `nudge_count++` 且达 `max_nudges` 转 `escalate(heartbeat)`；d) `enabled=false` 或 `actions` 不含 `nudge` 时不注入；e) 不创建 Escalation、不通知人。
+> - FR-SEN16：a) 变量白名单（无 `goal`）；b) 总长 ≤ 2 KiB；c) 未知变量/表达式/超长 → JSON Pointer 拒绝；d) `acp_supervision_set` 设置 `nudge_append` 字段级拒绝；e) 不改变判定与 `nudge_count`。
+> - FR-SEN17：a) `ask_user→question`；b) `permission→permission`（复用 Approval）；c) `channel_reply→等通道`；d) 截断/拒绝/错误映射；e) 仅模糊停车调分类器；f) 不产生完成。
 
 ### 5.10 配置三面与热更新（FR-CFG）
 
@@ -279,15 +284,15 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | --- | --- | --- | --- | --- |
 | FR-CFG1 | 声明式定义可由文件 / API / MCP 管理，写同一资源服务 | P0 | M2–M4 | 三面同权，无隐藏特权通道 |
 | FR-CFG2 | 文件面布局固定；`key` 稳定不可变；引用不存在整份失败（带 JSON Pointer） | P0 | M2 | 不部分应用 |
-| FR-CFG3 | ConfigProvider 端口：`file`（v1 默认）与 `db` 两种实现；`authority` 只选择预设 | P0 | M2 | 切 provider 需迁移确认 |
-| FR-CFG4 | 文件监听 500ms 防抖；忽略 `.acp-prod/` 与回写回声 | P0 | M2 | `file_hash` 相同则跳过 |
-| FR-CFG5 | 统一 reconciler：解析→校验→diff→CAS→单事务→通知→回写 | P0 | M2 | 全有或全无；读者看不到半套 |
+| FR-CFG3 | ConfigProvider 端口：v1 实现 `file`；`db` 为预留实现（不在 v1 验收）；`authority` 只选择预设 | P0 | M2 | 切 provider 需迁移确认 |
+| FR-CFG4 | `file` provider：文件监听 500ms 防抖；忽略 `.acp-prod/` 与回写回声 | P0 | M2 | `file_hash` 相同则跳过 |
+| FR-CFG5 | 统一 reconciler：解析→校验→diff→CAS→单事务→通知；`file` provider 回写 | P0 | M2 | 全有或全无；读者看不到半套 |
 | FR-CFG6 | 热更新在安全点生效，不撕裂运行中回合/已 reserve 消息/已开升级 | P0 | M2 | 见 02 §5.2.3 表 |
 | FR-CFG7 | 并发冲突 409 `config_conflict`，保留落败版本；`resolve` 收敛 | P0 | M2 | `take_file\|take_api`；不静默覆盖 |
-| FR-CFG8 | 文件删除默认 `orphan`（标记 `file_missing`），可选 `delete` | P0 | M2 | 防误删线上资源 |
-| FR-CFG9 | 启动对账；回写失败 `writeback_pending` 重试；可 `rollback`（新 generation） | P0 | M2 | 离线变更在服务前应用；失败安全 |
-| FR-CFG10 | 配置事件 `config.applied/rejected/conflict` + `GET /v1/config/status` | P0 | M2 | generation/冲突/file_missing 可见 |
-| FR-CFG11 | 文件不承载运行时事实；只存 `secret_ref`/`credential_ref`，权限 0600 | P0 | M2 | 导出默认脱敏 |
+| FR-CFG8 | `file` provider：文件删除默认 `orphan`（标记 `file_missing`），可选 `delete` | P0 | M2 | 防误删线上资源 |
+| FR-CFG9 | 启动对账；`file` provider 回写失败 `writeback_pending` 重试；可 `rollback`（新 generation） | P0 | M2 | 离线变更在服务前应用；失败安全 |
+| FR-CFG10 | 配置事件 `config.applied/rejected/conflict` + `GET /v1/config/status` | P0 | M2 | provider/capabilities/generation/冲突/file_missing/writeback_pending 可见 |
+| FR-CFG11 | 文件不承载运行时事实；只存 `secret_ref`/`credential_ref`/`auth_ref`；含引用文件 0600、普通定义 0644 | P0 | M2 | 导出默认脱敏 |
 | FR-CFG12 | `hot_reload` 参数：`enabled/debounce_ms/poll_interval_seconds/writeback` | P1 | M2 | schema 与实现一致 |
 
 ### 5.11 MCP 面（FR-MCP）
@@ -306,11 +311,11 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 
 | ID | 需求 | 优先级 | 里程碑 | 验收要点 |
 | --- | --- | --- | --- | --- |
-| FR-ENV1 | 资源按 `(workspace_id, environment_id)` 双作用域；跨环境 404 | P0 | M0/M5 | 查询强制双过滤 |
+| FR-ENV1 | 资源按 `(workspace_id, environment)` 双作用域；跨环境 404 | P0 | M0/M5 | 查询强制双过滤 |
 | FR-ENV2 | 默认一环境一部署：独立 DB/存储/密钥/config/ingress/API Key | P0 | M5 | 即使代码有 bug 也无法跨环境读写 |
 | FR-ENV3 | 会话只在本环境节点运行，永不跨环境迁移/接管 | P0 | M5 | runtime 节点标记 environment |
 | FR-ENV4 | 跨环境提升只经 `config/export` + `config/apply`（dry-run+diff）；运行态不提升 | P0 | M5 | 有审计 |
-| FR-ENV5 | prod 守卫：更严默认、独立凭据、`is_production`、禁 dev seed | P0 | M5 | 审批/配额更严 |
+| FR-ENV5 | prod 守卫：更严默认、独立凭据、禁 dev seed | P0 | M5 | 审批/配额更严 |
 
 ### 5.13 接入面（FR-ACC / FR-CLI）
 
@@ -318,7 +323,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 
 | ID | 需求 | 优先级 | 里程碑 | 验收要点 |
 | --- | --- | --- | --- | --- |
-| FR-ACC1 | 五种接入面 CLI / HTTP API / WS / JSON 文件 / SQLite，写同一资源服务 | P0 | M0–M2 | 一行动作五面映射一致 |
+| FR-ACC1 | 五种接入面 CLI / HTTP API / WS / JSON 文件 / SQLite；前四者可写，SQLite 仅 runtime 写、不是公共写面 | P0 | M0–M2 | 四写面 + 持久层映射一致 |
 | FR-ACC2 | HTTP `/v1` 是控制面唯一公开契约；Bearer + problem+json + 幂等 + 游标分页 | P0 | M0 | 契约测试全覆盖 |
 | FR-ACC3 | WS `/v1/ws` 双向实时：握手/订阅/ack/续传/心跳/背压/关闭码 | P0 | M1 | 多会话多路复用；慢消费者不阻塞 |
 | FR-ACC4 | SQLite 是**本地持久层，不是公共接口**；仅 runtime 写；运维经 CLI 只读/备份 | P0 | M0 | 无网络暴露；单写者；迁移门控 |
@@ -335,9 +340,9 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 
 | ID | 需求 | 优先级 | 里程碑 | 验收要点 |
 | --- | --- | --- | --- | --- |
-| FR-OPS1 | AuditLog 只追加：谁/对什么/做了什么/结果/IP/UA/request_id；可导出 | P0 | M5 | 三面写入都留审计 |
+| FR-OPS1 | AuditLog 只追加：谁/对什么/做了什么/结果/IP/UA/request_id；可导出 | P0 | M5 | 所有写面（file/api/mcp/cli/ws）都留审计 |
 | FR-OPS2 | UsageRecord 按 workspace/session/day 聚合；计费与配额共用 | P0 | M5 | 可查询 |
-| FR-OPS3 | Quota 硬限制；超限 429 `quota_exceeded` + `retry_after` | P0 | M5 | 五层限流 |
+| FR-OPS3 | Quota 硬限制；超限 429 `quota_exceeded` + `retry_after` | P0 | M5 | 分层限流（见 07 §4/§5） |
 | FR-OPS4 | 指标/日志/追踪（OTel + Prometheus），关键告警 | P0 | M5 | 能回答“哪个会话/投递/升级出问题” |
 | FR-OPS5 | 备份恢复：单机 `VACUUM INTO` + 配置/对象目录；RPO/RTO 达标 | P0 | M5 | 季度演练 |
 
@@ -397,7 +402,7 @@ OpenAPI 只做加法；破坏性变更走 `/v2` 并保留 `/v1` ≥ 6 个月；A
 | 监督 | 重复升级率 | < 0.1% |
 | 运营 | MTTR（会话卡死/进程崩溃） | ≤ 5 min |
 | 体验 | 事件流可交互率（WS/SSE） | ≥ 99.5% |
-| 一致性 | 三面写入收敛同一 generation | 100%，冲突不静默 |
+| 一致性 | 所有写面收敛同一 generation | 100%，冲突不静默 |
 | 热更新 | 改文件到新 generation 可读 | ≤ 1 s（单机） |
 | 自治 | MCP 自服务成功率（`mcp:self`） | ≥ 95% |
 
@@ -456,7 +461,7 @@ ACP 远程传输、多 agent 横向协作/colony、更多通道/发件 provider�
 | CLI 与 API 契约漂移（R27，新增） | FR-CLI1–CLI6 | 薄客户端、复用契约测试 fixture、退出码映射校验 |
 | 模块供应链/隔离/版本（R28/R29，新增） | FR-C8、FR-SEN12/13/14 | 仅管理员安装、签名/allowlist、builtin/source/process 三形态、资源上限、detector 禁 LLM/网络、握手协商、Notifier 契约固定 |
 
-## 11. 开放问题（与 08 §3 对齐）
+## 11. 开放问题（与 08 §3、15 §12 对齐）
 
 | # | 问题 | 建议默认 |
 | --- | --- | --- |
@@ -470,6 +475,9 @@ ACP 远程传输、多 agent 横向协作/colony、更多通道/发件 provider�
 | Q8 | WS 是否替代 SSE | WS 为主、SSE 保留为单向降级；二者共用 `seq` |
 | Q9 | SQLite 是否可被外部直连 | 否；只有 runtime 写，运维只读/备份 |
 | Q10 | 多 agent 横向协作何时做 | 不进 GA；观察真实需求 |
+| Q11 | 是否提供 Hive 迁移工具 | v1 只提供字段映射文档 |
+| Q12 | 事件保留 30 天是否足够 | 默认 30 天，企业可配 |
+| Q13 | 15 §12 的 5 个开放问题（completion_summary、完成撤销、`cancelled` 默认、`refusal` 默认、talk≠work 信号） | 见 [15 §12](15-pause-vs-done.md)；v1 暂不引入新信号 |
 
 ## 12. 验收与 Definition of Done
 

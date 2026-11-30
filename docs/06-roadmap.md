@@ -109,7 +109,7 @@
 
 - `SupervisionPolicy` per session；默认关闭，显式开启。
 - park 检测：`status=waiting` + `wait_reason` + 空闲阈值。
-- 确定性规则：硬阻塞、预算耗尽、loop breaker；**不做完成推断**。
+- 确定性规则：硬阻塞、预算耗尽、`response_duplicate`（loop breaker）；**不做完成推断**。
 - 分类器：可注入的 `ClassifyFn`、JSON 契约（`continue|needs_human|errored`）、失败不动作、独立模型可选。
 - Escalation：持久记录、token、状态机、同会话唯一 open、旧升级以 `resolution=superseded` 关闭。
 - Notifier：`inbox`（API 收件箱）+ `callback`（出站 webhook）；投递记录与重试。

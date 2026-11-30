@@ -207,7 +207,8 @@
             },
             "one_shot": { "type": "boolean", "default": false, "description": "执行一次后 enabled=false、state.completed=true。at/delay 隐含 true；显式 false 视为非法。" },
             "concurrency": { "enum": ["queue", "skip", "replace"], "default": "queue" },
-            "misfire_policy": { "enum": ["skip", "run_once", "run_all"], "default": "skip", "description": "错过策略；at/delay 只允许 skip / run_once，run_all 视为非法。" }
+            "misfire_policy": { "enum": ["skip", "run_once", "run_all"], "default": "skip", "description": "错过策略；at/delay 只允许 skip / run_once，run_all 视为非法。" },
+            "timezone": { "type": "string", "description": "仅用于展示的 IANA 时区（如 Asia/Shanghai）；调度计算始终 UTC，不参与触发判定。" }
           },
           "oneOf": [
             { "required": ["cron"] },
@@ -350,6 +351,7 @@
         "integration": { "enum": ["builtin", "source", "process"], "default": "process" },
         "name": { "type": "string" },
         "version": { "type": "string" },
+        "min_runtime_version": { "type": "string", "description": "运行时最低版本（语义版本）；不满足时模块 failed。" },
         "protocol": { "type": "string", "description": "integration=process：acp-channel/1 或 acp-sentinel-notifier/1。" },
         "entrypoint": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "integration=process 的 argv；builtin/source 忽略。" },
         "platforms": { "type": "array", "items": { "type": "string" } },

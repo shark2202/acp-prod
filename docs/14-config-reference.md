@@ -38,7 +38,7 @@
 | --- | --- | --- | --- | --- |
 | `agent` | Key | — | 是 | 绑定的 Agent key（须已注册） |
 | `workdir` | string | — | 否 | 工作目录；缺省取 agent `cwd` |
-| `permission_policy` | `approve-all` \| `approve-reads` \| `deny-all` | — | 否 | 会话权限**基线**；per-tool 细规则经 API 设置，不在声明式文件里 |
+| `permission_policy` | `approve-all` \| `approve-reads` \| `deny-all` | `approve-reads` | 否 | 会话权限**基线**；per-tool 细规则经 API 设置，不在声明式文件里 |
 | `supervision.enabled` | boolean | `false` | 否 | 是否纳入 Sentinel（默认关）；生效需与 `supervision.json` 的 `enabled` 同时为 true |
 | `supervision.policy_ref` | Key | — | 否 | 引用 `supervision.json` 的 per-session key；缺省用 `defaults` |
 | `enabled` | boolean | `true` | 否 | `false`：应不存在，reconciler 关闭会话（`closed`），保留记录与审计 |
@@ -219,6 +219,7 @@ Agent 是注册项，不是进程；文件用统一 `ItemsFile` 信封，`Item.k
 | `schedule.one_shot` | boolean | `false` | 否 | 一次性；`at` / `delay` 隐含 `true`，显式 `false` 非法 |
 | `schedule.concurrency` | `queue` \| `skip` \| `replace` | `queue` | 否 | 会话忙时策略 |
 | `schedule.misfire_policy` | `skip` \| `run_once` \| `run_all` | `skip` | 否 | 错过策略（`at` / `delay` 仅允许 `skip` / `run_once`） |
+| `schedule.timezone` | string（IANA） | `UTC` | 否 | 仅用于展示下次时间；调度计算始终 UTC |
 | `webhook_filter.endpoint` | Key | — | 条件 | 指向 `webhooks.json` 的 endpoint key |
 | `webhook_filter.method` | string | — | 否 | 方法过滤 |
 | `webhook_filter.conditions[]` | {`path`, `equals`} | — | 否 | JSONPath 等值过滤 |
@@ -331,6 +332,7 @@ Agent 是注册项，不是进程；文件用统一 `ItemsFile` 信封，`Item.k
 | `integration` | `builtin` \| `source` \| `process` | 否 | 集成形态，默认 `process`；`builtin` 随二进制、`source` 为 Go 源码包、`process` 为外置进程 |
 | `name` | string | 否 | 展示名 |
 | `version` | string | 是 | 语义版本（`builtin` 随二进制） |
+| `min_runtime_version` | string | 否 | 运行时最低版本；不满足时模块 `failed` |
 | `protocol` | string | `process` 必填 | `acp-channel/1` 或 `acp-sentinel-notifier/1` |
 | `entrypoint` | string[] | `process` 必填 | 启动 argv（管理员写；API/agent 不可改）；`builtin`/`source` 忽略 |
 | `platforms` | string[] | 否 | channel 支持的平台 |
@@ -505,7 +507,7 @@ ACP Prod 不实现 ACP 认证方法：agent 凭据应经 `ACP_AGENT_ENV_JSON`（
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `ACP_PROD_MCP_TOKEN` | 注入 | 会话级 scoped token（`session/new.mcpServers` 注入） |
+| `ACP_PROD_MCP_TOKEN` | 注入 | 会话级 scoped token（注入到 `session/new.mcpServers` 的 `acp_prod` server） |
 | `ACP_PROD_MCP_SCOPE` | `self` | `self`/`operator`/`admin` |
 | `ACP_PROD_MCP_TRANSPORT` | `stdio` | `stdio`/`http` |
 | `ACP_PROD_MCP_HTTP_ADDR` | 无 | Streamable HTTP 监听 |
