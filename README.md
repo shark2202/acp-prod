@@ -1,0 +1,125 @@
+# ACP Prod（工作名）
+
+> ACP-native、API-first、三面同源、**无自带 UI** 的常驻智能体运行时 —— harness as a service。
+> 不自研 agent 引擎，把外部 ACP agent 变成可常驻、可编排、可观测、可审计的服务端资源。
+
+状态：**产品规划（未实现）**。本目录是独立工程的产品、架构与接口文档，不依赖 hive 仓库代码即可阅读；文中出现的 hive 源码路径只用于对齐语义。
+
+## 一句话
+
+Hive 证明了“一个 agent 循环 + 外部事件入口 + 持久监督”可以支撑真实业务；ACP Prod 把这套**机制语义**从 Hive 的本地应用壳里拆出来，换成一个标准协议（ACP）驱动外部 agent，并把它们收敛成同一个 **HTTP API 控制面**——产品是 headless runtime，没有自带 UI。
+
+## 五条产品原则
+
+1. **底层只做 ACP，不自研 agent 引擎。** 不实现 LLM 循环、工具执行、记忆、RAG、规划器。这些由 ACP agent（Claude Code、Codex、Gemini、OpenCode、Pi、Hermes 等）自己提供；我们只做 client、生命周期、事件归一、权限与自动化。
+2. **ACP 常驻。** 一个会话对应一个长期存活的 agent 进程（可回收、可恢复），而不是每回合拉起一次。换来确定性更低的冷启动、更连贯的多轮上下文、可流式观测，以及“随时可被打断/升级/续跑”的监督基础。
+3. **机制即 API。** trigger、webhook、sender、channel、sentinel 不是内部实现细节，也不是只有 UI/工具才能创建的能力；每一个都是带 CRUD、状态、事件、审计和幂等语义的一等 API 资源。
+4. **无自带 UI，运行时即服务（harness as a service）。** 产品本身是一个 **headless runtime**，不捆绑 Web/桌面控制台。交互只有两条：**JSON 文件** + **HTTP API**。人和 agent 在各自惯用的 **TUI（Claude Code / Codex / Pi-Agent）** 里完成设计与配置——写 JSON、调 API；TUI 与 ACP **共用同一 agent 内核**，运行时把这个内核变成可常驻、可被事件唤醒、可被 API 驱动的服务。想要的任何界面都基于公开 API 自建（`web` channel 只是默认通知出口，不是产品 UI）。
+5. **三面同源：文件 + API + MCP。** senders / triggers / webhooks / channels / sentinel 的定义可以用结构化 JSON 文件落盘，方便人编辑、评审、版本化；同一批定义通过 `/v1` API 操作；同一批能力通过 MCP 工具暴露给 ACP agent 自主管理。三面写同一份资源、同一代 generation、同一组事件与审计，不存在“文件是一套、API 是另一套”。
+
+## 五个机制
+
+| 机制 | 解决的问题 | 在 ACP Prod 中的形态 |
+| --- | --- | --- |
+| **Trigger** | 到点让 agent 主动工作 | 绑定到会话的定时/手动触发资源，cron 或 interval，支持一次性与错过策略 |
+| **Webhook** | 外部系统事件唤醒 agent | 独立入口资源 + 签名/去重/重放/投递记录，可扇出到多个触发器 |
+| **Sender** | agent 主动发出结构化消息（当前以邮件为主） | 发件器池、配额预留、抑制名单、发送日志、会话线程 |
+| **Channel** | 与人进行长连接双向对话 | 可插拔模块（builtin/source/process）+ 统一协议；入站消息进会话，出站事件回平台 |
+| **Sentinel** | 无人值守时的持续监督与升级 | park 检测、内建异常识别（响应超时 / 响应重复）、分类器、升级记录、通知路由、回复唤醒、人工审批 |
+
+## 架构总览
+
+```mermaid
+flowchart LR
+    TUI["TUI 控制面<br/>Claude Code / Codex / Pi-Agent"] -->|HTTPS + Bearer| CP
+    Client["API Client / SDK"] -->|HTTPS + Bearer| CP["Control Plane API<br/>/v1"]
+    Files["JSON 配置<br/>triggers / senders / webhooks<br/>channels / supervision"] --> CFG["Config Reconciler<br/>watch / validate / apply"]
+    AgentMCP["ACP Agent<br/>(MCP client)"] -->|MCP tools| MCP["MCP Server<br/>stdio / HTTP"]
+    MCP --> CP
+    Ext["外部系统"] -->|signed webhook| ING["Webhook Ingress<br/>/hooks/{key}"]
+    Platform["聊天平台"] -->|long-poll / WS / SSE| CH["Channel Workers"]
+    People["收件人"] -->|email reply| MAIL["Email Inbound"]
+
+    CFG --> DB
+    DB -->|file_authoritative<br/>write-back| CFG
+    CP --> DB[("SQLite (单机)<br/>resources + events + outbox<br/>规模化: Postgres")]
+    ING --> DB
+    CH --> DB
+    MAIL --> DB
+
+    DB --> SCH["Scheduler"]
+    DB --> SUP["ACP Supervisor<br/>(resident sessions)"]
+    DB --> SEN["Supervision Evaluator"]
+    DB --> NOT["Notifier / Sender Workers"]
+
+    SUP -->|ACP stdio| Agent["外部 ACP Agent<br/>Claude / Codex / Gemini / ..."]
+    SEN --> SUP
+    NOT --> CH
+    NOT --> MAIL
+    SUP -->|events| DB
+
+    CP -->|SSE| Client
+    DB -->|outbound callbacks| Ext
+```
+
+控制面（`/v1`）负责资源与策略；数据面（hooks、channel、agent 进程、事件流）负责真实流量。两者只通过持久化资源与事件日志耦合，进程重启不改变正确性。环境（dev / test / uat / prod）是硬隔离边界，默认一环境一部署。v1 基线是单机 **file + SQLite**（参考 Hive）：一个进程、JSON 配置为权威、SQLite（WAL）承载资源与事件；Postgres/多副本是后置的规模化形态。配置改完即热更新，无需重启：变更经同一 reconciler 以 `generation` CAS 原子提交，worker 在安全点收敛（docs/02 §5.2）。事件总线与 ACP loop 以进程/执行/背压三层隔离，v1 用进程内总线 + SQLite outbox，不引入独立 broker（docs/02 §4.3）。
+
+接入面不止 HTTP：**CLI / HTTP API / WebSocket / JSON 文件 / SQLite** 五个面写同一资源服务、同一 generation、同一事件日志与审计；WebSocket（`/v1/ws`，子协议 `acp.realtime.v1`）是双向实时主通道，SSE 作为单向降级出口共享同一 `seq` 游标，SQLite 仅是本地持久层而非公共接口。详见 [docs/12-access-plane.md](docs/12-access-plane.md)；各机制的逐步控制流与数据流见 [docs/13-cfg-dfg.md](docs/13-cfg-dfg.md)。
+
+## 文档导航
+
+| 文档 | 内容 |
+| --- | --- |
+| [00-product-brief.md](docs/00-product-brief.md) | 问题、用户、价值主张、定位、指标、商业模式 |
+| [01-hive-reference.md](docs/01-hive-reference.md) | Hive 概念对照：借用什么、改造什么、不移植什么 |
+| [02-architecture.md](docs/02-architecture.md) | 总体架构、常驻 ACP 监督器、事件总线、部署拓扑 |
+| [03-domain-model.md](docs/03-domain-model.md) | 资源模型、状态机、事件分类、存储模型 |
+| [04-api-contract.md](docs/04-api-contract.md) | API 设计规范、资源端点、请求响应示例、SSE 与回调 |
+| [05-mechanisms.md](docs/05-mechanisms.md) | trigger / webhook / sender / channel / sentinel 逐项设计 |
+| [06-roadmap.md](docs/06-roadmap.md) | M0–M5 里程碑、验收标准、依赖与发布门 |
+| [07-security-ops.md](docs/07-security-ops.md) | 威胁模型、安全控制、可观测性、SLO、容量与运行手册 |
+| [08-risks-and-decisions.md](docs/08-risks-and-decisions.md) | ADR、风险登记、开放问题 |
+| [09-config-and-mcp.md](docs/09-config-and-mcp.md) | 文件面布局、声明式配置、冲突处理、MCP 工具目录与权限预设 |
+| [10-acp-capabilities.md](docs/10-acp-capabilities.md) | ACP 协议能力清单与协作边界（v1 稳定 / v2 Preview、子会话、MCP、权限、终端） |
+| [11-prd.md](docs/11-prd.md) | 产品需求文档：编号 FR、优先级、里程碑、验收、指标与发布范围（需求单一事实源） |
+| [12-access-plane.md](docs/12-access-plane.md) | 接入平面：CLI / HTTP API / WebSocket / JSON 文件 / SQLite 五面统一契约与跨面一致性 |
+| [13-cfg-dfg.md](docs/13-cfg-dfg.md) | 控制流图（CFG）与数据流图（DFG）：回合、生命周期、五大机制、热更新、失败恢复、信任边界、接入面全生命周期 |
+| [14-config-reference.md](docs/14-config-reference.md) | 配置项与环境变量全量参考：每个配置文件字段、默认值、引用规则与环境变量清单 |
+| [15-pause-vs-done.md](docs/15-pause-vs-done.md) | 暂停 / 完成判定：Sentinel 如何区分待处理、可继续与完成（信号、判序、分类器、动作、去重、验收） |
+| [16-cli-reference.md](docs/16-cli-reference.md) | CLI 全量参考：全部命令、参数、映射端点、scope、退出码与脚本约定 |
+| [contracts/openapi.yaml](contracts/openapi.yaml) | OpenAPI 3.1 骨架：Agents / Sessions / Turns / Events / Approvals 及机制核心端点 |
+| [contracts/config-bundle.schema.json](contracts/config-bundle.schema.json) | 配置文件 JSON Schema：Sender / Trigger / Webhook / Channel / Binding / Supervision |
+| [contracts/mcp-tool-catalog.md](contracts/mcp-tool-catalog.md) | MCP 工具、参数、scope 与风险等级 |
+| [contracts/event-catalog.md](contracts/event-catalog.md) | 事件类型与信封契约 |
+| [contracts/error-catalog.md](contracts/error-catalog.md) | 错误码与 RFC 9457 映射 |
+| [contracts/README.md](contracts/README.md) | 契约治理与 CI 校验方式 |
+
+## 与 Hive 的关系
+
+借用的是**语义与不变量**，不是引擎与界面：
+
+- 借：trigger 的两种来源、webhook 的 202 语义与注入格式、channel 的插件隔离边界、sentinel 的 park → escalate → reply → resume 状态机、event bus 的“信号与事实分离”、本地 JSON 定义的可编辑性、MCP 注入（Hive 的 queen-mail MCP）。
+- 改：用 ACP 替代 Hive 自研的 agent loop；用常驻进程替代每回合拉起；用 SQLite + outbox 承载单机运行时（规模化换 Postgres），同时保留并规范化人类可编辑的 JSON 定义面；用多租户 API 替代单机 dashboard（产品无自带 UI，界面由 TUI/第三方基于 API 自建）；用强制签名/去重/重放补上 Hive webhook 的缺口；把 Hive 的本地 JSON 从“唯一存储”升级为“三面同源中的一个可编辑面”。
+- 不做：colony/worker/tracker、queen mail 编排、记忆与 soul、Hive 式多 agent 组织图、模型网关、自带 Web/桌面控制台。运行时的职责边界是会话、触发器、Webhook、发件器、通道、升级、审批、用量、审计这些资源与服务；任何呈现都留在客户端（TUI / SDK / 第三方）。
+
+## 非目标
+
+- 不做通用 agent 框架，不做 workflow/DAG 编排引擎。
+- 不内置工具市场，不替代 ACP agent 自己的工具链。
+- 不承诺 OS 级沙箱；ACP 权限是 `session/request_permission` 审批边界，不是安全容器。
+- 作为 ACP Client **禁用全部 `fs/*` / `terminal/*` 客户端方法与 ACP 认证方法**（`authenticate` / `auth/login` / `logout` / `auth/logout`）；agent 用自己的工具与自有权限，凭据经 env / `secret_ref` 注入；恢复/继续会话优先 `session/resume`。
+- v1 不做 ACP 远程传输（Streamable HTTP/WebSocket 尚未稳定）；agent 进程与 supervisor 同机。
+- v1 不做 Hive 的 colony 多 worker 扇出；一个会话就是一个 agent 会话。
+- 不捆绑 UI：开会话、发消息、管触发器、处理升级、审批权限，全部经同一套公开 API 完成；TUI 只是最顺手的客户端，不是特权入口。
+- MCP 不暴露原始文件读写、shell、任意 URL、审批决定或出站回调订阅；agent 不能批准自己的高风险动作。
+- 文件面 v1 只支持严格 JSON（不支持 YAML/TOML），不承载投递记录、升级状态、发送历史等运行时事实。
+
+## 成功标准
+
+产品是否成立，只看五件事：
+
+1. 同一套 API 能接入至少 3 个真实 ACP agent，且能力差异可被诚实暴露。
+2. 会话常驻后，短回合的首 token 延迟显著低于每回合冷启动（目标：p50 降低 60% 以上）。
+3. 外部事件到 agent 回合的链路可重放、可去重、可审计，进程重启不丢事件、不重复执行。
+4. 无人值守的 park 能被 Sentinel 正确升级，人的一次回复能续跑同一会话，且不重复通知、不重复升级。
+5. 同一份定义可以被“人改 JSON 文件 / 人用 TUI 或 API / agent 用 MCP”三种方式修改，最终收敛到同一资源与同一 generation；并发冲突不会被静默覆盖。

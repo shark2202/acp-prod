@@ -1,0 +1,438 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://acp-prod.dev/schemas/config-bundle.schema.json",
+  "title": "ACP Prod Config Bundle",
+  "description": "声明式配置文件（<config_root>/*.json）的 JSON Schema。文件面是三个控制面之一；本 schema 只描述定义资源，不承载投递记录、升级状态、发送历史等运行时事实。每个文件在 $defs 里有独立定义；严格校验时按文件名选择对应 $def，下面的 oneOf 只是方便整体 lint。",
+  "$comment": "v1 只支持严格 JSON（不支持 YAML/TOML）。文件里永不出现明文密钥，只放 secret_ref / credential_ref 引用。",
+  "oneOf": [
+    { "$ref": "#/$defs/ItemsFile" },
+    { "$ref": "#/$defs/PluginsFile" },
+    { "$ref": "#/$defs/SupervisionFile" },
+    { "$ref": "#/$defs/GlobalConfig" }
+  ],
+  "$defs": {
+    "Key": {
+      "type": "string",
+      "description": "workspace 内唯一的稳定标识；不可变；文件之间用它互相引用。",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$"
+    },
+    "Labels": {
+      "type": "object",
+      "description": "选择器 / 分组用。",
+      "additionalProperties": { "type": "string" }
+    },
+    "ItemsFile": {
+      "type": "object",
+      "description": "senders.json / sender-pools.json / triggers.json / webhooks.json / channels.json / bindings.json / sessions.json 的统一信封。",
+      "required": ["version", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Item" }
+        }
+      }
+    },
+    "Item": {
+      "type": "object",
+      "required": ["key", "spec"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/Key" },
+        "name": { "type": "string" },
+        "labels": { "$ref": "#/$defs/Labels" },
+        "spec": {
+          "oneOf": [
+            { "$ref": "#/$defs/EmailSenderSpec" },
+            { "$ref": "#/$defs/WebhookSenderSpec" },
+            { "$ref": "#/$defs/SenderPoolSpec" },
+            { "$ref": "#/$defs/TriggerSpec" },
+            { "$ref": "#/$defs/WebhookEndpointSpec" },
+            { "$ref": "#/$defs/ChannelSpec" },
+            { "$ref": "#/$defs/ChannelBindingSpec" },
+            { "$ref": "#/$defs/SessionSpec" }
+          ]
+        }
+      }
+    },
+
+    "EmailSenderSpec": {
+      "type": "object",
+      "description": "type=email 的发件器。",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "email" },
+        "provider": { "enum": ["smtp", "ses", "sendgrid", "mailgun", "postmark", "resend"] },
+        "from_email": { "type": "string", "format": "email" },
+        "from_name": { "type": "string" },
+        "reply_to": { "type": "string", "format": "email" },
+        "credential_ref": { "$ref": "#/$defs/SecretRef" },
+        "daily_limit": { "type": "integer", "minimum": 0 },
+        "can_receive": { "type": "boolean", "default": false }
+      }
+    },
+    "RetryPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5 },
+        "backoff": { "enum": ["exponential", "linear"], "default": "exponential" },
+        "retry_on": {
+          "type": "array",
+          "items": { "enum": ["timeout", "5xx", "429"] }
+        }
+      }
+    },
+    "WebhookSenderSpec": {
+      "type": "object",
+      "description": "type=webhook 的出站投递端点。这是出站方向，与入站 WebhookEndpoint 对称。",
+      "required": ["type", "url", "secret_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "webhook" },
+        "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+        "method": { "enum": ["POST", "PUT", "PATCH"], "default": "POST" },
+        "content_type": { "type": "string", "default": "application/json" },
+        "headers": {
+          "type": "object",
+          "description": "静态头（不含机密）；机密走 secret_ref。",
+          "additionalProperties": { "type": "string" }
+        },
+        "secret_ref": { "$ref": "#/$defs/SecretRef" },
+        "timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 60, "default": 10 },
+        "retry_policy": { "$ref": "#/$defs/RetryPolicy" },
+        "allow_private_ip": {
+          "type": "boolean",
+          "default": false,
+          "description": "true 仅限单机 / 受信内网；云上默认拒绝私有、环回、链路本地地址。"
+        },
+        "expected_status": {
+          "type": "array",
+          "description": "视为成功的状态码集合，默认 2xx。",
+          "items": { "type": "integer", "minimum": 100, "maximum": 599 }
+        }
+      }
+    },
+    "SenderPoolSpec": {
+      "type": "object",
+      "required": ["type", "sender_keys"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["email", "webhook"] },
+        "sender_keys": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Key" } },
+        "policy": { "enum": ["round_robin", "weighted", "least_used"], "default": "round_robin" },
+        "weights": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        },
+        "fallback_sender_key": { "$ref": "#/$defs/Key" }
+      }
+    },
+    "TriggerCondition": {
+      "type": "object",
+      "required": ["path", "equals"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string", "description": "JSONPath，如 $.action" },
+        "equals": {}
+      }
+    },
+    "TriggerSpec": {
+      "type": "object",
+      "required": ["type", "prompt_template", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "object",
+          "description": "执行目标：复用既有会话（kind=session）或每次触发新建一次性会话（kind=ephemeral）。",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["session", "ephemeral"] },
+            "session": { "$ref": "#/$defs/Key", "description": "kind=session 必填：既有会话 key。" },
+            "agent": { "$ref": "#/$defs/Key", "description": "kind=ephemeral 必填：用于每次 session/new 的 Agent key。" },
+            "workdir": { "type": "string", "description": "ephemeral 会话工作目录；缺省取 agent 默认 cwd。" },
+            "permission_policy": { "enum": ["approve-all", "approve-reads", "deny-all"], "default": "deny-all", "description": "ephemeral 非交互默认 deny-all（fail closed）。" },
+            "session_ttl_seconds": { "type": "integer", "minimum": 1, "default": 1800, "description": "ephemeral 会话存活上限。" },
+            "close_on_complete": { "type": "boolean", "default": true, "description": "跑完即 session/close。" },
+            "retention_seconds": { "type": "integer", "minimum": 0, "default": 0, "description": "关闭后保留事件/审计时长；0=随会话删除。" }
+          },
+          "allOf": [
+            { "if": { "properties": { "kind": { "const": "session" } }, "required": ["kind"] }, "then": { "required": ["session"] } },
+            { "if": { "properties": { "kind": { "const": "ephemeral" } }, "required": ["kind"] }, "then": { "required": ["agent"] } }
+          ]
+        },
+        "type": { "enum": ["schedule", "webhook", "manual"] },
+        "schedule": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cron": { "type": "string" },
+            "interval_seconds": { "type": "integer", "minimum": 1 },
+            "one_shot": { "type": "boolean", "default": false },
+            "concurrency": { "enum": ["queue", "skip", "replace"], "default": "queue" },
+            "misfire_policy": { "enum": ["skip", "run_once", "run_all"], "default": "skip" }
+          },
+          "oneOf": [
+            { "required": ["cron"] },
+            { "required": ["interval_seconds"] }
+          ]
+        },
+        "webhook_filter": {
+          "type": "object",
+          "required": ["endpoint"],
+          "additionalProperties": false,
+          "properties": {
+            "endpoint": { "$ref": "#/$defs/Key" },
+            "method": { "type": "string" },
+            "conditions": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/TriggerCondition" }
+            }
+          }
+        },
+        "prompt_template": { "type": "string" },
+        "payload_mode": { "enum": ["json_block", "template_only", "raw"], "default": "json_block" },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_runs": { "type": "integer", "minimum": 1 },
+            "expires_at": { "type": "string", "format": "date-time" }
+          }
+        },
+        "enabled": { "type": "boolean", "default": true }
+      }
+    },
+    "WebhookEndpointSpec": {
+      "type": "object",
+      "required": ["secret_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "allowed_methods": { "type": "array", "items": { "type": "string" }, "default": ["POST"] },
+        "secret_ref": { "$ref": "#/$defs/SecretRef" },
+        "dedup_window_seconds": { "type": "integer", "minimum": 0, "default": 86400 },
+        "rate_limit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "per_second": { "type": "integer", "minimum": 1 } }
+        },
+        "max_body_bytes": { "type": "integer", "minimum": 0, "default": 1048576 },
+        "enabled": { "type": "boolean", "default": true }
+      }
+    },
+    "ChannelSpec": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string" },
+        "plugin": { "type": "string" },
+        "plugin_version": { "type": "string", "default": "latest" },
+        "config": { "type": "object", "additionalProperties": true },
+        "credential_ref": { "$ref": "#/$defs/SecretRef" },
+        "direction": { "enum": ["bidirectional", "outbound_only"], "default": "bidirectional" }
+      }
+    },
+    "ChannelBindingSpec": {
+      "type": "object",
+      "required": ["channel", "session", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "channel": { "$ref": "#/$defs/Key" },
+        "session": { "$ref": "#/$defs/Key" },
+        "target": {
+          "type": "object",
+          "description": "平台目标（chat_id / channel / thread），结构由 channel kind 决定。",
+          "additionalProperties": true
+        },
+        "direction": { "enum": ["inbound", "outbound", "both"], "default": "both" },
+        "allowlist": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "SessionSpec": {
+      "type": "object",
+      "description": "sessions.json：managed 模式下要托管的会话声明（绑定哪个 agent + 固有配置 + 是否期望常驻）。acp_prod 从不创建会话——底层 ACP 会话由 agent 创建并持有，acp_prod 只向 agent 发起 session/new 请求并托管句柄（acp_session_id 指针、生命周期、元数据、事件），不拥有对话状态。gateway（外部 ACP client 经网关创建）的会话在运行时产生，不出现在本文件。运行态（id、status、usage、acp_session_id、转录）不入本文件，由运行时写入 DB 且不写回。",
+      "required": ["agent"],
+      "additionalProperties": false,
+      "properties": {
+        "agent": { "$ref": "#/$defs/Key", "description": "Agent key（须已注册）；acp_prod 向它发起 session/new 请求来托管会话。" },
+        "workdir": { "type": "string", "description": "会话工作目录；缺省取 agent cwd。" },
+        "permission_policy": { "enum": ["approve-all", "approve-reads", "deny-all"] },
+        "supervision": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false, "description": "是否纳入 Sentinel（默认关）。生效需此处与 supervision.json 的 policy.enabled 同时为 true。" },
+            "policy_ref": { "$ref": "#/$defs/Key", "description": "引用 supervision.json 的 per-session 策略 key；缺省用 defaults。" }
+          }
+        },
+        "enabled": { "type": "boolean", "default": true, "description": "false 表示不应存在：reconciler 关闭该会话（closed），保留记录与审计。" },
+        "metadata": { "type": "object", "additionalProperties": true }
+      }
+    },
+
+    "PluginsFile": {
+      "type": "object",
+      "description": "plugins.json：插件注册（channel 与 Sentinel 模块）。管理员维护，不对 agent 暴露。",
+      "required": ["version", "plugins"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "plugins": { "type": "array", "items": { "$ref": "#/$defs/PluginSpec" } }
+      }
+    },
+    "PluginSpec": {
+      "type": "object",
+      "required": ["key", "kind", "version"],
+      "description": "模块注册项。integration=process 时另需 protocol 与 entrypoint；builtin/source 与 Host 同进程。",
+      "if": {
+        "properties": { "integration": { "const": "process" } },
+        "required": ["integration"]
+      },
+      "then": {
+        "required": ["protocol", "entrypoint"]
+      },
+      "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/Key" },
+        "kind": { "enum": ["channel", "notifier"] },
+        "integration": { "enum": ["builtin", "source", "process"], "default": "process" },
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "protocol": { "type": "string", "description": "integration=process：acp-channel/1 或 acp-sentinel-notifier/1。" },
+        "entrypoint": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "integration=process 的 argv；builtin/source 忽略。" },
+        "platforms": { "type": "array", "items": { "type": "string" } },
+        "capabilities": { "type": "object", "additionalProperties": true },
+        "config_schema": { "type": "string" },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "timeout_ms": { "type": "integer", "minimum": 1 },
+            "max_memory_mb": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "enabled": { "type": "boolean", "default": true }
+      }
+    },
+
+    "SupervisionFile": {
+      "type": "object",
+      "description": "supervision.json：默认策略 + per-session 覆盖。",
+      "required": ["version"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "defaults": { "$ref": "#/$defs/SupervisionPolicy" },
+        "sessions": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/SupervisionPolicy" }
+        }
+      }
+    },
+    "SupervisionPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "classify_after_seconds": { "type": "integer", "minimum": 0, "default": 300 },
+        "max_nudges": { "type": "integer", "minimum": 0, "default": 5 },
+        "escalate_on_hard_blocker": { "type": "boolean", "default": true },
+        "notify_order": {
+          "type": "array",
+          "description": "通知路由顺序：内置 notifier 名（inbox/callback/email/channel）或已注册的 kind=notifier 插件 key；未知项 apply 时整份拒绝。",
+          "items": { "$ref": "#/$defs/Key" },
+          "default": ["inbox", "callback"]
+        },
+        "modules": {
+          "type": "object",
+          "description": "Sentinel 模块选择。detectors/classifier/actions 只能取内置名（Kernel 内建）；只有 notifiers 可引用 plugins.json 的 kind=notifier 插件。未知或非法 → apply 整份拒绝。",
+          "additionalProperties": false,
+          "properties": {
+            "detectors": { "type": "array", "items": { "type": "string" }, "description": "内置确定性检测器名。" },
+            "classifier": { "type": "string", "description": "内置分类器（仅模型可配）。" },
+            "notifiers": { "type": "array", "items": { "type": "string" }, "description": "内置 notifier 名或 kind=notifier 插件 key。" },
+            "actions": { "type": "array", "items": { "type": "string" }, "description": "内置动作名；禁止 approval.decide。" }
+          }
+        },
+        "classifier_enabled": { "type": "boolean", "default": true },
+        "classifier_model": { "type": "string", "description": "可选的独立分类模型；缺省复用会话模型。" },
+        "allow_resume_from_reply": { "type": "boolean", "default": true },
+        "quiet_hours": {
+          "type": ["object", "null"],
+          "default": null,
+          "description": "免打扰窗口：仍记录升级但不发送，窗口结束后汇总发送一次（见 05 §5.10）。",
+          "additionalProperties": false,
+          "properties": {
+            "start": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+            "end": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+            "timezone": { "type": "string", "description": "IANA 时区名；缺省 UTC。" }
+          },
+          "required": ["start", "end"]
+        },
+        "response_timeout": {
+          "type": "object",
+          "description": "响应超时识别（确定性，不调用 LLM）。",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "first_token_seconds": { "type": "integer", "minimum": 1, "default": 120 },
+            "turn_timeout_seconds": { "type": "integer", "minimum": 1, "default": 900 },
+            "action": { "enum": ["notify", "cancel", "escalate"], "default": "escalate" }
+          }
+        },
+        "response_duplicate": {
+          "type": "object",
+          "description": "响应重复识别（确定性，不调用 LLM）。",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "similarity_threshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.95 },
+            "consecutive": { "type": "integer", "minimum": 2, "default": 2 },
+            "max_repeats": { "type": "integer", "minimum": 2, "default": 3 },
+            "action": { "enum": ["nudge", "cancel", "escalate"], "default": "escalate" }
+          }
+        }
+      }
+    },
+
+    "GlobalConfig": {
+      "type": "object",
+      "description": "acp_prod.json：全局默认。",
+      "required": ["version"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "workspace": { "type": "string" },
+        "environment": { "enum": ["dev", "test", "uat", "prod"], "description": "本 config_root 所属运行环境；一个环境一份配置。" },
+        "authority": { "enum": ["file_authoritative", "db_authoritative"], "default": "file_authoritative", "description": "配置权威源模式（与运行环境无关）。" },
+        "deletion_policy": { "enum": ["orphan", "delete"], "default": "orphan" },
+        "hot_reload": {
+          "type": "object",
+          "description": "运行中应用配置变更，无需重启。",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "debounce_ms": { "type": "integer", "minimum": 50, "maximum": 5000, "default": 500 },
+            "poll_interval_seconds": { "type": "integer", "minimum": 1, "maximum": 300, "default": 30, "description": "规模化模式下 worker 收敛配置的兜底轮询间隔。" },
+            "writeback": { "enum": ["atomic"], "default": "atomic", "description": "file_authoritative 下的回写策略。" }
+          }
+        },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+
+    "SecretRef": {
+      "type": "string",
+      "description": "密钥只存引用，不存明文。env:NAME / file:/path（0600）/ cred://<credential_id>。",
+      "pattern": "^(env:[A-Za-z_][A-Za-z0-9_]*|file:/[^\\s]+|cred://[A-Za-z0-9._-]+)$"
+    }
+  }
+}

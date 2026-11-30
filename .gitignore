@@ -1,0 +1,25 @@
+# Internal agent / tool state (never publish)
+.opcteam/
+.acp-prod/
+.hermes/
+.omp/
+.pi/
+.standalone/
+.claude/
+
+# Local runtime data
+*.db
+*.db-wal
+*.db-shm
+data/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Node
+node_modules/

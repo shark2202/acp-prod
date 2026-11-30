@@ -1,0 +1,1858 @@
+openapi: 3.1.0
+info:
+  title: ACP Prod API
+  version: 0.1.0-draft
+  summary: ACP-native, API-first resident agent runtime.
+  description: |
+    部分契约骨架：核心资源（Agents、Sessions、Turns、Events、Approvals）已定义，
+    机制资源（Trigger、WebhookEndpoint、Messages(email+webhook)、Channel、Supervision、Escalation）
+    已给出主要端点；其余端点按同一风格在后续里程碑补齐。这是**骨架**，不是完整实现契约。
+    叙述设计与完整端点清单见 ../docs/04-api-contract.md。
+  contact:
+    name: ACP Prod
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: acp.example.com
+security:
+  - bearerAuth: []
+tags:
+  - name: Agents
+  - name: Sessions
+  - name: Turns
+  - name: Approvals
+  - name: Triggers
+  - name: Webhooks
+  - name: Messages
+  - name: Channels
+  - name: Supervision
+  - name: Events
+
+paths:
+  /v1/agents:
+    get:
+      tags: [Agents]
+      operationId: listAgents
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/After'
+      responses:
+        '200':
+          description: Agent list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [Agents]
+      operationId: createAgent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agent'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/agents/{agent_id}:
+    parameters:
+      - $ref: '#/components/parameters/AgentId'
+    get:
+      tags: [Agents]
+      operationId: getAgent
+      responses:
+        '200':
+          description: Agent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agent'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [Agents]
+      operationId: updateAgent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentCreate'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agent'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [Agents]
+      operationId: deleteAgent
+      responses:
+        '204':
+          description: Deleted
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/sessions:
+    get:
+      tags: [Sessions]
+      operationId: listSessions
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/After'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/SessionStatus'
+        - name: agent_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Session list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [Sessions]
+      operationId: createSession
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/sessions/{session_id}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Sessions]
+      operationId: getSession
+      responses:
+        '200':
+          description: Session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [Sessions]
+      operationId: updateSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionUpdate'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [Sessions]
+      operationId: deleteSession
+      responses:
+        '204':
+          description: Closed
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/sessions/{session_id}/turns:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Turns]
+      operationId: listTurns
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/After'
+      responses:
+        '200':
+          description: Turn list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [Turns]
+      operationId: createTurn
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnCreate'
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turn'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/turns/{turn_id}:
+    parameters:
+      - $ref: '#/components/parameters/TurnId'
+    get:
+      tags: [Turns]
+      operationId: getTurn
+      responses:
+        '200':
+          description: Turn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turn'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/turns/{turn_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/TurnId'
+    post:
+      tags: [Turns]
+      operationId: cancelTurn
+      responses:
+        '202':
+          description: Cancel requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turn'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/sessions/{session_id}/events:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Events]
+      operationId: streamSessionEvents
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          schema:
+            type: integer
+            format: int64
+        - name: types
+          in: query
+          description: Comma-separated type filters, e.g. turn.*,escalation.*
+          schema:
+            type: string
+      responses:
+        '200':
+          description: SSE stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/approvals:
+    get:
+      tags: [Approvals]
+      operationId: listApprovals
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, denied, expired, cancelled]
+        - name: session_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Approval list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalList'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/approvals/{approval_id}/decide:
+    parameters:
+      - $ref: '#/components/parameters/ApprovalId'
+    post:
+      tags: [Approvals]
+      operationId: decideApproval
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecision'
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/triggers:
+    get:
+      tags: [Triggers]
+      operationId: listTriggers
+      parameters:
+        - name: session
+          in: query
+          required: false
+          schema: { type: string }
+          description: 按绑定的会话 key 过滤（kind=session）
+        - name: agent
+          in: query
+          required: false
+          schema: { type: string }
+          description: 按绑定的 Agent key 过滤（kind=ephemeral）
+      responses:
+        '200':
+          description: Trigger list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TriggerList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [Triggers]
+      operationId: createTrigger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriggerCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trigger'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/triggers/{trigger_id}:
+    parameters:
+      - $ref: '#/components/parameters/TriggerId'
+    get:
+      tags: [Triggers]
+      operationId: getTrigger
+      responses:
+        '200':
+          description: Trigger
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trigger'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [Triggers]
+      operationId: updateTrigger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriggerCreate'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trigger'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [Triggers]
+      operationId: deleteTrigger
+      responses:
+        '204':
+          description: Deleted
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/triggers/{trigger_id}/run:
+    parameters:
+      - $ref: '#/components/parameters/TriggerId'
+    post:
+      tags: [Triggers]
+      operationId: runTrigger
+      responses:
+        '202':
+          description: Run queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turn'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/triggers/{trigger_id}/runs:
+    parameters:
+      - $ref: '#/components/parameters/TriggerId'
+    get:
+      tags: [Triggers]
+      operationId: listTriggerRuns
+      responses:
+        '200':
+          description: "Trigger run records (ephemeral: one run per one-shot session)"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    run_id: { type: string }
+                    session_id: { type: string }
+                    status: { type: string, enum: [queued, running, completed, failed, skipped] }
+                    started_at: { type: string, format: date-time }
+                    finished_at: { type: string, format: date-time }
+                    error: { type: string }
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/webhook-endpoints:
+    get:
+      tags: [Webhooks]
+      operationId: listWebhookEndpoints
+      responses:
+        '200':
+          description: Endpoint list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpointList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [Webhooks]
+      operationId: createWebhookEndpoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEndpointCreate'
+      responses:
+        '201':
+          description: Created; secret is returned once
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpoint'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/webhook-endpoints/{endpoint_id}:
+    parameters:
+      - $ref: '#/components/parameters/EndpointId'
+    get:
+      tags: [Webhooks]
+      operationId: getWebhookEndpoint
+      responses:
+        '200':
+          description: Endpoint
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpoint'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [Webhooks]
+      operationId: updateWebhookEndpoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEndpointCreate'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpoint'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [Webhooks]
+      operationId: deleteWebhookEndpoint
+      responses:
+        '204':
+          description: Deleted
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /hooks/{endpoint_key}:
+    post:
+      tags: [Webhooks]
+      operationId: receiveWebhook
+      security: []
+      parameters:
+        - name: endpoint_key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-ACP-Timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-ACP-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-ACP-Delivery
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        '202':
+          description: Accepted or duplicate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReceipt'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/messages:
+    post:
+      tags: [Messages]
+      operationId: sendMessage
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageCreate'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/messages/{message_id}:
+    get:
+      tags: [Messages]
+      operationId: getMessage
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Message status and delivery attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/channels:
+    get:
+      tags: [Channels]
+      operationId: listChannels
+      responses:
+        '200':
+          description: Channel list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [Channels]
+      operationId: createChannel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Channel'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/channel-bindings:
+    post:
+      tags: [Channels]
+      operationId: createChannelBinding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelBindingCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelBinding'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/sessions/{session_id}/supervision:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Supervision]
+      operationId: getSupervision
+      responses:
+        '200':
+          description: Policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupervisionPolicy'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      tags: [Supervision]
+      operationId: putSupervision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupervisionPolicy'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupervisionPolicy'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/escalations:
+    get:
+      tags: [Supervision]
+      operationId: listEscalations
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, notifying, awaiting_reply, nudged, resolved, expired, cancelled]
+      responses:
+        '200':
+          description: Escalation list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscalationList'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/escalations/{escalation_id}/reply:
+    parameters:
+      - $ref: '#/components/parameters/EscalationId'
+    post:
+      tags: [Supervision]
+      operationId: replyEscalation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EscalationReply'
+      responses:
+        '200':
+          description: Reply accepted; session resumed if possible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Escalation'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/events:
+    get:
+      tags: [Events]
+      operationId: listEvents
+      parameters:
+        - $ref: '#/components/parameters/After'
+        - $ref: '#/components/parameters/Limit'
+        - name: session_id
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Event list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventList'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/event-subscriptions:
+    post:
+      tags: [Events]
+      operationId: createEventSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventSubscriptionCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubscription'
+        default:
+          $ref: '#/components/responses/Problem'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    After:
+      name: after
+      in: query
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema:
+        type: string
+    AgentId:
+      name: agent_id
+      in: path
+      required: true
+      schema:
+        type: string
+    SessionId:
+      name: session_id
+      in: path
+      required: true
+      schema:
+        type: string
+    TurnId:
+      name: turn_id
+      in: path
+      required: true
+      schema:
+        type: string
+    ApprovalId:
+      name: approval_id
+      in: path
+      required: true
+      schema:
+        type: string
+    TriggerId:
+      name: trigger_id
+      in: path
+      required: true
+      schema:
+        type: string
+    EndpointId:
+      name: endpoint_id
+      in: path
+      required: true
+      schema:
+        type: string
+    EscalationId:
+      name: escalation_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    Problem:
+      description: RFC 9457 problem details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        request_id:
+          type: string
+        retry_after:
+          type: integer
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemField'
+
+    ProblemField:
+      type: object
+      required: [field, code]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        detail:
+          type: string
+
+    Agent:
+      type: object
+      required: [id, key, name, status]
+      properties:
+        id:
+          type: string
+        key:
+          type: string
+          description: workspace 内稳定标识，配置 target.agent 用它引用
+        name:
+          type: string
+        adapter:
+          type: string
+        argv:
+          type: array
+          items:
+            type: string
+        cwd:
+          type: string
+        env_allow:
+          type: array
+          items:
+            type: string
+        env_block:
+          type: array
+          items:
+            type: string
+        capabilities:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum: [available, unavailable, misconfigured]
+        access_mode:
+          type: string
+          enum: [managed, gateway, both]
+          default: managed
+          description: 会话接入方式。managed = acp_prod 直接向 agent 发起 session/new（声明式会话）；gateway = 外部 ACP client 经网关创建会话，acp_prod 透传并托管；both = 两者皆可（见 docs/02 §3.7）。
+        last_error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AgentCreate:
+      type: object
+      required: [name, adapter]
+      properties:
+        name:
+          type: string
+        adapter:
+          type: string
+        argv:
+          type: array
+          items:
+            type: string
+        cwd:
+          type: string
+        env_allow:
+          type: array
+          items:
+            type: string
+        env_block:
+          type: array
+          items:
+            type: string
+        access_mode:
+          type: string
+          enum: [managed, gateway, both]
+          default: managed
+          description: 会话接入方式（默认 managed；gateway/both 需显式开启网关入口）。
+        auth_ref:
+          type: string
+
+    AgentList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Agent'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+
+    SessionStatus:
+      type: string
+      enum: [provisioning, idle, running, waiting, suspended, failed, closed]
+
+    Session:
+      type: object
+      required: [id, key, agent_id, mode, status]
+      properties:
+        id:
+          type: string
+          description: 对外主键（`sess_...`）。
+        key:
+          type: string
+          description: workspace 内稳定标识；配置文件（triggers/senders/bindings）用它引用会话；不可变。
+        agent_id:
+          type: string
+        name:
+          type: string
+        mode:
+          type: string
+          enum: [managed, gateway]
+          description: 会话起源，只读。`managed`：acp_prod 向 agent 发起 `session/new` 并托管句柄；`gateway`：外部 ACP client 经 ACP 网关发起、acp_prod 透传并托管（见 docs/02 §3.7）。不可热切。
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        wait_reason:
+          type: string
+          enum: [ask_user, permission, channel_reply, supervision, empty]
+        workdir:
+          type: string
+        permission_policy:
+          type: string
+          enum: [approve-all, approve-reads, deny-all]
+        supervision_enabled:
+          type: boolean
+        metadata:
+          type: object
+          additionalProperties: true
+        usage:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        last_active_at:
+          type: string
+          format: date-time
+
+    SessionCreate:
+      type: object
+      description: >-
+        acp_prod 不创建底层会话：本端点登记托管声明，由 reconciler 向绑定 agent 发起
+        `session/new` 请求并持久化句柄（`acp_session_id` 仅内部指针，不回传）。
+        经本端点创建一律 `mode=managed`；`mode=gateway` 的会话由网关建立，不出现在此路径。
+      required: [agent_id]
+      properties:
+        key:
+          type: string
+          description: workspace 内稳定标识；缺省自动生成；不可变；用于 triggers/senders/bindings 引用会话。
+        agent_id:
+          type: string
+        name:
+          type: string
+        workdir:
+          type: string
+        permission_policy:
+          type: string
+          enum: [approve-all, approve-reads, deny-all]
+          default: approve-reads
+        supervision:
+          $ref: '#/components/schemas/SupervisionPolicy'
+        metadata:
+          type: object
+          additionalProperties: true
+
+    SessionUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        permission_policy:
+          type: string
+          enum: [approve-all, approve-reads, deny-all]
+        supervision:
+          $ref: '#/components/schemas/SupervisionPolicy'
+        metadata:
+          type: object
+          additionalProperties: true
+
+    SessionList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Session'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+
+    TurnCreate:
+      type: object
+      required: [input]
+      properties:
+        input:
+          type: object
+          required: [text]
+          properties:
+            text:
+              type: string
+            resources:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+
+    Turn:
+      type: object
+      required: [id, session_id, status]
+      properties:
+        id:
+          type: string
+        session_id:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, cancelled]
+        source:
+          type: string
+          enum: [api, web, trigger, webhook, channel, email, supervision, supervision_reply, approval_reply]
+        input:
+          type: object
+          additionalProperties: true
+        output:
+          type: object
+          additionalProperties: true
+        error:
+          type: object
+          additionalProperties: true
+        idempotency_key:
+          type: string
+        queued_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+
+    TurnList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Turn'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+
+    Approval:
+      type: object
+      required: [id, session_id, kind, status]
+      properties:
+        id:
+          type: string
+        session_id:
+          type: string
+        turn_id:
+          type: string
+        kind:
+          type: string
+          enum: [permission, escalation_decision, destructive_action]
+        request:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum: [pending, approved, denied, expired, cancelled]
+        expires_at:
+          type: string
+          format: date-time
+        decided_by:
+          type: string
+        decided_at:
+          type: string
+          format: date-time
+
+    ApprovalList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Approval'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+
+    ApprovalDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, deny]
+        remember:
+          type: object
+          description: Optional rule to remember for this session/tool.
+          additionalProperties: true
+
+    TriggerCreate:
+      type: object
+      required: [name, type, prompt_template, target]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [schedule, webhook, manual]
+        target:
+          type: object
+          required: [kind]
+          properties:
+            kind:
+              type: string
+              enum: [session, ephemeral]
+            session:
+              type: string
+              description: "kind=session 必填：既有会话 key"
+            agent:
+              type: string
+              description: "kind=ephemeral 必填：Agent key"
+            workdir:
+              type: string
+            permission_policy:
+              type: string
+              enum: [approve-all, approve-reads, deny-all]
+              default: deny-all
+            session_ttl_seconds:
+              type: integer
+              minimum: 1
+              default: 1800
+            close_on_complete:
+              type: boolean
+              default: true
+            retention_seconds:
+              type: integer
+              minimum: 0
+              default: 0
+          allOf:
+            - if:
+                properties: { kind: { const: session } }
+                required: [kind]
+              then:
+                required: [session]
+            - if:
+                properties: { kind: { const: ephemeral } }
+                required: [kind]
+              then:
+                required: [agent]
+        schedule:
+          type: object
+          properties:
+            cron:
+              type: string
+            interval_seconds:
+              type: integer
+              minimum: 1
+            one_shot:
+              type: boolean
+            concurrency:
+              type: string
+              enum: [queue, skip, replace]
+            misfire_policy:
+              type: string
+              enum: [skip, run_once, run_all]
+        webhook_filter:
+          type: object
+          additionalProperties: true
+        prompt_template:
+          type: string
+        payload_mode:
+          type: string
+          enum: [json_block, template_only, raw]
+          default: json_block
+        enabled:
+          type: boolean
+          default: true
+        limits:
+          type: object
+          properties:
+            max_runs:
+              type: integer
+            expires_at:
+              type: string
+              format: date-time
+
+    Trigger:
+      allOf:
+        - $ref: '#/components/schemas/TriggerCreate'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+            state:
+              type: object
+              properties:
+                last_run_at:
+                  type: string
+                  format: date-time
+                next_run_at:
+                  type: string
+                  format: date-time
+                run_count:
+                  type: integer
+                last_error:
+                  type: string
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+
+    TriggerList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trigger'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+
+    WebhookEndpointCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        allowed_methods:
+          type: array
+          items:
+            type: string
+          default: [POST]
+        max_body_bytes:
+          type: integer
+          default: 1048576
+        dedup_window_seconds:
+          type: integer
+          default: 86400
+        rate_limit:
+          type: object
+          properties:
+            per_second:
+              type: integer
+            per_minute:
+              type: integer
+        ip_allowlist:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [active, paused, disabled]
+
+    WebhookEndpoint:
+      allOf:
+        - $ref: '#/components/schemas/WebhookEndpointCreate'
+        - type: object
+          required: [id, key, url]
+          properties:
+            id:
+              type: string
+            key:
+              type: string
+            url:
+              type: string
+            secret:
+              type: string
+              description: Returned only on create and secret rotation.
+            signature_header:
+              type: string
+            timestamp_header:
+              type: string
+            created_at:
+              type: string
+              format: date-time
+
+    WebhookEndpointList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookEndpoint'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+
+    WebhookReceipt:
+      type: object
+      required: [delivery_id, status]
+      properties:
+        delivery_id:
+          type: string
+        status:
+          type: string
+          enum: [accepted, duplicate, no_match]
+
+    Sender:
+      type: object
+      required: [id, type, status]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [email, webhook]
+        name:
+          type: string
+        enabled:
+          type: boolean
+        daily_limit:
+          type: integer
+        status:
+          type: string
+          enum: [active, verified, failed, disabled]
+        spec:
+          type: object
+          additionalProperties: true
+          description: type=email 时为 provider/from/verified/can_receive/credential_ref；type=webhook 时为 url/method/secret_ref/allow_private_ip/timeout_seconds/retry_policy。
+
+    MessageCreate:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [email, webhook]
+        sender_id:
+          type: string
+        pool_id:
+          type: string
+        target:
+          $ref: '#/components/schemas/MessageTarget'
+        reply_to:
+          type: string
+        idempotency_key:
+          type: string
+
+    MessageTarget:
+      type: object
+      description: 按 kind 取值：email 用 to/cc/bcc/subject/html/text/attachments；webhook 用 payload/headers。
+      properties:
+        to:
+          type: array
+          items:
+            type: string
+        cc:
+          type: array
+          items:
+            type: string
+        bcc:
+          type: array
+          items:
+            type: string
+        subject:
+          type: string
+        html:
+          type: string
+        text:
+          type: string
+        attachments:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        payload:
+          type: object
+          additionalProperties: true
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+
+    Message:
+      type: object
+      required: [id, kind, status]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [email, webhook]
+        status:
+          type: string
+          enum: [accepted, reserved, sending, sent, delivered, retrying, failed, suppressed, duplicate, quota_exceeded, bounced, complained]
+        sender_id:
+          type: string
+        pool_id:
+          type: string
+        conversation_token:
+          type: string
+        provider_message_id:
+          type: string
+        attempts:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        error:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+
+    ChannelCreate:
+      type: object
+      required: [kind, name]
+      properties:
+        kind:
+          type: string
+        name:
+          type: string
+        plugin:
+          type: string
+        credential_ref:
+          type: string
+        direction:
+          type: string
+          enum: [bidirectional, outbound_only]
+          default: bidirectional
+
+    Channel:
+      allOf:
+        - $ref: '#/components/schemas/ChannelCreate'
+        - type: object
+          required: [id, status]
+          properties:
+            id:
+              type: string
+            status:
+              type: string
+              enum: [running, stopped, failed]
+            health:
+              type: object
+              additionalProperties: true
+            created_at:
+              type: string
+              format: date-time
+
+    ChannelList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Channel'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+
+    ChannelBindingCreate:
+      type: object
+      required: [channel_id, session_id, target]
+      properties:
+        channel_id:
+          type: string
+        session_id:
+          type: string
+        target:
+          type: object
+          additionalProperties: true
+        direction:
+          type: string
+          enum: [inbound, outbound, both]
+          default: both
+        allowlist:
+          type: array
+          items:
+            type: string
+
+    ChannelBinding:
+      allOf:
+        - $ref: '#/components/schemas/ChannelBindingCreate'
+        - type: object
+          required: [id, status]
+          properties:
+            id:
+              type: string
+            status:
+              type: string
+              enum: [active, paused, error]
+            last_inbound_at:
+              type: string
+              format: date-time
+            last_outbound_at:
+              type: string
+              format: date-time
+
+    SupervisionPolicy:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          default: false
+        classify_after_seconds:
+          type: integer
+          default: 300
+        max_nudges:
+          type: integer
+          default: 5
+        escalate_on_hard_blocker:
+          type: boolean
+          default: true
+        notify_order:
+          type: array
+          items:
+            type: string
+            enum: [inbox, callback, email, channel]
+          default: [inbox, callback]
+        classifier_enabled:
+          type: boolean
+          default: true
+        classifier_model:
+          type: string
+        allow_resume_from_reply:
+          type: boolean
+          default: true
+        modules:
+          type: object
+          description: Sentinel 模块选择；detectors/classifier/actions 仅内置名，notifiers 可含 kind=notifier 插件 key。
+          additionalProperties: false
+          properties:
+            detectors:
+              type: array
+              items:
+                type: string
+            classifier:
+              type: string
+            notifiers:
+              type: array
+              items:
+                type: string
+            actions:
+              type: array
+              items:
+                type: string
+        quiet_hours:
+          type: [object, "null"]
+          description: 免打扰窗口 {start,end,timezone}；升级仍记录不发送，窗口结束后汇总发送。
+          additionalProperties: false
+          properties:
+            start:
+              type: string
+              pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            end:
+              type: string
+              pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            timezone:
+              type: string
+          required: [start, end]
+        response_timeout:
+          type: object
+          description: 响应超时识别（确定性，不调用 LLM）。
+          additionalProperties: false
+          properties:
+            enabled:
+              type: boolean
+              default: true
+            first_token_seconds:
+              type: integer
+              minimum: 1
+              default: 120
+            turn_timeout_seconds:
+              type: integer
+              minimum: 1
+              default: 900
+            action:
+              type: string
+              enum: [notify, cancel, escalate]
+              default: escalate
+        response_duplicate:
+          type: object
+          description: 响应重复识别（确定性，不调用 LLM）。
+          additionalProperties: false
+          properties:
+            enabled:
+              type: boolean
+              default: true
+            similarity_threshold:
+              type: number
+              minimum: 0
+              maximum: 1
+              default: 0.95
+            consecutive:
+              type: integer
+              minimum: 2
+              default: 2
+            max_repeats:
+              type: integer
+              minimum: 2
+              default: 3
+            action:
+              type: string
+              enum: [nudge, cancel, escalate]
+              default: escalate
+
+    Escalation:
+      type: object
+      required: [id, session_id, kind, status]
+      properties:
+        id:
+          type: string
+        session_id:
+          type: string
+        kind:
+          type: string
+          enum: [blocker, heartbeat, loop, done, question, permission]
+        status:
+          type: string
+          enum: [open, notifying, awaiting_reply, nudged, resolved, expired, cancelled]
+        resolution:
+          type: string
+          description: 解决原因（如 superseded）；仅在 resolved/expired/cancelled 时有值。
+        reason:
+          type: string
+        question:
+          type: string
+        notifications:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+
+    EscalationList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Escalation'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+
+    EscalationReply:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+        by:
+          type: object
+          additionalProperties: true
+
+    Event:
+      type: object
+      required: [id, seq, type, occurred_at]
+      properties:
+        id:
+          type: string
+        seq:
+          type: integer
+          format: int64
+        workspace_id:
+          type: string
+        session_id:
+          type: string
+        turn_id:
+          type: string
+        type:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+        data:
+          type: object
+          additionalProperties: true
+        trace_id:
+          type: string
+
+    EventList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+
+    EventSubscriptionCreate:
+      type: object
+      required: [url, event_types, secret]
+      properties:
+        url:
+          type: string
+          format: uri
+        event_types:
+          type: array
+          items:
+            type: string
+        secret:
+          type: string
+
+    EventSubscription:
+      allOf:
+        - $ref: '#/components/schemas/EventSubscriptionCreate'
+        - type: object
+          required: [id, status]
+          properties:
+            id:
+              type: string
+            status:
+              type: string
+              enum: [active, paused, disabled]
+            failure_count:
+              type: integer
+            last_error:
+              type: string
+            created_at:
+              type: string
+              format: date-time
