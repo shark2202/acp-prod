@@ -443,15 +443,17 @@ acp-prod triggers runs       <trigger_id> [--status <s>] [分页]
 | `--close-on-complete` / `--no-close-on-complete` | 跑完即关闭（默认是） |
 | `--retention <s>` | 关闭后保留时长（默认 0） |
 
-**schedule**（`type=schedule`，`--cron` 与 `--interval` 二选一）：
+**schedule**（`type=schedule`，`--cron` / `--interval` / `--at` / `--delay` 四选一）：
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
 | `--cron "<expr>"` | — | UTC cron |
 | `--interval <dur\|seconds>` | — | 间隔（如 `5m`） |
-| `--one-shot` | false | 一次性 |
+| `--at <rfc3339>` | — | 一次性 UTC 时间点到秒（如 `2026-12-01T09:00:00Z`） |
+| `--delay <dur>` | — | 一次性延迟（`90s` / `30m` / `2h` / `7d`，`d`=24h）；提交时物化为 UTC `next_run_at` |
+| `--one-shot` | false | 一次性；`--at` / `--delay` 隐含 true |
 | `--concurrency queue\|skip\|replace` | `queue` | 并发策略 |
-| `--misfire-policy skip\|run_once\|run_all` | `skip` | 错过策略 |
+| `--misfire-policy skip\|run_once\|run_all` | `skip` | 错过策略（`--at` / `--delay` 仅 `skip` / `run_once`） |
 | `--max-runs <n>` | 无 | 运行次数上限 |
 | `--expires-at <rfc3339>` | 无 | 触发器过期 |
 

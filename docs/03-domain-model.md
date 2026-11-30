@@ -182,14 +182,14 @@ erDiagram
 | `target` | object | 执行目标：`{kind:"session", session:<key>}` 复用既有会话；`{kind:"ephemeral", agent:<key>, …}` 每次触发新建一次性会话（见下方目标语义） |
 | `name` | string | |
 | `type` | enum | `schedule / webhook / manual` |
-| `schedule` | object? | `cron` 或 `interval_seconds`、`one_shot`、`concurrency` |
+| `schedule` | object? | `cron` / `interval_seconds` / `at` / `delay`（四选一）、`one_shot`、`concurrency` |
 | `webhook_filter` | object? | 按 endpoint、path、method、JSONPath 条件过滤 |
 | `prompt_template` | string | 注入的任务指令；服务端模板，不执行代码 |
 | `payload_mode` | enum | `json_block / template_only / raw` |
 | `enabled` | bool | |
-| `misfire_policy` | enum | `skip / run_once / run_all` |
+| `misfire_policy` | enum | `skip / run_once / run_all`（`at` / `delay` 不允许 `run_all`） |
 | `limits` | object | `max_runs`、`expires_at` |
-| `state` | object | `last_run_at`、`next_run_at`、`run_count`、`last_error` |
+| `state` | object | `last_run_at`、`next_run_at`、`scheduled_for`、`run_count`、`last_error`、`completed` |
 
 Trigger 状态由 `enabled` + `state` 推导，不单独维护复杂状态机；一次性触发器执行后 `enabled=false` 且 `state.completed=true`。
 
@@ -199,6 +199,15 @@ Trigger 状态由 `enabled` + `state` 推导，不单独维护复杂状态机；
 - `kind=ephemeral`：`agent` 指向已注册 Agent 的 key；**每次触发**都 `session/new` 拉起一个全新一次性会话 → `session/prompt` → 按 `close_on_complete`（默认 `true`）`session/close`，跑完即弃、**不 resume**。可选 `workdir`（缺省取 agent `cwd`）、`permission_policy`（默认 `deny-all`，非交互 fail-closed）、`session_ttl_seconds`（默认 1800）、`retention_seconds`（默认 0，即随会话删除）。适合 webhook/批处理这类无状态单次任务。
 - ephemeral 每次触发新建一个 agent 子进程，受 workspace 最大会话数、`max_resident_sessions` 与 trigger `concurrency`/`max_runs` 约束；超限按 `queue/skip/replace` 处理或返回 `429 quota_exceeded`/`queue_full`。
 - ephemeral 会话默认不进入 Sentinel（短命无监督价值）；其事件仍带 `source=trigger` 与 ephemeral 标记。需要多轮或等待回复（channel、审批）的场景必须用 `kind=session`。
+
+**时间调度语义（`schedule`，四选一）**：
+
+- `cron`：5/6/7 字段，统一 UTC；周期触发。
+- `interval_seconds`：固定间隔，> 0；首次等待一个间隔，不立即执行。
+- `at`：一次性日历时间点，RFC 3339 UTC 到秒（如 `2026-12-01T09:00:00Z`）；**创建/更新时**必须是未来时间；apply 时 `state.next_run_at = state.scheduled_for = at`。启动对账遇到已过去的 `at` 不回滚配置，按 `misfire_policy` 处理。
+- `delay`：一次性延迟（`90s` / `30m` / `2h` / `7d`，1s–365d，`d`=24h）；apply 提交时换算 `next_run_at = scheduled_for = now(UTC) + delay`，截到秒；**不因重启或重复 apply 重算**（同一 schedule 保持同一 `scheduled_for`）。
+- `at` / `delay` 隐含 `one_shot=true`：执行一次后 `enabled=false`、`state.completed=true`；显式 `one_shot=false` 或 `misfire_policy=run_all` → 422 `invalid_schedule`。
+- 错过：`skip`（默认）或 `run_once`；一次性触发不补跑多次。已完成的 one-shot 是终态；要再次执行就新建 trigger，或在触发前 `PATCH` `at` / `delay` 重新定时。
 
 ### WebhookEndpoint
 

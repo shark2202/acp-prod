@@ -203,12 +203,12 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | ID | 需求 | 优先级 | 里程碑 | 验收要点 |
 | --- | --- | --- | --- | --- |
 | FR-TR1 | `type=schedule\|webhook\|manual` 三种；API/文件/MCP 均可管理 | P0 | M2 | 无隐藏创建路径 |
-| FR-TR2 | cron 统一 UTC（5/6/7 字段）；interval > 0；timezone 仅展示 | P0 | M2 | 夏令时无歧义；非法 cron 422 |
-| FR-TR3 | 并发策略 `queue/skip/replace`；错过策略 `skip/run_once/run_all` | P0 | M2 | 会话忙按策略；补跑有上限（默认 1，封顶 10） |
-| FR-TR4 | one_shot 执行后自动 completed；`max_runs`/`expires_at` 到点停用 | P0 | M2 | 事件可见 |
+| FR-TR2 | cron 统一 UTC（5/6/7 字段）；interval > 0；`at` 为 UTC 到秒的未来时间点；`delay` 为 `1s–365d`，提交时物化；四者互斥；timezone 仅展示 | P0 | M2 | 夏令时无歧义；非法 schedule 422 |
+| FR-TR3 | 并发策略 `queue/skip/replace`；错过策略 `skip/run_once/run_all`（`at`/`delay` 仅 `skip/run_once`） | P0 | M2 | 会话忙按策略；补跑有上限（默认 1，封顶 10） |
+| FR-TR4 | `one_shot` / `at` / `delay` 执行后自动 completed；`delay` 不因重启或重复 apply 重算；`max_runs`/`expires_at` 到点停用 | P0 | M2 | 事件可见；`next_run_at`/`scheduled_for` 稳定 |
 | FR-TR5 | 注入格式含来源、时间、payload，`source=trigger`；模板只做字符串替换 | P0 | M2 | 不执行表达式/代码；payload 超限截断 + 引用 |
 | FR-TR6 | `POST .../run` 手动执行可带一次性 payload | P0 | M2 | 文件面不支持 run（避免手滑） |
-| FR-TR7 | 列表返回 `next_run_at/last_run_at/run_count/last_error` | P0 | M2 | 三面一致 |
+| FR-TR7 | 列表返回 `next_run_at/scheduled_for/last_run_at/run_count/last_error/completed` | P0 | M2 | 三面一致 |
 
 ### 5.6 Webhook（FR-W）
 

@@ -25,12 +25,12 @@ Trigger 不是“定时执行一段脚本”，而是“按计划给会话注入
 ```
 Trigger
 ├── type: schedule | webhook | manual
-├── schedule: { cron | interval_seconds, one_shot, concurrency, misfire_policy }
+├── schedule: { cron | interval_seconds | at | delay, one_shot, concurrency, misfire_policy }
 ├── webhook_filter: { endpoint_id, method, conditions[] }
 ├── prompt_template: string
 ├── payload_mode: json_block | template_only | raw
 ├── limits: { max_runs, expires_at }
-└── state: { last_run_at, next_run_at, run_count, last_error }
+└── state: { last_run_at, next_run_at, scheduled_for, run_count, last_error, completed }
 ```
 
 - `schedule`：由 Scheduler 驱动。
@@ -43,9 +43,11 @@ Trigger
 | --- | --- |
 | cron | 5/6/7 字段，与 croniter 兼容；**统一 UTC**；API 的 `timezone` 只用于展示 |
 | interval | > 0 秒；首次触发等待一个 interval，不立即执行 |
-| one_shot | 执行一次后 `enabled=false`、`state.completed=true` |
+| at | 一次性日历时间点，RFC 3339 **UTC 到秒**（如 `2026-12-01T09:00:00Z`）；创建/更新时必须是未来；`next_run_at = scheduled_for = at`。启动对账遇到已过去的 `at` 按 `misfire_policy` 处理，不回滚配置 |
+| delay | 一次性延迟（`1s–365d`，`d`=24h，如 `90s` / `30m` / `2h` / `7d`）；apply 提交时物化 `next_run_at = scheduled_for = now(UTC) + delay`，截到秒；**不因重启或重复 apply 重算** |
+| one_shot | 执行一次后 `enabled=false`、`state.completed=true`；`at` / `delay` 隐含 `true`，显式 `false` 非法 |
 | 并发 | `queue`（默认）/ `skip`（会话忙则本次跳过并记录）/ `replace`（取消当前回合再注入） |
-| 错过 | `skip`（默认，不补）/ `run_once`（补一次，`catch_up=true`）/ `run_all`（补 N 次，默认上限 1） |
+| 错过 | `skip`（默认，不补）/ `run_once`（补一次，`catch_up=true`）/ `run_all`（补 N 次，默认上限 1）；`at` / `delay` 不允许 `run_all` |
 | 上限 | `max_runs`、`expires_at`；达到后自动停用并记事件 |
 | 时区陷阱 | 北京时间 09:00 = UTC 01:00；客户端显示“下次运行”时做本地化，但计算永远 UTC |
 
@@ -64,6 +66,7 @@ Task: 汇总过去 24 小时的 CI 失败与修复情况，给出今日建议。
 ```
 
 - 回合的 `source=trigger`，事件 `turn.started.data.source=trigger`。
+- `delay` 的 `scheduled_for` 是 apply 时物化的 UTC 时间点；触发时用它，而不是重新计算 `now + delay`。
 - `prompt_template` 只做变量替换（`{{payload.x}}`、`{{run.scheduled_for}}`），不支持表达式、函数或代码。
 - payload 超过 64 KiB 时截断并附 `payload_truncated=true`，完整内容存对象存储并在事件里给引用。
 
@@ -74,8 +77,8 @@ Hive 的 REST 只允许创建 timer，webhook 触发器只能由 queen 工具创
 - `POST /v1/triggers` 支持三种类型，body 用 `target` 选 `kind=session`（复用既有会话）或 `kind=ephemeral`（每次触发新建一次性会话）。
 - `kind=ephemeral` 的执行：每次触发 `session/new(agent)` → `session/prompt` → 按 `close_on_complete` `session/close`；不复用、不 resume、默认 `permission_policy=deny-all`，受 workspace 会话配额与 `concurrency` 约束。
 - `POST /v1/triggers/{id}/run` 手动执行，可带一次性 `payload`。
-- `PATCH` 支持只改 `prompt_template` / `enabled` / `schedule`，不需要重建。
-- 列表返回 `next_run_at`、`last_run_at`、`run_count`、`last_error`，客户端直接渲染倒计时。
+- `PATCH` 支持只改 `prompt_template` / `enabled` / `schedule`，不需要重建；仅当 `schedule` 内容变化时重新物化 `scheduled_for`（改 `prompt_template` 不移动一次性时间点）。
+- 列表返回 `next_run_at`、`scheduled_for`、`last_run_at`、`run_count`、`last_error`、`completed`，客户端直接渲染倒计时。
 
 ### 1.6 失败与重试
 
@@ -84,7 +87,8 @@ Hive 的 REST 只允许创建 timer，webhook 触发器只能由 queen 工具创
 | 会话不可用/已关闭 | 本次 `skipped`，记录 `last_error`；下一周期继续 |
 | 会话队列满 | 按 `concurrency` 处理；`queue` 时等待，`skip` 时跳过 |
 | 注入失败（数据库） | Scheduler 退避重试；超过阈值告警 |
-| cron 非法 | 创建时 422 `invalid_schedule`，不落库 |
+| schedule 非法（cron、过去的 `at`、`delay` 越界、`one_shot=false`、`run_all`） | 创建/更新时 422 `invalid_schedule`，不落库 |
+| 进程重启 | `next_run_at` / `scheduled_for` 从 `state` 恢复；`delay` 不重算；错过按策略处理 |
 | 执行中 agent 失败 | 回合失败；触发器仍按计划继续，不因一次失败停用（除非配置 `stop_on_error`） |
 | ephemeral `session/new` / 握手失败 | 本次 `failed`，记 `last_error` 与 `trigger.run_failed`；不 resume（一次性会话） |
 | ephemeral 超会话配额 | 按 `concurrency` 排队/跳过；超 workspace 上限 `429 quota_exceeded` |
@@ -92,9 +96,12 @@ Hive 的 REST 只允许创建 timer，webhook 触发器只能由 queen 工具创
 ### 1.7 验收
 
 - 创建一个 `interval_seconds=60` 的触发器，1 分钟后出现 `trigger.fired` 与注入回合，`run_count=1`。
+- `at=now+2m` → 到点注入一次，`run_count=1`、`completed=true`；进程重启不重跑。
+- `delay=90s` → `next_run_at = apply 时刻 + 90s`（UTC 到秒）；同一 schedule 重复 apply 不改时间。
+- `at` 为过去时间 / `delay=0` / `one_shot=false` / `misfire_policy=run_all` → 422 `invalid_schedule`。
 - 同一触发器在会话忙时按 `skip` 不产生第二个回合。
 - 进程重启后 `next_run_at` 不重复执行；错过策略按配置生效。
-- 文件、API、MCP 看到相同的 `next_run_at`、`last_error`。
+- 文件、API、MCP 看到相同的 `next_run_at`、`scheduled_for`、`completed`、`last_error`。
 - `target.kind=ephemeral` 触发：每次运行产生新的 `session_id`，跑完 `session.closed`；`GET /v1/triggers/{id}/runs` 能查到每次 run。
 
 ## 2. Webhook

@@ -212,11 +212,13 @@ Agent 是注册项，不是进程；文件用统一 `ItemsFile` 信封，`Item.k
 | `target.close_on_complete` | boolean | `true` | 否 | ephemeral 跑完即关闭 |
 | `target.retention_seconds` | integer ≥0 | `0` | 否 | 关闭后保留时长 |
 | `type` | `schedule` \| `webhook` \| `manual` | — | 是 | 触发来源 |
-| `schedule.cron` | string | — | 条件 | 与 `interval_seconds` 二选一 |
-| `schedule.interval_seconds` | integer ≥1 | — | 条件 | 与 `cron` 二选一 |
-| `schedule.one_shot` | boolean | `false` | 否 | 一次性 |
+| `schedule.cron` | string | — | 条件 | 与 `interval_seconds` / `at` / `delay` 四选一 |
+| `schedule.interval_seconds` | integer ≥1 | — | 条件 | 与 `cron` / `at` / `delay` 四选一 |
+| `schedule.at` | string（RFC 3339 UTC，秒） | — | 条件 | 一次性时间点（如 `2026-12-01T09:00:00Z`）；必须为未来时间 |
+| `schedule.delay` | string（`1s`–`365d`，`d`=24h） | — | 条件 | 一次性延迟（`90s` / `30m` / `2h` / `7d`）；apply 时换算成 UTC `next_run_at` |
+| `schedule.one_shot` | boolean | `false` | 否 | 一次性；`at` / `delay` 隐含 `true`，显式 `false` 非法 |
 | `schedule.concurrency` | `queue` \| `skip` \| `replace` | `queue` | 否 | 会话忙时策略 |
-| `schedule.misfire_policy` | `skip` \| `run_once` \| `run_all` | `skip` | 否 | 错过策略（补跑有上限） |
+| `schedule.misfire_policy` | `skip` \| `run_once` \| `run_all` | `skip` | 否 | 错过策略（`at` / `delay` 仅允许 `skip` / `run_once`） |
 | `webhook_filter.endpoint` | Key | — | 条件 | 指向 `webhooks.json` 的 endpoint key |
 | `webhook_filter.method` | string | — | 否 | 方法过滤 |
 | `webhook_filter.conditions[]` | {`path`, `equals`} | — | 否 | JSONPath 等值过滤 |
@@ -225,6 +227,8 @@ Agent 是注册项，不是进程；文件用统一 `ItemsFile` 信封，`Item.k
 | `limits.max_runs` | integer ≥1 | `1000`（agent 自建时） | 否 | 最大运行次数；agent 自建不可无限 |
 | `limits.expires_at` | string(date-time) | `now+30d`（agent 自建时） | 否 | 过期时间；agent 自建不可无限 |
 | `enabled` | boolean | `true` | 否 | 是否启用 |
+
+> **一次性调度（`at` / `delay`）**：`at` 存 UTC 时间点到秒，创建/更新时必须是未来；`delay` 在 apply 提交时物化为 `state.scheduled_for = state.next_run_at = now(UTC) + delay`，截到秒，**不因重启或重复 apply 重算**。启动对账遇到已过去的 `at` 按 `misfire_policy` 处理，不回滚配置。两者执行一次后 `enabled=false`、`state.completed=true`；已完成的 one-shot 是终态，要再次执行就新建 trigger 或提前 `PATCH` 重新定时。
 
 > **自建触发器预算**：通过 MCP/API 由 agent 创建的 trigger 由服务端填充 `max_runs` / `expires_at` 默认值；连续自触发达到预算后自动停用并发 `trigger.paused_budget`，需 operator 重新启用。`acp_trigger_run` 受每会话自触发速率限制（[09 §5.4](09-config-and-mcp.md)、[08 R31](08-risks-and-decisions.md)）。
 

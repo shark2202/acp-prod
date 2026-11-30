@@ -127,6 +127,28 @@
         "prompt_template": "汇总过去 24 小时的告警与修复，给出今日建议。",
         "enabled": true
       }
+    },
+    {
+      "key": "release-check",
+      "name": "Release check",
+      "spec": {
+        "target": { "kind": "session", "session": "ops-queen" },
+        "type": "schedule",
+        "schedule": { "at": "2026-12-01T09:00:00Z", "misfire_policy": "run_once" },
+        "prompt_template": "发布前检查清单并给出结论。",
+        "enabled": true
+      }
+    },
+    {
+      "key": "retry-smoke",
+      "name": "Retry smoke in 30m",
+      "spec": {
+        "target": { "kind": "ephemeral", "agent": "claude", "workdir": "/workspaces/smoke" },
+        "type": "schedule",
+        "schedule": { "delay": "30m" },
+        "prompt_template": "跑一次 smoke 测试并报告。",
+        "enabled": true
+      }
     }
   ]
 }
@@ -490,7 +512,8 @@ flowchart LR
 ### 8.1 文件面（file provider）
 
 - 手写 `triggers.json`（合法）→ 500ms 内生效；API 可见；`next_run_at` 正确。
-- 非法 JSON / 引用不存在 / cron 非法 → 整个 bundle 拒绝，`.acp-prod/rejected/` 有副本与 JSON Pointer 错误，线上资源不变。
+- 一次性调度：`at` → `next_run_at = scheduled_for = at`；`delay` → 提交时物化，重复 apply 不改时间；过去的 `at` 在创建/更新时整份拒绝，启动对账按 `misfire_policy` 处理。
+- 非法 JSON / 引用不存在 / schedule 非法（cron、创建时的过去 `at`、`delay` 越界）→ 整个 bundle 拒绝，`.acp-prod/rejected/` 有副本与 JSON Pointer 错误，线上资源不变；启动对账遇到已过去的 `at` 按 `misfire_policy` 处理，不拒绝整份配置。
 - 全新安装：先写 `triggers.json`（引用的 session 尚未写入）→ 第一轮整份拒绝；随后写入 `sessions.json` → 无需再改 `triggers.json`，watcher 自动重试并生效。
 - 多文件互引（`triggers.json` → `webhooks.json` / `sessions.json`，`bindings.json` → `channels.json` / `sessions.json`，`sessions.json` → `agents.json` / `supervision.json`）→ 整套校验通过，与文件写入顺序无关。
 - 缺失可选文件或 `"items": []` → 正常启动，对应资源为空。

@@ -167,7 +167,7 @@ flowchart TD
     H --> I["更新 last_run_at/run_count + 事件"] --> A
 ```
 
-一次性触发器执行后 `enabled=false` 且 `completed=true`；cron 统一 UTC，`timezone` 仅展示。
+一次性触发器（`one_shot` / `at` / `delay`）执行后 `enabled=false` 且 `completed=true`；cron 统一 UTC，`timezone` 仅展示；`delay` 在提交时物化为 `next_run_at`，重启不重算。
 
 ## 5. Webhook 控制流
 

@@ -319,11 +319,12 @@ Event bus 与 ACP agent loop **必须隔离**，但 v1 用**进程 + goroutine +
 - 每个启用中的 Trigger 有一行 `next_run_at`。
 - 调度循环用 `SELECT ... FOR UPDATE SKIP LOCKED` 抢占到期行（单机 SQLite 用事务 + 租约列抢占，单写者），计算下一次时间，写入队列/注入回合。
 - **cron 统一 UTC**（与 Hive 一致）；API 接受 `timezone` 字段仅用于展示与“人类可读的下次时间”，实际计算仍以 UTC 为准，避免夏令时歧义。
+- **一次性时间调度**：`at`（RFC 3339 UTC 到秒）直接作为 `next_run_at`，创建/更新时必须是未来时间（启动对账遇到已过去的 `at` 按 `misfire_policy` 处理）；`delay`（`1s–365d`）在提交时物化为 `next_run_at = scheduled_for = now(UTC) + delay`，截到秒，**重启与重复 apply 不重算**。两者隐含 `one_shot=true`。
 - **错过策略**（`misfire_policy`）：
   - `skip`（默认）：把 `last_run_at` 戳到当前，不补跑。
   - `run_once`：只补一次，带 `catch_up=true`。
-  - `run_all`：最多补 N 次（默认 1，上限 10），防止雪崩。
-- 一次性触发器（`one_shot`）执行后自动 `completed`，不再调度。
+  - `run_all`：最多补 N 次（默认 1，上限 10），防止雪崩；`at` / `delay` 不允许。
+- 一次性触发器（`one_shot` / `at` / `delay`）执行后自动 `completed`，不再调度。
 - 会话忙时：按 `concurrency` 策略 `queue`（默认）/ `skip` / `replace`（取消当前回合再注入）。
 
 ## 5.1 配置面（文件）与 MCP 面

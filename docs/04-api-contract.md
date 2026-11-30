@@ -137,9 +137,9 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/v1/triggers` | 创建触发器（schedule / webhook / manual）；body `target` 选 `kind=session`（复用会话，`session` 用会话 key）或 `kind=ephemeral`（每次触发新建一次性会话，`agent` 用 Agent key） |
+| POST | `/v1/triggers` | 创建触发器（schedule / webhook / manual）；`schedule` 在 `cron` / `interval_seconds` / `at` / `delay` 中四选一（`at` / `delay` 为一次性）；body `target` 选 `kind=session`（复用会话，`session` 用会话 key）或 `kind=ephemeral`（每次触发新建一次性会话，`agent` 用 Agent key） |
 | GET | `/v1/triggers` | 列出（可按 `?session=<key>` 或 `?agent=<key>` 过滤） |
-| GET | `/v1/triggers/{trigger_id}` | 详情（含 `next_run_at`、`target`） |
+| GET | `/v1/triggers/{trigger_id}` | 详情（含 `next_run_at`、`scheduled_for`、`completed`、`target`） |
 | PATCH | `/v1/triggers/{trigger_id}` | 更新任务/计划/过滤条件/target |
 | DELETE | `/v1/triggers/{trigger_id}` | 删除 |
 | POST | `/v1/triggers/{trigger_id}/activate` | 启用 |
@@ -391,6 +391,21 @@ POST /v1/triggers
   "prompt_template": "汇总过去 24 小时的 CI 失败与修复情况，给出今日建议。"
 }
 ```
+
+一次性（`at` 或 `delay` 二选一，均隐含 `one_shot=true`）：
+
+```http
+POST /v1/triggers
+{
+  "name": "release-check",
+  "type": "schedule",
+  "target": { "kind": "session", "session": "ops-queen" },
+  "schedule": { "at": "2026-12-01T09:00:00Z" },
+  "prompt_template": "发布前检查清单并给出结论。"
+}
+```
+
+`delay` 示例：`"schedule": { "delay": "30m" }`；服务端在提交时物化为 `next_run_at` / `scheduled_for`（UTC 到秒），重试与重启不重算。
 
 Webhook 触发器：
 
