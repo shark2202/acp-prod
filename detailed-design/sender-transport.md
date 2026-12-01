@@ -50,6 +50,8 @@ worker(msg):
   terminal(err): Tx{ 释放预留; status=failed; emit message.failed }
 ```
 
+**webhook 出站安全**：`Verify` 与 `Send` 都对初始 URL 执行 `CheckURL`；HTTP 客户端 `CheckRedirect` 对**每一跳**复验（最多 10 跳），拨号层解析一次、只连接已校验 IP（防 DNS rebinding）；策略拒绝归为 `invalid_outbound_url`（终态、不重试）。`AllowPrivate` 默认 false，仅进程内测试/显式放行时绕过。
+
 **回复回接**：provider inbound webhook 或 IMAP 拉取 → `Verify` → 用 `conversation_token` 找会话 → 注入 `source=channel`/邮件回复回合，发 `email.replied`；找不到会话则仅记录，不猜测。
 
 **退避**：指数退避（如 30s/2m/10m/1h），封顶 `max_attempts`；耗尽入 outbox 死信，发 `message.failed`。仅 timeout/5xx/429 重试；4xx（除 429）立即失败。
@@ -89,7 +91,7 @@ email 额外终态：`bounced`/`complained` 由 provider 回调驱动，从 `sen
 
 - **SND1**（FR-SND1）：`sender.type` 取 email|webhook；`message.kind` 与 sender 一致。
 - **SND2**（FR-SND2）：发送前校验 SPF/DKIM/DMARC；未通过不投递。
-- **SND3**（FR-SND3）：webhook 出站固定 URL 策略，SSRF 目标拒绝。
+- **SND3**（FR-SND3）：webhook 出站固定 URL 策略，SSRF 目标拒绝（含 302 逐跳复验与 DNS rebinding 防护）。
 - **SND4**（FR-SND4）：reserve 事务覆盖抑制/URL/幂等/配额/端点可用性；失败显式 `suppressed`/`duplicate`/`quota_exceeded`。
 - **SND5**（FR-SND5）：message 状态机完整；非法迁移被拒绝。
 - **SND6**（FR-SND6）：耗尽进死信并发 `message.retrying`/`message.failed`。

@@ -42,7 +42,7 @@ Install(spec):
   form=process: 记录 argv/env-allow；不执行
 Start(id):
   builtin/source: 直接调用模块逻辑接口（无握手）
-  process: spawn(argv, env){env_allow 过滤} → Hello/welcome 协商 → running
+  process: spawn(argv, env){env_allow 过滤；缺省仅最小基础集（fail-closed），不继承服务端全环境} → Hello/welcome 协商 → running
 Upgrade(id, spec):
   校验兼容 → 等待安全点（无在飞回合）→ 新旧切换/进程重启 → 失败回滚旧版
 Stop(id, reason): draining → 关闭订阅 → 停进程 → stopped
