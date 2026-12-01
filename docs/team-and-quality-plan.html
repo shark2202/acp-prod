@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACP Prod · AI-native 研发团队与全域质量管理方案</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#161d26; --panel-2:#1c2733; --ink:#e8eef5; --muted:#9fb0c3;
+    --line:#2a3a4d; --accent:#4cc2ff; --accent-2:#7ee0a8; --warn:#ffb454; --danger:#ff6b6b;
+    --ok:#57d38c; --code:#0b1016;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0b0f14,#0f1419 30%,#0f1419);color:var(--ink);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  header.hero{padding:56px 28px 40px;border-bottom:1px solid var(--line);
+    background:radial-gradient(1200px 400px at 20% -10%,rgba(76,194,255,.18),transparent 60%),
+               radial-gradient(900px 360px at 90% 0%,rgba(126,224,168,.12),transparent 55%);}
+  .wrap{max-width:1080px;margin:0 auto}
+  .kicker{letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-size:12px;font-weight:700}
+  h1{font-size:30px;line-height:1.3;margin:10px 0 8px}
+  .sub{color:var(--muted);max-width:820px;margin:0}
+  .meta{margin-top:16px;color:var(--muted);font-size:13px;display:flex;gap:18px;flex-wrap:wrap}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:var(--panel)}
+  nav.toc{position:sticky;top:0;z-index:10;background:rgba(15,20,25,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);padding:10px 28px;overflow:auto;white-space:nowrap}
+  nav.toc a{color:var(--muted);text-decoration:none;font-size:13px;margin-right:18px}
+  nav.toc a:hover{color:var(--accent)}
+  main{padding:36px 28px 80px}
+  section{margin:0 0 40px;scroll-margin-top:64px}
+  h2{font-size:21px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+  h2 .num{color:var(--accent);font-variant-numeric:tabular-nums;font-size:15px;
+    border:1px solid var(--line);border-radius:8px;padding:1px 8px;background:var(--panel)}
+  h3{font-size:16px;margin:22px 0 8px;color:#cfe3f5}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media(max-width:820px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card h4{margin:0 0 6px;font-size:15px}
+  .card p{margin:4px 0;color:var(--muted)}
+  .rule{border-left:4px solid var(--danger);background:var(--panel-2);border-radius:10px;padding:14px 16px;margin:12px 0}
+  .rule .zero{color:var(--danger);font-weight:700}
+  .rule .how{color:var(--muted);margin-top:6px}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:9px 11px;vertical-align:top;text-align:left}
+  th{background:var(--panel-2);color:#cfe3f5;font-weight:600}
+  tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+  code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 6px;
+    font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#bfe3ff}
+  .tag{display:inline-block;font-size:11.5px;border-radius:999px;padding:1px 9px;border:1px solid var(--line)}
+  .t-qa{color:var(--accent);border-color:rgba(76,194,255,.4);background:rgba(76,194,255,.08)}
+  .t-qc{color:var(--accent-2);border-color:rgba(126,224,168,.4);background:rgba(126,224,168,.08)}
+  .t-ver{color:var(--warn);border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.08)}
+  .t-val{color:var(--ok);border-color:rgba(87,211,140,.4);background:rgba(87,211,140,.08)}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  .flow .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}
+  .flow .arrow{color:var(--accent);font-weight:700}
+  .callout{border:1px solid rgba(76,194,255,.35);background:rgba(76,194,255,.07);border-radius:12px;padding:14px 16px}
+  ul{margin:8px 0 8px 20px;padding:0}
+  li{margin:5px 0}
+  footer{border-top:1px solid var(--line);padding:22px 28px;color:var(--muted);font-size:13px}
+  a{color:var(--accent)}
+  @media print{nav.toc{display:none}body{background:#fff;color:#111}.card,.rule,table,th,td,.callout{border-color:#ccc}
+    th{background:#eee;color:#111}.muted,.sub,.card p{color:#444}code{background:#f3f3f3;color:#003}
+    .rule .zero{color:#b00}h2 .num{border-color:#bbb;color:#036}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">AI-native Delivery · Quality Operating Model</div>
+    <h1>ACP Prod · AI-native 研发团队与全流程全域质量管理方案</h1>
+    <p class="sub">以产品目标为起点，按「分层 × 分区」组织研发；把质量拆成<span class="tag t-qa">QA 过程</span>
+      <span class="tag t-qc">QC 结果</span> 与<span class="tag t-ver">Verification 按规格做对</span>
+      <span class="tag t-val">Validation 做对的事</span>。实现者、验收者、价值确认者三方分离，默认悲观、对抗式验收。</p>
+    <div class="meta">
+      <span class="pill">对齐 <code>OPCTEAM.md</code> 五条准则</span>
+      <span class="pill">对齐 <code>architecture/implementation-plan.md</code> A0–D</span>
+      <span class="pill">对齐 <code>architecture/traceability.md</code> FR 追溯</span>
+      <span class="pill">交付物：本 HTML 方案</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <a href="#s0">摘要</a>
+    <a href="#s1">1 设计立场</a>
+    <a href="#s2">2 团队：分层 × 分区</a>
+    <a href="#s3">3 角色矩阵</a>
+    <a href="#s4">4 全流程质量管理</a>
+    <a href="#s5">5 四条铁律</a>
+    <a href="#s6">6 门禁 G0–G5</a>
+    <a href="#s7">7 RACI</a>
+    <a href="#s8">8 度量与审计</a>
+    <a href="#s9">9 落地路线</a>
+    <a href="#s10">10 验收判据</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="s0">
+  <h2><span class="num">0</span>摘要</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h4>组织形态</h4>
+      <p><strong>纵向三层</strong>：决策层（目标/架构不变量/验收基准）→ 管理层（交付与质量、门禁）→ 执行层（领域 Pod + 独立验证 + 独立确认）。</p>
+      <p><strong>横向六区</strong>：按 bounded context 分区（Runtime / Automation / Supervision / Integrations / Platform / Access），覆盖 20 个实现模块。</p>
+    </div>
+    <div class="card">
+      <h4>质量形态</h4>
+      <p><strong>QA（过程）</strong>证明「按规矩做」，<strong>QC（结果）</strong>证明「产物合格」。</p>
+      <p><strong>Verification</strong> 对照规格证明「做对」，<strong>Validation</strong> 对照原始需求证明「做对的事」；两者团队、材料、签署人相互独立。</p>
+    </div>
+  </div>
+  <div class="callout" style="margin-top:16px">
+    <strong>一句话：</strong>AI-native 不是「让 agent 自己写自己验」，而是<strong>人类定意图与基准、agent 承担实现、独立 agent/人做对抗式验收</strong>。
+    任何跳过基准、跳过独立性、脱离原始需求、或先入为主认为没问题的验收，按定义记为零。
+  </div>
+</section>
+
+<section id="s1">
+  <h2><span class="num">1</span>设计立场：AI-native 的三条组织假设</h2>
+  <div class="grid g3">
+    <div class="card"><h4>A1 · 实现以 agent 为主</h4><p>编码、测试、文档、迁移由 agent 承担；人类不逐行写代码，负责意图、边界、基准与仲裁。</p></div>
+    <div class="card"><h4>A2 · 一切以可复跑证据为准</h4><p>“完成”只是声明；命令、输出、diff、复算才是证据。与 <code>OPCTEAM.md</code> 准则 1/4 一致。</p></div>
+    <div class="card"><h4>A3 · 独立性与对抗性是默认</h4><p>实现者不给自己打分；验收者默认答案是“不通过”，拿证据才改判。与准则 3 一致。</p></div>
+  </div>
+  <p class="muted" style="margin-top:12px">推论：团队结构必须显式编码“谁不能验谁”，否则 AI-native 会把“自写自验”放大成系统性风险。</p>
+</section>
+
+<section id="s2">
+  <h2><span class="num">2</span>团队结构：分层 × 分区</h2>
+  <p class="muted">三类职能映射：<strong>管理</strong>=交付管理（里程碑/依赖/RACI/排期）；<strong>质量</strong>=L2/L3 质量组（QA、QC、Verification、Validation、红队）；<strong>技术</strong>=架构治理（端口/DDL/不变量）+ Pod Tech Lead 与实现 agent。本方案的“分层”指<strong>组织决策权分层</strong>（L1/L2/L3）；技术依赖分层（接入面→控制面→运行时→存储）见 §2.2 末句与 <code>layering-and-modules.md</code> §2。</p>
+
+  <h3>2.1 纵向分层（决策权 / 管理权 / 执行权）</h3>
+  <table>
+    <thead><tr><th>层</th><th>组成</th><th>职责</th><th>关键产出</th></tr></thead>
+    <tbody>
+      <tr><td><strong>L1 决策层</strong></td><td>产品负责人、架构负责人、质量负责人、交付负责人（人类）</td><td>定产品目标、架构不变量、验收基准与发布门；冲突仲裁</td><td>产品目标、FR/验收基准、架构契约、发布门定义</td></tr>
+      <tr><td><strong>L2 管理层</strong></td><td>交付管理、质量管理（QA/QC）、架构治理（人类 + 规划 agent）</td><td>里程碑与依赖、RACI、门禁执行、追溯与度量</td><td>实施计划、RACI、门禁记录、QA/QC 报告</td></tr>
+      <tr><td><strong>L3 执行层</strong></td><td>领域 Pod（实现 agent + 人类 Tech Lead）、独立验证组、独立确认组、红队</td><td>设计/实现/自检；独立验证；用户价值确认；对抗攻击</td><td>代码/文档、验证报告、确认报告、红队报告</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.2 横向分区（按 bounded context，映射 20 个模块）</h3>
+  <table>
+    <thead><tr><th>分区 Pod</th><th>覆盖模块（slug）</th><th>边界职责</th></tr></thead>
+    <tbody>
+      <tr><td>P1 Runtime</td><td><code>agent-adapter</code> <code>supervisor</code> <code>turn-queue</code> <code>event-bus-outbox</code></td><td>常驻会话、回合、事件追加与订阅</td></tr>
+      <tr><td>P2 Automation</td><td><code>scheduler</code> <code>webhook-matcher</code></td><td>定时与事件入口，统一注入回合</td></tr>
+      <tr><td>P3 Supervision</td><td><code>sentinel-evaluator</code> <code>notifier</code> <code>approval-service</code></td><td>park 检测、升级、通知、审批</td></tr>
+      <tr><td>P4 Integrations</td><td><code>sender-transport</code> <code>channel-host</code> <code>plugin-host</code> <code>mcp-adapter</code></td><td>出站、通道、插件宿主、MCP 工具</td></tr>
+      <tr><td>P5 Platform</td><td><code>resource-store</code> <code>config-reconciler</code> <code>secret-resolver</code> <code>authn-authz</code> <code>object-store</code> <code>observer</code></td><td>存储、配置、凭据、鉴权、对象、可观测</td></tr>
+      <tr><td>P6 Access</td><td><code>cli</code>（含 HTTP/WS 接入面）</td><td>薄客户端与统一接入</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">P1–P6 是按 bounded context 的组织划分；其依赖方向遵循 <code>architecture/layering-and-modules.md</code> §2：端口优先、单向依赖、实现包互不 import、单写者、环境硬边界。每个 Pod 的产出必须能经 JSON/API/CLI 复现，不依赖 UI。</p>
+</section>
+
+<section id="s3">
+  <h2><span class="num">3</span>角色矩阵：人 / agent 分工与「不能做什么」</h2>
+  <table>
+    <thead><tr><th>角色</th><th>主体</th><th>能做</th><th>明确不能做（独立性边界）</th></tr></thead>
+    <tbody>
+      <tr><td>产品负责人（PO）</td><td>人类</td><td>定义原始需求、产品目标、Validation 基准</td><td>不能单方把“实现”判为通过</td></tr>
+      <tr><td>架构负责人</td><td>人类</td><td>定端口契约、架构不变量、Architecture 验收基准</td><td>不能替代独立验证组出验收结论</td></tr>
+      <tr><td>交付负责人</td><td>人类 + 规划 agent</td><td>里程碑、依赖、RACI、排期</td><td>不能自批过程合规</td></tr>
+      <tr><td>Pod Tech Lead</td><td>人类</td><td>设计评审、指导实现、自检把关</td><td>不能作为本 Pod 产出的最终验收人</td></tr>
+      <tr><td>实现 agent</td><td>AI（Pod 内）</td><td>编码、测试、文档、迁移、自检</td><td>不能验收自己的产出（准则 3）</td></tr>
+      <tr><td>QA（过程）</td><td>人类 + agent</td><td>检查“基准先写、独立评审已指派、CI 未被绕过、追溯完整”</td><td>不判断产物功能对错（交 QC/Verification）</td></tr>
+      <tr><td>QC（结果）</td><td>人类 + agent</td><td>静态分析、测试与覆盖率、契约/DDL 一致性、缺陷分级</td><td>不代替 Validation 判断“是否解决用户问题”</td></tr>
+      <tr><td>Verification 组</td><td>独立 agent（≠实现者）</td><td>按规格跑验收、变异测试、负向用例</td><td>不接触/不采信实现者的自检结论</td></tr>
+      <tr><td>Validation 组</td><td>独立人类 + agent</td><td>从原始需求出发做端到端价值确认</td><td>不以实现方自列的验收清单为唯一依据</td></tr>
+      <tr><td>红队</td><td>agent + 人类</td><td>敌对对抗：注入、越权、边界、并发、断网</td><td>不参与修复，避免“边修边验”</td></tr>
+      <tr><td>发布经理</td><td>人类</td><td>汇总证据、执行发布门、线下签署</td><td>不能在证据缺失时放行</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s4">
+  <h2><span class="num">4</span>全流程全域质量管理</h2>
+
+  <h3>4.1 质量生命周期</h3>
+  <div class="flow">
+    <span class="step">原始需求 / 产品目标</span><span class="arrow">→</span>
+    <span class="step">验收基准（先写）</span><span class="arrow">→</span>
+    <span class="step">设计 / 架构契约</span><span class="arrow">→</span>
+    <span class="step">实现 + 自检</span><span class="arrow">→</span>
+    <span class="step">Verification（按规格）</span><span class="arrow">→</span>
+    <span class="step">Validation（对需求）</span><span class="arrow">→</span>
+    <span class="step">发布门</span><span class="arrow">→</span>
+    <span class="step">运营反馈</span>
+  </div>
+  <p class="muted">需求→发布 7 段各有产出物与责任人；运营反馈段的责任人=发布经理 + 可观测负责人（<code>observer</code>），产出物=SLO 报表/事故复盘，证据=告警记录与复盘纪要，结论回灌为新 FR（回到第 1 段）。任何一段缺失证据，下一段不得开始。</p>
+
+  <h3>4.2 QA（过程）与 QC（结果）分开</h3>
+  <table>
+    <thead><tr><th>维度</th><th><span class="tag t-qa">QA · 质量保证（过程）</span></th><th><span class="tag t-qc">QC · 质量控制（结果）</span></th></tr></thead>
+    <tbody>
+      <tr><td>回答</td><td>我们是否<strong>按既定过程</strong>在做？</td><td>产物是否<strong>满足规格与质量标准</strong>？</td></tr>
+      <tr><td>对象</td><td>流程、基准、独立性、追溯、门禁</td><td>代码、测试、契约、DDL、文档、数据</td></tr>
+      <tr><td>证据</td><td>基准先于实现、RACI、评审记录、CI 不可绕过</td><td>测试与覆盖率、变异、静态分析、契约一致性</td></tr>
+      <tr><td>失败含义</td><td>过程失守（即使结果碰巧不错，也算风险）</td><td>结果不达标（即使过程漂亮，也不放行）</td></tr>
+      <tr><td>负责人</td><td>质量负责人 + QA 抽查</td><td>QC 工程 + 工具链</td></tr>
+    </tbody>
+  </table>
+
+  <h3>4.3 Verification 与 Validation 必须分开</h3>
+  <table>
+    <thead><tr><th>维度</th><th><span class="tag t-ver">Verification · 按规格做对</span></th><th><span class="tag t-val">Validation · 做对的事</span></th></tr></thead>
+    <tbody>
+      <tr><td>依据</td><td>规格、接口契约、验收基准、DDL、状态机</td><td>原始需求、产品目标、真实用户场景、业务指标</td></tr>
+      <tr><td>问句</td><td>“是否严格按写下的规格实现？”</td><td>“实现的是否正是用户/产品真正需要的？”</td></tr>
+      <tr><td>方法</td><td>契约测试、变异测试、负向用例、DDL 校验、对抗注入</td><td>端到端场景、需求追溯复核、可用性/价值确认</td></tr>
+      <tr><td>独立性</td><td>验证者 ≠ 实现者</td><td>确认者 ≠ 实现者，且 ≠ 仅凭验证报告下结论</td></tr>
+      <tr><td>失败含义</td><td>做错了（不合规格）</td><td>做对了规格，但可能做错了东西</td></tr>
+    </tbody>
+  </table>
+  <div class="callout" style="margin-top:12px">
+    <strong>不允许合并：</strong>Verification 通过 ≠ Validation 通过。一个功能可以“严格符合规格”却“解决错的问题”；
+    Validation 必须从 <code>docs/11-prd.md</code> 的 FR 与产品目标重新出发，而不是复述实现方的验收清单。
+  </div>
+
+  <h3>4.4 独立性矩阵（谁不能验收谁）</h3>
+  <table>
+    <thead><tr><th>工作产物</th><th>实现者</th><th>Verification（规格）</th><th>Validation（价值）</th><th>硬规则</th></tr></thead>
+    <tbody>
+      <tr><td>代码 / 模块</td><td>Pod 实现 agent</td><td>独立验证 agent</td><td>Validation 组</td><td>三者互不相同</td></tr>
+      <tr><td>架构 / 端口契约</td><td>架构 + 实现</td><td>独立评审人</td><td>产品 + 架构委员会</td><td>架构负责人不自签验收</td></tr>
+      <tr><td>验收基准</td><td>产物实现者</td><td>QA 校验基准先于实现</td><td>PO 确认基准对需求</td><td>基准缺失 = 验收作废</td></tr>
+      <tr><td>发布包</td><td>实现 + 集成</td><td>QC + 红队</td><td>PO / Validation</td><td>发布经理仅凭证据放行</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s5">
+  <h2><span class="num">5</span>四条铁律（违反即为零）</h2>
+  <div class="rule">
+    <strong>铁律 1 · 没有验收基准就进行验收 <span class="zero">= 零</span></strong>
+    <div class="how">每个工作项在动手前必须写下可判定的 pass/fail 基准（含命令或布尔断言），并在验收记录中逐条引用。基准缺失、事后补写、或用“能用/更好”糊弄，一律判失败。</div>
+  </div>
+  <div class="rule">
+    <strong>铁律 2 · 实施者与验收/审查者是同一人/agent <span class="zero">= 零</span></strong>
+    <div class="how">实现者不得给自己打分。Verification、Validation、QA/QC 必须由不同身份执行；审计日志记录“谁实现、谁验收”。自检只能作为提交前自拦，不计入验收。</div>
+  </div>
+  <div class="rule">
+    <strong>铁律 3 · 验收/审查脱离原始需求、只对着交付物 <span class="zero">= 零</span></strong>
+    <div class="how">验收从 <code>docs/11-prd.md</code> 的 FR、产品目标与验收基准出发，再对照交付物；不得只读 diff/实现自述。追溯矩阵（<code>architecture/traceability.md</code>）提供 FR→模块→端口→表/契约的锚点，缺失即阻断。</div>
+  </div>
+  <div class="rule">
+    <strong>铁律 4 · 验收/审查不做悲观对抗 <span class="zero">= 零</span></strong>
+    <div class="how">验收者默认答案是“不通过”，以敌对心态构造反例：错误输入、越权、跨环境、并发、断网、崩溃、重复投递、超大 payload。只有拿到可复跑证据、逐条对照基准，才允许改判通过。</div>
+  </div>
+</section>
+
+<section id="s6">
+  <h2><span class="num">6</span>门禁 G0–G5（每道门都要证据）</h2>
+  <table>
+    <thead><tr><th>门</th><th>时机</th><th>放行条件（pass/fail）</th><th>证据</th><th>验收签署人（≠实现者；G2 自检不计入）</th></tr></thead>
+    <tbody>
+      <tr><td>G0 需求与基准</td><td>实现前</td><td>原始需求清晰；验收基准已写并可判定；FR 可追溯</td><td>基准条目、追溯链接</td><td>PO 确认 + QA 校验</td></tr>
+      <tr><td>G1 设计与契约</td><td>实现前</td><td>端口契约、DDL、状态机、依赖方向确定</td><td>架构评审记录、契约 diff</td><td>架构负责人（非实现者）</td></tr>
+      <tr><td>G2 实现自检</td><td>提交前</td><td>构建、单测、lint、依赖方向通过（仅自拦，不算验收）</td><td>CI 日志</td><td>实现者本人（明确不计入验收）</td></tr>
+      <tr><td>G3 Verification</td><td>合并前</td><td>逐条基准通过；变异测试证明检查非空；负向/对抗用例通过</td><td>验证报告 + 命令输出</td><td>独立验证组</td></tr>
+      <tr><td>G4 Validation</td><td>发布前</td><td>从原始需求出发的端到端场景成立；价值指标符合预期</td><td>确认报告 + 场景录像/日志</td><td>Validation 组 + PO</td></tr>
+      <tr><td>G5 发布门</td><td>上线前</td><td>G3、G4 全绿；安全、可观测、回滚、迁移证据齐备</td><td>发布清单</td><td>发布经理</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">对应 <code>architecture/implementation-plan.md</code>：A0 落 G0/G1/G2，A1–A3 每个 MVP 切片都必须过 G3 与 G4；不满足则 MVP 不算完成。</p>
+  <p class="muted">G3 附加（准则 5）：每个已发现的缺陷都必须固化为一条回归检查；缺陷无回归用例，G3 不放行。</p>
+</section>
+
+<section id="s7">
+  <h2><span class="num">7</span>RACI（R 执行 / A 负责 / C 咨询 / I 知会）</h2>
+  <table>
+    <thead><tr><th>活动</th><th>PO</th><th>架构</th><th>交付</th><th>Pod 实现</th><th>QA</th><th>QC</th><th>Verification</th><th>Validation</th></tr></thead>
+    <tbody>
+      <tr><td>定义产品目标与 FR</td><td>A/R</td><td>C</td><td>I</td><td>I</td><td>C</td><td>I</td><td>I</td><td>C</td></tr>
+      <tr><td>编写验收基准</td><td>A</td><td>C</td><td>R</td><td>C</td><td>C</td><td>I</td><td>C</td><td>C</td></tr>
+      <tr><td>架构与端口契约</td><td>C</td><td>A/R</td><td>I</td><td>C</td><td>I</td><td>C</td><td>C</td><td>I</td></tr>
+      <tr><td>实现与自检</td><td>I</td><td>C</td><td>A</td><td>R</td><td>I</td><td>I</td><td>I</td><td>I</td></tr>
+      <tr><td>过程合规检查</td><td>I</td><td>C</td><td>C</td><td>I</td><td>A/R</td><td>C</td><td>I</td><td>I</td></tr>
+      <tr><td>结果质量检查</td><td>I</td><td>C</td><td>I</td><td>C</td><td>C</td><td>A/R</td><td>C</td><td>I</td></tr>
+      <tr><td>规格验收</td><td>I</td><td>C</td><td>I</td><td>I</td><td>I</td><td>C</td><td>A/R</td><td>I</td></tr>
+      <tr><td>价值确认</td><td>A</td><td>C</td><td>I</td><td>I</td><td>I</td><td>I</td><td>C</td><td>R</td></tr>
+      <tr><td>发布放行</td><td>I</td><td>C</td><td>A</td><td>I</td><td>C</td><td>C</td><td>C</td><td>C</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">发布放行的流程负责人（A）为交付负责人，最终签署放行人为发布经理（§6 G5）；二者均不得是实现者。红队以 C/I 参与，不进入放行链。</p>
+</section>
+
+<section id="s8">
+  <h2><span class="num">8</span>度量与审计（证明独立性真的发生）</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h4>过程度量（QA）</h4>
+      <ul>
+        <li><strong>基准覆盖率</strong>：有“实现前已登记 pass/fail 基准”的工作项占比，目标 100%。</li>
+        <li><strong>独立性比率</strong>：由非实现者签署的验收占比，目标 100%；自签记为 0。</li>
+        <li><strong>门禁不可绕过率</strong>：CI 检查被跳过的次数，目标 0。</li>
+        <li><strong>追溯完整率</strong>：FR→模块→端口→表/契约全覆盖，目标 100%。</li>
+        <li><strong>缺陷→回归转化率</strong>：手工/验收发现的缺陷中已固化为检查（回归用例）的比例，目标 100%（准则 5）。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>结果度量（QC/验证）</h4>
+      <ul>
+        <li><strong>缺陷逃逸率</strong>：发布后发现、验收未发现的缺陷占比。</li>
+        <li><strong>变异存活率</strong>：变异测试中未被杀死的变异比例（越低越好）。</li>
+        <li><strong>对抗用例数 / 命中数</strong>：红队与悲观验收产生的反例与实际缺陷。</li>
+        <li><strong>验证-确认分离度</strong>：G3 与 G4 签署人为同一身份的次数，目标 0。</li>
+      </ul>
+    </div>
+  </div>
+  <p class="muted" style="margin-top:12px">所有度量都能从门禁记录、CI 日志、验收报告与审计日志复算；不采信口头汇报（准则 1/4）。</p>
+</section>
+
+<section id="s9">
+  <h2><span class="num">9</span>落地路线（与 A0–D 对齐）</h2>
+  <table>
+    <thead><tr><th>阶段</th><th>团队动作</th><th>质量动作</th><th>出口</th></tr></thead>
+    <tbody>
+      <tr><td>A0 架构基线</td><td>组建 P1–P6 Pod 与独立验证/确认组；定 RACI</td><td>G0/G1/G2：基准先写、契约评审、依赖方向 CI</td><td>A0 判据全绿才进入 A1</td></tr>
+      <tr><td>A1–A3 MVP</td><td>Pod 实现内核/自动化/监督；验证与确认组独立运转</td><td>每个切片过 G3（规格）+ G4（价值），缺一不算完成</td><td>MVP = A0–A3 出口全绿</td></tr>
+      <tr><td>B–C 补全</td><td>Integrations/Platform Pod 扩展；红队常驻</td><td>QA 抽查过程、QC 全量、对抗演练常态化</td><td>各机制真实 E2E</td></tr>
+      <tr><td>D GA</td><td>发布经理接管发布门</td><td>安全、混沌、压测、SLO 全过 G5</td><td>发布门全绿、可对外</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">与 <code>OPCTEAM.md</code> 五条准则一一对应：基准=准则 2；独立评分=准则 3；跑证据=准则 1/4；错误转回归=准则 5。本方案不新增与准则冲突的流程。</p>
+</section>
+
+<section id="s10">
+  <h2><span class="num">10</span>本方案的验收判据（对本文档本身）</h2>
+  <ul>
+    <li><strong>Q1</strong>：HTML 可被标准解析器解析，无未闭合标签；离线可读（无外部资源依赖）。</li>
+    <li><strong>Q2</strong>：章节覆盖「分层 × 分区」「QA/QC」「Verification/Validation」「四条铁律」「门禁」「RACI」。</li>
+    <li><strong>Q3</strong>：四条铁律原文齐全，且每条给出“如何强制”的可执行做法。</li>
+    <li><strong>Q4</strong>：20 个模块全部落到六个分区 Pod，无遗漏。</li>
+    <li><strong>Q5</strong>：独立性矩阵与 RACI 明确“谁不能验谁”，自签被显式记为零。</li>
+    <li><strong>Q6</strong>：与 <code>OPCTEAM.md</code> 五条准则、<code>implementation-plan.md</code> A0–D 对齐，无矛盾。</li>
+  </ul>
+  <div class="callout">
+    <strong>独立评审要求：</strong>本方案由实现者之外的独立 agent/人按 Q1–Q6 与用户四条铁律做对抗式验收；实现者自评不计。
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    ACP Prod · AI-native 研发团队与全域质量管理方案 · 落盘文件：<code>docs/team-and-quality-plan.html</code> ·
+    对齐 <code>OPCTEAM.md</code>、<code>architecture/implementation-plan.md</code>、<code>architecture/traceability.md</code>。
+  </div>
+</footer>
+</body>
+</html>
