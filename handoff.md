@@ -32,7 +32,7 @@
 | 判据 | 任务 | 状态 | 证据/缺口 |
 |---|---|---|---|
 | D1 多租户/环境隔离审计 | #50 | ✅ 已落（verifier 基线 MET；我抽跑 PASS） | `internal/app/tenant_isolation_test.go` 11 子测；修了 sessions 快照/turns 注入/cancel/supervision GET/park/complete 越权，新增端口 `Supervisor.SessionScope/TurnScope` |
-| D2 五层限流 | #48 | ❌ **未做（唯一硬阻塞）** | `internal/api/api.go` 仅 `Scope:"token"` 一层；workspace/endpoint/session/sender 四维 = 0 |
+| D2 五层限流 | #48 | ⚠️ **五维接线已落、逐维测试待补** | `internal/api/api.go:403-406` 分层检查（workspace/token/endpoint/session）+ `internal/app/runtime.go` sender 维 + `cmd/server` env 配置（`ACP_PROD_{WORKSPACE,ENDPOINT,SESSION,SENDER}_RATE`）；**缺 `TestD2_*` 逐维命名测试**（证明触发正确维度/短路/token 不回归） |
 | D3 审计导出+用量+计费 | #55 | ⚠️ 基本落、待验 | `internal/api/audit_usage.go`（GET /v1/audit、/v1/usage）；`internal/app/d_audit_usage.go`（usage_record 录制）；**新增 `internal/app/d3_audit_usage_test.go` 专用数值测试**；`group_by=agent` 目前用 session_id 代理（需真加 agent 归属或书面披露） |
 | D4 可观测闭环+告警 | #49 | ✅ 已落（verifier 基线 MET） | `internal/app/access.go` refreshMetrics 12 series + `/metrics`；`acp_rate_limited_total` 接线；修 escalations_open 状态误报；`alerts.yml`(9 规则) 解析 OK；`internal/app/d4_test.go` |
 | D5 故障演练 | #52 | ✅ 已落（我抽跑 6 命名测 PASS） | crash 恢复无重复升级 / DB 断 503 恢复 / 写失败 503 干净 / sender 死信不丢不重 / 慢消费者隔离 / 重复 webhook 单回合 |
@@ -40,7 +40,7 @@
 | D7 发布门+drain | #54 | ⚠️ 脚本+drain 已落、待实跑 | `scripts/release_gate.sh`(2289B，9 步 fail-closed)；`internal/app/d7_drain_test.go`；`Supervisor.Shutdown` 在途收敛 turn.cancelled + 有界 `failAbandonedTurns`；**脚本尚未被独立实跑** |
 | D-G3 独立验证 | #51 | ⏳ 未执行（verifier-a2 只读 HOLD） | 基线判 **NOT PASS**（D2 缺、D3/D6/D7 待实跑） |
 
-**一句话**：A0–C 全部独立 PASS 并关闭；D 的 D1/D4/D5 已落，D3/D6/D7 机制+测试/文档已落待验，**只剩 D2（五层限流）没做**，然后需跑全量门 + 独立 D-G3。
+**一句话**：A0–C 全部独立 PASS 并关闭；D 的 D1/D4/D5 已落，D2 五维已接线、D3/D6/D7 机制+测试/文档已落——**主要是补 D2 逐维测试 + 全部实跑验收 + 独立 D-G3**（无大块未实现功能）。
 
 ---
 
@@ -55,11 +55,10 @@ go build ./... && go vet ./...
 ```
 若报错，先修完在途编辑（最可能涉及 `internal/api/api.go`、`internal/ports/types.go`、`internal/object-store/store.go`）。
 
-### 第 1 步：派实现补完 D2（唯一硬阻塞）
-让单写者 `b-impl`（或新起一个写代理）实现 **D2 五层限流**（判据见 `STATUS.md` §3.8 D2）：
-- 在 `internal/api` 中间件按 **workspace / token(key) / endpoint / session / sender** 五维应用 `RateLimiter`；各维 `Limit<=0` 关闭该维；超限 `429 rate_limited`(RFC9457)+`Retry-After`+`RateLimit-*`；任一层拒绝短路。
-- session 维作用于 `/{id}/turns` 等会话级路由；sender 维作用于发件器派发。
-- 补**逐维命名测试**证明触发的是正确维度且 token 层不回归。
+### 第 1 步：补 D2 逐维测试 + 收尾 D3/D6/D7（无大块未实现功能）
+D2 五维接线已落（`internal/api/api.go:403-406` workspace/token/endpoint/session + `internal/app/runtime.go` sender 维 + `cmd/server` env）。让单写者 `b-impl`（或新起写代理）：
+- **补 `TestD2_*` 逐维命名测试**：每维单独触发 429，证明命中正确维度、任一层拒绝短路、`Limit<=0` 关闭该维、token 层不回归；断言 `Retry-After` + `RateLimit-*`。
+- 核查各维语义：session 维作用于 `/{id}/turns` 等会话级路由；sender 维作用于发件器派发。
 
 同时让 b-impl 顺手收尾：
 - D3：`group_by=agent` 真加 agent 归属，或书面在 D-G3 可查处显式披露为能力边界。
@@ -111,7 +110,7 @@ bash scripts/release_gate.sh                # 期望打印 RELEASE GATE: PASS
   - `README.md` — 产品/架构总览 + 当前状态行。
 - 计划与设计：`architecture/implementation-plan.md`（阶段出口）、`architecture/{port-contracts,data-schema,layering-and-modules,traceability}.md`、`detailed-design/*.md`、`docs/00..17*.md`、`docs/06-roadmap.md` §5 发布门。
 - 契约：`contracts/openapi.yaml`（含 `x-acp-tool/scope/risk`）、`contracts/mcp-tool-catalog.md`、`contracts/check_closure.py`(34/34)、`contracts/check_consistency.py`(35/35)。
-- 代码（注意：**Go 代码目前全部 untracked**，git 仅有 docs 提交，HEAD=`abe9b60`；未要求 commit，故未提交）：
+- 代码（**已于关机前提交 git**：`85046c0` 整体 A0–C + D 检查点（199 文件）、`1f2d3de` D2 限流接线；工作树在提交时 `go build ./...` 通过、干净。上述 hash 在上次会话基线 `abe9b60` 之后）：
   - 组装根 `internal/app`；接入面 `internal/api`；端口 `internal/ports`（只含接口/契约类型）。
   - 20 实现包互不 import，依赖单向：接入面→控制面→运行时→存储。
   - D 新增文件：`internal/app/{tenant_isolation_test.go,d_audit_usage.go,d3_audit_usage_test.go,d4_test.go,d5_fault_test.go,d7_drain_test.go}`、`internal/api/audit_usage.go`、`internal/object-store/d6_test.go`、`internal/sender-transport/d5_fault_test.go`、`alerts.yml`、`scripts/release_gate.sh`。
