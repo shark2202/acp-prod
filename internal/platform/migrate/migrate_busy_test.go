@@ -15,13 +15,25 @@ import (
 // `PRAGMA journal_mode=WAL` runs before `busy_timeout`, it fails immediately with
 // SQLITE_BUSY instead of waiting (observed as a 1/30 flake in the A2-3 restart
 // test under load).
+//
+// The database is created in the default rollback-journal mode first: an
+// already-WAL database makes `PRAGMA journal_mode=WAL` a no-op, so the ordering
+// would not be exercised. Transitioning delete -> WAL needs the exclusive lock
+// the holder is holding, which is exactly the restart race.
 func TestOpenWaitsForConcurrentWriter(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "busy.db")
-	first, err := Open(path)
+	seed, err := sql.Open("sqlite", path)
 	if err != nil {
-		t.Fatalf("initial Open: %v", err)
+		t.Fatalf("seed open: %v", err)
 	}
-	defer first.Close()
+	seed.SetMaxOpenConns(1)
+	if _, err := seed.ExecContext(context.Background(), "CREATE TABLE seed(x INTEGER)"); err != nil {
+		seed.Close()
+		t.Fatalf("seed schema: %v", err)
+	}
+	if err := seed.Close(); err != nil {
+		t.Fatalf("seed close: %v", err)
+	}
 
 	holder, err := sql.Open("sqlite", path)
 	if err != nil {
