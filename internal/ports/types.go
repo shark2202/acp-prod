@@ -1,0 +1,584 @@
+package ports
+
+import "time"
+
+// This file holds the contract value types referenced by the port interfaces.
+// Types fully specified in port-contracts.md are reproduced faithfully; types
+// referenced only by name there are given minimal, intent-revealing shapes.
+
+// ResourceRef locates a resource with dual scope. Cross-environment access is
+// forced to not_found by the store layer.
+type ResourceRef struct {
+	WorkspaceID   string
+	EnvironmentID string
+	Kind          string
+	Key           string
+}
+
+// Filter narrows event/resource reads by type prefix, session and debug.
+type Filter struct {
+	TypePrefix string
+	SessionID  string
+	Debug      bool
+}
+
+// Event is the in-process form of contracts/event-catalog.md envelopes.
+type Event struct {
+	ID            string
+	Seq           uint64
+	WorkspaceID   string
+	EnvironmentID string
+	SessionID     string
+	TurnID        string
+	Type          string
+	OccurredAt    time.Time
+	Data          map[string]any
+	TraceID       string
+	StorageRef    string
+}
+
+// Resource is a stored resource row plus its CAS generation.
+type Resource struct {
+	Ref        ResourceRef
+	Generation uint64
+	Spec       map[string]any
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+// AuditRecord is one append-only audit entry (resource-store owns the table).
+type AuditRecord struct {
+	ID            string
+	WorkspaceID   string
+	EnvironmentID string
+	Surface       string
+	Actor         string
+	Action        string
+	Resource      string
+	Result        string
+	IP            string
+	UserAgent     string
+	RequestID     string
+	CreatedAt     time.Time
+}
+
+// AuditFilter narrows an audit list query (D3). Empty/zero fields are unset.
+type AuditFilter struct {
+	Actor    string
+	Resource string
+	From     time.Time
+	To       time.Time
+	Limit    int
+}
+
+// UsageQuery selects an aggregate over usage_record (D3). GroupBy is one of
+// day|session|agent; zero From/To are unbounded.
+type UsageQuery struct {
+	GroupBy string
+	From    time.Time
+	To      time.Time
+	Limit   int
+}
+
+// Delivery is a durable outbox item awaiting at-least-once dispatch.
+type Delivery struct {
+	ID             string
+	Kind           string
+	SubscriptionID string
+	Event          Event
+	Attempts       int
+	NextAttempt    time.Time
+}
+
+// Usage is a turn/session usage snapshot.
+type Usage struct {
+	InputTokens   int64
+	OutputTokens  int64
+	ActiveMinutes int64
+	Turns         int64
+	CostUSD       float64
+}
+
+// TypedError is the structured failure carried by a TurnResult.
+type TypedError struct {
+	Code       string
+	Message    string
+	HTTPStatus int
+	Pointers   []string
+	RetryAfter time.Duration
+}
+
+// AgentSpec is how one agent implementation is launched and negotiated.
+type AgentSpec struct {
+	Adapter    string
+	Argv       []string
+	CWD        string
+	EnvAllow   []string
+	EnvBlock   []string
+	AuthRef    string
+	AccessMode string // managed|gateway|both
+}
+
+// AgentCapabilities is the negotiated capability snapshot after initialize.
+type AgentCapabilities struct {
+	ProtocolVersion string
+	Resume          bool
+	LoadSession     bool
+	MCP             bool
+	ConfigOptions   bool
+	Elicitation     bool
+	Raw             map[string]any
+}
+
+// SessionSpec creates or proxies a resident session.
+type SessionSpec struct {
+	WorkspaceID        string
+	EnvironmentID      string
+	AgentKey           string
+	Mode               string // managed|gateway
+	Workdir            string
+	PermissionPolicy   string
+	SupervisionEnabled bool
+	Metadata           map[string]any
+}
+
+// SessionHandle is returned by Supervisor.Ensure.
+type SessionHandle struct {
+	SessionID string
+	Status    string
+}
+
+// SessionSnapshot is the WS session.snapshot projection.
+type SessionSnapshot struct {
+	SessionID  string
+	Status     string
+	WaitReason string
+	Depth      int
+	Usage      Usage
+}
+
+// TurnInput is one unit of work injected into a session queue.
+type TurnInput struct {
+	Text           string
+	Resources      []ResourceRef
+	Source         string // api|web|trigger|webhook|channel|email|supervision|...
+	IdempotencyKey string
+	TraceID        string
+}
+
+// TurnID identifies a queued/running turn.
+type TurnID string
+
+// Turn is a claimed queue entry.
+type Turn struct {
+	ID        string
+	SessionID string
+	Status    string
+	Input     TurnInput
+	QueuedAt  time.Time
+}
+
+// TurnResult is the terminal outcome of a turn.
+type TurnResult struct {
+	StopReason    string // end_turn|max_tokens|max_turn_requests|refusal|cancelled|error
+	Usage         Usage
+	OutputSummary string
+	Err           *TypedError
+}
+
+// CompletionDecl is an explicit completion declaration (agent or human).
+type CompletionDecl struct {
+	Summary       string
+	PendingTurnID string
+	By            string // agent|human
+}
+
+// TriggerSchedule is the schedule half of a trigger.
+type TriggerSchedule struct {
+	Kind            string // cron|interval|at|delay
+	Cron            string
+	IntervalSeconds int64
+	At              time.Time
+	Delay           time.Duration
+	OneShot         bool
+	MisfirePolicy   string // skip|run_once|run_all
+	Concurrency     string // queue|skip|replace
+}
+
+// TriggerRun is a claimed due trigger execution.
+type TriggerRun struct {
+	ID           string
+	TriggerID    string
+	ScheduledFor time.Time
+	CatchUp      bool
+}
+
+// RunResult is the terminal outcome of a trigger run.
+type RunResult struct {
+	Status string
+	Error  string
+}
+
+// IdemScope scopes an idempotency key.
+type IdemScope struct {
+	WorkspaceID   string
+	EnvironmentID string
+	Method        string
+	Path          string
+}
+
+// StoredResponse is a cached idempotent response.
+type StoredResponse struct {
+	StatusCode int
+	Headers    map[string]string
+	Body       []byte
+}
+
+// IdemResult is the outcome of IdempotencyStore.Begin.
+type IdemResult struct {
+	Hit      bool
+	Conflict bool
+	Stored   *StoredResponse
+}
+
+// Secret is a resolved credential; Value is visible only at the use point.
+type Secret struct {
+	Ref    string
+	Value  []byte
+	Source string // env|file|cred
+}
+
+// CredScope names a cred:// credential for rotation.
+type CredScope struct {
+	WorkspaceID   string
+	EnvironmentID string
+	Name          string
+}
+
+// ConfigCapabilities advertises what a ConfigProvider can do.
+type ConfigCapabilities struct {
+	Watch      bool
+	Writeback  bool
+	CAS        bool
+	Namespaces bool
+}
+
+// Snapshot is a provider-neutral config snapshot.
+type Snapshot struct {
+	Generation uint64
+	Hash       string
+	Files      map[string][]byte
+}
+
+// Change is a watch notification from a ConfigProvider.
+type Change struct {
+	Path string
+	Kind string // add|update|delete
+}
+
+// ExportOptions scopes a config export.
+type ExportOptions struct {
+	WorkspaceID   string
+	EnvironmentID string
+}
+
+// Bundle is an exported set of config documents.
+type Bundle struct {
+	Documents map[string][]byte
+}
+
+// Document is a schema-validated config/API/MCP document.
+type Document struct {
+	Kind     string
+	Raw      []byte
+	Value    map[string]any
+	Pointers []string // JSON Pointer validation targets on failure
+}
+
+// Credential is one presented authentication credential.
+type Credential struct {
+	Kind    string // api_key|oidc|mcp_token|hmac|mtls
+	Token   string
+	Headers map[string]string
+}
+
+// Principal is an authenticated caller.
+type Principal struct {
+	Kind          string
+	WorkspaceID   string
+	EnvironmentID string
+	Scopes        []string
+	SessionID     string
+}
+
+// Action is an authorization verb, e.g. "sessions:write".
+type Action struct {
+	Name string
+}
+
+// RateKey identifies a rate-limit bucket.
+type RateKey struct {
+	WorkspaceID   string
+	EnvironmentID string
+	Scope         string // per-key / per-session / per-ip
+	ID            string
+	Limit         int
+	Window        time.Duration
+}
+
+// Decision is a rate-limit outcome.
+type Decision struct {
+	Allowed    bool
+	RetryAfter time.Duration
+	Remaining  int
+}
+
+// RateSpec configures one rate-limit dimension (D2). Limit<=0 disables it.
+type RateSpec struct {
+	Limit  int
+	Window time.Duration
+}
+
+// Message is a sender-transport payload (email/webhook share it).
+type Message struct {
+	Kind    string // email|webhook
+	To      []string
+	Subject string
+	Body    string
+	Headers map[string]string
+	Meta    map[string]any
+}
+
+// DeliveryReceipt is a sender/channel delivery acknowledgement.
+type DeliveryReceipt struct {
+	ID                string
+	Status            string
+	ProviderMessageID string
+	At                time.Time
+}
+
+// Sender is a sender configuration passed to Transport.Verify.
+type Sender struct {
+	ID   string
+	Type string
+	Spec map[string]any
+}
+
+// ApprovalRequest opens an approval.
+type ApprovalRequest struct {
+	SessionID string
+	TurnID    string
+	Kind      string // permission|escalation_decision|destructive_action
+	Request   map[string]any
+	ExpiresAt time.Time
+}
+
+// ApprovalID identifies an approval.
+type ApprovalID string
+
+// ApprovalDecision is a human/policy decision. Agents have no such tool.
+type ApprovalDecision struct {
+	Approved bool
+	By       string
+	Reason   string
+}
+
+// Approval is the stored approval projection.
+type Approval struct {
+	ID        string
+	SessionID string
+	Kind      string
+	Status    string // pending|approved|denied|expired|cancelled
+	Request   map[string]any
+	DecidedBy string
+	DecidedAt *time.Time
+	ExpiresAt time.Time
+}
+
+// EnvScope is a workspace+environment scope for ingress.
+type EnvScope struct {
+	WorkspaceID   string
+	EnvironmentID string
+}
+
+// WebhookDelivery is a verified inbound webhook body.
+type WebhookDelivery struct {
+	EndpointID string
+	Method     string
+	Path       string
+	Headers    map[string][]string
+	Body       []byte
+	DedupKey   string
+}
+
+// TriggerRef references a trigger selected by a webhook matcher.
+type TriggerRef struct {
+	TriggerID string
+}
+
+// IngressRequest is one inbound webhook HTTP request handed to the ingress.
+type IngressRequest struct {
+	Method  string
+	Path    string
+	Headers map[string][]string
+	Body    []byte
+}
+
+// IngressResult is the 202/4xx disposition for an inbound webhook.
+type IngressResult struct {
+	DeliveryID string
+	Status     string // accepted|duplicate|no_match
+	HTTPStatus int
+}
+
+// ModuleManifest describes a channel/notifier module.
+type ModuleManifest struct {
+	Key         string
+	Kind        string // channel|notifier
+	Integration string // builtin|source|process
+	Version     string
+	Protocol    string
+}
+
+// ModuleCapabilities is the module handshake result (process form).
+type ModuleCapabilities struct {
+	Inbound   bool
+	Outbound  bool
+	Platforms []string
+	Raw       map[string]any
+}
+
+// BindingConfig starts a channel binding.
+type BindingConfig struct {
+	BindingID string
+	ChannelID string
+	Config    map[string]any
+}
+
+// BindingRef addresses a binding across scopes.
+type BindingRef struct {
+	WorkspaceID   string
+	EnvironmentID string
+	ChannelID     string
+	BindingID     string
+	Target        map[string]any
+}
+
+// Outbound is an ordered outbound channel message.
+type Outbound struct {
+	BindingRef BindingRef
+	Kind       string
+	Text       string
+	Meta       map[string]any
+}
+
+// Inbound is an inbound channel message to be injected as a turn.
+type Inbound struct {
+	BindingRef        BindingRef
+	Kind              string
+	Text              string
+	PlatformMessageID string
+	Meta              map[string]any
+}
+
+// ModuleHealth reports a module's health.
+type ModuleHealth struct {
+	Status string // healthy|degraded|failed
+	Detail string
+}
+
+// EvaluationResult is one Sentinel evaluation outcome.
+type EvaluationResult struct {
+	SessionID string
+	Action    string // none|nudge|escalate|complete
+	Reason    string
+}
+
+// ClassifyInput is the bounded input passed to a ClassifyFn.
+type ClassifyInput struct {
+	SessionID      string
+	LastReport     string
+	WaitingSeconds int
+}
+
+// ClassifyResult is the classifier verdict: continue|needs_human|errored.
+type ClassifyResult struct {
+	Kind       string
+	Confidence float64
+	Reason     string
+}
+
+// NotificationEnvelope is a policy-free notification payload.
+type NotificationEnvelope struct {
+	SessionID    string
+	EscalationID string
+	Channel      string
+	Title        string
+	Body         string
+	Meta         map[string]any
+}
+
+// Reply is a human reply routed back to a session.
+type Reply struct {
+	EscalationID string
+	SessionID    string
+	Text         string
+	By           string
+}
+
+// ToolSpec is an OpenAPI/MCP source for tool generation.
+type ToolSpec struct {
+	Source string
+	Raw    []byte
+}
+
+// ToolDescriptor is one generated MCP tool.
+type ToolDescriptor struct {
+	Name          string
+	Description   string
+	InputSchema   map[string]any
+	RequiredScope string
+	Risk          string
+}
+
+// ToolResult is a bounded, redacted tool invocation result.
+type ToolResult struct {
+	Content []byte
+	IsError bool
+}
+
+// PluginSpec installs/upgrades a plugin.
+type PluginSpec struct {
+	Key         string
+	Kind        string
+	Integration string // builtin|source|process
+	Version     string
+	Entrypoint  []string
+	Config      map[string]any
+}
+
+// PluginID identifies an installed plugin.
+type PluginID string
+
+// ObjectMeta describes a stored object.
+type ObjectMeta struct {
+	ContentType string
+	Size        int64
+	SHA256      string
+}
+
+// ObjectRef is a content-addressed object handle.
+type ObjectRef struct {
+	Key    string
+	SHA256 string
+	Size   int64
+}
+
+// HealthReport is a Health.Check result.
+type HealthReport struct {
+	Status string // up|down|degraded
+	Checks map[string]string
+}
+
+// ExitCode is a CLI process exit code.
+type ExitCode int

@@ -266,7 +266,9 @@ CREATE TABLE webhook_endpoint (
   name          TEXT,
   endpoint_key  TEXT NOT NULL,             -- URL 随机标识 32 bytes base62
   secret_ref    TEXT NOT NULL,             -- SecretRef（HMAC 密钥）
-  secret_prev_ref TEXT,                    -- 轮换双读窗口
+  secret_prev_ref TEXT,                    -- 轮换双读窗口：旧密钥（0002）
+  secret_rotated_at TEXT,                  -- 轮换时间（0002）
+  secret_prev_until TEXT,                  -- 旧密钥宽限截止，过期后仅新密钥（0002）
   allowed_methods TEXT,                    -- JSON 数组，默认 ["POST"]
   max_body_bytes INTEGER NOT NULL DEFAULT 1048576,
   signature_header TEXT NOT NULL DEFAULT 'X-ACP-Signature',
@@ -306,6 +308,8 @@ CREATE TABLE sender (
   name          TEXT,
   enabled       INTEGER NOT NULL DEFAULT 1,
   daily_limit   INTEGER,
+  used_today    INTEGER NOT NULL DEFAULT 0, -- 日配额已用量（0003，行锁预留/补偿）
+  reset_at      TEXT,                       -- 配额重置时刻（UTC 次日零点，0003）
   spec          TEXT NOT NULL,             -- JSON（含 credential_ref/secret_ref）
   status        TEXT NOT NULL DEFAULT 'active', -- active|verified|failed|disabled
   last_error    TEXT,

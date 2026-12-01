@@ -56,10 +56,14 @@ tick(now):
        queue → 入队等待；skip → record skipped+last_error; replace → cancel 当前 turn 再注入
     next = Next(schedule, scheduled_for)   // 计 UTC 下一次
     misfire: skip → last_run_at=now 不补跑; run_once → 补一次 catch_up=true; run_all → 补 N(默认1,封顶10)
-    注入 Turn(source=trigger, envelope) → run.turn_id; run_count++; last_run_at=now
+    [durable] run.status='injecting', run.session_id=目标; 幂等键 trigger_run:<run>
+    注入 Turn(source=trigger, envelope) → run.turn_id; 事务内 run.status='injected', run_count++, last_run_at=now
     update next_run_at; one_shot → enabled=false, completed=true
+    事件(trigger.fired/completed) 在事务 COMMIT 之后发
     Complete(run)
 ```
+
+**崩溃恢复（A2-3）**：重启后 `RecoverPending` 接管本实例或过期租约的 `claimed`/`injecting` run。对 `status=injecting` 的 run，用 `(session_id, idempotency_key="trigger_run:"+runID)` 查 durable `turn` 表：命中则仅回填 `run.status=injected`+`turn_id`（**链接，不二次注入**），未命中才重新 `drive`。因此崩溃窗口内同一逻辑 run 至多执行一次（不丢失、不重复）。
 
 **注入信封**（[05 §1.5](../docs/05-mechanisms.md)）：
 
@@ -91,7 +95,9 @@ run 状态：`claimed → injected → succeeded | failed | skipped`。
 
 - 单 scheduler leader（单机即本进程；规模化用 leader 选举/DB 锁，[02 §11.2](../docs/02-architecture.md)），避免重复调度。
 - `ClaimDue` 在 `ResourceStore.Tx` 内以租约列抢占（SQLite `BEGIN IMMEDIATE` / Postgres `SKIP LOCKED`），语义一致。
-- 注入 + `run_count++` + `next_run_at` 更新 + 事件同事务；运行时回合执行异步（调度不等 agent）。
+- 注入 + `run_count++` + `next_run_at` 更新在同一 `BEGIN IMMEDIATE` 事务；**事件在 COMMIT 之后发**（单写者连接下事务内 emit 会自阻塞直到超时）；运行时回合执行异步（调度不等 agent）。
+- 崩溃安全：run 先落 `status='injecting'`+目标会话再入队，恢复据此用 durable `turn` 表判断是否已入队（§4 崩溃恢复），保证至多一次。
+- **文件配置投影（A2-5/S7）**：`config-reconciler` 把 `triggers.json` 的条目经 `UpsertTrigger` 按 `(workspace, environment, key)` 幂等写入同一 `trigger` 表；未变更的重复 apply 只更新定义、保留 `next_run_at/scheduled_for/last_run_at/run_count/completed/last_error`，仅调度定义变化才重新物化下一次时间。
 
 ## 7. 错误处理
 
@@ -113,5 +119,5 @@ run 状态：`claimed → injected → succeeded | failed | skipped`。
 - **S4**（FR-TR4）：one_shot/at/delay 执行后 completed；delay 重启/重复 apply 不重算；max_runs/expires 到点停用；`next_run_at`/`scheduled_for` 稳定。
 - **S5**（FR-TR5）：信封含来源/时间/payload；`source=trigger`；模板仅字符串替换；payload 超限截断+引用。
 - **S6**（FR-TR6）：`POST /v1/triggers/{id}/run` 可带一次性 payload；文件面不支持 run。
-- **S7**（FR-TR7）：列表返回 `next_run_at/scheduled_for/last_run_at/run_count/last_error/completed` 六字段，三面逐字段一致。
+- **S7**（FR-TR7）：列表与详情返回 `next_run_at/scheduled_for/last_run_at/run_count/last_error/completed` 六字段，文件/API/DB 三面逐字段一致；文件定义经 `UpsertTrigger` 投影到同一行，重复 apply 幂等且不重置运行时状态。
 - **S8**（FR-MCP7）：自建触发器达预算自动停用并发 `trigger.paused_budget`；无限自转被阻断。

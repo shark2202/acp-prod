@@ -35,6 +35,8 @@ status: stable
 | SenderTransport | ✗ → ✅ | sender-transport | §3.13 |
 | ApprovalService | ✗ → ✅ | approval-service | §3.14 |
 | WebhookMatcher | ✗ → ✅ | webhook-matcher | §3.15 |
+| WebhookIngress | ✗ → ✅ | webhook-matcher | §3.15a |
+| WebhookStore | ✗ → ✅ | webhook-matcher | §3.15b |
 | ChannelModule / ChannelHost | ◐ → ✅ | channel-host | §3.16 |
 | SentinelEvaluator | ✗ → ✅ | sentinel-evaluator | §3.17 |
 | Notifier | ✅（17 §3.3） | notifier | §3.18 |
@@ -149,7 +151,23 @@ type Supervisor interface {
     Close(ctx context.Context, sessionID string) error
     Snapshot(ctx context.Context, sessionID string) (SessionSnapshot, error)    // WS session.snapshot
     Complete(ctx context.Context, sessionID string, decl CompletionDecl) error  // 完成声明
+    Park(ctx context.Context, sessionID, waitReason string) error               // 人工/策略 park：置 waiting（运行中回合拒绝）
+    SessionScope(ctx context.Context, sessionID string) (EnvScope, bool)        // D1 归属：接入面在此 404 跨租户 by-id 访问
+    TurnScope(ctx context.Context, turnID string) (EnvScope, bool)              // D1 归属：回合→所属会话 (ws, env)
 }
+
+// Park 是显式的人工/策略 park 来源（`POST /v1/sessions/{id}/park`，human-only）：把空闲会话
+// 置为 status=waiting 并写入 wait_reason，使其成为 Sentinel 候选。另一路生产 park 源是
+// 「受监督会话在回合结束且未显式完成」——supervisor 自动置 waiting 并 emit session.parked；
+// 非受监督会话保持 idle↔running，不自动 park。两者共同消除 A3 缺口 (b)：运行时此前从不
+// 置 status=waiting，DB-backed Sentinel 因而在 stock 生产空转。
+
+// D1 多租户隔离：SessionScope/TurnScope 供接入面在按 id 读/写会话与回合前校验归属；
+// 不一致一律 404（不泄露存在性）。其余资源（trigger/webhook/sender/channel/escalation/
+// approval）的各方法已带 EnvScope，由 store 查询按 (workspace, environment) 过滤。
+// D3 审计/用量：接入面写成功后经 AuditAdmin.AuditAppend 落 audit_log；GET /v1/audit
+// （AuditAdmin.AuditList，端口类型 AuditFilter）与 GET /v1/usage（UsageAdmin.UsageList，
+// 端口类型 UsageQuery）均按 EnvScope 过滤，仅返本 (workspace, environment)。
 
 type SessionSpec struct {
     WorkspaceID, EnvironmentID string
@@ -411,6 +429,33 @@ type ApprovalService interface {
 ```go
 type WebhookMatcher interface {
     Match(ctx context.Context, env EnvScope, d WebhookDelivery) ([]TriggerRef, error) // endpoint+method+JSONPath
+}
+```
+
+### 3.15a WebhookIngress（P0，入站流水线）
+
+封装「验签 → 去重持久化 → 匹配 → 注入回合」，由 **webhook-matcher** 实现、由**接入面 api** 调用；api 不 import 实现包。`Ingest` 绝不同步调用 agent，只入队（W4）。`Replay` 对已存 delivery 重新匹配并注入，**不重新验签**（W7）。
+
+```go
+type WebhookIngress interface {
+    Ingest(ctx context.Context, endpointKey string, req IngressRequest) (IngressResult, error)
+    Replay(ctx context.Context, deliveryID string) (IngressResult, error)
+}
+
+type IngressRequest struct { Method, Path string; Headers map[string][]string; Body []byte }
+type IngressResult struct { DeliveryID, Status string; HTTPStatus int }
+```
+
+### 3.15b WebhookStore（P0，端点管理）
+
+`WebhookStore` 是接入面的 webhook endpoint CRUD 与 delivery 读取（审计/replay）端口，由 **webhook-matcher** 实现。
+
+```go
+type WebhookStore interface {
+    CreateEndpoint(ctx context.Context, ep WebhookEndpoint) (WebhookEndpoint, error)
+    GetEndpoint(ctx context.Context, workspaceID, environmentID, id string) (WebhookEndpoint, error)
+    ListEndpoints(ctx context.Context, workspaceID, environmentID string) ([]WebhookEndpoint, error)
+    GetDelivery(ctx context.Context, workspaceID, environmentID, deliveryID string) (WebhookDeliveryRecord, error)
 }
 ```
 

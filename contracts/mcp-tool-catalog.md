@@ -37,7 +37,6 @@ status: stable
 
 | 工具 | scope | 风险 | 主要参数 | 说明 |
 | --- | --- | --- | --- | --- |
-| `acp_whoami` | self | read | — | 返回 workspace、session、scopes |
 | `acp_session_get` | self | read | `session_id` | 本会话详情；越权返回 404 |
 | `acp_session_list` | operator | read | `status?`, `limit`, `cursor` | 工作区内会话 |
 | `acp_session_complete` | self | low | `summary?`, `idempotency_key?` | **MCP 侧完成声明入口**：声明本会话当前监督 episode 完成；只作用于本会话；无 Approval；不关闭 AgentSession；存在 open permission escalation 时 `409 approval_pending` |
@@ -53,7 +52,6 @@ status: stable
 | `acp_trigger_update` | self | medium | — | `trigger_id`, patch |
 | `acp_trigger_delete` | self | high | 可选（按策略） | `trigger_id` |
 | `acp_trigger_run` | self | medium | — | `trigger_id`, `payload?` |
-| `acp_trigger_activate` / `acp_trigger_deactivate` | self | low | — | `trigger_id` |
 
 **自建触发器预算**：`acp_trigger_create/update` 由服务端填充默认 `max_runs` 与 `expires_at`（不可设为无限）；连续自触发达到上限时自动停用并发布 `trigger.paused_budget`，需 operator 重新启用；`acp_trigger_run` 受每会话自触发速率限制（见 [14 §6](../docs/14-config-reference.md)）。
 
@@ -65,32 +63,14 @@ status: stable
 | `acp_webhook_endpoint_get` | self | read | — | `endpoint_id` |
 | `acp_webhook_endpoint_create` | self | medium | — | `spec`（同 `WebhookEndpointSpec`；secret 由系统生成只返回一次） |
 | `acp_webhook_endpoint_update` | self | medium | — | `endpoint_id`, patch |
-| `acp_webhook_endpoint_rotate_secret` | self | high | 是 | `endpoint_id` |
 | `acp_webhook_endpoint_delete` | self | high | 是 | `endpoint_id` |
-| `acp_webhook_delivery_list` | self | read | — | `endpoint_id?`, `status?`, `limit` |
-| `acp_webhook_delivery_get` | self | read | — | `delivery_id` |
-| `acp_webhook_delivery_replay` | self | medium | — | `delivery_id` |
 
 ### 2.4 发件器 / 发件池 / 消息
 
 | 工具 | scope | 风险 | Approval | 主要参数 |
 | --- | --- | --- | --- | --- |
-| `acp_sender_list` | operator | read | — | `type?`, `limit` |
-| `acp_sender_get` | operator | read | — | `sender_id` |
-| `acp_sender_create` | operator | high | 是 | `spec`（`EmailSenderSpec` 或 `WebhookSenderSpec`） |
-| `acp_sender_update` | operator | high | 是（改 webhook `url` 等同新建） | `sender_id`, patch |
-| `acp_sender_delete` | operator | high | 是 | `sender_id` |
-| `acp_sender_verify` | operator | low | — | `sender_id`（email 验域名；webhook 连通性/签名自检） |
-| `acp_sender_pool_list` | operator | read | — | `limit` |
-| `acp_sender_pool_get` | operator | read | — | `pool_id` |
-| `acp_sender_pool_create` | operator | high | 是 | `spec`（`SenderPoolSpec`，池内 type 一致） |
-| `acp_sender_pool_update` | operator | high | 是 | `pool_id`, patch |
-| `acp_sender_pool_delete` | operator | high | 是 | `pool_id` |
 | `acp_message_send` | operator | high | 是（email 新收件人/未验域；webhook 新端点） | `kind`（email/webhook）、`sender_id`/`pool_id`、`target`、`idempotency_key` |
 | `acp_message_get` | operator | read | — | `message_id` |
-| `acp_suppression_list` | operator | read | — | `limit` |
-| `acp_suppression_add` | operator | medium | — | `address`, `reason` |
-| `acp_suppression_remove` | operator | high | 是 | `address` |
 
 `acp_message_send` 的 `kind` 必须与 sender `type` 一致；不一致返回 `sender_type_mismatch`。
 
@@ -99,16 +79,8 @@ status: stable
 | 工具 | scope | 风险 | Approval | 主要参数 |
 | --- | --- | --- | --- | --- |
 | `acp_channel_list` | operator | read | — | `limit` |
-| `acp_channel_get` | operator | read | — | `channel_id` |
 | `acp_channel_create` | operator | high | 是 | `spec`（`ChannelSpec`） |
-| `acp_channel_update` | operator | high | 是 | `channel_id`, patch |
-| `acp_channel_delete` | operator | high | 是 | `channel_id` |
-| `acp_channel_start` / `acp_channel_stop` | operator | medium | — | `channel_id` |
-| `acp_channel_binding_list` | operator | read | — | `channel_id?` |
-| `acp_channel_binding_get` | operator | read | — | `binding_id` |
 | `acp_channel_binding_create` | operator | medium | — | `spec`（`ChannelBindingSpec`） |
-| `acp_channel_binding_update` | operator | medium | — | `binding_id`, patch |
-| `acp_channel_binding_delete` | operator | medium | — | `binding_id` |
 
 ### 2.6 监督 / 升级 / 审批 / 配置
 
@@ -117,11 +89,18 @@ status: stable
 | `acp_supervision_get` | self | read | — | `session_id` |
 | `acp_supervision_set` | operator | high | 是（修改监督策略必须人工批准，且不能借策略变更关闭监督） | `session_id`, `policy`（`SupervisionPolicy`） |
 | `acp_escalation_list` | self | read | — | `status?`, `limit` |
-| `acp_escalation_get` | self | read | — | `escalation_id` |
 | `acp_approval_list` | self | read | — | `status?`, `limit` |
-| `acp_approval_get` | self | read | — | `approval_id` |
-| `acp_config_export` | self | read | — | `include_secret_refs?` |
-| `acp_config_validate` | self | read | — | `bundle`（干跑校验，不落库） |
+
+### 2.7 规划中（v1 不由 OpenAPI 生成，故不提供）
+
+下列工具在设计中出现，但 v1 的 `openapi.yaml` 尚无对应 operation，因此**不会由 MCP server 生成**（工具 schema 只来自 OpenAPI，见开篇）。它们仅登记为能力路线，待对应 API 落地后移入 §2.1–2.6 表并自动生成。FR-MCP2 对账只覆盖 §2.1–2.6 的已生成工具，故本节以非表格文字记录、不参与对账：
+
+- 身份自述（whoami）。
+- 触发器的启用 / 停用。
+- Webhook 端点密钥轮换；Webhook 投递的查询与重放。
+- 发件器、发件池、抑制名单的增删改查。
+- 通道的查询 / 更新 / 删除 / 启停；通道绑定的查询 / 更新 / 删除。
+- 升级与审批的详情读取；配置导出与校验。
 
 **明确不提供的工具**：
 
@@ -139,20 +118,19 @@ status: stable
 | `mcp:operator` | 运维 / 自动化 agent | 管理发件器、通道、绑定、监督（`acp_supervision_set` 需 Approval）；可发消息（受配额与审批）；仍不能回复 escalation |
 | `mcp:admin` | 受信管理 agent | 全部机制；仍不能决定审批、不能管理身份、不能回复 escalation |
 
-默认注入 `mcp:self`。提权必须由人通过 API 修改 token 或会话配置。
+默认注入 `mcp:self`。提权必须由人通过 API 修改 token 或会话配置。§3 描述 scope 的授权语义；v1 实际生成的工具以 §2.1–2.6 为准，§2.7 为规划能力。
 
 ## 4. 高风险动作 → Approval
 
-以下动作即使有 scope 也进入 `Approval`（`kind=destructive_action`）：
+以下**已生成**的高风险动作即便有 scope 也进入 `Approval`（`kind=destructive_action`）：
 
-- `acp_message_send`（email）到未验证域名 / 新收件人。
-- `acp_message_send`（webhook）到新建端点。
-- `acp_sender_create/update/delete`、`acp_sender_pool_create/update/delete`。
-- `acp_webhook_endpoint_rotate_secret` / `acp_webhook_endpoint_delete`。
-- `acp_channel_create/update/delete`、`acp_channel_delete`。
+- `acp_message_send`（email 到未验证域名 / 新收件人；webhook 到新建端点）。
+- `acp_webhook_endpoint_delete`。
+- `acp_channel_create`。
 - `acp_trigger_delete`（可选，按策略）。
-- `acp_suppression_remove`。
 - `acp_supervision_set`（operator；修改监督策略必须人工批准，且不能借策略变更关闭监督）。
+
+§2.7 规划中的动作（发件器 / 发件池增删改、抑制名单移除、Webhook 密钥轮换、通道更新 / 删除）一旦由其 API 生成工具，同样按其风险等级进入 Approval。
 
 ## 5. 错误与降级
 

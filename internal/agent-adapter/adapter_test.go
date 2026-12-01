@@ -1,0 +1,254 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"acpprod/internal/ports"
+)
+
+type fakeCall struct {
+	method string
+	params map[string]any
+}
+
+type fakeRPCErr struct{ code int }
+
+func (e fakeRPCErr) Error() string          { return "rpc error" }
+func (e fakeRPCErr) IsMethodNotFound() bool { return e.code == -32601 }
+func (e fakeRPCErr) RPCErrorCode() int      { return e.code }
+
+// fakeConn records calls and dispatches to per-method handlers.
+type fakeConn struct {
+	mu       sync.Mutex
+	calls    []fakeCall
+	handlers map[string]func(params map[string]any) (any, error)
+}
+
+func newFakeConn() *fakeConn {
+	return &fakeConn{handlers: make(map[string]func(map[string]any) (any, error))}
+}
+
+func (c *fakeConn) on(method string, fn func(map[string]any) (any, error)) {
+	c.handlers[method] = fn
+}
+
+func (c *fakeConn) Call(_ context.Context, method string, params any, result any) error {
+	c.mu.Lock()
+	var p map[string]any
+	switch v := params.(type) {
+	case map[string]any:
+		p = v
+	default:
+		if b, err := json.Marshal(params); err == nil {
+			_ = json.Unmarshal(b, &p)
+		}
+	}
+	c.calls = append(c.calls, fakeCall{method: method, params: p})
+	c.mu.Unlock()
+
+	h, ok := c.handlers[method]
+	if !ok {
+		return fakeRPCErr{code: -32601}
+	}
+	val, err := h(p)
+	if err != nil {
+		return err
+	}
+	if result != nil && val != nil {
+		b, err := json.Marshal(val)
+		if err != nil {
+			return err
+		}
+		return json.Unmarshal(b, result)
+	}
+	return nil
+}
+
+func (c *fakeConn) Close() error { return nil }
+
+func (c *fakeConn) methods() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make([]string, len(c.calls))
+	for i, cl := range c.calls {
+		out[i] = cl.method
+	}
+	return out
+}
+
+func testCtx(t *testing.T) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+// A6: argv is never routed through a shell; metacharacters stay literal.
+func TestCommandLiteralArgv(t *testing.T) {
+	a := NewAdapter("x", []string{"agent"})
+	dangerous := "$(touch /tmp/pwned); rm -rf /"
+	argv, err := a.Command(ports.AgentSpec{Adapter: "x", Argv: []string{"agent", "--flag=" + dangerous}})
+	if err != nil {
+		t.Fatalf("Command: %v", err)
+	}
+	if len(argv) != 2 || argv[1] != "--flag="+dangerous {
+		t.Fatalf("argv not preserved verbatim: %v", argv)
+	}
+}
+
+func TestCommandUnknownAdapter(t *testing.T) {
+	a := NewAdapter("x", []string{"agent"})
+	if _, err := a.Command(ports.AgentSpec{Adapter: "other"}); codeOf(err) != "agent_not_found" {
+		t.Fatalf("want agent_not_found, got %v", err)
+	}
+	if _, err := a.Command(ports.AgentSpec{Adapter: "x", Argv: []string{}}); err != nil {
+		t.Fatalf("override empty falls back to template: %v", err)
+	}
+}
+
+func TestEnvironmentAllowBlock(t *testing.T) {
+	t.Setenv("ACP_TEST_ALLOW", "yes")
+	t.Setenv("ACP_TEST_BLOCK", "no")
+	t.Setenv("AWS_SECRET_KEY", "leak")
+
+	a := NewAdapter("x", []string{"agent"})
+	env, err := a.Environment(testCtx(t), ports.AgentSpec{
+		EnvAllow: []string{"ACP_TEST_*"},
+		EnvBlock: []string{"ACP_TEST_BLOCK", "AWS_*"},
+	})
+	if err != nil {
+		t.Fatalf("Environment: %v", err)
+	}
+	joined := strings.Join(env, "\n")
+	if !strings.Contains(joined, "ACP_TEST_ALLOW=yes") {
+		t.Fatalf("allow-listed var missing: %v", env)
+	}
+	if strings.Contains(joined, "ACP_TEST_BLOCK=") {
+		t.Fatalf("blocked var present: %v", env)
+	}
+	if strings.Contains(joined, "AWS_SECRET_KEY=") {
+		t.Fatalf("prefix-blocked var present")
+	}
+	if !strings.Contains(joined, "PATH=") {
+		t.Fatalf("base PATH missing")
+	}
+}
+
+// A2: initialize must not advertise fs/*, terminal/* or auth.
+func TestNegotiateOmitsClientCaps(t *testing.T) {
+	conn := newFakeConn()
+	conn.on("initialize", func(map[string]any) (any, error) {
+		return map[string]any{
+			"protocolVersion": 1,
+			"agentCapabilities": map[string]any{
+				"loadSession":   true,
+				"resumeSession": true,
+				"unknownField":  "ignored",
+			},
+		}, nil
+	})
+	a := NewAdapter("x", []string{"agent"})
+	caps, err := a.Negotiate(testCtx(t), conn)
+	if err != nil {
+		t.Fatalf("Negotiate: %v", err)
+	}
+	if !caps.Resume || !caps.LoadSession {
+		t.Fatalf("caps not parsed: %+v", caps)
+	}
+	if caps.ProtocolVersion != "1" {
+		t.Fatalf("protocol version=%q", caps.ProtocolVersion)
+	}
+
+	var init map[string]any
+	for _, cl := range conn.calls {
+		if cl.method == "initialize" {
+			init = cl.params
+		}
+	}
+	cc, _ := init["clientCapabilities"].(map[string]any)
+	if len(cc) != 0 {
+		t.Fatalf("clientCapabilities must be empty, got %v", cc)
+	}
+	raw, _ := json.Marshal(init)
+	for _, forbidden := range []string{"fs.", "fs/", "terminal", "auth"} {
+		if strings.Contains(string(raw), forbidden) {
+			t.Fatalf("initialize advertises %q: %s", forbidden, raw)
+		}
+	}
+}
+
+func TestNegotiateProtocolMismatch(t *testing.T) {
+	conn := newFakeConn()
+	conn.on("initialize", func(map[string]any) (any, error) {
+		return map[string]any{"protocolVersion": 99}, nil
+	})
+	a := NewAdapter("x", []string{"agent"})
+	if _, err := a.Negotiate(testCtx(t), conn); codeOf(err) != "agent_protocol_mismatch" {
+		t.Fatalf("want agent_protocol_mismatch, got %v", err)
+	}
+}
+
+// A3: resume is preferred; load is only a fallback; both missing → not resumable.
+func TestResumePrefersResume(t *testing.T) {
+	conn := newFakeConn()
+	conn.on("session/resume", func(map[string]any) (any, error) { return map[string]any{}, nil })
+	conn.on("session/load", func(map[string]any) (any, error) { return map[string]any{}, nil })
+	a := NewAdapter("x", []string{"agent"})
+	if err := a.Resume(testCtx(t), conn, "sess_1", 0); err != nil {
+		t.Fatalf("Resume: %v", err)
+	}
+	if got := conn.methods(); len(got) != 1 || got[0] != "session/resume" {
+		t.Fatalf("methods=%v want [session/resume]", got)
+	}
+}
+
+func TestResumeFallsBackToLoad(t *testing.T) {
+	conn := newFakeConn()
+	conn.on("session/load", func(map[string]any) (any, error) { return map[string]any{}, nil })
+	a := NewAdapter("x", []string{"agent"})
+	if err := a.Resume(testCtx(t), conn, "sess_1", 3); err != nil {
+		t.Fatalf("Resume fallback: %v", err)
+	}
+	got := conn.methods()
+	if len(got) != 2 || got[0] != "session/resume" || got[1] != "session/load" {
+		t.Fatalf("methods=%v want [session/resume session/load]", got)
+	}
+}
+
+func TestResumeNotResumable(t *testing.T) {
+	conn := newFakeConn() // every method returns -32601
+	a := NewAdapter("x", []string{"agent"})
+	err := a.Resume(testCtx(t), conn, "sess_1", 0)
+	if codeOf(err) != "session_not_resumable" {
+		t.Fatalf("want session_not_resumable, got %v", err)
+	}
+	for _, m := range conn.methods() {
+		if m == "session/new" {
+			t.Fatalf("Resume must never call session/new")
+		}
+	}
+}
+
+func TestRegistry(t *testing.T) {
+	r := NewRegistry()
+	if _, err := r.For("claude-acp"); err != nil {
+		t.Fatalf("builtin claude-acp: %v", err)
+	}
+	if _, err := r.For("nope"); codeOf(err) != "agent_not_found" {
+		t.Fatalf("want agent_not_found, got %v", err)
+	}
+}
+
+func codeOf(err error) string {
+	var pe *ports.Error
+	if errors.As(err, &pe) {
+		return pe.Code
+	}
+	return ""
+}

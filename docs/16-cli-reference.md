@@ -90,14 +90,14 @@ CLI 的环境（`--env`）必须与 token 绑定环境一致，否则服务端�
 
 未知过滤参数由服务端返回 `400 invalid_filter`（CLI exit 2）。
 
-**条件写**：可变资源响应带 `ETag`；更新 / 删除可带 `--if-match <etag>`，不匹配返回 `412 precondition_failed`（exit 6）。`table` 输出默认显示一列 `ETAG`。
+**条件写**：可变资源响应带 `ETag`；更新 / 删除可带 `--if-match <etag>`，不匹配返回 `412 precondition_failed`（exit 5）。`table` 输出默认显示一列 `ETAG`。
 
 **异步等待**：默认遵循服务端语义立即返回并发 ID（长操作 `202`）。`--wait` 让 CLI 轮询资源直到终态（纯客户端行为，不新增服务端能力）：
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
 | `--wait` | false | 等待资源到达终态后返回 |
-| `--wait-timeout <dur>` | `--timeout` | 等待总预算；超时 exit 8 |
+| `--wait-timeout <dur>` | `--timeout` | 等待总预算；超时 exit 7 |
 
 ## 4. 命令总览
 
@@ -200,7 +200,7 @@ acp-prod mcp serve [flags]
 | `--transport <stdio\|http>` | `stdio` | `ACP_PROD_MCP_TRANSPORT` | 传输 |
 | `--addr <host:port>` | 无 | `ACP_PROD_MCP_HTTP_ADDR` | `http` 传输监听 |
 | `--scope <self\|operator\|admin>` | `self` | `ACP_PROD_MCP_SCOPE` | 工具暴露档位（[09 §6](09-config-and-mcp.md)） |
-| `--token <t>` / `--token-stdin` | 无 | `ACP_PROD_MCP_TOKEN` | scoped token；优先 stdin |
+| `--token-stdin` | 无 | `ACP_PROD_MCP_TOKEN` | scoped token；经 stdin 注入，不走 argv |
 | `--token-ttl <dur>` | `60m` | `ACP_PROD_MCP_TOKEN_TTL_SECONDS` | token 有效期 |
 | `--rate-limit <n>` | `50` | `ACP_PROD_MCP_RATE_LIMIT` | 每 token 每秒调用上限 |
 
@@ -703,17 +703,18 @@ acp-prod completion <bash|zsh|fish|powershell>
 
 ## 16. 退出码与错误
 
+退出码以详设 [cli.md §3/§7](../detailed-design/cli.md) 为准（本文此前一版曾与之冲突，已按详设校正）。
+
 | 码 | 含义 | 对应 HTTP |
 | --- | --- | --- |
 | 0 | 成功 | 2xx |
-| 2 | 用法 / 参数错误、`400 invalid_filter` | 400 |
-| 3 | 未找到 | 404（含跨环境隐藏） |
-| 4 | 认证 / 授权失败 | 401 / 403 |
-| 5 | 冲突（`config_conflict` / `idempotency_conflict` 等） | 409 |
-| 6 | 前置条件失败（`If-Match` 不匹配） | 412 |
-| 7 | 限流 | 429 |
-| 8 | 超时（含 `--wait-timeout`） | — |
-| 9 | 服务不可用 | 5xx / 连接失败 |
+| 1 | 通用错误（未分类；5xx 有限重试后仍失败） | 5xx |
+| 2 | 用法 / 参数错误、`400 invalid_filter`、`422` 校验失败 | 400 / 422 |
+| 3 | 认证 / 授权失败 | 401 / 403 |
+| 4 | 未找到 | 404（含跨环境隐藏） |
+| 5 | 冲突 / 前置条件失败（`config_conflict` / `idempotency_conflict` / `If-Match` 412） | 409 / 412 |
+| 6 | 限流 / 配额 | 429 |
+| 7 | 网络 / 超时（含 `--wait-timeout`、连接失败） | — |
 
 错误输出到 **stderr**，格式为 RFC 9457 `problem+json`，含 `code`、`detail`、`request_id`（[04 §1.6](04-api-contract.md)）。成功输出到 **stdout**。`--output json` 时成功与错误都保留 `request_id`，便于对账。
 
@@ -721,7 +722,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 
 - 所有产生副作用的写命令自动生成 `Idempotency-Key`（UUIDv7），可用 `--idempotency-key` 覆盖（[04 §1.3](04-api-contract.md)）。
 - 服务端作用域 `(workspace_id, method, path, key)`，保留 24 小时；同 key 同 body 返回首次响应（同资源 ID），同 key 异 body → `409 idempotency_conflict`（exit 5）。
-- CLI 仅对 **5xx / 超时**以**同一 key** 有限重试（指数退避，默认 3 次）；4xx 不重试。`429` 按 `Retry-After` 有限重试后仍失败则 exit 7。
+- CLI 仅对 **5xx / 超时**以**同一 key** 有限重试（指数退避，默认 3 次）；4xx 不重试。`429` 按 `Retry-After` 有限重试后仍失败则 exit 6。
 - Webhook delivery、出站消息、触发器运行有天然唯一键，不依赖该头（[04 §1.3](04-api-contract.md)）。
 - `--wait` 的轮询只读，不消耗幂等键。
 
@@ -799,12 +800,12 @@ acp-prod completion <bash|zsh|fish|powershell>
 | 写命令重复执行同 `--idempotency-key` 同 body | 返回同一资源 ID，无重复创建 |
 | 同 key 异 body | `409 idempotency_conflict`，exit 5 |
 | 分页 `--limit/--after/--all` | 游标一致、无重复/遗漏 |
-| 更新带错误 `--if-match` | `412 precondition_failed`，exit 6 |
-| 未认证 / 缺 scope | 401 / 403，exit 4 |
-| 跨环境 token | 404，exit 3 |
-| 限流 | `429` + `Retry-After`，exit 7 |
-| 5xx / 连接失败 | 同 key 有限重试后 exit 9 |
-| 超时 / `--wait-timeout` | exit 8 |
+| 更新带错误 `--if-match` | `412 precondition_failed`，exit 5 |
+| 未认证 / 缺 scope | 401 / 403，exit 3 |
+| 跨环境 token | 404，exit 4 |
+| 限流 | `429` + `Retry-After`，exit 6 |
+| 5xx 重试后仍失败 | exit 1；连接失败 exit 7 |
+| 超时 / `--wait-timeout` | exit 7 |
 | 非 tty 默认输出 | 稳定 JSON + `request_id` |
 | `events tail --follow` 断线 | 自动重连续传（`resume_from`），不丢不重 |
 | `config apply --dry-run` | 不改变 generation |

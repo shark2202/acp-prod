@@ -1,0 +1,37 @@
+-- 0001_init down — drop in reverse creation order so children go before parents.
+PRAGMA foreign_keys = ON;
+
+DROP TABLE IF EXISTS mcp_token;
+DROP TABLE IF EXISTS config_snapshot;
+DROP TABLE IF EXISTS config_resource;
+DROP TABLE IF EXISTS credential;
+DROP TABLE IF EXISTS usage_record;
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS idempotency;
+DROP TABLE IF EXISTS outbox;
+DROP TABLE IF EXISTS event_subscription;
+DROP TABLE IF EXISTS event;
+DROP TABLE IF EXISTS approval;
+DROP TABLE IF EXISTS escalation_event;
+DROP TABLE IF EXISTS escalation;
+DROP TABLE IF EXISTS supervision_state;
+DROP TABLE IF EXISTS supervision_policy;
+DROP TABLE IF EXISTS channel_binding;
+DROP TABLE IF EXISTS channel;
+DROP TABLE IF EXISTS suppression;
+DROP TABLE IF EXISTS message;
+DROP TABLE IF EXISTS sender_pool;
+DROP TABLE IF EXISTS sender;
+DROP TABLE IF EXISTS webhook_delivery;
+DROP TABLE IF EXISTS webhook_endpoint;
+DROP TABLE IF EXISTS trigger_run;
+DROP TABLE IF EXISTS trigger;
+DROP TABLE IF EXISTS turn;
+DROP TABLE IF EXISTS agent_session;
+DROP TABLE IF EXISTS plugin;
+DROP TABLE IF EXISTS agent;
+DROP TABLE IF EXISTS api_key;
+DROP TABLE IF EXISTS membership;
+DROP TABLE IF EXISTS user_account;
+DROP TABLE IF EXISTS environment;
+DROP TABLE IF EXISTS workspace;

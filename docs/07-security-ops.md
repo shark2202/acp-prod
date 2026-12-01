@@ -240,3 +240,20 @@ status: stable
 - PII：邮件正文/附件按敏感数据处理；日志不记录正文。
 - 数据驻留：企业版按 region 部署；跨区不回传。
 - 导出：工作区可导出资源与审计；导出任务异步 + 签名 URL。
+
+## 13. D6 安全评审结论（生产加固，2026-12-01）
+
+范围：SSRF / 路径穿越 / 命令注入 / 密钥脱敏 / 依赖扫描。结论：**覆盖面无已知高危**；逐项如下（证据可复核）。
+
+- **SSRF（出站 webhook/sender）**：`internal/sender-transport/transport.go` 在拨号前解析并二次校验 IP（`isForbiddenIP`：环回/私有/链路本地/ULA/未指定），`AllowPrivate` 默认 false，重定向默认不跟随。回归：`internal/sender-transport/b_test.go` SND3（loopback 被拒；`AllowPrivate:true` 放行）。
+- **路径穿越（object key）**：**修复真实缺陷**——`internal/object-store/store.go` 原先对 `ObjectRef` 的 sha256 不做校验，`blobPath` 取 `sum[:2]` 并 `filepath.Join`，恶意 ref（如 `SHA256:"../../../../etc/passwd"`）可越出对象根读文件、短 ref 还会 `sum[:2]` panic。已加 `validSHA256`（64 位小写 hex）守卫，Get/Stat/Delete 对非法 ref 一律 `object_not_found`。回归：`internal/object-store/d6_test.go`（6 类恶意/畸形 ref 均拒）。该 ref 当前不经 HTTP 入参，属纵深防御修复。
+- **路径穿越（config key）**：配置经 `os.DirFS(cfg.ConfigDir)` + `config.NewFileProvider` 读取，`io/fs` 语义拒绝越出根（`..` 返回 invalid），结构性不可穿越。
+- **命令注入（plugin/channel argv）**：`internal/plugin-host/process.go` 用 `exec.Command(entrypoint[0], entrypoint[1:]...)`，不经 shell；子进程环境走 `filteredEnv` allowlist。回归：`internal/plugin-host/b_test.go` PL3（非 allowlist 环境变量不泄露）。
+- **密钥不落日志/审计/指标**：`internal/observer/observer.go` 递归脱敏（键名与值形）后再入有界日志队列；审计只记 actor/action/resource/result，不记请求体；指标为计数/计量，无内容。回归：`TestOB2_NestedRedaction`。
+- **依赖扫描**：`govulncheck ./...`（Go 1.26.11，2026-12-01）→ **No vulnerabilities found**。依赖面小（modernc sqlite / google-uuid / x-sys 等，均 indirect）。
+
+残余低危（如实列出，非阻断）：
+1. `buildRFC5322` 头值路径仅挡 CR/LF，未覆盖其余 C0/DEL；`Accept` 是唯一写者且一律 `validation_failed`，生产不可达（B 阶段记录，可选加固）。
+2. MCP stdio/HTTP 传输未接线（能力边界，非漏洞）；接通后需复核请求串/头注入面。
+3. 限流为单节点内存桶（多副本 HA 属规模化后置，见 STATUS §3.8 诚实延后）。
+4. API 密钥走 0600 文件；系统 keychain 未接（能力边界）。

@@ -1,0 +1,354 @@
+// Package fakeagent is a scriptable, deterministic ACP agent used by A0
+// baseline tests and by the A1 AgentAdapter/supervisor tests.
+//
+// Wire format: JSON-RPC 2.0 over a byte stream, one JSON value per line
+// (newline-delimited), matching the Agent Client Protocol (ACP) stdio framing.
+// Supported requests: initialize, session/new, session/prompt. Any other method
+// — including fs/*, terminal/* and authenticate — returns JSON-RPC -32601
+// (method not found), per FR-S9 / A0-5.
+package fakeagent
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+const protocolVersion = 1
+
+// ErrMethodNotFound is the JSON-RPC -32601 sentinel for client-side use.
+var ErrMethodNotFound = &RPCError{Code: -32601, Message: "method not found"}
+
+// ErrCrashed is returned by Serve when CrashOnPrompt consumes a prompt that
+// carries the crash sentinel. The caller (a test helper process) exits non-zero
+// to simulate an agent process dying mid-turn.
+var ErrCrashed = errors.New("fake agent: simulated crash on prompt")
+
+// RPCError is a JSON-RPC error object.
+type RPCError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e *RPCError) Error() string { return e.Message }
+
+// PromptResult is one scripted response to session/prompt.
+type PromptResult struct {
+	StopReason   string
+	OutputText   string
+	InputTokens  int
+	OutputTokens int
+
+	// PermissionKind, when set, makes the agent issue one
+	// session/request_permission (with this ACP tool kind) before answering the
+	// prompt, so a supervisor's permission decision path can be exercised.
+	PermissionKind string
+}
+
+// Server is a scriptable fake ACP agent.
+type Server struct {
+	// Script is consumed in order by successive session/prompt calls. When
+	// exhausted, a default end_turn response is used.
+	Script []PromptResult
+
+	// SupportResume enables session/resume; when false the method replies
+	// JSON-RPC -32601 exactly like an agent without resume support.
+	SupportResume bool
+	// SupportLoad enables session/load; when false it replies -32601.
+	SupportLoad bool
+	// PromptDelay simulates work inside session/prompt before responding, so a
+	// supervisor can exercise cancel/timeout/kill paths deterministically.
+	PromptDelay time.Duration
+
+	// CrashOnPrompt makes Serve return ErrCrashed (without writing a response)
+	// when a prompt's text contains the crashMarker. Only prompts carrying the
+	// marker crash, so a resumed process can still serve later turns.
+	CrashOnPrompt bool
+
+	mu        sync.Mutex
+	promptIdx int
+	sessionNo int
+}
+
+// New returns a fake agent with a deterministic default script.
+func New() *Server {
+	return &Server{
+		Script: []PromptResult{
+			{StopReason: "end_turn", OutputText: "fake reply", InputTokens: 1, OutputTokens: 2},
+		},
+	}
+}
+
+type rpcMessage struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method,omitempty"`
+	Params  json.RawMessage `json:"params,omitempty"`
+	Result  json.RawMessage `json:"result,omitempty"`
+	Error   *RPCError       `json:"error,omitempty"`
+}
+
+type rpcResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Result  any             `json:"result,omitempty"`
+	Error   *RPCError       `json:"error,omitempty"`
+}
+
+func (s *Server) nextPrompt() PromptResult {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.promptIdx < len(s.Script) {
+		r := s.Script[s.promptIdx]
+		s.promptIdx++
+		return r
+	}
+	return PromptResult{StopReason: "end_turn", OutputText: "", InputTokens: 0, OutputTokens: 0}
+}
+
+func (s *Server) newSessionID() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionNo++
+	return "sess_fake_" + strconv.Itoa(s.sessionNo)
+}
+
+// Serve reads requests until EOF or ctx cancellation, writing responses.
+func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
+	dec := json.NewDecoder(r)
+	enc := json.NewEncoder(w)
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		var msg rpcMessage
+		if err := dec.Decode(&msg); err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return err
+		}
+		if s.CrashOnPrompt && msg.Method == "session/prompt" && promptHasMarker(msg.Params) {
+			return ErrCrashed
+		}
+		resp, notifs := s.handle(msg)
+		for _, n := range notifs {
+			if err := enc.Encode(n); err != nil {
+				return err
+			}
+		}
+		if resp != nil {
+			if err := enc.Encode(resp); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
+	// Notification from client (no id): ignore.
+	if len(msg.ID) == 0 {
+		return nil, nil
+	}
+	id := msg.ID
+
+	switch {
+	case msg.Method == "initialize":
+		return okResp(id, map[string]any{
+			"protocolVersion": protocolVersion,
+			"agentCapabilities": map[string]any{
+				"loadSession": false,
+				"promptCapabilities": map[string]any{
+					"image": false, "audio": false, "embeddedContext": false,
+				},
+			},
+			"authMethods": []any{},
+		}), nil
+
+	case msg.Method == "session/new":
+		return okResp(id, map[string]any{"sessionId": s.newSessionID()}), nil
+
+	case msg.Method == "session/resume":
+		if !s.SupportResume {
+			return errResp(id, ErrMethodNotFound), nil
+		}
+		return okResp(id, map[string]any{"sessionId": paramsString(msg.Params, "sessionId")}), nil
+
+	case msg.Method == "session/load":
+		if !s.SupportLoad {
+			return errResp(id, ErrMethodNotFound), nil
+		}
+		return okResp(id, map[string]any{"sessionId": paramsString(msg.Params, "sessionId")}), nil
+
+	case msg.Method == "session/cancel":
+		// Cancellation is best-effort for the fake; a supervisor enforces the
+		// grace+kill policy, so an empty acknowledgement is enough.
+		return okResp(id, map[string]any{}), nil
+
+	case msg.Method == "session/prompt":
+		if s.PromptDelay > 0 {
+			time.Sleep(s.PromptDelay)
+		}
+		pr := s.nextPrompt()
+		sessionID := paramsString(msg.Params, "sessionId")
+		update := map[string]any{
+			"jsonrpc": "2.0",
+			"method":  "session/update",
+			"params": map[string]any{
+				"sessionId": sessionID,
+				"update": map[string]any{
+					"sessionUpdate": "agent_message_chunk",
+					"content":       map[string]any{"type": "text", "text": pr.OutputText},
+				},
+			},
+		}
+		notifs := []any{update}
+		if pr.PermissionKind != "" {
+			notifs = append(notifs, permissionRequest(sessionID, pr.PermissionKind))
+		}
+		resp := okResp(id, map[string]any{
+			"stopReason": pr.StopReason,
+			"usage": map[string]any{
+				"inputTokens":  pr.InputTokens,
+				"outputTokens": pr.OutputTokens,
+			},
+		})
+		return resp, notifs
+
+	default:
+		// fs/*, terminal/*, authenticate, and any unknown method are unsupported.
+		return &rpcResponse{JSONRPC: "2.0", ID: id, Error: ErrMethodNotFound}, nil
+	}
+}
+
+// permissionRequest builds an agent→client session/request_permission request
+// with allow/reject options. The client's answer is ignored by the scripted
+// prompt; only the decision path matters to the caller.
+func permissionRequest(sessionID, kind string) map[string]any {
+	return map[string]any{
+		"jsonrpc": "2.0",
+		"id":      "perm-1",
+		"method":  "session/request_permission",
+		"params": map[string]any{
+			"sessionId": sessionID,
+			"toolCall": map[string]any{
+				"toolCallId": "tc_1",
+				"title":      kind + " tool",
+				"kind":       kind,
+			},
+			"options": []any{
+				map[string]any{"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+				map[string]any{"optionId": "reject", "name": "Reject", "kind": "reject_once"},
+			},
+		},
+	}
+}
+
+func okResp(id json.RawMessage, result any) *rpcResponse {
+	return &rpcResponse{JSONRPC: "2.0", ID: id, Result: result}
+}
+
+func errResp(id json.RawMessage, e *RPCError) *rpcResponse {
+	return &rpcResponse{JSONRPC: "2.0", ID: id, Error: e}
+}
+
+// crashMarker is the substring a prompt must contain to trigger CrashOnPrompt.
+const crashMarker = "CRASH"
+
+// promptHasMarker reports whether a session/prompt's text contains crashMarker.
+// Params shape: {"prompt":[{"type":"text","text":"..."}], ...}.
+func promptHasMarker(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var p struct {
+		Prompt []struct {
+			Text string `json:"text"`
+		} `json:"prompt"`
+	}
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return false
+	}
+	for _, part := range p.Prompt {
+		if strings.Contains(part.Text, crashMarker) {
+			return true
+		}
+	}
+	return false
+}
+
+func paramsString(raw json.RawMessage, field string) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return ""
+	}
+	v, _ := m[field].(string)
+	return v
+}
+
+// Conn is a minimal synchronous ACP client over a byte stream.
+type Conn struct {
+	rw  io.ReadWriteCloser
+	br  *bufio.Reader
+	enc *json.Encoder
+	mu  sync.Mutex
+	seq int64
+}
+
+// Dial wraps a duplex byte stream as an ACP client connection.
+func Dial(rw io.ReadWriteCloser) *Conn {
+	return &Conn{rw: rw, br: bufio.NewReader(rw), enc: json.NewEncoder(rw)}
+}
+
+// Call sends a request and waits for the matching response, skipping any
+// interleaved notifications. It returns *RPCError on a JSON-RPC error reply.
+func (c *Conn) Call(ctx context.Context, method string, params any, result any) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.seq++
+	id := c.seq
+	req := map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}
+	if err := c.enc.Encode(req); err != nil {
+		return err
+	}
+	wantID := strconv.FormatInt(id, 10)
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		line, err := c.br.ReadBytes('\n')
+		if err != nil {
+			return err
+		}
+		var resp rpcMessage
+		if err := json.Unmarshal(line, &resp); err != nil {
+			return err
+		}
+		if strings.TrimSpace(string(resp.ID)) != wantID {
+			continue // notification or unrelated message
+		}
+		if resp.Error != nil {
+			return resp.Error
+		}
+		if result != nil && len(resp.Result) > 0 {
+			return json.Unmarshal(resp.Result, result)
+		}
+		return nil
+	}
+}
+
+// Close closes the underlying stream.
+func (c *Conn) Close() error { return c.rw.Close() }

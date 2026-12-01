@@ -435,23 +435,17 @@ flowchart LR
 
 | 域 | 工具 | 风险 |
 | --- | --- | --- |
-| 身份 | `acp_whoami` | read |
 | 会话 | `acp_session_get`, `acp_session_list`（operator） | read |
 | 会话完成 | `acp_session_complete`（声明本会话当前任务完成；MCP 侧完成声明入口） | low；无 Approval；只作用于本会话 |
 | 事件 | `acp_events_tail`（有界，默认 50 条） | read |
-| 触发器 | `acp_trigger_list/get/create/update/delete/run/activate/deactivate` | create/update/run 中；delete 高；自建触发器受预算与速率限制 |
-| Webhook | `acp_webhook_endpoint_list/get/create/update/delete/rotate_secret` | rotate/delete 高 |
-| Webhook 投递 | `acp_webhook_delivery_list/get/replay` | replay 中 |
-| 发件器 | `acp_sender_list/get/create/update/delete/verify` | create/delete 高 |
-| 发件池 | `acp_sender_pool_list/get/create/update/delete` | 高 |
+| 触发器 | `acp_trigger_list/get/create/update/delete/run` | create/update/run 中；delete 高；自建触发器受预算与速率限制 |
+| Webhook | `acp_webhook_endpoint_list/get/create/update/delete` | delete 高 |
 | 消息 | `acp_message_send`, `acp_message_get` | send 高（email/webhook，需审批/配额） |
-| 抑制名单 | `acp_suppression_list/add/remove` | add 中；remove 高 |
-| 通道 | `acp_channel_list/get/create/update/delete/start/stop` | create/delete 高 |
-| 通道绑定 | `acp_channel_binding_list/get/create/update/delete` | 中 |
+| 通道 | `acp_channel_list/create` | create 高 |
+| 通道绑定 | `acp_channel_binding_create` | 中 |
 | 监督 | `acp_supervision_get`（self，只读）；`acp_supervision_set`（operator，高，需 Approval） | self 不能改监督策略 |
-| 升级 | `acp_escalation_list/get`（只读）；**不提供 reply** | — |
-| 审批 | `acp_approval_list/get` | 只读；**不提供 decide** |
-| 配置 | `acp_config_export`, `acp_config_validate` | read |
+| 升级 | `acp_escalation_list`（只读）；**不提供 reply** | — |
+| 审批 | `acp_approval_list` | 只读；**不提供 decide** |
 
 **明确不暴露给 agent 的工具**：
 
@@ -462,6 +456,8 @@ flowchart LR
 - 工作区成员/API Key/MCP token 管理。
 - **插件安装/卸载/升级、修改插件 `entrypoint`/argv**：插件是可执行代码，只允许管理员经文件/API 管理；agent 只能在已注册模块内通过 `supervision.json` 选择。
 - 原始文件读写、任意 URL 请求、shell。
+
+当前 v1 生成的工具集即上表所列 24 项。发件器 / 发件池 / 抑制名单、Webhook 投递与密钥轮换、通道查询 / 更新 / 删除 / 启停、通道绑定查询 / 更新 / 删除、升级与审批详情、配置导出 / 校验、身份自述等尚无 v1 API operation，属规划能力，不由 OpenAPI 生成（详见 [mcp-tool-catalog.md §2.7](../contracts/mcp-tool-catalog.md)）。
 
 ### 5.4 权限预设
 
@@ -477,12 +473,13 @@ flowchart LR
 
 以下动作即使有 scope 也进入 `Approval`（`kind=destructive_action`），agent 不能自批：
 
-- `acp_message_send`（email）到未验证域名/新收件人；`acp_message_send`（webhook）到新建端点。
-- `acp_webhook_endpoint_rotate_secret` / `delete`。
-- `acp_channel_delete` / `acp_sender_delete`。
+- `acp_message_send`（email 到未验证域名 / 新收件人；webhook 到新建端点）。
+- `acp_webhook_endpoint_delete`。
+- `acp_channel_create`。
 - `acp_trigger_delete`（可选，按策略）。
-- `acp_suppression_remove`。
 - `acp_supervision_set`（operator；修改监督策略必须人工批准，且不能借策略变更关闭监督）。
+
+规划中的高风险动作（发件器 / 发件池增删改、抑制名单移除、Webhook 密钥轮换、通道删除 / 更新）一旦由其 API 生成工具，同样进入 Approval。
 
 审批通过 API 由人完成；超时按拒绝处理。
 

@@ -1,0 +1,319 @@
+package api
+
+import (
+	"context"
+	"net/http"
+
+	"acpprod/internal/ports"
+)
+
+// SupervisionAdmin is the structural Sentinel admin surface the access plane
+// needs (policy, escalations, explicit completion). The evaluator implementation
+// satisfies it; api never imports that package.
+//
+// None of these verbs is ever exposed to an agent: they are reachable only from
+// /v1 behind a human Bearer principal, and the evaluator additionally rejects a
+// non-human actor (A3-5).
+type SupervisionAdmin interface {
+	ListEscalations(ctx context.Context, env ports.EnvScope, status, sessionID string, limit int) ([]map[string]any, error)
+	Reply(ctx context.Context, env ports.EnvScope, id, text, by string) (map[string]any, error)
+	GetSupervisionPolicy(ctx context.Context, env ports.EnvScope, sessionID string) (map[string]any, bool, error)
+	PutSupervisionPolicy(ctx context.Context, env ports.EnvScope, sessionID string, body map[string]any) (map[string]any, error)
+	Complete(ctx context.Context, env ports.EnvScope, sessionID, summary, by string) (map[string]any, error)
+}
+
+// ApprovalAdmin is the structural approval surface. The approval service
+// satisfies it. Decide is reachable only from /v1 (human); the service rejects a
+// non-human/policy decider.
+type ApprovalAdmin interface {
+	List(ctx context.Context, env ports.EnvScope, status, sessionID string, limit int) ([]map[string]any, error)
+	RequestAPI(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	DecideAPI(ctx context.Context, env ports.EnvScope, id string, body map[string]any) (map[string]any, error)
+}
+
+func (s *Server) handleGetSupervision(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	sid := r.PathValue("id")
+	if err := s.authorize(r, "supervision:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: sid}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervision == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	// A cross-tenant session id must 404, not return the default policy view.
+	if s.deps.Supervisor != nil && !s.sessionInScope(r.Context(), p, sid) {
+		writeProblem(w, r, ports.ErrNotFound)
+		return
+	}
+	out, ok, err := s.deps.Supervision.GetSupervisionPolicy(r.Context(), envScope(p), sid)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if !ok {
+		out = defaultPolicyView()
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handlePutSupervision(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	sid := r.PathValue("id")
+	if err := s.authorize(r, "supervision:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: sid}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervision == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if s.deps.Supervisor != nil && !s.sessionInScope(r.Context(), p, sid) {
+		writeProblem(w, r, ports.ErrNotFound)
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.Supervision.PutSupervisionPolicy(r.Context(), envScope(p), sid, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// handleParkSession moves an idle session to status=waiting with a park reason.
+// It is the explicit human/policy park source (the other being the supervisor's
+// automatic turn-end park for supervised sessions); either way the Sentinel then
+// evaluates the session as a candidate.
+func (s *Server) handleParkSession(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	sid := r.PathValue("id")
+	if err := s.authorize(r, "supervision:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: sid}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervisor == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if !s.sessionInScope(r.Context(), p, sid) {
+		writeProblem(w, r, ports.ErrNotFound)
+		return
+	}
+	var req struct {
+		WaitReason string `json:"wait_reason"`
+	}
+	if r.ContentLength != 0 {
+		if err := decodeJSON(r, &req); err != nil {
+			writeProblem(w, r, invalidRequest("invalid JSON body"))
+			return
+		}
+	}
+	reason := req.WaitReason
+	if reason == "" {
+		reason = "ask_user"
+	}
+	if !validWaitReason(reason) {
+		writeProblem(w, r, validationFailed("unknown wait_reason", "/wait_reason"))
+		return
+	}
+	if err := s.deps.Supervisor.Park(r.Context(), sid, reason); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"session_id": sid, "status": "waiting", "wait_reason": reason})
+}
+
+// validWaitReason accepts exactly the reasons SessionParkRequest enumerates
+// (contracts/openapi.yaml): the answer/permission/channel parks plus the two
+// hard-blocker reasons. "supervision" is the supervisor's automatic turn-end
+// reason, not a value a client picks.
+func validWaitReason(reason string) bool {
+	switch reason {
+	case "ask_user", "permission", "channel_reply", "error", "blocker":
+		return true
+	}
+	return false
+}
+
+func (s *Server) handleCompleteSession(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	sid := r.PathValue("id")
+	if err := s.authorize(r, "supervision:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: sid}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervision == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if s.deps.Supervisor != nil && !s.sessionInScope(r.Context(), p, sid) {
+		writeProblem(w, r, ports.ErrNotFound)
+		return
+	}
+	var req struct {
+		Summary string `json:"summary"`
+	}
+	if r.ContentLength != 0 {
+		if err := decodeJSON(r, &req); err != nil {
+			writeProblem(w, r, invalidRequest("invalid JSON body"))
+			return
+		}
+	}
+	out, err := s.deps.Supervision.Complete(r.Context(), envScope(p), sid, req.Summary, "human")
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, sessionCompletionView(out))
+}
+
+func (s *Server) handleListEscalations(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "supervision:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "escalation"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervision == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	items, err := s.deps.Supervision.ListEscalations(r.Context(), envScope(p),
+		r.URL.Query().Get("status"), r.URL.Query().Get("session_id"), queryLimit(r))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": items})
+}
+
+func (s *Server) handleReplyEscalation(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "supervision:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "escalation", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervision == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	// The actor is always a human here: /v1 is never reachable by an agent, and
+	// the evaluator rejects a non-human actor regardless (A3-5).
+	out, err := s.deps.Supervision.Reply(r.Context(), envScope(p), id, req.Text, "human")
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleRequestApproval(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "approvals:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "approval"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ApprovalAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.ApprovalAdmin.RequestAPI(r.Context(), envScope(p), body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "approvals:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "approval"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ApprovalAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	items, err := s.deps.ApprovalAdmin.List(r.Context(), envScope(p),
+		r.URL.Query().Get("status"), r.URL.Query().Get("session_id"), queryLimit(r))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": items})
+}
+
+func (s *Server) handleDecideApproval(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "approvals:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "approval", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ApprovalAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.ApprovalAdmin.DecideAPI(r.Context(), envScope(p), id, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// sessionCompletionView maps the evaluator's completion result onto the
+// contract's SessionCompletion shape (status enum completed|pending_turn_end).
+func sessionCompletionView(out map[string]any) map[string]any {
+	status := "completed"
+	if s, ok := out["status"].(string); ok && s != "" {
+		status = s
+	}
+	view := map[string]any{
+		"session_id": out["session_id"],
+		"status":     status,
+	}
+	for _, k := range []string{"episode_id", "completed_at", "completed_by", "summary", "escalation_id"} {
+		if v, ok := out[k]; ok && v != "" {
+			view[k] = v
+		}
+	}
+	return view
+}
+
+// defaultPolicyView is the SupervisionPolicy document returned when a session
+// has no stored policy yet.
+func defaultPolicyView() map[string]any {
+	return map[string]any{
+		"enabled":                  false,
+		"classify_after_seconds":   300,
+		"max_nudges":               5,
+		"escalate_on_hard_blocker": true,
+		"classifier_enabled":       true,
+		"notify_order":             []string{"inbox", "callback"},
+	}
+}

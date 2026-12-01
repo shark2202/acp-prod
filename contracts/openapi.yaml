@@ -111,6 +111,9 @@ paths:
     get:
       tags: [Sessions]
       operationId: listSessions
+      x-acp-tool: acp_session_list
+      x-acp-scope: operator
+      x-acp-risk: read
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/After'
@@ -158,6 +161,9 @@ paths:
     get:
       tags: [Sessions]
       operationId: getSession
+      x-acp-tool: acp_session_get
+      x-acp-scope: self
+      x-acp-risk: read
       responses:
         '200':
           description: Session
@@ -191,6 +197,39 @@ paths:
       responses:
         '204':
           description: Closed
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/sessions/{session_id}/park:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [Supervision]
+      operationId: parkSession
+      description: >-
+        显式 park：把空闲会话置为 `status=waiting` 并写入 `wait_reason`，使其成为 Sentinel 候选
+        （关闭 A3 缺口 (b) 的生产 park 源之一；另一路是受监督会话在回合结束且未显式完成时由
+        supervisor 自动 park 并 emit `session.parked`）。仅人类/策略可达，agent 无此工具；
+        运行中的回合、已关闭或不可 park 的会话返回 409。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionParkRequest'
+      responses:
+        '200':
+          description: Parked (session is now waiting)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '409':
+          description: Session is running, closed, or otherwise not parkable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -296,6 +335,9 @@ paths:
     get:
       tags: [Approvals]
       operationId: listApprovals
+      x-acp-tool: acp_approval_list
+      x-acp-scope: self
+      x-acp-risk: read
       parameters:
         - name: status
           in: query
@@ -342,6 +384,9 @@ paths:
     get:
       tags: [Triggers]
       operationId: listTriggers
+      x-acp-tool: acp_trigger_list
+      x-acp-scope: self
+      x-acp-risk: read
       parameters:
         - name: session
           in: query
@@ -365,6 +410,9 @@ paths:
     post:
       tags: [Triggers]
       operationId: createTrigger
+      x-acp-tool: acp_trigger_create
+      x-acp-scope: self
+      x-acp-risk: medium
       requestBody:
         required: true
         content:
@@ -387,6 +435,9 @@ paths:
     get:
       tags: [Triggers]
       operationId: getTrigger
+      x-acp-tool: acp_trigger_get
+      x-acp-scope: self
+      x-acp-risk: read
       responses:
         '200':
           description: Trigger
@@ -399,6 +450,9 @@ paths:
     patch:
       tags: [Triggers]
       operationId: updateTrigger
+      x-acp-tool: acp_trigger_update
+      x-acp-scope: self
+      x-acp-risk: medium
       requestBody:
         required: true
         content:
@@ -417,6 +471,9 @@ paths:
     delete:
       tags: [Triggers]
       operationId: deleteTrigger
+      x-acp-tool: acp_trigger_delete
+      x-acp-scope: self
+      x-acp-risk: high
       responses:
         '204':
           description: Deleted
@@ -429,6 +486,9 @@ paths:
     post:
       tags: [Triggers]
       operationId: runTrigger
+      x-acp-tool: acp_trigger_run
+      x-acp-scope: self
+      x-acp-risk: medium
       responses:
         '202':
           description: Run queued
@@ -468,6 +528,9 @@ paths:
     get:
       tags: [Webhooks]
       operationId: listWebhookEndpoints
+      x-acp-tool: acp_webhook_endpoint_list
+      x-acp-scope: self
+      x-acp-risk: read
       responses:
         '200':
           description: Endpoint list
@@ -480,6 +543,9 @@ paths:
     post:
       tags: [Webhooks]
       operationId: createWebhookEndpoint
+      x-acp-tool: acp_webhook_endpoint_create
+      x-acp-scope: self
+      x-acp-risk: medium
       requestBody:
         required: true
         content:
@@ -502,6 +568,9 @@ paths:
     get:
       tags: [Webhooks]
       operationId: getWebhookEndpoint
+      x-acp-tool: acp_webhook_endpoint_get
+      x-acp-scope: self
+      x-acp-risk: read
       responses:
         '200':
           description: Endpoint
@@ -514,6 +583,9 @@ paths:
     patch:
       tags: [Webhooks]
       operationId: updateWebhookEndpoint
+      x-acp-tool: acp_webhook_endpoint_update
+      x-acp-scope: self
+      x-acp-risk: medium
       requestBody:
         required: true
         content:
@@ -532,6 +604,9 @@ paths:
     delete:
       tags: [Webhooks]
       operationId: deleteWebhookEndpoint
+      x-acp-tool: acp_webhook_endpoint_delete
+      x-acp-scope: self
+      x-acp-risk: high
       responses:
         '204':
           description: Deleted
@@ -583,6 +658,9 @@ paths:
     post:
       tags: [Messages]
       operationId: sendMessage
+      x-acp-tool: acp_message_send
+      x-acp-scope: operator
+      x-acp-risk: high
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -605,6 +683,9 @@ paths:
     get:
       tags: [Messages]
       operationId: getMessage
+      x-acp-tool: acp_message_get
+      x-acp-scope: operator
+      x-acp-risk: read
       parameters:
         - name: message_id
           in: path
@@ -625,6 +706,9 @@ paths:
     get:
       tags: [Channels]
       operationId: listChannels
+      x-acp-tool: acp_channel_list
+      x-acp-scope: operator
+      x-acp-risk: read
       responses:
         '200':
           description: Channel list
@@ -637,6 +721,9 @@ paths:
     post:
       tags: [Channels]
       operationId: createChannel
+      x-acp-tool: acp_channel_create
+      x-acp-scope: operator
+      x-acp-risk: high
       requestBody:
         required: true
         content:
@@ -657,6 +744,9 @@ paths:
     post:
       tags: [Channels]
       operationId: createChannelBinding
+      x-acp-tool: acp_channel_binding_create
+      x-acp-scope: operator
+      x-acp-risk: medium
       requestBody:
         required: true
         content:
@@ -679,6 +769,9 @@ paths:
     get:
       tags: [Supervision]
       operationId: getSupervision
+      x-acp-tool: acp_supervision_get
+      x-acp-scope: self
+      x-acp-risk: read
       responses:
         '200':
           description: Policy
@@ -691,6 +784,9 @@ paths:
     put:
       tags: [Supervision]
       operationId: putSupervision
+      x-acp-tool: acp_supervision_set
+      x-acp-scope: operator
+      x-acp-risk: high
       requestBody:
         required: true
         content:
@@ -713,6 +809,9 @@ paths:
     post:
       tags: [Supervision]
       operationId: completeSession
+      x-acp-tool: acp_session_complete
+      x-acp-scope: self
+      x-acp-risk: low
       description: >-
         声明本会话当前监督 episode 完成。完成判定归 agent：运行时不做推断。
         回合内调用记录 pending，回合成功结束时应用；存在 open permission escalation 时返回 409。
@@ -743,6 +842,9 @@ paths:
     get:
       tags: [Supervision]
       operationId: listEscalations
+      x-acp-tool: acp_escalation_list
+      x-acp-scope: self
+      x-acp-risk: read
       parameters:
         - name: status
           in: query
@@ -785,6 +887,9 @@ paths:
     get:
       tags: [Events]
       operationId: listEvents
+      x-acp-tool: acp_events_tail
+      x-acp-scope: self
+      x-acp-risk: read
       parameters:
         - $ref: '#/components/parameters/After'
         - $ref: '#/components/parameters/Limit'
@@ -1055,7 +1160,7 @@ components:
           $ref: '#/components/schemas/SessionStatus'
         wait_reason:
           type: string
-          enum: [ask_user, permission, channel_reply, supervision, empty]
+          enum: [ask_user, permission, channel_reply, supervision, error, blocker, empty]
         workdir:
           type: string
         permission_policy:
@@ -1119,6 +1224,18 @@ components:
         metadata:
           type: object
           additionalProperties: true
+
+    SessionParkRequest:
+      type: object
+      properties:
+        wait_reason:
+          type: string
+          enum: [ask_user, permission, channel_reply, error, blocker]
+          default: ask_user
+          description: >-
+            写入 `agent_session.wait_reason`，决定 Sentinel 的确定性分支：`ask_user`/`permission`
+            升级为问题/权限类 escalation，`channel_reply` 保持 hold，`error`/`blocker` 视为硬阻塞。
+            取值对应可观测 park 原因（docs/15 §6）。
 
     SessionList:
       type: object

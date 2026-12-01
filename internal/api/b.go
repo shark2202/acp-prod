@@ -1,0 +1,709 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"strings"
+
+	"acpprod/internal/ports"
+)
+
+// SenderAdmin is the structural outbound-message surface (B). The sender
+// dispatcher satisfies the CRUD/message methods; the composition root adapts the
+// request-shaped send/reply methods to map bodies so api never imports the
+// sender implementation.
+type SenderAdmin interface {
+	UpsertSender(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	GetSender(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+	ListSenders(ctx context.Context, env ports.EnvScope, limit int) ([]map[string]any, error)
+	DeleteSender(ctx context.Context, env ports.EnvScope, id string) error
+	AddSuppression(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	ListSuppressions(ctx context.Context, env ports.EnvScope, limit int) ([]map[string]any, error)
+	AcceptMessage(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	ProcessMessage(ctx context.Context, messageID string) error
+	GetMessage(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+	ListMessages(ctx context.Context, env ports.EnvScope, status string, limit int) ([]map[string]any, error)
+	MarkDelivered(ctx context.Context, messageID string) error
+	MarkBounced(ctx context.Context, messageID, bounceType, eventType string) error
+	RouteReply(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+}
+
+// ChannelAdmin is the structural channel/binding surface (B). channel-host
+// satisfies it directly.
+type ChannelAdmin interface {
+	CreateChannel(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	GetChannel(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+	ListChannels(ctx context.Context, env ports.EnvScope, limit int) ([]map[string]any, error)
+	DeleteChannel(ctx context.Context, env ports.EnvScope, id string) error
+	StartChannel(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+	StopChannel(ctx context.Context, env ports.EnvScope, id, reason string) (map[string]any, error)
+	CreateBinding(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	ListBindings(ctx context.Context, env ports.EnvScope, limit int) ([]map[string]any, error)
+	DeleteBinding(ctx context.Context, env ports.EnvScope, id string) error
+}
+
+// PluginAdmin is the structural plugin host surface (B).
+type PluginAdmin interface {
+	ports.PluginHost
+	Get(ctx context.Context, id string) (map[string]any, error)
+	List(ctx context.Context, limit int) ([]map[string]any, error)
+}
+
+func (s *Server) routesB() {
+	// Senders / messages / suppressions / replies.
+	s.mux.HandleFunc("POST /v1/senders", s.handleUpsertSender)
+	s.mux.HandleFunc("GET /v1/senders", s.handleListSenders)
+	s.mux.HandleFunc("GET /v1/senders/{id}", s.handleGetSender)
+	s.mux.HandleFunc("DELETE /v1/senders/{id}", s.handleDeleteSender)
+	s.mux.HandleFunc("POST /v1/senders/{id}/messages", s.handleAcceptMessage)
+	s.mux.HandleFunc("GET /v1/messages", s.handleListMessages)
+	s.mux.HandleFunc("GET /v1/messages/{id}", s.handleGetMessage)
+	s.mux.HandleFunc("POST /v1/messages/{id}/process", s.handleProcessMessage)
+	s.mux.HandleFunc("POST /v1/messages/{id}/delivered", s.handleMarkDelivered)
+	s.mux.HandleFunc("POST /v1/messages/{id}/bounced", s.handleMarkBounced)
+	s.mux.HandleFunc("POST /v1/suppressions", s.handleAddSuppression)
+	s.mux.HandleFunc("GET /v1/suppressions", s.handleListSuppressions)
+	s.mux.HandleFunc("POST /v1/replies", s.handleRouteReply)
+
+	// Channels / bindings.
+	s.mux.HandleFunc("POST /v1/channels", s.handleCreateChannel)
+	s.mux.HandleFunc("GET /v1/channels", s.handleListChannels)
+	s.mux.HandleFunc("GET /v1/channels/{id}", s.handleGetChannel)
+	s.mux.HandleFunc("DELETE /v1/channels/{id}", s.handleDeleteChannel)
+	s.mux.HandleFunc("POST /v1/channels/{id}/start", s.handleStartChannel)
+	s.mux.HandleFunc("POST /v1/channels/{id}/stop", s.handleStopChannel)
+	s.mux.HandleFunc("POST /v1/bindings", s.handleCreateBinding)
+	s.mux.HandleFunc("GET /v1/bindings", s.handleListBindings)
+	s.mux.HandleFunc("DELETE /v1/bindings/{id}", s.handleDeleteBinding)
+
+	// Plugins (admin-only install/start/stop/upgrade — PL3).
+	s.mux.HandleFunc("POST /v1/plugins", s.handleInstallPlugin)
+	s.mux.HandleFunc("GET /v1/plugins", s.handleListPlugins)
+	s.mux.HandleFunc("GET /v1/plugins/{id}", s.handleGetPlugin)
+	s.mux.HandleFunc("POST /v1/plugins/{id}/start", s.handleStartPlugin)
+	s.mux.HandleFunc("POST /v1/plugins/{id}/stop", s.handleStopPlugin)
+	s.mux.HandleFunc("POST /v1/plugins/{id}/upgrade", s.handleUpgradePlugin)
+	s.mux.HandleFunc("GET /v1/plugins/{id}/health", s.handlePluginHealth)
+}
+
+// requireScope authorizes an action or writes the problem and returns false.
+func (s *Server) requireScope(w http.ResponseWriter, r *http.Request, action, kind string) (ports.Principal, bool) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, action, ports.ResourceRef{
+		WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: kind,
+	}); err != nil {
+		writeProblem(w, r, err)
+		return p, false
+	}
+	return p, true
+}
+
+// requireAdmin additionally requires an admin-level credential (PL3): plugin
+// install/argv changes are an administrator-only path.
+func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request, action string) (ports.Principal, bool) {
+	p, ok := s.requireScope(w, r, action, "plugin")
+	if !ok {
+		return p, false
+	}
+	if !hasAdmin(p.Scopes) {
+		writeProblem(w, r, insufficientScope("admin:*"))
+		return p, false
+	}
+	return p, true
+}
+
+func readBody(r *http.Request) (map[string]any, error) {
+	var body map[string]any
+	if r.ContentLength == 0 {
+		return map[string]any{}, nil
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		return nil, err
+	}
+	if body == nil {
+		body = map[string]any{}
+	}
+	return body, nil
+}
+
+// --- senders ----------------------------------------------------------------
+
+func (s *Server) handleUpsertSender(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:write", "sender")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.SenderAdmin.UpsertSender(r.Context(), envScope(p), body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) handleListSenders(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:read", "sender")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	items, err := s.deps.SenderAdmin.ListSenders(r.Context(), envScope(p), queryLimit(r))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"senders": items})
+}
+
+func (s *Server) handleGetSender(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:read", "sender")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	out, err := s.deps.SenderAdmin.GetSender(r.Context(), envScope(p), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleDeleteSender(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:write", "sender")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if err := s.deps.SenderAdmin.DeleteSender(r.Context(), envScope(p), r.PathValue("id")); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleAcceptMessage(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:write", "message")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	if s, _ := body["sender_id"].(string); s == "" {
+		body["sender_id"] = r.PathValue("id")
+	}
+	out, err := s.deps.SenderAdmin.AcceptMessage(r.Context(), envScope(p), body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, out)
+}
+
+func (s *Server) handleListMessages(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:read", "message")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	items, err := s.deps.SenderAdmin.ListMessages(r.Context(), envScope(p), strings.TrimSpace(r.URL.Query().Get("status")), queryLimit(r))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"messages": items})
+}
+
+func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:read", "message")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	out, err := s.deps.SenderAdmin.GetMessage(r.Context(), envScope(p), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleProcessMessage(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:write", "message")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if err := s.deps.SenderAdmin.ProcessMessage(r.Context(), r.PathValue("id")); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	out, err := s.deps.SenderAdmin.GetMessage(r.Context(), envScope(p), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleMarkDelivered(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireScope(w, r, "senders:write", "message"); !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if err := s.deps.SenderAdmin.MarkDelivered(r.Context(), r.PathValue("id")); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "delivered"})
+}
+
+func (s *Server) handleMarkBounced(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireScope(w, r, "senders:write", "message"); !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	bounce, _ := body["bounce_type"].(string)
+	if bounce == "" {
+		bounce = "hard_bounce"
+	}
+	if err := s.deps.SenderAdmin.MarkBounced(r.Context(), r.PathValue("id"), bounce, "message.bounced"); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "bounced"})
+}
+
+func (s *Server) handleAddSuppression(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:write", "suppression")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.SenderAdmin.AddSuppression(r.Context(), envScope(p), body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) handleListSuppressions(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:read", "suppression")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	items, err := s.deps.SenderAdmin.ListSuppressions(r.Context(), envScope(p), queryLimit(r))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"suppressions": items})
+}
+
+func (s *Server) handleRouteReply(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "senders:write", "message")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.SenderAdmin.RouteReply(r.Context(), envScope(p), body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, out)
+}
+
+// --- channels / bindings ----------------------------------------------------
+
+func (s *Server) handleCreateChannel(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:write", "channel")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.ChannelAdmin.CreateChannel(r.Context(), envScope(p), body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) handleListChannels(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:read", "channel")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	items, err := s.deps.ChannelAdmin.ListChannels(r.Context(), envScope(p), queryLimit(r))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"channels": items})
+}
+
+func (s *Server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:read", "channel")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	out, err := s.deps.ChannelAdmin.GetChannel(r.Context(), envScope(p), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleDeleteChannel(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:write", "channel")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if err := s.deps.ChannelAdmin.DeleteChannel(r.Context(), envScope(p), r.PathValue("id")); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleStartChannel(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:write", "channel")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	out, err := s.deps.ChannelAdmin.StartChannel(r.Context(), envScope(p), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleStopChannel(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:write", "channel")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, _ := readBody(r)
+	reason, _ := body["reason"].(string)
+	out, err := s.deps.ChannelAdmin.StopChannel(r.Context(), envScope(p), r.PathValue("id"), reason)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleCreateBinding(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:write", "binding")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.ChannelAdmin.CreateBinding(r.Context(), envScope(p), body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) handleListBindings(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:read", "binding")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	items, err := s.deps.ChannelAdmin.ListBindings(r.Context(), envScope(p), queryLimit(r))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"bindings": items})
+}
+
+func (s *Server) handleDeleteBinding(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:write", "binding")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if err := s.deps.ChannelAdmin.DeleteBinding(r.Context(), envScope(p), r.PathValue("id")); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- plugins ----------------------------------------------------------------
+
+func (s *Server) handleInstallPlugin(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r, "plugins:write"); !ok {
+		return
+	}
+	if s.deps.PluginAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	id, err := s.deps.PluginAdmin.Install(r.Context(), pluginSpec(body))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"plugin_id": string(id)})
+}
+
+func (s *Server) handleListPlugins(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireScope(w, r, "plugins:read", "plugin"); !ok {
+		return
+	}
+	if s.deps.PluginAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	items, err := s.deps.PluginAdmin.List(r.Context(), queryLimit(r))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"plugins": items})
+}
+
+func (s *Server) handleGetPlugin(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireScope(w, r, "plugins:read", "plugin"); !ok {
+		return
+	}
+	if s.deps.PluginAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	out, err := s.deps.PluginAdmin.Get(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleStartPlugin(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r, "plugins:write"); !ok {
+		return
+	}
+	if s.deps.PluginAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if err := s.deps.PluginAdmin.Start(r.Context(), ports.PluginID(r.PathValue("id"))); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	out, err := s.deps.PluginAdmin.Get(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleStopPlugin(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r, "plugins:write"); !ok {
+		return
+	}
+	if s.deps.PluginAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, _ := readBody(r)
+	reason, _ := body["reason"].(string)
+	if err := s.deps.PluginAdmin.Stop(r.Context(), ports.PluginID(r.PathValue("id")), reason); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	out, err := s.deps.PluginAdmin.Get(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleUpgradePlugin(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r, "plugins:write"); !ok {
+		return
+	}
+	if s.deps.PluginAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	if err := s.deps.PluginAdmin.Upgrade(r.Context(), ports.PluginID(r.PathValue("id")), pluginSpec(body)); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	out, err := s.deps.PluginAdmin.Get(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handlePluginHealth(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireScope(w, r, "plugins:read", "plugin"); !ok {
+		return
+	}
+	if s.deps.PluginAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	h, err := s.deps.PluginAdmin.Health(r.Context(), ports.PluginID(r.PathValue("id")))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": h.Status, "detail": h.Detail})
+}
+
+func pluginSpec(body map[string]any) ports.PluginSpec {
+	sp := ports.PluginSpec{
+		Key:         strVal(body["key"]),
+		Kind:        strVal(body["kind"]),
+		Integration: strVal(body["integration"]),
+		Version:     strVal(body["version"]),
+	}
+	if ep, ok := body["entrypoint"].([]any); ok {
+		for _, x := range ep {
+			if s, ok := x.(string); ok {
+				sp.Entrypoint = append(sp.Entrypoint, s)
+			}
+		}
+	}
+	if cfg, ok := body["config"].(map[string]any); ok {
+		sp.Config = cfg
+	}
+	return sp
+}
+
+func strVal(v any) string {
+	s, _ := v.(string)
+	return s
+}

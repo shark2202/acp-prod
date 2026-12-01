@@ -1,0 +1,1062 @@
+package app
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	agent "acpprod/internal/agent-adapter"
+	approvalservice "acpprod/internal/approval-service"
+	"acpprod/internal/authn-authz"
+	channelhost "acpprod/internal/channel-host"
+	config "acpprod/internal/config-reconciler"
+	event "acpprod/internal/event-bus-outbox"
+	"acpprod/internal/notifier"
+	"acpprod/internal/platform/db"
+	"acpprod/internal/platform/migrate"
+	pluginhost "acpprod/internal/plugin-host"
+	"acpprod/internal/ports"
+	resource "acpprod/internal/resource-store"
+	"acpprod/internal/scheduler"
+	secret "acpprod/internal/secret-resolver"
+	sender "acpprod/internal/sender-transport"
+	sentinolevaluator "acpprod/internal/sentinel-evaluator"
+	"acpprod/internal/supervisor"
+	turn "acpprod/internal/turn-queue"
+	webhookmatcher "acpprod/internal/webhook-matcher"
+)
+
+// RuntimeConfig configures the v1 runtime core (storage + event log + supervisor
+// + turn queue + agent adapter) that the access plane delegates to.
+type RuntimeConfig struct {
+	// DBPath is the SQLite DSN. Empty selects in-memory storage.
+	DBPath string
+
+	// AgentKey is the adapter key sessions are created under (must match the
+	// `agent` field clients send). Required.
+	AgentKey string
+	// AgentArgv overrides the adapter argv template. Empty falls back to the
+	// builtin registry template for AgentKey.
+	AgentArgv []string
+
+	// TurnQueueDepth bounds a session's queued turns (<=0 uses the default 32).
+	TurnQueueDepth int
+
+	// Supervisor overrides lifecycle timings and the AgentSpec mapping. Tests
+	// use it to launch a fixture subprocess with a short cancel grace.
+	Supervisor supervisor.Options
+
+	// ConfigDir, when set, is the authoritative file config root. At startup and
+	// on every ApplyConfig call its triggers.json is projected into the same
+	// trigger table the API reads (A2-5 file/API/DB convergence).
+	ConfigDir string
+	// WorkspaceID/EnvironmentID scope config-projected triggers. Default
+	// "default"/"dev".
+	WorkspaceID   string
+	EnvironmentID string
+
+	// SupervisionClassify is the injectable, fail-safe Sentinel classifier. A nil
+	// classifier never nudges and never escalates (A3-2).
+	SupervisionClassify ports.ClassifyFn
+	// SupervisionClassifyTimeout bounds one classifier call (<=0 uses 5s).
+	SupervisionClassifyTimeout time.Duration
+	// SupervisionCallbackURL enables the notifier's outbound webhook outlet.
+	SupervisionCallbackURL string
+	// SupervisionTickInterval is the Sentinel poll cadence (<=0 disables the loop;
+	// tests drive Tick explicitly).
+	SupervisionTickInterval time.Duration
+	// SupervisionTokenSecret seeds the HMAC reply token (empty = per-process).
+	SupervisionTokenSecret []byte
+
+	// ApprovalDefaultTTL is the approval expiry when a request omits expires_at
+	// (<=0 uses 5m).
+	ApprovalDefaultTTL time.Duration
+	// ApprovalExpireInterval drives the background sweep that denies pending
+	// approvals past their expires_at ("超时 deny"). <=0 disables the sweep;
+	// tests call Expire directly.
+	ApprovalExpireInterval time.Duration
+
+	// B: outbound senders. SenderTransports overrides/extends the transport set
+	// (tests inject fakes); SenderEmailAddr builds the default SMTP transport.
+	// SenderProcessInterval>0 starts the background due-message loop (<=0 leaves
+	// sending to the explicit process endpoint, e.g. in tests).
+	SenderTransports      map[string]ports.SenderTransport
+	SenderEmailAddr       string
+	SenderProcessInterval time.Duration
+	// SenderRate bounds outbound dispatch per sender (D2). Limit<=0 disables it.
+	SenderRate ports.RateSpec
+
+	// B: channels. ChannelModules registers builtin channel factories by plugin
+	// key; each factory also backs a builtin plugin. ChannelQueueSize bounds each
+	// binding's outbound queue (<=0 uses 256).
+	ChannelModules   map[string]func() ports.ChannelModule
+	ChannelQueueSize int
+
+	// B: plugins. RuntimeVersion is compared against a manifest's
+	// min_runtime_version; PluginSafePoint gates hot upgrades.
+	RuntimeVersion  string
+	PluginSafePoint func(ctx context.Context) bool
+}
+
+// Runtime owns the constructed runtime-core ports. Callers wire Supervisor,
+// EventLog and EventBus into the access plane and must Close the runtime to
+// release the database and every resident agent process.
+type Runtime struct {
+	DB            *db.DB
+	ResourceStore ports.ResourceStore
+	Idempotency   ports.IdempotencyStore
+	EventLog      ports.EventLog
+	EventBus      ports.EventBus
+	TurnQueue     ports.TurnQueue
+	// Supervisor is the persisting decorator that the access plane holds; it
+	// mirrors session state to agent_session around the concrete supervisor.
+	Supervisor ports.Supervisor
+	Agent      ports.AgentAdapter
+
+	// Core and Queue expose the concrete runtime for lifecycle control and
+	// diagnostics (AwaitIdle, Suspend, Shutdown, turn Status).
+	Core  *supervisor.Supervisor
+	Queue *turn.Queue
+
+	// A2 automation entry points. Scheduler owns trigger CRUD/claims/manual
+	// runs and its background loop; Webhook is the signed ingress + matcher.
+	Scheduler      *scheduler.Scheduler
+	Webhook        *webhookmatcher.Ingress
+	SecretResolver ports.SecretResolver
+
+	// A3 supervision. Sentinel owns the supervision tables; Notifier fans an
+	// escalation out to its channels; Approval owns the approval state machine.
+	Sentinel *sentinolevaluator.Evaluator
+	Notifier *notifier.Notifier
+	Approval *approvalservice.Service
+
+	// B: outbound senders, bidirectional channels and the plugin host. The
+	// adapter lets the access plane drive the dispatcher without importing it.
+	Sender      *sender.Dispatcher
+	SenderAdmin *senderAdminAdapter
+	Channel     *channelhost.Host
+	Plugin      *pluginhost.Host
+
+	senderStop     func()
+	schedulerStop  func()
+	sentinelStop   func()
+	revokeStop     func()
+	expireStop     func()
+	usageStop      func()
+	configRec      *config.Reconciler
+	configProvider ports.ConfigProvider
+	configEnv      ports.EnvScope
+}
+
+// NewRuntime opens and migrates the database, restores persisted sessions, and
+// constructs the runtime-core implementations in dependency order
+// (layering-and-modules §2). It returns an error if any step fails so the
+// server can fail closed.
+func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
+	if cfg.AgentKey == "" {
+		return nil, errors.New("app: RuntimeConfig.AgentKey is required")
+	}
+	database, err := db.Open(cfg.DBPath)
+	if err != nil {
+		return nil, fmt.Errorf("app: open db: %w", err)
+	}
+	if err := database.Migrate(ctx); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("app: migrate: %w", err)
+	}
+
+	eventLog := event.NewLog(database)
+	eventBus := event.NewBus(0)
+	resourceStore := resource.New(database)
+
+	sessions := supervisor.NewStore()
+	repo := &sessionRepo{db: database}
+	if err := repo.loadInto(ctx, sessions); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("app: restore sessions: %w", err)
+	}
+
+	queue := turn.New(turn.Options{
+		MaxDepth:   cfg.TurnQueueDepth,
+		Gate:       sessions,
+		RetryAfter: time.Second,
+	})
+
+	adapter, err := buildAdapter(cfg)
+	if err != nil {
+		_ = database.Close()
+		return nil, err
+	}
+
+	opts := cfg.Supervisor
+	// The supervisor emits session.*/turn.* lifecycle events into the shared
+	// log, so the realtime bindings see them without a second emitter.
+	opts.EventLog = eventLog
+	// Permission decisions run through the same policy the access plane
+	// documents (A1-3); tests may inject their own decider.
+	if opts.DecidePermission == nil {
+		opts.DecidePermission = authn.ResolvePermission
+	}
+	// Restored sessions keep their ids across restarts; a process-local counter
+	// would collide with them, so mint collision-resistant ids here.
+	if opts.ID == nil {
+		opts.ID = randomSessionID
+	}
+	// A turn-end park must reach agent_session synchronously: the Sentinel polls
+	// that table for status='waiting', not the supervisor's in-memory store. This
+	// is the production park sink (docs/15 §2); without it a supervised turn would
+	// only park in memory and the Sentinel would never see a candidate.
+	if opts.OnStateChange == nil {
+		opts.OnStateChange = func(ctx context.Context, sessionID string) {
+			if rec, ok := sessions.Get(sessionID); ok {
+				_ = repo.save(ctx, rec)
+			}
+		}
+	}
+	core := supervisor.New(adapter, queue, sessions, opts)
+	sup := &persistingSupervisor{Supervisor: core, store: sessions, repo: repo}
+
+	// A2 automation: the scheduler is the single write path for triggers and
+	// injects through the same supervisor (never a second execution path); the
+	// ingress verifies/dedups/matches and only enqueues turns (W4).
+	secrets := secret.New()
+	sched := scheduler.New(database, scheduler.Options{Events: eventLog})
+	webhook := webhookmatcher.New(database, webhookmatcher.Options{
+		Events:   eventLog,
+		Secrets:  secrets,
+		Injector: sup,
+	})
+
+	// A3 supervision. The notifier is stateless; the evaluator is the single
+	// writer of the supervision tables and fans escalations out through it. The
+	// reply/nudge Wake re-enters the same session through the supervisor, so a
+	// suspended session is resumed rather than executed on a second path.
+	notif := notifier.New(notifier.Options{
+		CallbackURL: cfg.SupervisionCallbackURL,
+		Timeout:     5 * time.Second,
+	})
+	sentinel := sentinolevaluator.New(database, sentinolevaluator.Options{
+		Events:          eventLog,
+		Notifier:        notif,
+		Classify:        cfg.SupervisionClassify,
+		ClassifyTimeout: cfg.SupervisionClassifyTimeout,
+		TokenSecret:     cfg.SupervisionTokenSecret,
+		Wake: func(ctx context.Context, sessionID, text string) error {
+			// source=supervision keeps the nudge/reply turn distinct from a fresh
+			// user episode; Reply() resets the episode explicitly.
+			_, err := sup.Prompt(ctx, sessionID, ports.TurnInput{Text: text, Source: "supervision"})
+			return err
+		},
+	})
+	approval := approvalservice.New(database, approvalservice.Options{
+		Events:     eventLog,
+		DefaultTTL: cfg.ApprovalDefaultTTL,
+	})
+	// A user-originated turn opens a new supervision episode; the evaluator's own
+	// supervision* turns (nudge/reply) must not, or the nudge budget would reset
+	// itself.
+	sup.onExternalInput = func(ctx context.Context, sessionID string) {
+		_ = sentinel.ResetEpisode(ctx, sessionID)
+	}
+
+	ws, env := cfg.WorkspaceID, cfg.EnvironmentID
+	if ws == "" {
+		ws = "default"
+	}
+	if env == "" {
+		env = "dev"
+	}
+	scopedEnv := ports.EnvScope{WorkspaceID: ws, EnvironmentID: env}
+
+	// B: outbound senders, bidirectional channels, plugin host. All are
+	// constructed here (the composition root) and only the ports surface leaves
+	// this package.
+	transports := make(map[string]ports.SenderTransport, len(cfg.SenderTransports)+1)
+	if cfg.SenderEmailAddr != "" {
+		transports["email"] = sender.NewEmailTransport(sender.EmailOptions{Addr: cfg.SenderEmailAddr})
+	}
+	for k, v := range cfg.SenderTransports {
+		if v != nil {
+			transports[k] = v
+		}
+	}
+	var senderLimiter ports.RateLimiter
+	if cfg.SenderRate.Limit > 0 {
+		senderLimiter = authn.NewTokenBucketLimiter()
+	}
+	senderDisp := sender.New(sender.Options{
+		DB: database, Events: eventLog, Transports: transports, Resolver: secrets, Injector: sup,
+		RateLimiter: senderLimiter, SenderRate: cfg.SenderRate,
+	})
+	chanHost := channelhost.New(channelhost.Options{
+		DB: database, Events: eventLog, Injector: sup, Idempotency: resourceStore, QueueSize: cfg.ChannelQueueSize,
+	})
+	pluginHost := pluginhost.New(pluginhost.Options{
+		DB: database, Events: eventLog, Env: scopedEnv,
+		RuntimeVersion: cfg.RuntimeVersion, SafePoint: cfg.PluginSafePoint,
+	})
+	for key, factory := range cfg.ChannelModules {
+		if factory == nil {
+			continue
+		}
+		pluginHost.RegisterBuiltin(key, factory)
+		if m := factory(); m != nil {
+			_ = chanHost.Register(ctx, m)
+		}
+	}
+
+	rt := &Runtime{
+		DB:             database,
+		ResourceStore:  resourceStore,
+		Idempotency:    resourceStore,
+		EventLog:       eventLog,
+		EventBus:       eventBus,
+		TurnQueue:      queue,
+		Supervisor:     sup,
+		Agent:          adapter,
+		Core:           core,
+		Queue:          queue,
+		Scheduler:      sched,
+		Webhook:        webhook,
+		SecretResolver: secrets,
+		Sentinel:       sentinel,
+		Notifier:       notif,
+		Approval:       approval,
+		Sender:         senderDisp,
+		SenderAdmin:    &senderAdminAdapter{Dispatcher: senderDisp},
+		Channel:        chanHost,
+		Plugin:         pluginHost,
+		configEnv:      scopedEnv,
+	}
+	// A2-5: file config is projected into the trigger table before the scheduler
+	// loop starts, so file/API/DB all read one row per (workspace, env, key).
+	if cfg.ConfigDir != "" {
+		if _, err := os.Stat(cfg.ConfigDir); err != nil {
+			webhook.Close()
+			_ = database.Close()
+			return nil, fmt.Errorf("app: config dir: %w", err)
+		}
+		p := config.NewFileProvider(os.DirFS(cfg.ConfigDir))
+		rt.configProvider = p
+		// The generic reconciler only understands resource-envelope files;
+		// supervision.json is a policy document projected directly by ApplyConfig.
+		filtered := hideFilesProvider{ConfigProvider: p, hide: map[string]bool{
+			"supervision.json": true,
+			"plugins.json":     true, // {version,plugins} envelope, projected by ApplyConfig
+			// bindings.json references operational sessions (agent_session ids),
+			// not config session resources; the generic reconciler would reject
+			// the dangling spec.session ref, so it is projected operationally.
+			"bindings.json": true,
+		}}
+		rt.configRec = config.NewReconciler(filtered, config.NewSchemaRegistry(),
+			envScopedStore{ResourceStore: resourceStore, env: rt.configEnv})
+		if err := rt.ApplyConfig(ctx); err != nil {
+			webhook.Close()
+			_ = database.Close()
+			return nil, err
+		}
+	}
+	if cfg.SenderProcessInterval > 0 {
+		// The due-message loop drives accept -> reserve -> send -> complete;
+		// callers can also drive it through the process endpoint.
+		rt.senderStop = senderDisp.Run(cfg.SenderProcessInterval)
+	}
+	rt.schedulerStop = sched.Start(context.Background(), sup, time.Second, nil)
+	if cfg.SupervisionTickInterval > 0 {
+		rt.sentinelStop = startSentinelLoop(context.Background(), sentinel, cfg.SupervisionTickInterval)
+	}
+	// A terminal turn revokes its still-pending approvals (fail-closed: a stale
+	// approval must not later validate a finished turn).
+	rt.revokeStop = startApprovalRevoker(context.Background(), eventLog, approval)
+	// Pending approvals past their deadline are denied on a fixed cadence; without
+	// this sweep a stale approval could still be decided after it expired.
+	rt.expireStop = startApprovalExpirer(context.Background(), approval, cfg.ApprovalExpireInterval)
+	// Every completed turn folds into usage_record for billing/reporting (D3).
+	rt.usageStop = startUsageRecorder(context.Background(), eventLog, rt.DB)
+	return rt, nil
+}
+
+// startSentinelLoop polls the evaluator on a fixed cadence until the returned
+// stop func is called. Each Tick is bounded by the interval so a slow classifier
+// can never pile ticks up.
+func startSentinelLoop(ctx context.Context, ev *sentinolevaluator.Evaluator, interval time.Duration) func() {
+	loopCtx, cancel := context.WithCancel(ctx)
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-loopCtx.Done():
+				return
+			case now := <-t.C:
+				cctx, c := context.WithTimeout(loopCtx, interval)
+				_, _ = ev.Tick(cctx, now.UTC())
+				c()
+			}
+		}
+	}()
+	return cancel
+}
+
+// startApprovalRevoker follows turn.* events and revokes the pending approvals
+// of a finished turn. It only reacts to terminal turn types and never blocks the
+// emitting path (the subscription is bounded).
+func startApprovalRevoker(ctx context.Context, log ports.EventLog, approval *approvalservice.Service) func() {
+	subCtx, cancel := context.WithCancel(ctx)
+	head, err := log.Head(subCtx)
+	if err != nil {
+		cancel()
+		return func() {}
+	}
+	ch, err := log.Subscribe(subCtx, ports.Filter{TypePrefix: "turn."}, head+1)
+	if err != nil {
+		cancel()
+		return func() {}
+	}
+	go func() {
+		for {
+			select {
+			case <-subCtx.Done():
+				return
+			case ev, ok := <-ch:
+				if !ok {
+					return
+				}
+				switch ev.Type {
+				case "turn.completed", "turn.failed", "turn.cancelled":
+					if ev.SessionID != "" && ev.TurnID != "" {
+						cctx, c := context.WithTimeout(context.Background(), 2*time.Second)
+						_ = approval.RevokeForTurn(cctx, ev.SessionID, ev.TurnID)
+						c()
+					}
+				}
+			}
+		}
+	}()
+	return cancel
+}
+
+// startApprovalExpirer denies pending approvals past their expires_at on a fixed
+// cadence until the returned stop func is called. Each sweep is bounded by the
+// interval so a slow database cannot pile ticks up. interval <= 0 disables it.
+func startApprovalExpirer(ctx context.Context, approval *approvalservice.Service, interval time.Duration) func() {
+	if interval <= 0 {
+		return func() {}
+	}
+	loopCtx, cancel := context.WithCancel(ctx)
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-loopCtx.Done():
+				return
+			case now := <-t.C:
+				sctx, c := context.WithTimeout(loopCtx, interval)
+				_ = approval.Expire(sctx, now.UTC())
+				c()
+			}
+		}
+	}()
+	return cancel
+}
+
+// DBPing is the readiness probe for the shared database handle (OB4).
+func (r *Runtime) DBPing(ctx context.Context) error {
+	if r.DB == nil {
+		return errors.New("app: database is not open")
+	}
+	return r.DB.PingContext(ctx)
+}
+
+// MigrationsApplied is the readiness probe for schema completeness (OB4): a node
+// still applying migrations must not be marked ready.
+func (r *Runtime) MigrationsApplied(ctx context.Context) error {
+	if r.DB == nil {
+		return errors.New("app: database is not open")
+	}
+	ok, err := migrate.Applied(ctx, r.DB.DB)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("app: pending migrations")
+	}
+	return nil
+}
+
+// PluginsReady is the readiness probe for the plugin subsystem (OB4). The plugin
+// host has no required-plugin registry in v1, so readiness means its catalog is
+// queryable; a plugin row in "failed" state is isolated and does not take the
+// node down (single-plugin failure must not spread).
+func (r *Runtime) PluginsReady(ctx context.Context) error {
+	if r.Plugin == nil {
+		return nil
+	}
+	_, err := r.Plugin.List(ctx, 1)
+	return err
+}
+
+// ApplyConfig re-reads the authoritative file config and projects its trigger
+// definitions into the canonical trigger table. It is the explicit "apply" the
+// v1 file provider requires (no filesystem watch); calling it twice with
+// unchanged files is idempotent. The MCP face is a C-scope concern and is not
+// wired here (mcp-adapter is not attached to the runtime yet).
+func (r *Runtime) ApplyConfig(ctx context.Context) error {
+	if r.configRec == nil || r.configProvider == nil {
+		return nil
+	}
+	if _, err := r.configRec.Apply(ctx); err != nil {
+		return err
+	}
+	snap, err := r.configProvider.Load(ctx)
+	if err != nil {
+		return err
+	}
+	for name, raw := range snap.Files {
+		switch filepath.Base(name) {
+		case "triggers.json":
+			if err := r.applyTriggersFile(ctx, name, raw); err != nil {
+				return err
+			}
+		case "supervision.json":
+			if err := r.applySupervisionFile(ctx, raw); err != nil {
+				return err
+			}
+		case "senders.json":
+			if err := r.applySendersFile(ctx, name, raw); err != nil {
+				return err
+			}
+		case "channels.json":
+			if err := r.applyChannelsFile(ctx, name, raw); err != nil {
+				return err
+			}
+		case "bindings.json":
+			if err := r.applyBindingsFile(ctx, name, raw); err != nil {
+				return err
+			}
+		case "plugins.json":
+			if err := r.applyPluginsFile(ctx, raw); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// applyTriggersFile projects an ItemsFile of triggers into the canonical trigger
+// table (A2-5).
+func (r *Runtime) applyTriggersFile(ctx context.Context, name string, raw []byte) error {
+	var file struct {
+		Items []struct {
+			Key  string         `json:"key"`
+			Name string         `json:"name"`
+			Spec map[string]any `json:"spec"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		return fmt.Errorf("app: parse %s: %w", name, err)
+	}
+	for _, item := range file.Items {
+		body := make(map[string]any, len(item.Spec)+2)
+		for k, v := range item.Spec {
+			body[k] = v
+		}
+		body["key"] = item.Key
+		if item.Name != "" {
+			body["name"] = item.Name
+		}
+		if _, err := r.Scheduler.UpsertTrigger(ctx, r.configEnv, body); err != nil {
+			return fmt.Errorf("app: project trigger %q: %w", item.Key, err)
+		}
+	}
+	return nil
+}
+
+// applySupervisionFile projects supervision.json ({version, defaults, sessions})
+// into per-session supervision policy rows. Each session override is layered over
+// the file defaults. Sessions that do not exist yet are skipped: a file bundle
+// may declare supervision ahead of provisioning (sessions.json is not processed
+// by this runtime yet).
+func (r *Runtime) applySupervisionFile(ctx context.Context, raw []byte) error {
+	if r.Sentinel == nil {
+		return nil
+	}
+	var file struct {
+		Version  int                       `json:"version"`
+		Defaults map[string]any            `json:"defaults"`
+		Sessions map[string]map[string]any `json:"sessions"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		return fmt.Errorf("app: parse supervision.json: %w", err)
+	}
+	for sessionID, override := range file.Sessions {
+		merged := make(map[string]any, len(file.Defaults)+len(override))
+		for k, v := range file.Defaults {
+			merged[k] = v
+		}
+		for k, v := range override {
+			merged[k] = v
+		}
+		if _, err := r.Sentinel.PutSupervisionPolicy(ctx, r.configEnv, sessionID, merged); err != nil {
+			if errors.Is(err, ports.ErrNotFound) {
+				continue
+			}
+			return fmt.Errorf("app: project supervision %q: %w", sessionID, err)
+		}
+	}
+	return nil
+}
+
+// hideFilesProvider wraps a ConfigProvider and removes files that are not
+// resource envelopes (supervision.json) before the generic reconciler sees them.
+// It is projected directly by ApplyConfig instead.
+type hideFilesProvider struct {
+	ports.ConfigProvider
+	hide map[string]bool
+}
+
+func (h hideFilesProvider) Load(ctx context.Context) (ports.Snapshot, error) {
+	snap, err := h.ConfigProvider.Load(ctx)
+	if err != nil {
+		return snap, err
+	}
+	kept := make(map[string][]byte, len(snap.Files))
+	for name, raw := range snap.Files {
+		if h.hide[filepath.Base(name)] {
+			continue
+		}
+		kept[name] = raw
+	}
+	snap.Files = kept
+	return snap, nil
+}
+
+func (h hideFilesProvider) Export(ctx context.Context, opts ports.ExportOptions) (ports.Bundle, error) {
+	b, err := h.ConfigProvider.Export(ctx, opts)
+	if err != nil {
+		return b, err
+	}
+	for name := range b.Documents {
+		if h.hide[filepath.Base(name)] {
+			delete(b.Documents, name)
+		}
+	}
+	return b, nil
+}
+
+// Close stops the scheduler loop, kills every resident agent process and closes
+// the database.
+func (r *Runtime) Close() {
+	if r.schedulerStop != nil {
+		r.schedulerStop()
+	}
+	if r.sentinelStop != nil {
+		r.sentinelStop()
+	}
+	if r.revokeStop != nil {
+		r.revokeStop()
+	}
+	if r.expireStop != nil {
+		r.expireStop()
+	}
+	if r.usageStop != nil {
+		r.usageStop()
+	}
+	if r.senderStop != nil {
+		r.senderStop()
+	}
+	if r.Channel != nil {
+		r.Channel.Close()
+	}
+	if r.Plugin != nil {
+		r.Plugin.Close()
+	}
+	if r.Webhook != nil {
+		r.Webhook.Close()
+	}
+	if r.Core != nil {
+		r.Core.Shutdown()
+	}
+	if r.DB != nil {
+		_ = r.DB.Close()
+	}
+}
+
+// buildAdapter resolves the adapter key to an argv template. An explicit
+// AgentArgv wins; otherwise the builtin registry provides the template.
+func buildAdapter(cfg RuntimeConfig) (ports.AgentAdapter, error) {
+	if len(cfg.AgentArgv) > 0 {
+		return agent.NewAdapter(cfg.AgentKey, append([]string(nil), cfg.AgentArgv...)), nil
+	}
+	registry := agent.NewRegistry()
+	adapter, err := registry.For(cfg.AgentKey)
+	if err != nil {
+		return nil, fmt.Errorf("app: agent %q: %w", cfg.AgentKey, err)
+	}
+	return adapter, nil
+}
+
+// persistingSupervisor decorates the supervisor port to mirror session state
+// into the agent_session table (the durable form A1-5 restarts read back). It
+// is the only writer of those rows (single writer per layering-and-modules §2).
+// Lifecycle events are emitted by the supervisor itself via Options.EventLog.
+type persistingSupervisor struct {
+	ports.Supervisor
+	store *supervisor.Store
+	repo  *sessionRepo
+	// onExternalInput opens a new supervision episode for a user-originated
+	// turn (A3-4). The evaluator's own supervision* turns do not trigger it.
+	onExternalInput func(ctx context.Context, sessionID string)
+}
+
+func (p *persistingSupervisor) Ensure(ctx context.Context, spec ports.SessionSpec) (ports.SessionHandle, error) {
+	h, err := p.Supervisor.Ensure(ctx, spec)
+	if err != nil {
+		return h, err
+	}
+	if rec, ok := p.store.Get(h.SessionID); ok {
+		if perr := p.repo.save(ctx, rec); perr != nil {
+			// A session that cannot be persisted is not recoverable; fail the
+			// create and reclaim the just-launched process.
+			_ = p.Supervisor.Close(context.WithoutCancel(ctx), h.SessionID)
+			return h, perr
+		}
+	}
+	return h, nil
+}
+
+// Prompt persists a durable turn row after the supervisor enqueues the turn.
+// The row's UNIQUE(session_id, idempotency_key) is the cross-restart proof that
+// a logical run was already enqueued (A2-3 recovery links instead of re-running).
+func (p *persistingSupervisor) Prompt(ctx context.Context, sessionID string, in ports.TurnInput) (ports.TurnID, error) {
+	tid, err := p.Supervisor.Prompt(ctx, sessionID, in)
+	if err != nil {
+		return tid, err
+	}
+	if rec, ok := p.store.Get(sessionID); ok {
+		_ = p.repo.saveTurn(ctx, rec, tid, in)
+	}
+	// A user-originated turn is new external input: it opens a new supervision
+	// episode. The evaluator's nudge/reply turns are sourced "supervision" and are
+	// excluded (the reply path resets the episode explicitly instead).
+	if p.onExternalInput != nil && !strings.HasPrefix(in.Source, "supervision") {
+		p.onExternalInput(ctx, sessionID)
+	}
+	return tid, nil
+}
+
+func (p *persistingSupervisor) Resume(ctx context.Context, sessionID string) error {
+	if err := p.Supervisor.Resume(ctx, sessionID); err != nil {
+		return err
+	}
+	p.persist(ctx, sessionID)
+	return nil
+}
+
+func (p *persistingSupervisor) Close(ctx context.Context, sessionID string) error {
+	if err := p.Supervisor.Close(ctx, sessionID); err != nil {
+		return err
+	}
+	p.persist(ctx, sessionID)
+	return nil
+}
+
+// Snapshot refreshes the persisted row after the caller observes the state, so
+// usage accrued by completed turns is durable without a completion hook.
+func (p *persistingSupervisor) Snapshot(ctx context.Context, sessionID string) (ports.SessionSnapshot, error) {
+	snap, err := p.Supervisor.Snapshot(ctx, sessionID)
+	if err == nil {
+		p.persist(ctx, sessionID)
+	}
+	return snap, err
+}
+
+func (p *persistingSupervisor) persist(ctx context.Context, sessionID string) {
+	if rec, ok := p.store.Get(sessionID); ok {
+		_ = p.repo.save(ctx, rec)
+	}
+}
+
+// sessionRepo persists supervisor.Session records to the agent_session table,
+// which is the durable form A1-5 restarts read back.
+type sessionRepo struct {
+	db *db.DB
+}
+
+func (r *sessionRepo) save(ctx context.Context, rec *supervisor.Session) error {
+	if rec == nil || rec.ID == "" {
+		return nil
+	}
+	if rec.WorkspaceID == "" || rec.EnvironmentID == "" {
+		return nil
+	}
+	usage, err := json.Marshal(rec.Usage)
+	if err != nil {
+		return fmt.Errorf("app: encode usage: %w", err)
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	created := rec.CreatedAt.UTC().Format(time.RFC3339)
+	if rec.CreatedAt.IsZero() {
+		created = now
+	}
+	updated := rec.UpdatedAt.UTC().Format(time.RFC3339)
+	if rec.UpdatedAt.IsZero() {
+		updated = now
+	}
+	var closedAt any
+	if rec.Closed {
+		closedAt = updated
+	}
+	supervision := 0
+	if rec.SupervisionEnabled {
+		supervision = 1
+	}
+	agentID := stableAgentID(rec.WorkspaceID, rec.EnvironmentID, rec.AgentKey)
+	mode := rec.Mode
+	if mode == "" {
+		mode = "managed"
+	}
+
+	return r.db.Do(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO agent (id, key, workspace_id, environment_id, name, adapter, argv, cwd, access_mode, status, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', ?, ?)
+			ON CONFLICT(workspace_id, environment_id, key) DO UPDATE SET
+			  name=excluded.name, adapter=excluded.adapter, updated_at=excluded.updated_at`,
+			agentID, rec.AgentKey, rec.WorkspaceID, rec.EnvironmentID, rec.AgentKey,
+			rec.AgentKey, "[]", rec.Workdir, mode, created, updated); err != nil {
+			return fmt.Errorf("app: upsert agent: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO agent_session (
+			  id, key, workspace_id, environment_id, agent_id, name, status, mode,
+			  wait_reason, acp_session_id, workdir, permission_policy, supervision_enabled,
+			  metadata, usage, created_at, updated_at, closed_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(id) DO UPDATE SET
+			  status=excluded.status, mode=excluded.mode, wait_reason=excluded.wait_reason,
+			  acp_session_id=excluded.acp_session_id, workdir=excluded.workdir,
+			  permission_policy=excluded.permission_policy,
+			  supervision_enabled=excluded.supervision_enabled,
+			  usage=excluded.usage, updated_at=excluded.updated_at, closed_at=excluded.closed_at`,
+			rec.ID, rec.ID, rec.WorkspaceID, rec.EnvironmentID, agentID, rec.ID,
+			rec.Status, mode, nullable(rec.WaitReason), nullable(rec.AcpSessionID),
+			nullable(rec.Workdir), rec.PermissionPolicy, supervision, nil,
+			string(usage), created, updated, closedAt); err != nil {
+			return fmt.Errorf("app: upsert agent_session: %w", err)
+		}
+		return nil
+	})
+}
+
+// saveTurn records the enqueue durably. It is idempotent on
+// (session_id, idempotency_key); a turn without a key gets NULL so unrelated
+// turns never collide.
+func (r *sessionRepo) saveTurn(ctx context.Context, rec *supervisor.Session, tid ports.TurnID, in ports.TurnInput) error {
+	if rec == nil || rec.WorkspaceID == "" || rec.EnvironmentID == "" {
+		return nil
+	}
+	input, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	var idem any
+	if in.IdempotencyKey != "" {
+		idem = in.IdempotencyKey
+	}
+	trace := in.TraceID
+	if trace == "" {
+		trace = string(tid)
+	}
+	source := in.Source
+	if source == "" {
+		source = "api"
+	}
+	_, err = r.db.ExecContext(ctx, `
+		INSERT INTO turn
+		  (id, session_id, workspace_id, environment_id, status, source, input,
+		   idempotency_key, trace_id, queued_at)
+		VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)
+		ON CONFLICT(session_id, idempotency_key) DO NOTHING`,
+		string(tid), rec.ID, rec.WorkspaceID, rec.EnvironmentID, source, string(input),
+		idem, trace, time.Now().UTC().Format(time.RFC3339))
+	return err
+}
+
+func (r *sessionRepo) loadInto(ctx context.Context, store *supervisor.Store) error {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT s.id, s.workspace_id, s.environment_id, a.key, s.mode, s.workdir,
+		       s.permission_policy, s.acp_session_id, s.status, s.wait_reason,
+		       s.usage, s.supervision_enabled, s.created_at, s.updated_at, s.closed_at
+		  FROM agent_session s
+		  JOIN agent a ON a.id = s.agent_id
+		 ORDER BY s.created_at ASC`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		rec, err := scanSession(rows)
+		if err != nil {
+			return err
+		}
+		store.Put(rec)
+	}
+	return rows.Err()
+}
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanSession(sc rowScanner) (*supervisor.Session, error) {
+	var (
+		rec                supervisor.Session
+		mode, workdir      sql.NullString
+		permissionPolicy   sql.NullString
+		acpSessionID       sql.NullString
+		status             sql.NullString
+		waitReason         sql.NullString
+		usageRaw           sql.NullString
+		supervision        int
+		createdRaw, updRaw string
+		closedRaw          sql.NullString
+	)
+	if err := sc.Scan(&rec.ID, &rec.WorkspaceID, &rec.EnvironmentID, &rec.AgentKey,
+		&mode, &workdir, &permissionPolicy, &acpSessionID, &status, &waitReason,
+		&usageRaw, &supervision, &createdRaw, &updRaw, &closedRaw); err != nil {
+		return nil, err
+	}
+	rec.Mode = mode.String
+	rec.Workdir = workdir.String
+	rec.PermissionPolicy = permissionPolicy.String
+	rec.AcpSessionID = acpSessionID.String
+	rec.Status = status.String
+	rec.WaitReason = waitReason.String
+	rec.SupervisionEnabled = supervision != 0
+	if usageRaw.Valid && usageRaw.String != "" {
+		_ = json.Unmarshal([]byte(usageRaw.String), &rec.Usage)
+	}
+	if t, err := time.Parse(time.RFC3339, createdRaw); err == nil {
+		rec.CreatedAt = t
+	}
+	if t, err := time.Parse(time.RFC3339, updRaw); err == nil {
+		rec.UpdatedAt = t
+	}
+	if closedRaw.Valid && closedRaw.String != "" {
+		if t, err := time.Parse(time.RFC3339, closedRaw.String); err == nil {
+			rec.CompletedAt = &t
+		}
+		rec.Closed = true
+	}
+	// A process cannot survive a restart: a session restored mid-flight is
+	// reported as suspended until a resume re-establishes it (A1-5).
+	if rec.Status == "running" || rec.Status == "provisioning" {
+		rec.Status = "suspended"
+	}
+	return &rec, nil
+}
+
+// envScopedStore adapts the config reconciler's workspace-less resource refs to
+// the env-scoped resource store: the file config is authoritative for exactly
+// one (workspace, environment), so refs are completed with that scope before
+// they reach the store. This keeps the reconciler and store decoupled (neither
+// imports the other's scope convention).
+type envScopedStore struct {
+	ports.ResourceStore
+	env ports.EnvScope
+}
+
+func (s envScopedStore) scope(ref ports.ResourceRef) ports.ResourceRef {
+	if ref.WorkspaceID == "" {
+		ref.WorkspaceID = s.env.WorkspaceID
+	}
+	if ref.EnvironmentID == "" {
+		ref.EnvironmentID = s.env.EnvironmentID
+	}
+	return ref
+}
+
+func (s envScopedStore) Get(ctx context.Context, ref ports.ResourceRef) (ports.Resource, error) {
+	return s.ResourceStore.Get(ctx, s.scope(ref))
+}
+
+func (s envScopedStore) Put(ctx context.Context, r ports.Resource, expected uint64) (uint64, error) {
+	r.Ref = s.scope(r.Ref)
+	return s.ResourceStore.Put(ctx, r, expected)
+}
+
+func (s envScopedStore) Delete(ctx context.Context, ref ports.ResourceRef) error {
+	return s.ResourceStore.Delete(ctx, s.scope(ref))
+}
+
+func (s envScopedStore) List(ctx context.Context, ref ports.ResourceRef, cursor string, limit int) ([]ports.Resource, string, error) {
+	return s.ResourceStore.List(ctx, s.scope(ref), cursor, limit)
+}
+
+func (s envScopedStore) Tx(ctx context.Context, fn func(ports.Tx) error) error {
+	return s.ResourceStore.Tx(ctx, func(tx ports.Tx) error {
+		return fn(envScopedTx{Tx: tx, env: s.env})
+	})
+}
+
+type envScopedTx struct {
+	ports.Tx
+	env ports.EnvScope
+}
+
+func (t envScopedTx) scope(ref ports.ResourceRef) ports.ResourceRef {
+	if ref.WorkspaceID == "" {
+		ref.WorkspaceID = t.env.WorkspaceID
+	}
+	if ref.EnvironmentID == "" {
+		ref.EnvironmentID = t.env.EnvironmentID
+	}
+	return ref
+}
+
+func (t envScopedTx) Get(ctx context.Context, ref ports.ResourceRef) (ports.Resource, error) {
+	return t.Tx.Get(ctx, t.scope(ref))
+}
+
+func (t envScopedTx) Put(ctx context.Context, r ports.Resource, expected uint64) (uint64, error) {
+	r.Ref = t.scope(r.Ref)
+	return t.Tx.Put(ctx, r, expected)
+}
+
+func nullable(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// randomSessionID mints a session id that cannot collide with ids restored from
+// a previous process (unlike the supervisor's in-process counter).
+func randomSessionID() string {
+	var b [12]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		// Entropy failure is fatal for identity; a time-derived fallback would
+		// be collision-prone, so surface it loudly.
+		panic("app: entropy source failed: " + err.Error())
+	}
+	return "sess_" + hex.EncodeToString(b[:])
+}
+
+// stableAgentID derives a deterministic agent row id from its natural key so
+// repeated saves are idempotent under the UNIQUE(workspace, environment, key)
+// constraint.
+func stableAgentID(workspaceID, environmentID, key string) string {
+	sum := sha256.Sum256([]byte(workspaceID + "\x00" + environmentID + "\x00" + key))
+	return "agt_" + hex.EncodeToString(sum[:8])
+}

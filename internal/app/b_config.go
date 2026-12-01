@@ -1,0 +1,146 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"acpprod/internal/ports"
+)
+
+// bConfigItems is the {version, items:[{key,name,spec}]} envelope shared by
+// senders.json / channels.json / bindings.json (contracts/config-bundle.schema.json).
+type bConfigItems struct {
+	Items []struct {
+		Key  string         `json:"key"`
+		Name string         `json:"name"`
+		Spec map[string]any `json:"spec"`
+	} `json:"items"`
+}
+
+func (r *Runtime) applySendersFile(ctx context.Context, name string, raw []byte) error {
+	if r.Sender == nil {
+		return nil
+	}
+	var f bConfigItems
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return fmt.Errorf("app: parse %s: %w", name, err)
+	}
+	for _, it := range f.Items {
+		body := make(map[string]any, len(it.Spec)+4)
+		for k, v := range it.Spec {
+			body[k] = v
+		}
+		body["key"] = it.Key
+		if it.Name != "" {
+			body["name"] = it.Name
+		}
+		// The sender transport spec is the file item's spec; UpsertSender reads
+		// type/daily_limit from the body and from_email/url from spec.
+		body["spec"] = it.Spec
+		if _, err := r.Sender.UpsertSender(ctx, r.configEnv, body); err != nil {
+			return fmt.Errorf("app: project sender %q: %w", it.Key, err)
+		}
+	}
+	return nil
+}
+
+func (r *Runtime) applyChannelsFile(ctx context.Context, name string, raw []byte) error {
+	if r.Channel == nil {
+		return nil
+	}
+	var f bConfigItems
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return fmt.Errorf("app: parse %s: %w", name, err)
+	}
+	for _, it := range f.Items {
+		body := make(map[string]any, len(it.Spec)+2)
+		for k, v := range it.Spec {
+			body[k] = v
+		}
+		body["key"] = it.Key
+		if it.Name != "" {
+			body["name"] = it.Name
+		}
+		if _, err := r.Channel.CreateChannel(ctx, r.configEnv, body); err != nil {
+			if appErrCode(err) == "channel_conflict" {
+				continue // already projected: keep apply idempotent
+			}
+			return fmt.Errorf("app: project channel %q: %w", it.Key, err)
+		}
+	}
+	return nil
+}
+
+func (r *Runtime) applyBindingsFile(ctx context.Context, name string, raw []byte) error {
+	if r.Channel == nil {
+		return nil
+	}
+	var f bConfigItems
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return fmt.Errorf("app: parse %s: %w", name, err)
+	}
+	for _, it := range f.Items {
+		body := make(map[string]any, len(it.Spec))
+		for k, v := range it.Spec {
+			body[k] = v
+		}
+		if _, err := r.Channel.CreateBinding(ctx, r.configEnv, body); err != nil {
+			// A config bundle may declare a binding ahead of session/channel
+			// provisioning, and re-applying must be idempotent.
+			switch appErrCode(err) {
+			case "binding_conflict", "session_not_found", "channel_not_found":
+				continue
+			}
+			return fmt.Errorf("app: project binding (channel=%v session=%v): %w", it.Spec["channel"], it.Spec["session"], err)
+		}
+	}
+	return nil
+}
+
+// applyPluginsFile projects plugins.json ({version, plugins:[PluginSpec]}) into
+// the plugin table. Install only registers; starting is an admin action.
+func (r *Runtime) applyPluginsFile(ctx context.Context, raw []byte) error {
+	if r.Plugin == nil {
+		return nil
+	}
+	var f struct {
+		Plugins []map[string]any `json:"plugins"`
+	}
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return fmt.Errorf("app: parse plugins.json: %w", err)
+	}
+	for _, p := range f.Plugins {
+		spec := ports.PluginSpec{
+			Key:         bstr(p, "key"),
+			Kind:        bstr(p, "kind"),
+			Integration: bstr(p, "integration"),
+			Version:     bstr(p, "version"),
+			Entrypoint:  bstrSlice(p["entrypoint"]),
+		}
+		if spec.Integration == "" {
+			spec.Integration = "process"
+		}
+		cfg := map[string]any{}
+		if mr, ok := p["min_runtime_version"].(string); ok && mr != "" {
+			cfg["min_runtime_version"] = mr
+		}
+		spec.Config = cfg
+		if _, err := r.Plugin.Install(ctx, spec); err != nil {
+			if appErrCode(err) == "plugin_name_conflict" {
+				continue
+			}
+			return fmt.Errorf("app: project plugin %q: %w", spec.Key, err)
+		}
+	}
+	return nil
+}
+
+func appErrCode(err error) string {
+	var pe *ports.Error
+	if errors.As(err, &pe) {
+		return pe.Code
+	}
+	return ""
+}

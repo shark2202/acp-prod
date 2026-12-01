@@ -1,0 +1,143 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"acpprod/internal/ports"
+)
+
+// AuditAdmin is the append-only audit surface (D3). The runtime satisfies it.
+// It is structural so api never imports the runtime implementation.
+type AuditAdmin interface {
+	AuditAppend(ctx context.Context, rec ports.AuditRecord) error
+	AuditList(ctx context.Context, env ports.EnvScope, f ports.AuditFilter) ([]map[string]any, error)
+}
+
+// UsageAdmin is the usage_record aggregate surface (D3).
+type UsageAdmin interface {
+	UsageList(ctx context.Context, env ports.EnvScope, q ports.UsageQuery) ([]map[string]any, error)
+}
+
+// statusWriter records the response status so the audit middleware can log the
+// result of a write. It only wraps writes (SSE/WS reads bypass it entirely).
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+	wrote  bool
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	if !w.wrote {
+		w.status = code
+		w.wrote = true
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusWriter) Write(b []byte) (int, error) {
+	if !w.wrote {
+		w.wrote = true
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+// recordAudit appends one audit row for a successful state-changing request. It
+// is best-effort and bounded: a failed append never affects the response.
+func (s *Server) recordAudit(r *http.Request, p ports.Principal, status int) {
+	if s.deps.Audit == nil || status < 200 || status >= 300 {
+		return
+	}
+	if !strings.HasPrefix(r.URL.Path, "/v1/") {
+		return
+	}
+	action := strings.ToLower(r.Method) + " " + r.URL.Path
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
+	defer cancel()
+	_ = s.deps.Audit.AuditAppend(ctx, ports.AuditRecord{
+		WorkspaceID:   p.WorkspaceID,
+		EnvironmentID: p.EnvironmentID,
+		Surface:       "http",
+		Actor:         "api_key:" + tokenID(r),
+		Action:        action,
+		Resource:      r.URL.Path,
+		Result:        strconv.Itoa(status),
+		UserAgent:     r.UserAgent(),
+		RequestID:     requestIDFrom(r),
+		CreatedAt:     s.deps.Now(),
+	})
+}
+
+func (s *Server) handleListAudit(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "audit:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "audit"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Audit == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	q := r.URL.Query()
+	items, err := s.deps.Audit.AuditList(r.Context(), envScope(p), ports.AuditFilter{
+		Actor:    strings.TrimSpace(q.Get("actor")),
+		Resource: strings.TrimSpace(q.Get("resource")),
+		From:     parseTime(q.Get("from")),
+		To:       parseTime(q.Get("to")),
+		Limit:    intParam(q.Get("limit")),
+	})
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": items})
+}
+
+func (s *Server) handleListUsage(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "usage:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "usage"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Usage == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	q := r.URL.Query()
+	items, err := s.deps.Usage.UsageList(r.Context(), envScope(p), ports.UsageQuery{
+		GroupBy: strings.TrimSpace(q.Get("group_by")),
+		From:    parseTime(q.Get("from")),
+		To:      parseTime(q.Get("to")),
+		Limit:   intParam(q.Get("limit")),
+	})
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": items})
+}
+
+func parseTime(v string) time.Time {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return time.Time{}
+	}
+	if t, err := time.Parse(time.RFC3339, v); err == nil {
+		return t
+	}
+	if t, err := time.Parse("2006-01-02", v); err == nil {
+		return t
+	}
+	return time.Time{}
+}
+
+func intParam(v string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return 0
+	}
+	return n
+}

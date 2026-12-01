@@ -1,0 +1,191 @@
+package migrate
+
+import (
+	"context"
+	"database/sql"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// specTables is the exact table set from data-schema.md §1 (34 tables).
+var specTables = []string{
+	"agent", "agent_session", "api_key", "approval", "audit_log",
+	"channel", "channel_binding", "config_resource", "config_snapshot", "credential",
+	"environment", "escalation", "escalation_event", "event", "event_subscription",
+	"idempotency", "mcp_token", "membership", "message", "outbox",
+	"plugin", "sender", "sender_pool", "supervision_policy", "supervision_state",
+	"suppression", "trigger", "trigger_run", "turn", "usage_record",
+	"user_account", "webhook_delivery", "webhook_endpoint", "workspace",
+}
+
+func openMemory(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func mustApply(t *testing.T, db *sql.DB) {
+	t.Helper()
+	if err := Apply(context.Background(), db); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+}
+
+func tableSet(t *testing.T, db *sql.DB) map[string]bool {
+	t.Helper()
+	names, err := TableNames(context.Background(), db)
+	if err != nil {
+		t.Fatalf("TableNames: %v", err)
+	}
+	set := make(map[string]bool, len(names))
+	for _, n := range names {
+		set[n] = true
+	}
+	return set
+}
+
+// A0-4 / D5: apply → rollback → apply is idempotent and reversible.
+func TestApplyRollbackApply(t *testing.T) {
+	db := openMemory(t)
+	ctx := context.Background()
+
+	mustApply(t, db)
+	if got := len(tableSet(t, db)); got != len(specTables) {
+		t.Fatalf("after apply: %d tables, want %d", got, len(specTables))
+	}
+
+	// re-apply on an already-migrated DB must be a no-op (D5 idempotent).
+	mustApply(t, db)
+	if got := len(tableSet(t, db)); got != len(specTables) {
+		t.Fatalf("after re-apply: %d tables, want %d", got, len(specTables))
+	}
+
+	if err := Rollback(ctx, db); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if got := len(tableSet(t, db)); got != 0 {
+		t.Fatalf("after rollback: %d tables, want 0", got)
+	}
+
+	mustApply(t, db)
+	if got := len(tableSet(t, db)); got != len(specTables) {
+		t.Fatalf("after re-apply post-rollback: %d tables, want %d", got, len(specTables))
+	}
+}
+
+// D1: the physical table set equals data-schema.md §1 exactly.
+func TestTableSetMatchesSpec(t *testing.T) {
+	db := openMemory(t)
+	mustApply(t, db)
+	got := tableSet(t, db)
+
+	want := append([]string(nil), specTables...)
+	sort.Strings(want)
+	gotSorted := make([]string, 0, len(got))
+	for n := range got {
+		gotSorted = append(gotSorted, n)
+	}
+	sort.Strings(gotSorted)
+
+	if strings.Join(gotSorted, ",") != strings.Join(want, ",") {
+		t.Fatalf("table set mismatch\n got: %v\nwant: %v", gotSorted, want)
+	}
+}
+
+func cols(t *testing.T, db *sql.DB, table string) map[string]bool {
+	t.Helper()
+	names, err := Columns(context.Background(), db, table)
+	if err != nil {
+		t.Fatalf("Columns(%s): %v", table, err)
+	}
+	set := make(map[string]bool, len(names))
+	for _, n := range names {
+		set[n] = true
+	}
+	return set
+}
+
+// D2: every runtime resource table carries workspace_id + environment_id.
+// workspace/user_account are tenant/identity, and environment IS the environment
+// dimension (carries workspace_id only) — these three are the documented exceptions.
+func TestDualScopeColumns(t *testing.T) {
+	db := openMemory(t)
+	mustApply(t, db)
+
+	exceptions := map[string]bool{"workspace": true, "user_account": true, "environment": true}
+	for _, table := range specTables {
+		if exceptions[table] {
+			continue
+		}
+		c := cols(t, db, table)
+		if !c["workspace_id"] || !c["environment_id"] {
+			t.Errorf("%s missing dual-scope columns (workspace_id=%v environment_id=%v)",
+				table, c["workspace_id"], c["environment_id"])
+		}
+	}
+	if !cols(t, db, "environment")["workspace_id"] {
+		t.Error("environment must carry workspace_id")
+	}
+}
+
+// D3: lease columns on queue/schedule tables; event.seq with UNIQUE(workspace_id,seq).
+func TestLeaseAndEventSerial(t *testing.T) {
+	db := openMemory(t)
+	mustApply(t, db)
+
+	for _, table := range []string{"turn", "trigger", "trigger_run", "outbox"} {
+		c := cols(t, db, table)
+		if !c["lease_owner"] || !c["lease_expires_at"] {
+			t.Errorf("%s missing lease columns", table)
+		}
+	}
+	if !cols(t, db, "event")["seq"] {
+		t.Error("event missing seq column")
+	}
+
+	var ddl string
+	err := db.QueryRow(
+		`SELECT sql FROM sqlite_master WHERE type='table' AND name='event'`).Scan(&ddl)
+	if err != nil {
+		t.Fatalf("event DDL: %v", err)
+	}
+	if !strings.Contains(strings.ToUpper(ddl), "UNIQUE (WORKSPACE_ID, SEQ)") &&
+		!strings.Contains(strings.ToUpper(ddl), "UNIQUE(WORKSPACE_ID, SEQ)") {
+		t.Errorf("event missing UNIQUE(workspace_id, seq); DDL=%q", ddl)
+	}
+}
+
+// D4: the schema applies to a fresh in-memory DB with zero errors (also covered
+// by every other test's mustApply), and indexes exist.
+func TestIndexesPresent(t *testing.T) {
+	db := openMemory(t)
+	mustApply(t, db)
+	rows, err := db.Query(`SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%' ORDER BY name`)
+	if err != nil {
+		t.Fatalf("index query: %v", err)
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, n)
+	}
+	want := []string{
+		"idx_audit_ws_time", "idx_escalation_open", "idx_event_session_seq", "idx_event_type",
+		"idx_idem_expiry", "idx_mcp_token_session", "idx_outbox_due", "idx_supervision_episode",
+		"idx_trigger_due", "idx_trigger_lease", "idx_trigger_run_lease", "idx_turn_lease",
+		"idx_turn_queue", "idx_usage_day", "idx_webhook_dedup",
+	}
+	got := strings.Join(names, ",")
+	if got != strings.Join(want, ",") {
+		t.Fatalf("index set mismatch\n got: %v\nwant: %v", names, want)
+	}
+}

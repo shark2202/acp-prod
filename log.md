@@ -1,5 +1,87 @@
 # 目录更新日志
 
+## 2026-12-01（C-G3 复验 PASS / C 关闭；MCP 传输未接线如实保留）
+
+* **Verified（独立 PASS）**: `verifier-a2` 默认 FAIL 起判、未改生产/测试、探针用后删净（`find zz_*`=0），对 C 出口 + A0–B 无回归 + 仓库门逐条 `-count=1` 复验，判 **VERDICT: PASS**，无 file:line 阻断项。首轮 FAIL 的 3 阻断经独立探针证实消除：**CLI5** 游标改为仅在事件**完整分发后**提交（半截事件不推进，断线重连恰重投一次；`TestProbeCLI5_MultiEventMidFrame` 3 完整事件 + 第 4 帧中途断线 `cursors=[3]`，无丢无复）；**MCP2** 改为 openapi 为唯一生成源的真跨源对账（24↔24 `missing=[]`/`extra=[]`，删 operation→Missing、加 openapi-only→Extra、残缺/重复/空 spec→`mcp_catalog_mismatch`、`acp_approval_decide` 即使在 spec 中也不生成）；**CLI3** 去 argv token（argv-token 解析即 exit=2、`--token-stdin` 认证 `Bearer stitok` 不回显）。非阻断同验 PASS：OB2 嵌套脱敏 `[REDACTED]`；就绪顺序（readyz 200 带 db/migrations/plugins/object_store=up；关 DB→503 且 `POST /v1/triggers` 返回 problem+json、`/metrics` 仍 200）；`cmd/acp`（`bogus`→2、`db migrate|check|backup`→0 生成 471040B 备份、缺 `--to`→2）。门禁（验证者 `-count=1` 新鲜重跑）：`make a0` PASS、全量 30 包 ok、`-race` 7 包 ok、deps PASS、closure 34/34、consistency 35/35；我另抽查复跑一致（C 五包 `-count=1` 全 ok；`TestAcceptance_CLI5_*`/`TestMCP2_*`/`TestOB2_NestedRedaction`/`TestOB4_*` 全 PASS 非 SKIP）。**C 控制面出口通过独立 G3，C 关闭。** #43/#44/#47 completed。
+* **Follow-up / 已知口径（维持标注、非伪造）**: MCP **stdio/HTTP 传输未接线**——adapter 端口与契约层已实现并测试，但未挂到真实 wire（「agent over real MCP wire」不在本门禁出口，未宣称可用）；CLI3 token 文件 0600 强制、**keychain 未连**；`--output` 仅 `raw`/`json`；DBProvider 的 SQLite `DocStore` 与 db-authoritative 为预留（C3 明示不验收）。下一步 D（GA / 生产加固）。
+
+## 2026-12-01（C-G3 阻断修复：MCP2 真跨源对账 / CLI5 游标提交时序 / CLI3 去 argv token / OB2 递归脱敏；待 C-G3 复验）
+
+* **Fix（MCP2 真对账，取代上条 `defaultOperations`/`MappedOperationsExistAndUnique` 描述）**: MCP 工具改为**以 [openapi.yaml](contracts/openapi.yaml) 的 operation + `x-acp-tool`/`x-acp-scope`/`x-acp-risk` 扩展为唯一生成源**。`internal/mcp-adapter/catalog.go` 新增 `ToolsFromSpec`（按 operationId 收敛；`x-acp-tool` 缺 scope/risk 或工具重名 → `mcp_catalog_mismatch` fail-closed；剔除禁止工具），`Generate` 直接由其产出描述符，**无 operation 的工具不会被生成**。[mcp-tool-catalog.md](contracts/mcp-tool-catalog.md) §2 表与 [09 §5.3](docs/09-config-and-mcp.md) 工具目录同步为 v1 实际生成的 24 个工具；无 v1 operation 的工具移入「规划中」非表格文字（不计入对账）。对账 = 生成集 vs 目录集，`missing/extra` 反映真实跨源差异。
+* **Fix（CLI5 游标提交时序）**: `streamOnce` 仅在事件被完整分发（收到终止空行并渲染）后才提交 `last=pending`；半截事件（有 id/data 无空行）不推进游标，断线重连恰好重投一次，不丢不重。回归 `TestAcceptance_CLI5_NoCursorAdvanceBeforeDispatch`。
+* **Fix（CLI3 去 argv token）**: 移除 `--token`（避免 token 进 argv/进程表）；新增 `--token-stdin`（`Runner.Run` 增 `stdin`），次序 `注入 > env > 0600 文件`；`TestAcceptance_CLI2_GlobalFlags` 改用 `--token-stdin` 并断言不泄露。
+* **Fix（OB2 递归脱敏）**: `redactValue` 递归 map/slice，敏感键与敏感值（`sk_*` / `Bearer *` 等）一律 `[REDACTED]`；回归 `TestOB2_NestedRedaction`。
+* **Fix（就绪探测顺序 / CLI 入口）**: `cmd/server` 先 `HandlerWith(runtime)` 注册 db/migrations/plugins 探针再首次 `Check`，避免启动期假 up；新增 `cmd/acp`（真实 CLI binary，`db backup|check|migrate` 经本地入口，`ACP_PROD_DB`）。
+* **Docs sync**: [16-cli-reference.md](docs/16-cli-reference.md) 退出码对齐详设：0 成功 / 1 一般 / 2 用法 / 3 鉴权 / 4 未找到 / 5 冲突或前置 / 6 限流或配额 / 7 网络或超时。
+* **门禁复跑（事实，非独立评分）**: `make a0` PASS（build/vet/fmt/deps/test 全过）；`-race` 于 mcp-adapter/cli/observer/config-reconciler/api/app 全 ok；`check_closure.py` 34/34；`check_consistency.py` 35/35；MCP 计数 openapi `x-acp-tool`=24、目录表=24；真实二进制烟测 `acp` 用法→2、`db migrate|check|backup`→0（备份文件生成）。C 出口（对账 / `--follow` 游标 / health+metrics 且 down→503 写拒）由 #44 C-G3 独立判定，未判前不记「已验证」。
+
+## 2026-12-01（C 控制面落地：MCP 适配 / CLI 完整 / Observer+Health / Config db provider；待 C-G3）
+
+* **Creation**: `internal/mcp-adapter` 真实实现（`catalog.go`：从权威 [contracts/mcp-tool-catalog.md](contracts/mcp-tool-catalog.md) 的 §2 表格 `ParseCatalog`，`defaultOperations` 映射到 [openapi.yaml](contracts/openapi.yaml) 的 operationId，`forbiddenTools` 剔除 `acp_approval_decide`/`acp_escalation_reply`；`adapter.go`：`New`/`Generate`（声明的 operation 必须在 spec 中存在，缺失→`mcp_catalog_mismatch`）/`Invoke`（禁止与未知工具→`forbidden`403、scope 秩 `self<operator<admin` 不足→`insufficient_scope`403、非对象入参→`validation_failed`422、注入 Handler、内部错误脱敏`internal_error`、结果递归脱敏 + 超 `MaxResultBytes` 置 `{"truncated":true,...}`）/`Visible`/`Reconcile`）。
+* **Update（CLI，CLI1–CLI6）**: 重写 `internal/cli/cli.go`：命令映射到公开 `/v1`（sessions/turns/events、triggers、webhooks、webhook-deliveries、senders/messages/suppressions、channels/bindings、plugins、supervision/escalations/approvals），`--file/--data` 承载 JSON body；全局 `--token/--env/--workspace/--output` 生效（env/workspace 经 `X-Environment-Id`/`X-Workspace-Id` 由服务端隔离门复核）；token 解析次序 `--token`>`构造注入`>`ACP_PROD_TOKEN`>`0600 文件`（组/他人可读→拒绝，token 不入 argv/输出）；`--follow` SSE 按 `last_event_id`/`Last-Event-ID` 游标断线续传、去重不重放；`db backup/check/migrate` 经注入的 `DBMaintenance` 调本地运维入口。
+* **Update（Observer/Health，OB1–OB4/OPS4）**: `observer.Span` 结束时发结构化 `span.end`（`duration_ms`）+ `acp_observer_span_total` + `acp_observer_span_duration_ms_total`；`Health.AddChecks` 支持构造后追加探针；`internal/api` 中间件每请求一个 span；`internal/app.handlerFor(rt)` 一次性加入 `db`/`migrations`/`plugins` 就绪探针；`platform/migrate.Applied` 判 schema 完整；`platform/db` 增 `Backup`（`VACUUM INTO`）/`IntegrityCheck`（`PRAGMA integrity_check`）/`MigratePath`，`AccessConfig.DBPath` 由 `cmd/server` 注入 CLI 维护钩子。
+* **Update（Config db provider，C3/C9）**: `internal/config-reconciler/dbprovider.go`：`DocStore`（Load/Save + CAS generation）、`DBProvider`（`Capabilities{Writeback,CAS}`、`Watch=nil`）、`MemDocStore`、`MigrateConfig(from,to)` 以 `Export→Publish` 作单向迁移（无双向写；陈旧 generation→`ErrConflict`）。db-authoritative 的 SQLite `DocStore` 适配为预留（C3 不验收）。
+* **Update（安全 #45，关闭 B 非阻断残余）**: `buildRFC5322` 头值校验改调 `hasCtl`（拒绝全部 C0 与 DEL，而非仅 CR/LF），与 `Accept` 侧一致；正文仍豁免。新增 `TestSND_BuildRFC5322RejectsControlChars`（NUL/BEL/DEL/Subject-DEL/Subject-TAB 全部 `invalid_header`，正文控制字符保留）。
+* **测试**: 新增 `internal/mcp-adapter/acceptance_test.go`（MCP2 对账 + 悬空 operation 报错、MCP3 scope 单调性与 `insufficient_scope`、MCP5 禁止工具不暴露且 `forbidden`、MCP6 边界脱敏/`truncated`/错误脱敏、A4 无 decide 工具）；`internal/cli/c_acceptance_test.go`（CLI1 命令均落 `/v1`、CLI2 全局参数、CLI3 0600 与泄露检查、CLI5 `--follow` 游标续传、CLI6 db 子命令）；`internal/observer/ops4_test.go`（OPS4 span 日志+指标、OB4 动态探针）；`internal/app/ob4_test.go`（`/readyz` 反映 db/migration/plugin；依赖 down 时 503 且写请求被拒）；`internal/config-reconciler/c9_test.go`（file↔db 单向迁移 + CAS 冲突）；`internal/platform/db/maintenance_test.go`（真实 VACUUM/完整性/迁移）。
+* **Update（CLI 入口 + 对账加固）**: 新增 `cmd/acp/main.go`（薄客户端 binary；`ACP_PROD_API_URL`/`ACP_PROD_TOKEN`/`ACP_PROD_DB` 取自 env，`db backup|check|migrate` 经注入的本地运维入口）。真实二进制烟测：`acp`（无参）→ exit 2；`acp db migrate|check|backup`→ exit 0（备份文件生成）。`internal/mcp-adapter/catalog.go` 补漏映射 `acp_session_get → getSession`（OpenAPI 本有 `getSession`，此前漏映射）；新增 `TestMCP2_MappedOperationsExistAndUnique`（每个手写 operationId 必须在 openapi.yaml 且不被两个工具复用）。另核对 `--follow` 与真实服务契约一致：CLI 发送 `Last-Event-ID`/`last_event_id`，服务端 `GET /v1/sessions/{id}/events` 经 `cursorFromSSE` 读取同一游标（`internal/api/realtime.go:281-290`），非仅 fake server 覆盖。
+* **本地门禁（事实复跑，非独立评分）**: `make a0` PASS；`CGO_ENABLED=0 go test -count=1 ./...` 全 ok；`-race` 于 api/app/cli/observer/mcp-adapter/config-reconciler/platform-db 全 ok；`scripts/check_deps.sh` PASS；`check_closure.py` 34/34；`check_consistency.py` 35/35。
+* **待验证**: C 出口判据（工具目录↔OpenAPI 对账、`--follow` 按游标续传、指标/健康端点可用且 down 时写拒绝）**由 #44 C-G3 独立对抗式判定**；未判前不记「已验证」。
+* **Follow-up / 已知口径**: MCP 传输（stdio/HTTP server）在 v1 未实现——adapter 端口已实现并测试，但尚未挂到传输（不伪造可用）；DBProvider 的 SQLite `DocStore` 适配与 db-authoritative 接线为预留（C3 明示不验收）；CLI3 用 0600 文件满足「keychain 或文件」的「或」，keychain 未接；CLI1 覆盖代表性子集而非文档全部别名；`--output` 仅 `raw`/`json`。
+
+## 2026-12-01（B 机制补全落地，独立 G3 通过；含 F1 安全修复与生产 park 源）
+
+* **Creation**: `internal/sender-transport`（`Dispatcher`：sender CRUD、抑制名单、`Accept` reserve→`Process` send→`complete`、状态机、重试/退避、配额行锁预留与失败释放、幂等去重与异体冲突、`RouteReply` 回复回同会话；`transport.go` 注入式 Transport + 出站 webhook（真实 HTTPS + HMAC + SSRF 目标策略）；`email.go` 真实 `net/smtp`）；`internal/channel-host`（`Host`：`acp-channel/1` 双向、入站 dedup `(binding_id,platform_message_id)`、5 类 `message/question/error/files/idle` 按 seq 有序出站、有界 `drop_oldest`、慢通道不阻塞、失败域隔离）；`internal/plugin-host`（builtin/source/process 三形态、协商、`Health`、进程隔离与崩溃→failed、安全点热升级 + 失败回滚、env allowlist）。
+* **Update**: 装配 `internal/app` Runtime 注入 Sender/Channel/Plugin，`ApplyConfig` 投影 `senders.json`/`channels.json`/`bindings.json`/`plugins.json`；接入面 `internal/api/b.go`（`/v1/senders|channels|plugins|bindings|messages|replies|suppressions`，`admin:*` scope）；迁移 `0003_sender_quota`；端口/DDL 同步。生产 park 源的 supervisor/装配/API 见下一条。
+* **Update (安全)**: 修复 B-G3 发现的 **SMTP header injection（F1）**：`buildRFC5322` 校验 header name（RFC 5322 field-name）、header 值含 CR/LF→`invalid_header` 终态且**拨号前失败**；`Accept`/`UpsertSender` 在 INSERT 前拒绝 recipients/subject/header 的 CR/LF 与控制字符→`validation_failed`（0 行落库）；回归 `email_injection_test.go`（6 用例，头块无注入行、正文换行保留、脏 from_email 拒绝）。非阻断残余（记 #43）：`buildRFC5322` 值路径仅挡 CR/LF，未对齐 `hasCtl` 挡其它 C0/DEL；`Accept` 唯一写者且一律拒绝，生产不可达。
+* **Verified（独立 PASS）**: `verifier-a2` 默认 FAIL、未改生产/测试、探针用后删净，对 B-1..B-4 + 生产 park 源 + A0–A3 无回归 + 仓库门逐条 `-count=1` 复跑，判 **VERDICT: PASS**：B-1 邮件发送→delivered→回复→同会话（真实 SMTP sink + `/v1` 全链 + 幂等）；B-2 入站→回合→5 类有序出站 + 去重 + 隔离；B-3 reserve/抑制/配额/幂等/重试；B-4 三形态/崩溃隔离/安全点升级回滚；生产 park 源四测（API + 回合末自动落 DB、nil 分类器仍 escalate、非受监督 idle）；F1 经独立对抗探针证实修复。`TestAcceptance_SND4`/`C2` 由 A0 占位改为真实断言、**PASS 非 SKIP**。#42 收尾。`make a0` PASS、全量 ok、5 包 `-race` ok、`check_deps` PASS、closure 34/34、consistency 35/35。**B 机制补全出口通过独立 G3。**
+* **Follow-up / 已知口径**: 邮件为本机 SMTP sink（未接真实 SPF/DKIM/DMARC 外呼、明文无 TLS）；通道为 in-process builtin/source/process（未跑真实 Telegram/Slack E2E，C6 标注未满足）；5 类出站经 channel 层按 seq 验证。均如实披露、非伪造。下一步 C（MCP 适配、CLI 完整、Config db provider、Observer/Health）→ D。
+
+## 2026-12-01（B 生产 park 源：关闭 A3 缺口 (b)；文档同步）
+
+* **Creation**: `Supervisor.Park(ctx, sessionID, waitReason) error` 端口（[port-contracts §3.2](architecture/port-contracts.md)）与 `POST /v1/sessions/{session_id}/park`（[openapi](contracts/openapi.yaml)，human-only）：显式把空闲会话置 `status=waiting` 并写 `wait_reason`，使其成为 Sentinel 候选；运行中/已关闭会话返回 409。
+* **Update**: 受监督会话在回合结束且未显式完成时，supervisor 自动置 `waiting` + `wait_reason` 并 emit `session.parked`；非受监督会话保持 `idle↔running`（`internal/supervisor/supervisor.go`）。**自动 park 与显式 park API 共同关闭 A3 缺口 (b)**：此前运行时从不置 `status=waiting`，DB-backed Sentinel 在 stock 生产空转。
+* **Note**: 本条为文档同步（[04 §2.9](docs/04-api-contract.md) 端点定义源、port-contracts §3.2、openapi park path、本日志）。B 生产 park 源的独立对抗式验证归 B-G3（#35）；未验前不记「已验证」。
+
+## 2026-12-01（A3 Sentinel MVP 落地，独立 G3 通过；MVP 完成）
+
+* **Creation**: `internal/sentinel-evaluator`（SupervisionPolicy/State、确定性判定顺序 硬阻塞→预算→重复响应→分类器、可注入 `ClassifyFn` 且 error/坏 JSON/超时/未知 verdict 均惰性 NOOP、持久 Escalation 同会话唯一 open+token、reply 唤醒同会话续跑、显式完成且重复幂等、新外部输入开新 episode）；`internal/notifier`（inbox+callback、per-channel receipt、fail-safe、按 escalation 去重）；`internal/approval-service`（request/decide/get/expire、状态 CAS、turn 结束 RevokeForTurn、agent decided→forbidden）。
+* **Update**: 装配 `internal/app` Runtime 注入 Sentinel/Notifier/Approval、有界 Sentinel tick、`supervision.json` 文件面投影进 `supervision_policy`、`turn.*` 事件驱动的审批撤销器；`ApprovalExpireInterval` + `startApprovalExpirer`（生产 30s）驱动超时 deny；A3 回合以 `source=supervision` 注入不重置 nudge 预算；接入面 `internal/api/a3.go`（GET/PUT supervision、POST complete、GET escalations、POST reply、approvals request/list/decide）带 `supervision:*`/`approvals:*` scope，human/policy-only decide。
+* **Verified**: 独立验证者（默认 FAIL，探针用后删除）复验 A3-1..A3-5 + A1/A2 无回归 + 仓库门，判 **PASS**：A3-1 续跑由探针断言真实 `turn.completed`+`Queue.Status=succeeded`；A3-2 nil 分类器生产 fail-safe 探针 PASS；A3-3 真实 DB 关闭重开升级仍在、通知不增；A3-4 完成仅显式声明（verdict=done 不写 completed_at）、幂等、新输入开新 episode；A3-5 actor 强制（reply/decide agent→403、改策略仅人/文件），MCP 缺席即满足负向约束。`make a0`、全量、五包 `-race`、`check_deps`、closure 34/34、consistency 35/35 全绿。**A0–A3 MVP 定义全部通过独立 G3。**
+* **Follow-up / 风险**: 分类器在 MVP 生产为确定性-only/休眠（已注释、fail-safe）；运行时不自动置 `waiting`，stock 生产需外部造 park（符合 A3-1「人为制造 park」，如实披露）；`evaluator.Complete` 允许 `by="agent"`，当前无 agent 可达面，未来接 agent/MCP 需补边界不变量。下一阶段 B（Sender/Channel/PluginHost）。
+
+## 2026-12-01（A2 关闭：独立 G3 通过）
+
+* **Verified（独立 PASS）**: 独立验证者（默认 FAIL，非实现者，探针已删、未改生产代码）复验 A2-1..A2-5 + W8 + 测试强度 + A1 无回归 + 仓库门，判 **VERDICT: PASS**；我抽查 `TestW8_SecretRotationDualRead`、`TestA2_3_InjectedCrashWindowLinksNotReinjects`、`TestA2_5_FileConfigProjectsIntoTriggerTable` 复跑一致。`make a0` PASS、全量 ok、核心 `-race` ok、`check_deps.sh` PASS、closure 34/34、consistency 35/35。
+* **Disclosure（A2-4）**: 14 次正常模式 worst-of-5 p99 中 13/14 <100ms；唯一 141.01ms 系外部 rustc 编译风暴整波停顿（该波 p50 亦 111.58ms），安静窗口四连测 30.02–42.58ms；断言阈值确为 `<100ms`、未放宽。口径：空闲态达标、宿主满 CPU 饱和时整波外溢，已如实披露交决策层。
+* **Follow-up**: A3 Sentinel/无人值守升级启动；#21 C2 ItemsFile 信封延后至 C 门禁。
+
+## 2026-12-01（A2 修复：W4/W8/A2-5/A2-3 与测试强度）
+
+* **Update (W4)**: `webhook-matcher` 拆分请求路径与后台派发：请求路径只按批验签并单事务批量 `INSERT delivery ... ON CONFLICT DO NOTHING`（单写者、`≤256/1ms` 组提交，用 `RowsAffected` 判 accepted/duplicate 并回填原 `delivery_id`），COMMIT 后即回 202；匹配、注入、状态流转、事件移到有界异步 worker，且只入队回合、绝不驱动 agent。`concurrency_test.go` 改为 5 波×1000 并发取最差 p99、race 只断无竞争，并保留无丢失/无重复/同 key 只 1 次 accepted。
+* **Update (W8)**: 新增迁移 `0002_webhook_secret_rotation`（`webhook_endpoint.secret_rotated_at`/`secret_prev_until`）。`UpdateEndpoint` 轮换时把旧密钥写入 `secret_prev_ref` 并记录宽限截止；`verifyAnySecret` 在宽限窗口内接受新旧签名，过期后仅新密钥。新增 `TestW8_SecretRotationDualRead`（窗口内旧签名有效、过期后拒绝、新签名恒有效）。
+* **Update (A2-5)**: `internal/app` 装配文件配置：`Runtime.ApplyConfig` 读取 `triggers.json` 并经 `Scheduler.UpsertTrigger` 按 `(workspace,environment,key)` 幂等投影到 `trigger` 表；`envScopedStore` 适配器为 reconciler 的无 workspace 引用补全作用域。新增 `TestA2_5_FileConfigProjectsIntoTriggerTable`（重跑 Apply 幂等、强制一次 run 后 GET/LIST 与 DB 在六字段逐字段一致），并把 `last_run_at` 纳入 `a2_restart_test.go` 六字段比较。
+* **Update (A2-3)**: `drive` 在入队前先持久化 `trigger_run.status='injecting'`+目标会话与幂等键 `trigger_run:<run>`；`RecoverPending` 对 `injecting` run 用 durable `turn(session_id,idempotency_key)` 判定已入队则**链接**（回填 injected+turn_id）而非二次注入。新增 `TestA2_3_InjectedCrashWindowLinksNotReinjects`（进程 1 入队后崩溃、进程 2 恢复不重复）。修复：`markInjected` 曾在写事务内 `emit`，单连接下自阻塞至超时（表现为回合完成延迟约 2s）；改为 COMMIT 后发事件。
+* **Update (测试强度)**: `automation_test.go` 断言改为 `turn.completed` 计数，`no_match` 改为 202 后轮询 delivery 状态；新增 `TestS3_RunAllCatchUpCap`（补跑封顶 10）与 `TestS3_AtDelayRejectRunAll`（at/delay+run_all 拒绝）。
+* **Verified**: `make a0`（A0 GATE: PASS）、`go test -count=1 ./...`、核心包 `-race`、`scripts/check_deps.sh`、`check_closure.py`（34/34）、`check_consistency.py`（35/35）全绿；W4 连续 3 轮 worst-of-5 p99 = 60/42/55 ms（<100ms）。MCP 面仍为 C-scope，未在本轮接线（未伪造）。
+
+## 2026-12-01（A1 MVP-1 落地，独立 G3 通过）
+
+* **Creation**: 运行内核接入组装层：`internal/app` 新增 `Runtime`（`NewRuntime` 打开并迁移 SQLite，按依赖序构造 EventLog/EventBus/ResourceStore/Idempotency/Supervisor/TurnQueue/AgentAdapter；`persistingSupervisor` 把会话镜像到 `agent_session`/`agent`，重启可恢复），`cmd/server` 从 flags/env 装配并以 `HandlerWith(runtime)` 服务；`/v1` 不再返回 501。
+* **Update**: ACP 权限路径：`supervisor` 处理 `session/request_permission`，经注入的 `authn.ResolvePermission`（默认 approve-reads）决策；非交互一律 deny，pending 超 `ApprovalTimeout` 硬 deny（不再回调策略），未知 tool kind 归 write，无匹配选项 cancel；`app` 在非测试路径注入该策略。
+* **Update**: 生命周期事件：`supervisor` 向注入的 `EventLog` 发射 `session.created/failed/resumed/suspended/closed`、`turn.queued/started/completed/cancelled/failed`、`approval.resolved`，SSE/WS 无需第二发射器。
+* **Update**: EventLog 订阅投递重写（修复大 backlog 静默丢事件）：改为消费驱动的单游标回放——`Subscribe` 立即返回并起 goroutine，从持久日志分页读、对满缓冲**阻塞发送**（背压不丢），`publish` 仅做非阻塞 `wake`；`Read`/`Subscribe` 闭区间与 `Realtime.Open` 的 `From+1` 对齐，续传从 N+1 开始、恰好一次。`Last-Event-ID`/`resume_from` 同理。
+* **Update**: 重启会话 id 使用 `crypto/rand`，避免与已恢复 id 冲突；`TestRuntimeRestartRestoresAndAvoidsIDCollision` 守护。
+* **Verified**: A1-1..A1-5 由独立验证者（默认不通过）两轮对抗式复跑后判 PASS：真实子进程全环；SSE/WS 续传不重不漏（真实 HTTP SSE + 真实 SQLite 的 3000 条 backlog：2999/2999，上轮 1024 截断已修）；权限 fail-safe；幂等同键异体冲突与跨环境 404；重启无孤儿且显式失败不静默新建。`make a0`、`go test -count=1 ./...`、核心包 `-race`、`check_deps.sh` 全绿。手工抓到的续传丢帧已固化为 `TestRuntimeSSEResumeNoSkip` 与 `TestRuntimeSSEResumeLargeBacklogNoLoss` 回归。
+* **Follow-up**: A2 起补 Outbox dispatcher、五大机制（trigger/webhook/sender/channel/sentinel）与配置 reconciler 的 C2 ItemsFile 信封（#21，已实现待 A2 独立验证）。
+
+## 2026-12-01（A0 架构基线落地，独立 G3 通过）
+
+* **Creation**: Go 实现地基（module `acpprod`）：`internal/ports`（port-contracts §2–§3.23 全部端口接口与契约类型，仅依赖 context/io/time）；`internal/platform/{migrate,bounded,problem,reqid}`（34 表 SQLite 迁移 + apply/rollback 幂等 runner、有界队列与超时基线、RFC 9457 问题模型、请求 ID）。
+* **Creation**: 20 个模块骨架包（互相不 import，各含引用详设判据的 A0-6 验收测试）；`internal/testkit/fakeagent` 与 `cmd/fake-agent`（NDJSON JSON-RPC 2.0，initialize→session/new→session/prompt 往返，未知方法 `-32601`）；`internal/app` 组装层（Components 注入面）。
+* **Creation**: `scripts/check_deps.sh` 与 `Makefile`（`make a0` = build/vet/fmt/依赖方向/test）。
+* **Verified**: A0-1..A0-6 全部通过；由独立验证者（非实现者，默认不通过）逐条复跑并做四项对抗负向测试（ports 注入 `os`、supervisor 跨模块 import、删表破坏迁移、把验收测试 `a1Implemented` 置真）——四项均成功抓红；`check_closure.py` 34/34、`check_consistency.py` 35/35 保持通过。
+* **Follow-up**: A1 前补 `internal/api` 接入面与真实组装注入（当前为注入面契约）；7 篇验收测试判据可补回 `（FR-xx）` 标签以求逐字原文。
+
 ## 2026-12-01（实施里程碑计划）
 * **Creation**: 新增 [architecture/implementation-plan.md](architecture/implementation-plan.md)：架构基线 A0 → MVP（A1–A3）→ 机制补全 B → 控制面 C → GA D 的可执行里程碑，含 20 模块排期、每阶段 pass/fail 出口与源码门。
 * **Update**: [OPCTEAM.md](OPCTEAM.md) 增补「源码规范：可读性与模块化」；`check_closure.py` 新增 C20/C20b/C20c（实施计划含架构/MVP/OPCTEAM、覆盖全部模块、架构基线先于 MVP）；`docs/06-roadmap.md`、`architecture/index.md`、根 `README.md` 导航同步。

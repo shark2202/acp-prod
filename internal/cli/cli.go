@@ -1,0 +1,850 @@
+package cli
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"acpprod/internal/ports"
+)
+
+// Stable exit codes are a script-facing contract (cli.md §3/§7, CLI4).
+const (
+	ExitOK          ports.ExitCode = 0
+	ExitError       ports.ExitCode = 1
+	ExitUsage       ports.ExitCode = 2
+	ExitAuth        ports.ExitCode = 3
+	ExitNotFound    ports.ExitCode = 4
+	ExitConflict    ports.ExitCode = 5
+	ExitRateLimited ports.ExitCode = 6
+	ExitNetwork     ports.ExitCode = 7
+)
+
+const maxRespBytes = 4 << 20
+
+// DBMaintenance holds the local operational entry points for `acp db ...`
+// (CLI6). The assembly injects them because this package must not import the
+// storage layer.
+type DBMaintenance struct {
+	Backup  func(ctx context.Context, dst string) error
+	Check   func(ctx context.Context) error
+	Migrate func(ctx context.Context) error
+}
+
+// Runner is a thin client: every command maps to a public /v1 endpoint, never
+// a private backend path. `acp db ...` is the only local path (maintenance).
+type Runner struct {
+	baseURL  string
+	token    string
+	http     *http.Client
+	stdin    io.Reader // set per Run; source for --token-stdin
+	randHex  func() string
+	backoff  func(time.Duration)
+	maint    DBMaintenance
+	getenv   func(string) string
+	readFile func(string) ([]byte, error)
+	statFile func(string) (os.FileMode, error)
+	// tokenFile overrides the token file path; empty falls back to
+	// ACP_PROD_TOKEN_FILE then ~/.config/acp-prod/token.
+	tokenFile string
+}
+
+// New builds a runner against baseURL. token may be empty and resolved from the
+// environment or a 0600 token file at request time (CLI3).
+func New(baseURL, token string) *Runner {
+	return &Runner{
+		baseURL:  strings.TrimRight(baseURL, "/"),
+		token:    token,
+		http:     &http.Client{Timeout: 30 * time.Second},
+		backoff:  time.Sleep,
+		getenv:   os.Getenv,
+		readFile: os.ReadFile,
+		statFile: func(p string) (os.FileMode, error) {
+			fi, err := os.Stat(p)
+			if err != nil {
+				return 0, err
+			}
+			return fi.Mode(), nil
+		},
+		randHex: func() string {
+			var b [12]byte
+			if _, err := rand.Read(b[:]); err != nil {
+				return "fallback"
+			}
+			return hex.EncodeToString(b[:])
+		},
+	}
+}
+
+// NewWithClient is the test seam for a custom HTTP client.
+func NewWithClient(baseURL, token string, hc *http.Client) *Runner {
+	r := New(baseURL, token)
+	if hc != nil {
+		r.http = hc
+	}
+	return r
+}
+
+// WithMaintenance attaches the local db maintenance entry points (CLI6).
+func (c *Runner) WithMaintenance(m DBMaintenance) *Runner {
+	c.maint = m
+	return c
+}
+
+// WithTokenFile pins the token file path (tests and explicit configuration).
+func (c *Runner) WithTokenFile(path string) *Runner {
+	c.tokenFile = path
+	return c
+}
+
+type parsed struct {
+	flags map[string]string
+	pos   []string
+}
+
+func parseArgs(argv []string) (*parsed, error) {
+	p := &parsed{flags: make(map[string]string)}
+	for i := 0; i < len(argv); i++ {
+		a := argv[i]
+		switch {
+		case strings.HasPrefix(a, "--"):
+			name := a[2:]
+			if name == "follow" || name == "token-stdin" {
+				p.flags[name] = "true"
+				continue
+			}
+			// A token in argv is visible in `ps` and shell history. Reject it here
+			// so it can never be silently accepted, and point at the safe path (CLI3).
+			if name == "token" || strings.HasPrefix(name, "token=") {
+				return nil, errUsage("--token is not accepted; use --token-stdin (or ACP_PROD_TOKEN / a 0600 token file) so the token never enters argv")
+			}
+			if eq := strings.IndexByte(name, '='); eq >= 0 {
+				p.flags[name[:eq]] = name[eq+1:]
+				continue
+			}
+			if i+1 >= len(argv) {
+				return nil, errUsage("missing value for --" + name)
+			}
+			i++
+			p.flags[name] = argv[i]
+		case strings.HasPrefix(a, "-"):
+			return nil, errUsage("unknown flag " + a)
+		default:
+			p.pos = append(p.pos, a)
+		}
+	}
+	return p, nil
+}
+
+type usageError struct{ msg string }
+
+func (e *usageError) Error() string { return e.msg }
+func errUsage(msg string) error     { return &usageError{msg} }
+
+// globalOpts are the flags that apply to every command (CLI2).
+type globalOpts struct {
+	tokenStdin bool
+	env        string
+	workspace  string
+	output     string
+}
+
+func globals(p *parsed) globalOpts {
+	out := p.flags["output"]
+	if out == "" {
+		out = "raw"
+	}
+	return globalOpts{
+		tokenStdin: p.flags["token-stdin"] == "true",
+		env:        p.flags["env"],
+		workspace:  p.flags["workspace"],
+		output:     out,
+	}
+}
+
+var errNoToken = errors.New("no token: pass --token-stdin, set ACP_PROD_TOKEN, or a 0600 token file")
+
+// resolveToken applies the documented precedence (docs/16 §2/§6): --token-stdin
+// (read from stdin, never argv) > configured token > env > 0600 file. A token is
+// never written to argv, stdout, stderr or logs (CLI3).
+func (c *Runner) resolveToken(g globalOpts) (string, error) {
+	if g.tokenStdin {
+		if c.stdin == nil {
+			return "", errNoToken
+		}
+		data, err := io.ReadAll(io.LimitReader(c.stdin, 64<<10))
+		if err != nil {
+			return "", errNoToken
+		}
+		if tok := strings.TrimSpace(string(data)); tok != "" {
+			return tok, nil
+		}
+		return "", errNoToken
+	}
+	if c.token != "" {
+		return c.token, nil
+	}
+	if c.getenv != nil {
+		if v := c.getenv("ACP_PROD_TOKEN"); v != "" {
+			return v, nil
+		}
+	}
+	path := c.tokenFile
+	if path == "" && c.getenv != nil {
+		path = c.getenv("ACP_PROD_TOKEN_FILE")
+	}
+	if path == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			path = filepath.Join(home, ".config", "acp-prod", "token")
+		}
+	}
+	if path == "" {
+		return "", errNoToken
+	}
+	data, err := c.readFile(path)
+	if err != nil {
+		return "", errNoToken
+	}
+	mode, err := c.statFile(path)
+	if err != nil {
+		return "", errNoToken
+	}
+	if mode.Perm()&0o077 != 0 {
+		return "", errors.New("token file " + path + " is group/other readable; chmod 600 it")
+	}
+	if tok := strings.TrimSpace(string(data)); tok != "" {
+		return tok, nil
+	}
+	return "", errNoToken
+}
+
+// Run implements ports.CLI.
+func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	c.stdin = stdin
+	p, err := parseArgs(argv)
+	if err != nil {
+		_, _ = io.WriteString(stderr, err.Error()+"\n")
+		return ExitUsage, nil
+	}
+	if len(p.pos) < 1 {
+		_, _ = io.WriteString(stderr, "usage: acp <resource> <verb> [flags]\n")
+		return ExitUsage, nil
+	}
+	g := globals(p)
+	cmd := strings.Join(p.pos[:min(2, len(p.pos))], " ")
+
+	switch cmd {
+	// --- sessions / turns / events --------------------------------------------
+	case "sessions create":
+		agent := p.flags["agent"]
+		if agent == "" {
+			_, _ = io.WriteString(stderr, "usage: sessions create --agent <key>\n")
+			return ExitUsage, nil
+		}
+		body := map[string]any{"agent": agent}
+		copyOpt(body, p, "name", "name")
+		copyOpt(body, p, "workdir", "workdir")
+		copyOpt(body, p, "permission-policy", "permission_policy")
+		copyOpt(body, p, "env", "environment_id")
+		copyOpt(body, p, "workspace", "workspace_id")
+		return c.write(ctx, g, p, http.MethodPost, "/v1/sessions", body, stdout, stderr)
+
+	case "sessions snapshot":
+		return c.getByFlag(ctx, g, p, "id", "/v1/sessions/", "/snapshot", stdout, stderr)
+	case "sessions complete":
+		return c.postByFlag(ctx, g, p, "id", "/v1/sessions/", "/complete", nil, stdout, stderr)
+	case "sessions park":
+		return c.postByFlag(ctx, g, p, "id", "/v1/sessions/", "/park", nil, stdout, stderr)
+
+	case "turns create":
+		sid, text := p.flags["session"], p.flags["text"]
+		if sid == "" || text == "" {
+			_, _ = io.WriteString(stderr, "usage: turns create --session <id> --text <text>\n")
+			return ExitUsage, nil
+		}
+		body := map[string]any{"text": text}
+		return c.write(ctx, g, p, http.MethodPost, "/v1/sessions/"+esc(sid)+"/turns", body, stdout, stderr)
+
+	case "turns cancel":
+		return c.postByFlag(ctx, g, p, "id", "/v1/turns/", "/cancel", nil, stdout, stderr)
+
+	case "events tail":
+		sid := p.flags["session"]
+		if sid == "" {
+			_, _ = io.WriteString(stderr, "usage: events tail --session <id> [--follow] [--limit N] [--resume-from N]\n")
+			return ExitUsage, nil
+		}
+		follow := p.flags["follow"] == "true"
+		limit := 0
+		if v := p.flags["limit"]; v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				limit = n
+			}
+		}
+		if !follow && limit == 0 {
+			limit = 100 // bound a non-following tail
+		}
+		start := p.flags["resume-from"]
+		return c.stream(ctx, g, "/v1/sessions/"+esc(sid)+"/events", follow, limit, start, stdout, stderr)
+
+	// --- triggers -------------------------------------------------------------
+	case "triggers list":
+		return c.read(ctx, g, "/v1/triggers", stdout, stderr)
+	case "triggers get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/triggers/", "", stdout, stderr)
+	case "triggers create":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/triggers", stdout, stderr)
+	case "triggers update":
+		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/triggers/", http.MethodPatch, stdout, stderr)
+	case "triggers delete":
+		return c.deleteByFlag(ctx, g, p, "id", "/v1/triggers/", stdout, stderr)
+	case "triggers run":
+		return c.postByFlag(ctx, g, p, "id", "/v1/triggers/", "/run", bodyOrNil(p), stdout, stderr)
+
+	// --- webhooks (aliases: webhooks / webhook-endpoints) ---------------------
+	case "webhooks list", "webhook-endpoints list":
+		return c.read(ctx, g, "/v1/webhooks", stdout, stderr)
+	case "webhooks get", "webhook-endpoints get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/webhooks/", "", stdout, stderr)
+	case "webhooks create", "webhook-endpoints create":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/webhooks", stdout, stderr)
+	case "webhooks update", "webhook-endpoints update":
+		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/webhooks/", http.MethodPatch, stdout, stderr)
+	case "webhooks delete", "webhook-endpoints delete":
+		return c.deleteByFlag(ctx, g, p, "id", "/v1/webhooks/", stdout, stderr)
+	case "webhook-deliveries list":
+		return c.read(ctx, g, "/v1/webhook-deliveries", stdout, stderr)
+	case "webhook-deliveries replay":
+		return c.postByFlag(ctx, g, p, "id", "/v1/webhook-deliveries/", "/replay", nil, stdout, stderr)
+
+	// --- senders / messages / suppressions ------------------------------------
+	case "senders list":
+		return c.read(ctx, g, "/v1/senders", stdout, stderr)
+	case "senders get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/senders/", "", stdout, stderr)
+	case "senders create":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/senders", stdout, stderr)
+	case "senders delete":
+		return c.deleteByFlag(ctx, g, p, "id", "/v1/senders/", stdout, stderr)
+	case "messages list":
+		return c.read(ctx, g, "/v1/messages", stdout, stderr)
+	case "messages get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/messages/", "", stdout, stderr)
+	case "messages send":
+		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/senders/", http.MethodPost, stdout, stderr, "/messages")
+	case "messages process":
+		return c.postByFlag(ctx, g, p, "id", "/v1/messages/", "/process", nil, stdout, stderr)
+	case "suppressions list":
+		return c.read(ctx, g, "/v1/suppressions", stdout, stderr)
+	case "suppressions add":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/suppressions", stdout, stderr)
+
+	// --- channels / bindings --------------------------------------------------
+	case "channels list":
+		return c.read(ctx, g, "/v1/channels", stdout, stderr)
+	case "channels get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/channels/", "", stdout, stderr)
+	case "channels create":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/channels", stdout, stderr)
+	case "channels delete":
+		return c.deleteByFlag(ctx, g, p, "id", "/v1/channels/", stdout, stderr)
+	case "channels start":
+		return c.postByFlag(ctx, g, p, "id", "/v1/channels/", "/start", nil, stdout, stderr)
+	case "channels stop":
+		return c.postByFlag(ctx, g, p, "id", "/v1/channels/", "/stop", nil, stdout, stderr)
+	case "bindings list":
+		return c.read(ctx, g, "/v1/bindings", stdout, stderr)
+	case "bindings create":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/bindings", stdout, stderr)
+	case "bindings delete":
+		return c.deleteByFlag(ctx, g, p, "id", "/v1/bindings/", stdout, stderr)
+
+	// --- plugins --------------------------------------------------------------
+	case "plugins list":
+		return c.read(ctx, g, "/v1/plugins", stdout, stderr)
+	case "plugins get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/plugins/", "", stdout, stderr)
+	case "plugins install":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/plugins", stdout, stderr)
+	case "plugins start":
+		return c.postByFlag(ctx, g, p, "id", "/v1/plugins/", "/start", nil, stdout, stderr)
+	case "plugins stop":
+		return c.postByFlag(ctx, g, p, "id", "/v1/plugins/", "/stop", nil, stdout, stderr)
+	case "plugins upgrade":
+		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/plugins/", http.MethodPost, stdout, stderr, "/upgrade")
+	case "plugins health":
+		return c.getByFlag(ctx, g, p, "id", "/v1/plugins/", "/health", stdout, stderr)
+
+	// --- supervision / escalations / approvals --------------------------------
+	case "supervision get":
+		return c.getByFlag(ctx, g, p, "session", "/v1/sessions/", "/supervision", stdout, stderr)
+	case "supervision set":
+		return c.putByFlag(ctx, g, p, "session", "/v1/sessions/", "/supervision", stdout, stderr)
+	case "escalations list":
+		return c.read(ctx, g, "/v1/escalations", stdout, stderr)
+	case "escalations reply":
+		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/escalations/", http.MethodPost, stdout, stderr, "/reply")
+	case "approvals list":
+		return c.read(ctx, g, "/v1/approvals", stdout, stderr)
+	case "approvals request":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/approvals", stdout, stderr)
+	case "approvals decide":
+		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/approvals/", http.MethodPost, stdout, stderr, "/decide")
+
+	// --- local db maintenance (CLI6) ------------------------------------------
+	case "db backup":
+		return c.dbBackup(ctx, p, stdout, stderr)
+	case "db check":
+		return c.dbSimple(ctx, "check", c.maint.Check, stdout, stderr)
+	case "db migrate":
+		return c.dbSimple(ctx, "migrate", c.maint.Migrate, stdout, stderr)
+
+	default:
+		_, _ = io.WriteString(stderr, "unknown command: "+cmd+"\n")
+		return ExitUsage, nil
+	}
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func esc(s string) string { return url.PathEscape(s) }
+
+func copyOpt(dst map[string]any, p *parsed, flag, field string) {
+	if v := p.flags[flag]; v != "" {
+		dst[field] = v
+	}
+}
+
+// bodyOrNil loads a request body from --file/--data when present.
+func bodyOrNil(p *parsed) map[string]any {
+	b, err := loadBody(p)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+// loadBody resolves a JSON object body from --file (path) or --data (inline).
+func loadBody(p *parsed) (map[string]any, error) {
+	var raw []byte
+	if f := p.flags["file"]; f != "" {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		raw = data
+	} else if d := p.flags["data"]; d != "" {
+		raw = []byte(d)
+	} else {
+		return nil, nil
+	}
+	var body map[string]any
+	if err := json.Unmarshal(raw, &body); err != nil {
+		return nil, errUsage("body must be a JSON object: " + err.Error())
+	}
+	return body, nil
+}
+
+func (c *Runner) idempotencyKey(p *parsed) string {
+	if k := p.flags["idempotency-key"]; k != "" {
+		return k
+	}
+	return "idem_" + c.randHex()
+}
+
+// --- command helpers ---------------------------------------------------------
+
+func (c *Runner) getByFlag(ctx context.Context, g globalOpts, p *parsed, flag, prefix, suffix string, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	id := p.flags[flag]
+	if id == "" {
+		return usageErr(stderr, "missing --"+flag)
+	}
+	return c.read(ctx, g, prefix+esc(id)+suffix, stdout, stderr)
+}
+
+func (c *Runner) deleteByFlag(ctx context.Context, g globalOpts, p *parsed, flag, prefix string, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	id := p.flags[flag]
+	if id == "" {
+		return usageErr(stderr, "missing --"+flag)
+	}
+	return c.write(ctx, g, p, http.MethodDelete, prefix+esc(id), nil, stdout, stderr)
+}
+
+func (c *Runner) postByFlag(ctx context.Context, g globalOpts, p *parsed, flag, prefix, suffix string, body map[string]any, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	id := p.flags[flag]
+	if id == "" {
+		return usageErr(stderr, "missing --"+flag)
+	}
+	return c.write(ctx, g, p, http.MethodPost, prefix+esc(id)+suffix, body, stdout, stderr)
+}
+
+func (c *Runner) putByFlag(ctx context.Context, g globalOpts, p *parsed, flag, prefix, suffix string, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	id := p.flags[flag]
+	if id == "" {
+		return usageErr(stderr, "missing --"+flag)
+	}
+	body, err := loadBody(p)
+	if err != nil {
+		_, _ = io.WriteString(stderr, err.Error()+"\n")
+		return ExitUsage, nil
+	}
+	return c.write(ctx, g, p, http.MethodPut, prefix+esc(id)+suffix, body, stdout, stderr)
+}
+
+func (c *Runner) writeBody(ctx context.Context, g globalOpts, p *parsed, method, path string, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	body, err := loadBody(p)
+	if err != nil {
+		_, _ = io.WriteString(stderr, err.Error()+"\n")
+		return ExitUsage, nil
+	}
+	return c.write(ctx, g, p, method, path, body, stdout, stderr)
+}
+
+// writeBodyByFlag builds path prefix+id+suffix from --<flag> and sends method
+// with a --file/--data body.
+func (c *Runner) writeBodyByFlag(ctx context.Context, g globalOpts, p *parsed, flag, prefix, method string, stdout, stderr io.Writer, suffix ...string) (ports.ExitCode, error) {
+	id := p.flags[flag]
+	if id == "" {
+		return usageErr(stderr, "missing --"+flag)
+	}
+	body, err := loadBody(p)
+	if err != nil {
+		_, _ = io.WriteString(stderr, err.Error()+"\n")
+		return ExitUsage, nil
+	}
+	tail := ""
+	if len(suffix) > 0 {
+		tail = suffix[0]
+	}
+	return c.write(ctx, g, p, method, prefix+esc(id)+tail, body, stdout, stderr)
+}
+
+func (c *Runner) read(ctx context.Context, g globalOpts, path string, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	return c.request(ctx, g, http.MethodGet, path, nil, "", stdout, stderr)
+}
+
+func (c *Runner) write(ctx context.Context, g globalOpts, p *parsed, method, path string, body map[string]any, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	return c.request(ctx, g, method, path, body, c.idempotencyKey(p), stdout, stderr)
+}
+
+func usageErr(stderr io.Writer, msg string) (ports.ExitCode, error) {
+	_, _ = io.WriteString(stderr, msg+"\n")
+	return ExitUsage, nil
+}
+
+// request performs one API call and renders its response.
+func (c *Runner) request(ctx context.Context, g globalOpts, method, path string, body map[string]any, idem string, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	token, err := c.resolveToken(g)
+	if err != nil {
+		_, _ = io.WriteString(stderr, err.Error()+"\n")
+		return ExitAuth, nil
+	}
+	var payload []byte
+	if body != nil {
+		payload, _ = json.Marshal(body)
+	}
+
+	status, data, err := c.doWithRetry(ctx, token, g, method, path, payload, idem)
+	if err != nil {
+		_, _ = io.WriteString(stderr, "request failed: "+err.Error()+"\n")
+		return ExitNetwork, nil
+	}
+	code := exitForStatus(status)
+	if code == ExitOK {
+		c.render(g, data, stdout)
+		return ExitOK, nil
+	}
+	_, _ = stderr.Write(data)
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		_, _ = io.WriteString(stderr, "\n")
+	}
+	return code, nil
+}
+
+// render writes a body honoring --output: "json" pretty-prints, anything else
+// writes through unchanged (CLI2).
+func (c *Runner) render(g globalOpts, data []byte, stdout io.Writer) {
+	if g.output == "json" {
+		var v any
+		if json.Unmarshal(data, &v) == nil {
+			if pretty, err := json.MarshalIndent(v, "", "  "); err == nil {
+				data = pretty
+			}
+		}
+	}
+	_, _ = stdout.Write(data)
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		_, _ = io.WriteString(stdout, "\n")
+	}
+}
+
+// doWithRetry retries transport errors and 5xx responses a bounded number of
+// times, always with the SAME idempotency key, so a retried write cannot
+// double-apply (CLI4).
+func (c *Runner) doWithRetry(ctx context.Context, token string, g globalOpts, method, path string, payload []byte, idem string) (int, []byte, error) {
+	const attempts = 3
+	var lastErr error
+	var lastStatus int
+	var lastData []byte
+	for attempt := 0; attempt < attempts; attempt++ {
+		status, data, err := c.do(ctx, token, g, method, path, payload, idem)
+		if err == nil && status < http.StatusInternalServerError {
+			return status, data, nil
+		}
+		lastStatus, lastData, lastErr = status, data, err
+		if attempt == attempts-1 || ctx.Err() != nil {
+			break
+		}
+	}
+	if lastErr != nil {
+		return 0, nil, lastErr
+	}
+	return lastStatus, lastData, nil
+}
+
+func (c *Runner) do(ctx context.Context, token string, g globalOpts, method, path string, payload []byte, idem string) (int, []byte, error) {
+	var rdr io.Reader
+	if payload != nil {
+		rdr = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, rdr)
+	if err != nil {
+		return 0, nil, err
+	}
+	c.setCommonHeaders(req, token, g)
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if idem != "" {
+		req.Header.Set("Idempotency-Key", idem)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxRespBytes))
+	if err != nil {
+		return 0, nil, err
+	}
+	return resp.StatusCode, data, nil
+}
+
+// setCommonHeaders applies auth and the global --env/--workspace scope (CLI2).
+// The server re-checks these against the token's scope; the CLI never widens.
+func (c *Runner) setCommonHeaders(req *http.Request, token string, g globalOpts) {
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/json")
+	if g.env != "" {
+		req.Header.Set("X-Environment-Id", g.env)
+	}
+	if g.workspace != "" {
+		req.Header.Set("X-Workspace-Id", g.workspace)
+	}
+}
+
+func exitForStatus(status int) ports.ExitCode {
+	switch {
+	case status >= 200 && status < 300:
+		return ExitOK
+	case status == http.StatusBadRequest, status == http.StatusUnprocessableEntity:
+		// Server-side filter/validation errors are usage errors for scripts.
+		return ExitUsage
+	case status == http.StatusUnauthorized, status == http.StatusForbidden:
+		return ExitAuth
+	case status == http.StatusNotFound:
+		return ExitNotFound
+	case status == http.StatusConflict, status == http.StatusPreconditionFailed:
+		return ExitConflict
+	case status == http.StatusTooManyRequests:
+		return ExitRateLimited
+	default:
+		return ExitError
+	}
+}
+
+// --- --follow SSE ------------------------------------------------------------
+
+var errResync = errors.New("cursor too old; resubscribe from snapshot")
+
+// stream consumes Server-Sent Events. With follow it reconnects on disconnect
+// using the last seen id as the resume cursor, so no event is replayed or lost
+// (CLI5). Without follow it stops after limit events or when the stream ends.
+func (c *Runner) stream(ctx context.Context, g globalOpts, path string, follow bool, limit int, startCursor string, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	token, err := c.resolveToken(g)
+	if err != nil {
+		_, _ = io.WriteString(stderr, err.Error()+"\n")
+		return ExitAuth, nil
+	}
+	cursor := startCursor
+	remaining := limit
+	for {
+		if ctx.Err() != nil {
+			return ExitOK, nil
+		}
+		n, last, status, err := c.streamOnce(ctx, token, g, path, cursor, remaining, stdout, stderr)
+		if last != "" && last != "0" {
+			cursor = last
+		}
+		if remaining > 0 {
+			remaining -= n
+			if remaining <= 0 {
+				return ExitOK, nil
+			}
+		}
+		if status != 0 && status != http.StatusOK {
+			return exitForStatus(status), nil
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return ExitOK, nil
+			}
+			if errors.Is(err, errResync) {
+				return ExitError, nil
+			}
+			if !follow {
+				_, _ = io.WriteString(stderr, "stream ended: "+err.Error()+"\n")
+				return ExitNetwork, nil
+			}
+		} else if !follow {
+			return ExitOK, nil
+		}
+		// Reconnect with the advanced cursor. A short guard prevents a hot loop
+		// when the server closes immediately.
+		if c.backoff != nil {
+			c.backoff(100 * time.Millisecond)
+		}
+	}
+}
+
+// streamOnce reads one SSE connection. It returns the number of events
+// rendered, the last seen id, the HTTP status and a read error (nil on clean
+// EOF). A resync frame is surfaced as errResync.
+func (c *Runner) streamOnce(ctx context.Context, token string, g globalOpts, path, cursor string, remaining int, stdout, stderr io.Writer) (int, string, int, error) {
+	u := c.baseURL + path
+	if cursor != "" && cursor != "0" {
+		q := url.Values{}
+		q.Set("last_event_id", cursor)
+		u += "?" + q.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return 0, cursor, 0, err
+	}
+	c.setCommonHeaders(req, token, g)
+	req.Header.Set("Accept", "text/event-stream")
+	if cursor != "" && cursor != "0" {
+		req.Header.Set("Last-Event-ID", cursor)
+	}
+
+	// Streaming must not inherit the 30s request timeout.
+	resp, err := (&http.Client{}).Do(req)
+	if err != nil {
+		return 0, cursor, 0, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, maxRespBytes))
+		if len(data) > 0 {
+			_, _ = stderr.Write(data)
+		}
+		return 0, cursor, resp.StatusCode, nil
+	}
+
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+
+	// last is the committed resume cursor: it only advances after an event has
+	// actually been rendered. pending holds the id of the event currently being
+	// assembled; committing it before the blank-line dispatch would skip an event
+	// that is interrupted between its data and its terminating blank line (CLI5).
+	last := cursor
+	pending := cursor
+	delivered := 0
+	eventName := ""
+	var dataLines []string
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case strings.HasPrefix(line, "id: "):
+			pending = strings.TrimSpace(line[len("id: "):])
+		case strings.HasPrefix(line, "event: "):
+			eventName = strings.TrimSpace(line[len("event: "):])
+		case strings.HasPrefix(line, "data: "):
+			dataLines = append(dataLines, line[len("data: "):])
+		case line == "":
+			if len(dataLines) == 0 {
+				eventName = ""
+				continue
+			}
+			payload := strings.Join(dataLines, "\n")
+			dataLines = nil
+			if eventName == "resync" {
+				_, _ = io.WriteString(stderr, "resync: "+payload+"\n")
+				return delivered, last, http.StatusOK, errResync
+			}
+			c.render(g, []byte(payload), stdout)
+			delivered++
+			last = pending // commit only after the event is dispatched
+			eventName = ""
+			if remaining > 0 && delivered >= remaining {
+				return delivered, last, http.StatusOK, nil
+			}
+		default:
+			// comment/keepalive line (": ...") — ignore
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return delivered, last, http.StatusOK, err
+	}
+	return delivered, last, http.StatusOK, nil
+}
+
+// --- local db maintenance (CLI6) ---------------------------------------------
+
+func (c *Runner) dbBackup(ctx context.Context, p *parsed, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	dst := p.flags["to"]
+	if dst == "" {
+		return usageErr(stderr, "usage: db backup --to <path>")
+	}
+	if c.maint.Backup == nil {
+		_, _ = io.WriteString(stderr, "db maintenance is not configured on this build\n")
+		return ExitUsage, nil
+	}
+	if err := c.maint.Backup(ctx, dst); err != nil {
+		_, _ = io.WriteString(stderr, "db backup failed: "+err.Error()+"\n")
+		return ExitError, nil
+	}
+	_, _ = io.WriteString(stdout, "backup written to "+dst+"\n")
+	return ExitOK, nil
+}
+
+func (c *Runner) dbSimple(ctx context.Context, verb string, fn func(context.Context) error, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	if fn == nil {
+		_, _ = io.WriteString(stderr, "db maintenance is not configured on this build\n")
+		return ExitUsage, nil
+	}
+	if err := fn(ctx); err != nil {
+		_, _ = io.WriteString(stderr, "db "+verb+" failed: "+err.Error()+"\n")
+		return ExitError, nil
+	}
+	_, _ = io.WriteString(stdout, "db "+verb+": ok\n")
+	return ExitOK, nil
+}

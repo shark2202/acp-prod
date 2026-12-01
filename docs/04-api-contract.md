@@ -217,6 +217,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | GET | `/v1/sessions/{session_id}/supervision` | 读取策略 |
 | PUT | `/v1/sessions/{session_id}/supervision` | 设置策略（**MCP self 不可调用**；agent 不能修改自己的监督策略） |
 | POST | `/v1/sessions/{session_id}/complete` | **完成声明**：agent 声明当前监督 episode 完成；不是审批，不关闭会话（[15 §7.1](15-pause-vs-done.md)） |
+| POST | `/v1/sessions/{session_id}/park` | **显式 park**：置会话 `status=waiting` + `wait_reason`，使其成为 Sentinel 候选（human/policy-only；运行中回合拒绝 409）。与受监督会话回合结束自动 park 共同构成生产 park 源 |
 | GET | `/v1/escalations?status=open` | 升级收件箱 |
 | GET | `/v1/escalations/{escalation_id}` | 详情（含通知记录、thread anchor） |
 | POST | `/v1/escalations/{escalation_id}/resolve` | 人工标记解决 |

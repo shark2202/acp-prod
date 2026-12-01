@@ -1,0 +1,101 @@
+# ACP Prod — Prometheus alerting rules (D4).
+#
+# Scrape /metrics from the runtime. Metrics are produced by internal/observer and
+# refreshed from durable state at each scrape (internal/app/access.go refreshMetrics):
+#   gauges:   acp_ready, acp_sessions_active, acp_escalations_open, acp_approvals_pending
+#   counters: acp_turns_total, acp_turns_completed_total, acp_turns_failed_total,
+#             acp_webhook_deliveries_total, acp_webhook_dead_total,
+#             acp_sender_sent_total, acp_sender_failed_total, acp_rate_limited_total,
+#             acp_observer_dropped_total, acp_observer_span_total{name}
+#
+# acp_webhook_dead_total counts deliveries that matched a trigger but whose
+# injection failed (status='matched' with a non-empty error) — the dead-letter set.
+#
+# Validate: python3 -c "import yaml,sys; yaml.safe_load(open('alerts.yml'))"
+groups:
+  - name: acp-prod-availability
+    rules:
+      - alert: AcpInstanceDown
+        expr: up{job="acp-prod"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ACP Prod instance is not scrapeable"
+          description: "The /metrics endpoint has been unreachable for 1m; the process or its listener is down."
+      - alert: AcpNotReady
+        expr: acp_ready == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ACP Prod readiness is down"
+          description: "/readyz (db/migrations/plugins/object_store) has reported down for 2m; writes are gated with 503."
+
+  - name: acp-prod-traffic
+    rules:
+      - alert: AcpRateLimitSurge
+        expr: rate(acp_rate_limited_total[5m]) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Rate limiting is firing at a high rate"
+          description: "acp_rate_limited_total is rising faster than 5/s over 5m; callers are being throttled (429)."
+
+      - alert: AcpTurnFailureRate
+        expr: rate(acp_turns_failed_total[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Turns are failing"
+          description: "More than 1 turn.failed/s over 5m. Locate the failing turn via GET /v1/sessions/{id}/events (type=turn.failed) or GET /v1/events."
+
+  - name: acp-prod-mechanisms
+    rules:
+      - alert: AcpEscalationBacklog
+        expr: acp_escalations_open > 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Supervision escalation backlog"
+          description: "More than 20 open escalations for 10m; unattended sessions need human attention (GET /v1/escalations)."
+      - alert: AcpApprovalBacklog
+        expr: acp_approvals_pending > 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pending approval backlog"
+          description: "More than 20 pending approvals for 10m; turns are blocked on permission decisions (GET /v1/approvals)."
+      - alert: AcpSenderFailureRate
+        expr: |
+          (
+            rate(acp_sender_failed_total[5m])
+            /
+            clamp_min(rate(acp_sender_sent_total[5m]) + rate(acp_sender_failed_total[5m]), 1e-9)
+          ) > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sender failure ratio is high"
+          description: "More than 20% of outbound messages are failing over 10m; inspect failed messages (status=failed dead letters)."
+      - alert: AcpWebhookDeadLetter
+        expr: increase(acp_webhook_dead_total[10m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Webhook delivery dead-lettered"
+          description: "A webhook matched a trigger but its injection failed (dead delivery). Inspect GET /v1/webhook-deliveries and replay if appropriate."
+      - alert: AcpTelemetryDropping
+        expr: rate(acp_observer_dropped_total[5m]) > 0
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "Telemetry log queue is overflowing"
+          description: "Structured log events are being dropped under load; increase the observer buffer or drain capacity."

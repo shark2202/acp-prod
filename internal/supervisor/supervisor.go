@@ -1,0 +1,970 @@
+package supervisor
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os/exec"
+	"strconv"
+	"sync"
+	"time"
+
+	"acpprod/internal/platform/bounded"
+	"acpprod/internal/ports"
+)
+
+// Status values on the session state machine (design §5).
+const (
+	statusProvisioning = "provisioning"
+	statusIdle         = "idle"
+	statusRunning      = "running"
+	statusWaiting      = "waiting"
+	statusFailed       = "failed"
+	statusSuspended    = "suspended"
+	statusClosed       = "closed"
+)
+
+// Options tunes lifecycle timings. Zero values fall back to the design defaults.
+type Options struct {
+	// AgentSpec maps a SessionSpec to the AgentSpec the adapter launches. Tests
+	// override it to inject a fixture argv.
+	AgentSpec func(ports.SessionSpec) ports.AgentSpec
+
+	// LeaseTTL is the turn-queue lease; defaults to 2× TurnTimeout.
+	LeaseTTL time.Duration
+	// TurnTimeout bounds a single session/prompt.
+	TurnTimeout time.Duration
+	// CancelGrace is the window between session/cancel and SIGKILL.
+	CancelGrace time.Duration
+	// OpTimeout bounds a launch/negotiate/resume operation.
+	OpTimeout time.Duration
+	// StderrLimit caps captured stderr bytes.
+	StderrLimit int
+	// Now is injectable for tests.
+	Now func() time.Time
+	// ID mints session ids (testable).
+	ID func() string
+
+	// EventLog, when non-nil, receives lifecycle events (session.*, turn.*).
+	// Emission is best-effort and bounded: a slow or failed log never stalls or
+	// fails a turn.
+	EventLog ports.EventLog
+
+	// DecidePermission is the permission policy. It mirrors
+	// authn.ResolvePermission: given (policy, class, interactive, decided,
+	// timedOut) it returns allow|deny|pending. nil denies everything (fail
+	// closed).
+	DecidePermission func(policy, class string, interactive bool, decided *bool, timedOut bool) string
+
+	// ApprovalTimeout bounds how long a "pending" permission waits for a
+	// decision before it is denied (FR-A3); defaults to 5m.
+	ApprovalTimeout time.Duration
+
+	// Interactive reports whether a human can decide approvals for a session.
+	// A1 has no approval API, so the default (nil) is non-interactive: deny.
+	Interactive func(sessionID string) bool
+
+	// DrainTimeout bounds how long Shutdown waits for in-flight turns to reach a
+	// terminal state before it force-fails the stragglers. Defaults to 5s (D7).
+	DrainTimeout time.Duration
+
+	// OnStateChange, when non-nil, is called after a turn ends and the session's
+	// durable status changed (parked/idle/failed/cancelled). The composition root
+	// uses it to mirror the in-memory record to agent_session so pollers see the
+	// park without an API call. It is invoked off the turn path with a bounded
+	// context and must never block on agent I/O. A nil hook is a no-op (the
+	// supervisor then persists lazily via Snapshot, as in A1).
+	OnStateChange func(ctx context.Context, sessionID string)
+}
+
+func (o *Options) applyDefaults() {
+	if o.AgentSpec == nil {
+		o.AgentSpec = func(spec ports.SessionSpec) ports.AgentSpec {
+			return ports.AgentSpec{Adapter: spec.AgentKey, CWD: spec.Workdir, AccessMode: spec.Mode}
+		}
+	}
+	if o.TurnTimeout <= 0 {
+		o.TurnTimeout = 30 * time.Minute
+	}
+	if o.LeaseTTL <= 0 {
+		o.LeaseTTL = 2 * o.TurnTimeout
+	}
+	if o.CancelGrace <= 0 {
+		o.CancelGrace = 5 * time.Second
+	}
+	if o.OpTimeout <= 0 {
+		o.OpTimeout = 30 * time.Second
+	}
+	if o.StderrLimit <= 0 {
+		o.StderrLimit = 8 << 10
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.ID == nil {
+		o.ID = newSessionID
+	}
+	if o.DecidePermission == nil {
+		o.DecidePermission = func(string, string, bool, *bool, bool) string { return "deny" }
+	}
+	if o.ApprovalTimeout <= 0 {
+		o.ApprovalTimeout = 5 * time.Minute
+	}
+	if o.DrainTimeout <= 0 {
+		o.DrainTimeout = 5 * time.Second
+	}
+}
+
+// Supervisor implements ports.Supervisor.
+type Supervisor struct {
+	adapter ports.AgentAdapter
+	queue   ports.TurnQueue
+	store   *Store
+	opts    Options
+
+	root       context.Context
+	rootCancel context.CancelFunc
+
+	mu       sync.Mutex
+	procs    map[string]*process
+	workers  map[string]bool
+	inflight map[string]int
+	active   map[string]string             // sessionID -> running turnID
+	cancels  map[string]context.CancelFunc // turnID -> cancel
+	closed   bool                          // set by Shutdown; rejects new work
+
+	// wg tracks per-session worker goroutines so Shutdown can drain in-flight
+	// turns before the composition root closes the database (D7).
+	wg sync.WaitGroup
+}
+
+var _ ports.Supervisor = (*Supervisor)(nil)
+
+// New wires a Supervisor. A nil store gets a fresh one.
+func New(adapter ports.AgentAdapter, queue ports.TurnQueue, store *Store, opts Options) *Supervisor {
+	opts.applyDefaults()
+	if store == nil {
+		store = NewStore()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Supervisor{
+		adapter:    adapter,
+		queue:      queue,
+		store:      store,
+		opts:       opts,
+		root:       ctx,
+		rootCancel: cancel,
+		procs:      make(map[string]*process),
+		workers:    make(map[string]bool),
+		inflight:   make(map[string]int),
+		active:     make(map[string]string),
+		cancels:    make(map[string]context.CancelFunc),
+	}
+}
+
+// Store exposes the shared session store (for the composition root).
+func (s *Supervisor) Store() *Store { return s.store }
+
+func (s *Supervisor) now() time.Time { return s.opts.Now() }
+
+// process holds one resident agent subprocess and its RPC connection.
+type process struct {
+	cmd       *exec.Cmd
+	stdin     io.WriteCloser
+	conn      *rpcConn
+	pgid      int
+	sessionID string
+
+	once sync.Once
+
+	mu     sync.Mutex
+	output []byte
+}
+
+func (p *process) kill() {
+	p.once.Do(func() {
+		_ = p.stdin.Close()
+		killProcessGroup(p.pgid)
+		_ = p.wait()
+		_ = p.conn.Close()
+	})
+}
+
+func (p *process) wait() error {
+	if p.cmd == nil || p.cmd.Process == nil {
+		return nil
+	}
+	return p.cmd.Wait()
+}
+
+func (p *process) noteUpdate(params json.RawMessage) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var env struct {
+		Update struct {
+			Content struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"update"`
+	}
+	if err := json.Unmarshal(params, &env); err == nil && env.Update.Content.Text != "" {
+		// Keep the buffer bounded; we only need a short summary.
+		const max = 4 << 10
+		room := max - len(p.output)
+		if room > 0 {
+			text := env.Update.Content.Text
+			if len(text) > room {
+				text = text[:room]
+			}
+			p.output = append(p.output, text...)
+		}
+	}
+}
+
+func (p *process) summary() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return string(p.output)
+}
+
+// launch starts the agent process in its own process group and wires RPC.
+func (s *Supervisor) launch(ctx context.Context, sessionID string, spec ports.AgentSpec) (*process, error) {
+	argv, err := s.adapter.Command(spec)
+	if err != nil {
+		return nil, err
+	}
+	env, err := s.adapter.Environment(ctx, spec)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Env = env
+	if spec.CWD != "" {
+		cmd.Dir = spec.CWD
+	}
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return nil, err
+	}
+	configureProcessGroup(cmd)
+	if err := cmd.Start(); err != nil {
+		return nil, typedErr("agent_unavailable", 503, "start agent: "+err.Error())
+	}
+	pr := &process{cmd: cmd, stdin: stdin, pgid: processGroupOf(cmd), sessionID: sessionID}
+	pr.conn = newRPCConn(stdout, stdin, func(method string, params json.RawMessage) {
+		if method == "session/update" {
+			pr.noteUpdate(params)
+		}
+	})
+	pr.conn.setRequestHandler(func(c *rpcConn, id json.RawMessage, method string, params json.RawMessage) bool {
+		if method != "session/request_permission" {
+			return false
+		}
+		// Answer off the read loop: a pending decision may wait the approval
+		// window, which must not stall other inbound traffic.
+		go s.decidePermission(c, id, sessionID, params)
+		return true
+	})
+	pr.conn.start()
+	// Drain stderr so a chatty agent never blocks on a full pipe. Content is
+	// discarded (bounded); it must not pollute the stdout protocol stream (A1).
+	go func() { _, _ = io.Copy(io.Discard, io.LimitReader(stderr, int64(s.opts.StderrLimit))) }()
+	return pr, nil
+}
+
+// Ensure provisions a resident session (initialize + session/new).
+func (s *Supervisor) Ensure(ctx context.Context, spec ports.SessionSpec) (ports.SessionHandle, error) {
+	id := s.opts.ID()
+	if id == "" {
+		id = newSessionID()
+	}
+	rec := &Session{
+		ID:                 id,
+		WorkspaceID:        spec.WorkspaceID,
+		EnvironmentID:      spec.EnvironmentID,
+		AgentKey:           spec.AgentKey,
+		Mode:               spec.Mode,
+		Workdir:            spec.Workdir,
+		PermissionPolicy:   spec.PermissionPolicy,
+		SupervisionEnabled: spec.SupervisionEnabled,
+		Status:             statusProvisioning,
+		CreatedAt:          s.now(),
+		UpdatedAt:          s.now(),
+	}
+	s.store.Put(rec)
+
+	actx, cancel := bounded.WithTimeout(ctx, s.opts.OpTimeout)
+	defer cancel()
+
+	proc, acpID, err := s.provision(actx, id, spec)
+	if err != nil {
+		s.store.Update(id, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+		s.emit(id, "", "session.failed", map[string]any{"code": codeOfError(err)})
+		return ports.SessionHandle{SessionID: id, Status: statusFailed}, err
+	}
+	s.mu.Lock()
+	s.procs[id] = proc
+	s.mu.Unlock()
+	s.store.Update(id, func(r *Session) {
+		r.Status = statusIdle
+		r.AcpSessionID = acpID
+		r.UpdatedAt = s.now()
+	})
+	s.emit(id, "", "session.created", map[string]any{"agent": spec.AgentKey, "mode": spec.Mode})
+	return ports.SessionHandle{SessionID: id, Status: statusIdle}, nil
+}
+
+// provision launches a process, negotiates, and requests session/new.
+func (s *Supervisor) provision(ctx context.Context, sessionID string, spec ports.SessionSpec) (*process, string, error) {
+	proc, err := s.launch(ctx, sessionID, s.opts.AgentSpec(spec))
+	if err != nil {
+		return nil, "", err
+	}
+	if _, err := s.adapter.Negotiate(ctx, proc.conn); err != nil {
+		proc.kill()
+		return nil, "", err
+	}
+	var res struct {
+		SessionID string `json:"sessionId"`
+	}
+	if err := proc.conn.Call(ctx, "session/new", map[string]any{"cwd": spec.Workdir}, &res); err != nil {
+		proc.kill()
+		return nil, "", typedErr("agent_handshake_failed", 502, "session/new: "+err.Error())
+	}
+	return proc, res.SessionID, nil
+}
+
+// Prompt enqueues a turn and ensures a per-session worker is running.
+func (s *Supervisor) Prompt(ctx context.Context, sessionID string, in ports.TurnInput) (ports.TurnID, error) {
+	rec, ok := s.store.Get(sessionID)
+	if !ok {
+		return "", typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	if rec.Closed {
+		return "", typedErr("session_closed", 409, "session "+sessionID+" is closed")
+	}
+	turnID, err := s.queue.Enqueue(ctx, sessionID, in)
+	if err != nil {
+		return "", err
+	}
+	s.emit(sessionID, string(turnID), "turn.queued", map[string]any{"text_len": len(in.Text), "source": in.Source})
+	s.kick(sessionID)
+	return turnID, nil
+}
+
+func (s *Supervisor) kick(sessionID string) {
+	s.mu.Lock()
+	if s.closed || s.workers[sessionID] {
+		s.mu.Unlock()
+		return
+	}
+	s.workers[sessionID] = true
+	// Add under the same lock Shutdown uses to set closed, so a worker spawned
+	// concurrently with drain is always counted before wg.Wait observes zero.
+	s.wg.Add(1)
+	s.mu.Unlock()
+	go s.worker(s.root, sessionID)
+}
+
+// worker drains a session's queue serially: the single-active invariant.
+func (s *Supervisor) worker(ctx context.Context, sessionID string) {
+	defer s.wg.Done()
+	for {
+		turn, err := s.queue.Claim(ctx, sessionID, s.opts.LeaseTTL)
+		if err != nil {
+			if isCode(err, "no_turn") {
+				s.mu.Lock()
+				depth, _ := s.queue.Depth(context.Background(), sessionID)
+				if depth == 0 {
+					delete(s.workers, sessionID)
+					s.mu.Unlock()
+					return
+				}
+				s.mu.Unlock()
+				continue
+			}
+			s.mu.Lock()
+			delete(s.workers, sessionID)
+			s.mu.Unlock()
+			return
+		}
+		s.mu.Lock()
+		s.inflight[sessionID]++
+		s.mu.Unlock()
+
+		s.runTurn(ctx, sessionID, turn)
+
+		s.mu.Lock()
+		s.inflight[sessionID]--
+		s.mu.Unlock()
+	}
+}
+
+func (s *Supervisor) runTurn(ctx context.Context, sessionID string, turn ports.Turn) {
+	actx, cancel := context.WithCancel(ctx)
+	s.mu.Lock()
+	s.cancels[turn.ID] = cancel
+	s.active[sessionID] = turn.ID
+	s.mu.Unlock()
+	defer func() {
+		cancel()
+		s.mu.Lock()
+		delete(s.cancels, turn.ID)
+		if s.active[sessionID] == turn.ID {
+			delete(s.active, sessionID)
+		}
+		s.mu.Unlock()
+	}()
+
+	proc, err := s.ensureProcess(actx, sessionID)
+	if err != nil {
+		_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{Err: toTyped(err)})
+		s.emit(sessionID, turn.ID, "turn.failed", map[string]any{"code": codeOfError(err)})
+		return
+	}
+	s.store.Update(sessionID, func(r *Session) { r.Status = statusRunning; r.UpdatedAt = s.now() })
+	s.emit(sessionID, turn.ID, "turn.started", nil)
+
+	res, err := s.sendPrompt(actx, proc, sessionID, turn.Input)
+	if err != nil {
+		switch {
+		case errors.Is(actx.Err(), context.Canceled):
+			s.cancelAndKill(sessionID, proc)
+			_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{StopReason: "cancelled"})
+			s.emit(sessionID, turn.ID, "turn.cancelled", nil)
+		case errors.Is(actx.Err(), context.DeadlineExceeded):
+			s.cancelAndKill(sessionID, proc)
+			_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{Err: &ports.TypedError{Code: "turn_timeout", Message: "turn exceeded timeout", HTTPStatus: 504}})
+			s.emit(sessionID, turn.ID, "turn.failed", map[string]any{"code": "turn_timeout"})
+		default:
+			s.dropProcess(sessionID, proc)
+			s.store.Update(sessionID, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+			_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{Err: toTyped(err)})
+			s.emit(sessionID, turn.ID, "turn.failed", map[string]any{"code": codeOfError(err)})
+		}
+		// Persist the terminal failure/cancel status so a stale waiting row never
+		// survives a turn that could not complete.
+		s.notifyState(sessionID)
+		return
+	}
+	_ = s.queue.Ack(context.Background(), turn.ID, res)
+	parkedReason := ""
+	s.store.Update(sessionID, func(r *Session) {
+		r.Usage = addUsage(r.Usage, res.Usage)
+		r.UpdatedAt = s.now()
+		// A supervised session with no explicit completion parks at turn end: the
+		// runtime never infers completion, so an idle supervised session is a
+		// Sentinel candidate (docs/15 §2/§6). A turn that declared completion
+		// (completion_pending_turn_id) is not parked; non-supervised sessions keep
+		// the A1 idle<-running behavior.
+		if r.SupervisionEnabled && r.CompletedAt == nil && r.CompletionPendingTurnID != turn.ID {
+			r.Status = statusWaiting
+			r.WaitReason = waitReasonForStop(res.StopReason)
+			parkedReason = r.WaitReason
+		} else {
+			r.Status = statusIdle
+			r.WaitReason = ""
+		}
+	})
+	// Mirror the terminal status (park/idle) before publishing events, so a
+	// session.parked consumer always finds the matching agent_session row.
+	s.notifyState(sessionID)
+	s.emit(sessionID, turn.ID, "turn.completed", map[string]any{
+		"stop_reason":   res.StopReason,
+		"input_tokens":  res.Usage.InputTokens,
+		"output_tokens": res.Usage.OutputTokens,
+	})
+	if parkedReason != "" {
+		s.emit(sessionID, turn.ID, "session.parked", map[string]any{
+			"wait_reason": parkedReason,
+			"stop_reason": res.StopReason,
+		})
+	}
+}
+
+func (s *Supervisor) sendPrompt(ctx context.Context, proc *process, sessionID string, in ports.TurnInput) (ports.TurnResult, error) {
+	rec, ok := s.store.Get(sessionID)
+	if !ok {
+		return ports.TurnResult{}, typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	pctx, cancel := context.WithTimeout(ctx, s.opts.TurnTimeout)
+	defer cancel()
+
+	params := map[string]any{
+		"sessionId": rec.AcpSessionID,
+		"prompt":    []map[string]any{{"type": "text", "text": in.Text}},
+	}
+	var resp struct {
+		StopReason string `json:"stopReason"`
+		Usage      struct {
+			InputTokens  int `json:"inputTokens"`
+			OutputTokens int `json:"outputTokens"`
+		} `json:"usage"`
+	}
+	if err := proc.conn.Call(pctx, "session/prompt", params, &resp); err != nil {
+		if ctx.Err() != nil {
+			return ports.TurnResult{}, ctx.Err()
+		}
+		if pctx.Err() != nil {
+			return ports.TurnResult{}, pctx.Err()
+		}
+		return ports.TurnResult{}, err
+	}
+	return ports.TurnResult{
+		StopReason:    resp.StopReason,
+		Usage:         ports.Usage{InputTokens: int64(resp.Usage.InputTokens), OutputTokens: int64(resp.Usage.OutputTokens)},
+		OutputSummary: proc.summary(),
+	}, nil
+}
+
+// cancelAndKill sends session/cancel, waits the grace window, then kills the
+// process group and recovers the session to idle.
+func (s *Supervisor) cancelAndKill(sessionID string, proc *process) {
+	rec, _ := s.store.Get(sessionID)
+	sid := ""
+	if rec != nil {
+		sid = rec.AcpSessionID
+	}
+	_ = proc.conn.notify("session/cancel", map[string]any{"sessionId": sid})
+	select {
+	case <-time.After(s.opts.CancelGrace):
+	case <-proc.conn.Done():
+	}
+	s.dropProcess(sessionID, proc)
+	proc.kill()
+	s.store.Update(sessionID, func(r *Session) { r.Status = statusIdle; r.UpdatedAt = s.now() })
+}
+
+func (s *Supervisor) dropProcess(sessionID string, proc *process) {
+	s.mu.Lock()
+	if s.procs[sessionID] == proc {
+		delete(s.procs, sessionID)
+	}
+	s.mu.Unlock()
+}
+
+// ensureProcess returns the live process or resumes a suspended session. It
+// never creates a new session: without an acp_session_id it fails explicitly.
+func (s *Supervisor) ensureProcess(ctx context.Context, sessionID string) (*process, error) {
+	s.mu.Lock()
+	proc := s.procs[sessionID]
+	s.mu.Unlock()
+	if proc != nil {
+		return proc, nil
+	}
+
+	rec, ok := s.store.Get(sessionID)
+	if !ok {
+		return nil, typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	if rec.Closed {
+		return nil, typedErr("session_closed", 409, "session is closed")
+	}
+	if rec.AcpSessionID == "" {
+		return nil, typedErr("session_not_resumable", 409, "session has no acp_session_id")
+	}
+	spec := ports.SessionSpec{
+		WorkspaceID:        rec.WorkspaceID,
+		EnvironmentID:      rec.EnvironmentID,
+		AgentKey:           rec.AgentKey,
+		Mode:               rec.Mode,
+		Workdir:            rec.Workdir,
+		PermissionPolicy:   rec.PermissionPolicy,
+		SupervisionEnabled: rec.SupervisionEnabled,
+	}
+	proc, err := s.launch(ctx, sessionID, s.opts.AgentSpec(spec))
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.adapter.Negotiate(ctx, proc.conn); err != nil {
+		proc.kill()
+		return nil, err
+	}
+	if err := s.adapter.Resume(ctx, proc.conn, rec.AcpSessionID, 0); err != nil {
+		proc.kill()
+		return nil, err
+	}
+	s.mu.Lock()
+	s.procs[sessionID] = proc
+	s.mu.Unlock()
+	s.store.Update(sessionID, func(r *Session) { r.Status = statusIdle; r.UpdatedAt = s.now() })
+	return proc, nil
+}
+
+// Cancel terminates the named running turn.
+func (s *Supervisor) Cancel(ctx context.Context, turnID string) error {
+	s.mu.Lock()
+	cancel := s.cancels[turnID]
+	s.mu.Unlock()
+	if cancel == nil {
+		return typedErr("turn_not_cancellable", 409, "turn "+turnID+" is not running")
+	}
+	cancel()
+	return nil
+}
+
+// Resume re-establishes a suspended/failed session's process (never a new one).
+func (s *Supervisor) Resume(ctx context.Context, sessionID string) error {
+	rec, ok := s.store.Get(sessionID)
+	if !ok {
+		return typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	if rec.Closed {
+		return typedErr("session_closed", 409, "session is closed")
+	}
+	actx, cancel := bounded.WithTimeout(ctx, s.opts.OpTimeout)
+	defer cancel()
+	if _, err := s.ensureProcess(actx, sessionID); err != nil {
+		s.store.Update(sessionID, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+		return err
+	}
+	s.store.Update(sessionID, func(r *Session) { r.Status = statusIdle; r.UpdatedAt = s.now() })
+	s.emit(sessionID, "", "session.resumed", nil)
+	return nil
+}
+
+// Suspend reclaims the process while keeping the session resumable (idle_ttl
+// path). It refuses while a turn is active.
+func (s *Supervisor) Suspend(ctx context.Context, sessionID string) error {
+	rec, ok := s.store.Get(sessionID)
+	if !ok {
+		return typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	if rec.Closed {
+		return typedErr("session_closed", 409, "session is closed")
+	}
+	s.mu.Lock()
+	active := s.active[sessionID]
+	proc := s.procs[sessionID]
+	delete(s.procs, sessionID)
+	s.mu.Unlock()
+	if active != "" {
+		if proc != nil {
+			s.mu.Lock()
+			s.procs[sessionID] = proc
+			s.mu.Unlock()
+		}
+		return typedErr("session_busy", 409, "session has a running turn")
+	}
+	if proc != nil {
+		proc.kill()
+	}
+	s.store.Update(sessionID, func(r *Session) { r.Status = statusSuspended; r.UpdatedAt = s.now() })
+	s.emit(sessionID, "", "session.suspended", nil)
+	return nil
+}
+
+// Close terminates the process group and marks the session closed.
+func (s *Supervisor) Close(ctx context.Context, sessionID string) error {
+	if _, ok := s.store.Get(sessionID); !ok {
+		return typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	s.mu.Lock()
+	turnID := s.active[sessionID]
+	cancel := s.cancels[turnID]
+	proc := s.procs[sessionID]
+	delete(s.procs, sessionID)
+	s.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+	if proc != nil {
+		proc.kill()
+	}
+	s.store.Close(sessionID)
+	s.emit(sessionID, "", "session.closed", nil)
+	return nil
+}
+
+// Snapshot reports the session projection.
+func (s *Supervisor) Snapshot(ctx context.Context, sessionID string) (ports.SessionSnapshot, error) {
+	rec, ok := s.store.Get(sessionID)
+	if !ok {
+		return ports.SessionSnapshot{}, typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	depth, _ := s.queue.Depth(ctx, sessionID)
+	return ports.SessionSnapshot{
+		SessionID:  sessionID,
+		Status:     rec.Status,
+		WaitReason: rec.WaitReason,
+		Depth:      depth,
+		Usage:      rec.Usage,
+	}, nil
+}
+
+// SessionScope reports the (workspace, environment) owning a session so the
+// access plane can reject cross-tenant by-id reads/writes with 404 (D1).
+func (s *Supervisor) SessionScope(_ context.Context, sessionID string) (ports.EnvScope, bool) {
+	rec, ok := s.store.Get(sessionID)
+	if !ok {
+		return ports.EnvScope{}, false
+	}
+	return ports.EnvScope{WorkspaceID: rec.WorkspaceID, EnvironmentID: rec.EnvironmentID}, true
+}
+
+// TurnScope reports the (workspace, environment) owning the session a turn
+// belongs to. A turn maps back to its session only while it is running; once it
+// settles the durable turn row is the cross-restart record, not this map.
+func (s *Supervisor) TurnScope(ctx context.Context, turnID string) (ports.EnvScope, bool) {
+	s.mu.Lock()
+	var sid string
+	for session, tid := range s.active {
+		if tid == turnID {
+			sid = session
+			break
+		}
+	}
+	s.mu.Unlock()
+	if sid == "" {
+		return ports.EnvScope{}, false
+	}
+	return s.SessionScope(ctx, sid)
+}
+
+// Complete records a completion declaration. In-turn declarations are applied
+// only after the turn succeeds; out-of-turn declarations apply immediately.
+func (s *Supervisor) Complete(ctx context.Context, sessionID string, decl ports.CompletionDecl) error {
+	if _, ok := s.store.Get(sessionID); !ok {
+		return typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	s.mu.Lock()
+	active := s.active[sessionID]
+	s.mu.Unlock()
+	if active != "" {
+		s.store.Update(sessionID, func(r *Session) { r.CompletionPendingTurnID = active })
+		return nil
+	}
+	now := s.now()
+	s.store.Update(sessionID, func(r *Session) { r.CompletedAt = &now; r.UpdatedAt = s.now() })
+	return nil
+}
+
+// Park moves an idle session to status=waiting with a reason so the Sentinel
+// treats it as a park candidate (docs/15 §2). It is the explicit human/policy
+// park source; supervised sessions also park automatically at turn end. Parking
+// while a turn is running is refused (park is a between-turns state).
+func (s *Supervisor) Park(ctx context.Context, sessionID, waitReason string) error {
+	rec, ok := s.store.Get(sessionID)
+	if !ok {
+		return typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	if rec.Closed {
+		return typedErr("session_closed", 409, "session "+sessionID+" is closed")
+	}
+	s.mu.Lock()
+	active := s.active[sessionID]
+	s.mu.Unlock()
+	if active != "" {
+		return typedErr("session_busy", 409, "session has a running turn")
+	}
+	reason := normalizeWaitReason(waitReason)
+	s.store.Update(sessionID, func(r *Session) {
+		r.Status = statusWaiting
+		r.WaitReason = reason
+		r.UpdatedAt = s.now()
+	})
+	s.emit(sessionID, "", "session.parked", map[string]any{"wait_reason": reason})
+	s.notifyState(sessionID)
+	return nil
+}
+
+// notifyState invokes the durable-mirror hook (if any) under a bounded context.
+// It never propagates an error: a failed mirror must not fail a completed turn.
+func (s *Supervisor) notifyState(sessionID string) {
+	if s.opts.OnStateChange == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	s.opts.OnStateChange(ctx, sessionID)
+}
+
+// waitReasonForStop maps an ACP stop reason to the park wait_reason the Sentinel
+// evaluates (docs/15 §6). refusal/error are hard blockers (deterministic
+// escalate); everything else is an ambiguous park left to the classifier.
+func waitReasonForStop(stop string) string {
+	switch stop {
+	case "refusal":
+		return "blocker"
+	case "error":
+		return "error"
+	default: // end_turn, max_tokens, max_turn_requests, cancelled, ""
+		return "supervision"
+	}
+}
+
+// normalizeWaitReason defaults an empty reason to ask_user (a human parking an
+// agent that is asking a question).
+func normalizeWaitReason(reason string) string {
+	if reason == "" {
+		return "ask_user"
+	}
+	return reason
+}
+
+// AwaitIdle blocks until no turn is queued or in flight for the session
+// (diagnostic helper; not part of the port).
+func (s *Supervisor) AwaitIdle(ctx context.Context, sessionID string) error {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	// Require several consecutive idle observations: this closes the tiny
+	// window where a worker has Claimed (depth 0) but not yet marked in-flight.
+	const stable = 3
+	idle := 0
+	for {
+		depth, _ := s.queue.Depth(ctx, sessionID)
+		s.mu.Lock()
+		busy := s.inflight[sessionID]
+		active := s.active[sessionID]
+		s.mu.Unlock()
+		if depth == 0 && busy == 0 && active == "" {
+			idle++
+			if idle >= stable {
+				return nil
+			}
+		} else {
+			idle = 0
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
+// ActiveTurn reports the currently running turn for a session, if any
+// (diagnostic helper).
+func (s *Supervisor) ActiveTurn(sessionID string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id, ok := s.active[sessionID]
+	return id, ok
+}
+
+// Shutdown gracefully drains the supervisor. It stops accepting new work, kills
+// resident processes so any blocked sendPrompt unblocks immediately, then waits
+// (bounded by DrainTimeout) for in-flight turns to reach a terminal state. Only
+// after that does it return, so the composition root can close the database
+// without losing a turn.cancelled/turn.failed event. A worker that does not
+// converge within the bound has its turn force-failed (code drain_timeout) so an
+// abandoned turn is never silently dropped (D7).
+func (s *Supervisor) Shutdown() {
+	// Stop accepting new work; reject any concurrent kick.
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	s.rootCancel()
+
+	// Kill processes to unblock in-flight reads; their sends fail fast and
+	// converge to a cancelled terminal state.
+	s.killAllProcesses()
+
+	done := make(chan struct{})
+	go func() {
+		s.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(s.opts.DrainTimeout):
+		s.failAbandonedTurns()
+	}
+}
+
+// killAllProcesses kills and forgets every resident process under the lock.
+func (s *Supervisor) killAllProcesses() []*process {
+	s.mu.Lock()
+	procs := make([]*process, 0, len(s.procs))
+	for _, p := range s.procs {
+		procs = append(procs, p)
+	}
+	s.procs = make(map[string]*process)
+	s.mu.Unlock()
+	for _, p := range procs {
+		p.kill()
+	}
+	return procs
+}
+
+// failAbandonedTurns marks every still-active turn as explicitly failed so a
+// worker that exceeded DrainTimeout is not lost. Ack is idempotent, so a straggler
+// that later converges cannot clobber this terminal state.
+func (s *Supervisor) failAbandonedTurns() {
+	s.mu.Lock()
+	active := make(map[string]string, len(s.active))
+	for sid, tid := range s.active {
+		active[sid] = tid
+	}
+	s.mu.Unlock()
+
+	for sid, tid := range active {
+		_ = s.queue.Ack(context.Background(), tid, ports.TurnResult{
+			Err: &ports.TypedError{Code: "drain_timeout", Message: "turn abandoned during shutdown", HTTPStatus: 503},
+		})
+		s.emit(sid, tid, "turn.failed", map[string]any{"code": "drain_timeout"})
+		s.store.Update(sid, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+		s.notifyState(sid)
+	}
+	// Kill anything still resident after the bound (defensive; usually empty).
+	s.killAllProcesses()
+}
+
+// ProcessGroupID returns the live process-group id for a session, or 0.
+// Diagnostic helper for the A1-5 orphan assertion.
+func (s *Supervisor) ProcessGroupID(sessionID string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if proc := s.procs[sessionID]; proc != nil {
+		return proc.pgid
+	}
+	return 0
+}
+
+func addUsage(a, b ports.Usage) ports.Usage {
+	return ports.Usage{
+		InputTokens:   a.InputTokens + b.InputTokens,
+		OutputTokens:  a.OutputTokens + b.OutputTokens,
+		ActiveMinutes: a.ActiveMinutes + b.ActiveMinutes,
+		Turns:         a.Turns + b.Turns + 1,
+		CostUSD:       a.CostUSD + b.CostUSD,
+	}
+}
+
+func typedErr(code string, status int, msg string) *ports.Error {
+	return &ports.Error{Code: code, HTTPStatus: status, Message: msg}
+}
+
+func toTyped(err error) *ports.TypedError {
+	var pe *ports.Error
+	if errors.As(err, &pe) {
+		return &ports.TypedError{Code: pe.Code, Message: pe.Message, HTTPStatus: pe.HTTPStatus}
+	}
+	return &ports.TypedError{Code: "agent_crashed", Message: err.Error(), HTTPStatus: 502}
+}
+
+func isCode(err error, code string) bool {
+	var pe *ports.Error
+	return errors.As(err, &pe) && pe.Code == code
+}
+
+var sessMu sync.Mutex
+var sessSeq int64
+
+func newSessionID() string {
+	sessMu.Lock()
+	sessSeq++
+	n := sessSeq
+	sessMu.Unlock()
+	return "sess_" + strconv.FormatInt(n, 10)
+}
