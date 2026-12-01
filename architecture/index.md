@@ -10,6 +10,7 @@
 - [port-contracts.md](port-contracts.md) — 规范化 Go 端口签名（收敛 [17 §4](../docs/17-interface-catalog.md) 建议签名，含全部 P0、横切与机制/基础设施端口）。
 - [data-schema.md](data-schema.md) — SQLite（WAL）DDL：表、列、索引、租约列、迁移；映射 [03 §1](../docs/03-domain-model.md) 资源实体。
 - [traceability.md](traceability.md) — `FR → 模块 → 端口 → 表/契约` 追溯矩阵，覆盖 [11-prd](../docs/11-prd.md) 全部 FR。
+- [system-decomposition.md](system-decomposition.md) — 三视角拆解：本体（概念/关系/类型）、行为·规则（不变量/守卫/决策/权限）、行为·过程（事件/状态/流程/参与者）。
 
 ## 相关
 

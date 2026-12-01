@@ -484,6 +484,22 @@ def main() -> int:
     check("C18b 详设模块数与 layering 模块数一致", len(dd_slugs) == len(set(slugs)),
           f"dd={len(dd_slugs)} layering={len(set(slugs))}")
 
+    # C19 三视角系统拆解闭合：小节齐全 + 覆盖全部模块 + 本体实体均为已知表
+    decomp_path = ARCH / "system-decomposition.md"
+    d_decomp = read(decomp_path) if decomp_path.exists() else ""
+    lens_ok = all(k in d_decomp for k in ("## 2. 本体", "## 3. 行为·规则", "## 4. 行为·过程"))
+    check("C19 系统拆解含三视角（本体/规则/过程）", bool(d_decomp) and lens_ok)
+    decomp_missing = sorted(s for s in slugs if f"`{s}`" not in d_decomp)
+    check("C19b 系统拆解覆盖全部模块", bool(slugs) and not decomp_missing, "; ".join(decomp_missing))
+    decomp_21 = ""
+    if "### 2.1 语义域与聚合" in d_decomp:
+        decomp_21 = d_decomp.split("### 2.1 语义域与聚合", 1)[1].split("### 2.2", 1)[0]
+    decomp_entities = set(re.findall(r"`([a-z][a-z0-9_]+)`", decomp_21))
+    schema_created = set(re.findall(r"^CREATE TABLE ([a-z][a-z0-9_]+)", d_schema, re.M))
+    bad_entities = sorted(decomp_entities - schema_created)
+    check("C19c 系统拆解 §2.1 实体均为已知表", bool(decomp_entities) and not bad_entities,
+          "; ".join(bad_entities))
+
     failed = [c for c in checks if not c[1]]
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'} - {name}{'' if ok else f'  [{detail}]'}")

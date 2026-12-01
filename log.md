@@ -1,5 +1,9 @@
 # 目录更新日志
 
+## 2026-12-01（三视角系统拆解）
+* **Creation**: 新增 [architecture/system-decomposition.md](architecture/system-decomposition.md)：按本体（概念/属性/关系/类型/语义）、行为·规则（约束/条件/逻辑/决策/权限）、行为·过程（事件/动作/状态/转换/流程/参与者/资源）三视角拆解需求与设计，并交叉映射到端口/表/事件/模块。
+* **Update**: `check_closure.py` 新增 C19/C19b（三视角小节齐全 + 覆盖全部模块）；根 `README.md`、`architecture/index.md`、本日志导航同步。
+
 ## 2026-12-01（第二轮：机制与基础设施详设）
 * **Creation**: `detailed-design/` 新增第二轮 11 篇：webhook-matcher / sender-transport / channel-host / sentinel-evaluator / notifier / mcp-adapter / approval-service / plugin-host / cli / observer / object-store，统一 8 段模板。
 * **Update**: `architecture/port-contracts.md` 新增 §3.16–§3.23（ChannelModule/ChannelHost、SentinelEvaluator、Notifier、MCPToolAdapter、PluginHost、CLI、Observer/Health、ObjectStore），§1 表与验收判据同步。
