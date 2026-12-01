@@ -32,7 +32,7 @@
 | 判据 | 任务 | 状态 | 证据/缺口 |
 |---|---|---|---|
 | D1 多租户/环境隔离审计 | #50 | ✅ 已落（verifier 基线 MET；我抽跑 PASS） | `internal/app/tenant_isolation_test.go` 11 子测；修了 sessions 快照/turns 注入/cancel/supervision GET/park/complete 越权，新增端口 `Supervisor.SessionScope/TurnScope` |
-| D2 五层限流 | #48 | ⚠️ **五维接线已落、逐维测试待补** | `internal/api/api.go:403-406` 分层检查（workspace/token/endpoint/session）+ `internal/app/runtime.go` sender 维 + `cmd/server` env 配置（`ACP_PROD_{WORKSPACE,ENDPOINT,SESSION,SENDER}_RATE`）；**缺 `TestD2_*` 逐维命名测试**（证明触发正确维度/短路/token 不回归） |
+| D2 五层限流 | #48 | ⚠️ **五维+逐维测试已落、待 D-G3** | `internal/api/api.go:403-406` 分层（workspace/token/endpoint/session）+ `runtime.go` sender 维 + `cmd/server` env；`TestD2_*` 全 PASS（api: 维度顺序/短路/关闭/endpoint-session 隔离；sender: defer dispatch；app: 真实 session 隔离 + token 不回归），提交 `b9cc63e`/`07748b0` |
 | D3 审计导出+用量+计费 | #55 | ⚠️ 基本落、待验 | `internal/api/audit_usage.go`（GET /v1/audit、/v1/usage）；`internal/app/d_audit_usage.go`（usage_record 录制）；**新增 `internal/app/d3_audit_usage_test.go` 专用数值测试**；`group_by=agent` 目前用 session_id 代理（需真加 agent 归属或书面披露） |
 | D4 可观测闭环+告警 | #49 | ✅ 已落（verifier 基线 MET） | `internal/app/access.go` refreshMetrics 12 series + `/metrics`；`acp_rate_limited_total` 接线；修 escalations_open 状态误报；`alerts.yml`(9 规则) 解析 OK；`internal/app/d4_test.go` |
 | D5 故障演练 | #52 | ✅ 已落（我抽跑 6 命名测 PASS） | crash 恢复无重复升级 / DB 断 503 恢复 / 写失败 503 干净 / sender 死信不丢不重 / 慢消费者隔离 / 重复 webhook 单回合 |
