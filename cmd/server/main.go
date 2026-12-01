@@ -11,11 +11,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"acpprod/internal/app"
+	"acpprod/internal/ports"
 )
 
 func main() {
@@ -29,6 +31,8 @@ func main() {
 	agentArgs := flag.String("agent-args", envOr("ACP_PROD_AGENT_ARGS", ""), "space-separated extra agent arguments")
 	flag.Parse()
 
+	// D2 layered limiting, one env var per dimension (requests/minute; 0 disables
+	// that layer). The token layer stays at 600/min unless overridden.
 	access, err := app.NewAccess(app.AccessConfig{
 		ObjectRoot:    *objectRoot,
 		APIBaseURL:    "http://" + *listen,
@@ -37,8 +41,11 @@ func main() {
 		WorkspaceID:   *workspace,
 		EnvironmentID: *environment,
 		Scopes:        []string{"admin:*"},
-		RateLimit:     600,
+		RateLimit:     envInt("ACP_PROD_RATE_LIMIT", 600),
 		RateWindow:    time.Minute,
+		WorkspaceRate: ratePerMinute(envInt("ACP_PROD_WORKSPACE_RATE", 0)),
+		EndpointRate:  ratePerMinute(envInt("ACP_PROD_ENDPOINT_RATE", 0)),
+		SessionRate:   ratePerMinute(envInt("ACP_PROD_SESSION_RATE", 0)),
 		LogWriter:     os.Stderr,
 	})
 	if err != nil {
@@ -58,6 +65,8 @@ func main() {
 		SupervisionTickInterval: 5 * time.Second,
 		// A3: deny approvals past their deadline on a fixed cadence (fail-closed).
 		ApprovalExpireInterval: 30 * time.Second,
+		// D2: per-sender outbound dispatch budget (0 disables).
+		SenderRate: ratePerMinute(envInt("ACP_PROD_SENDER_RATE", 0)),
 	})
 	cancelStart()
 	if err != nil {
@@ -113,4 +122,23 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// envInt reads an integer env var, falling back to def on absence or parse error.
+func envInt(key string, def int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
+			return n
+		}
+	}
+	return def
+}
+
+// ratePerMinute builds a one-minute RateSpec; n<=0 yields the zero spec, which
+// disables that limiting layer.
+func ratePerMinute(n int) ports.RateSpec {
+	if n <= 0 {
+		return ports.RateSpec{}
+	}
+	return ports.RateSpec{Limit: n, Window: time.Minute}
 }
