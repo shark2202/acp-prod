@@ -98,6 +98,26 @@ flowchart LR
 | [contracts/error-catalog.md](contracts/error-catalog.md) | 错误码与 RFC 9457 映射 |
 | [contracts/README.md](contracts/README.md) | 契约治理与 CI 校验方式 |
 
+## 架构与详细设计导航
+
+产品/需求层闭合后，下推出的**可实现架构设计与详细设计**（端口契约、SQLite DDL、逐模块算法与验收判据）：
+
+| 文档 | 内容 |
+| --- | --- |
+| [architecture/layering-and-modules.md](architecture/layering-and-modules.md) | 分层、模块分解、依赖规则、所有权；首轮 9 模块清单 |
+| [architecture/port-contracts.md](architecture/port-contracts.md) | 规范化 Go 端口签名（全部 P0 + 横切端口） |
+| [architecture/data-schema.md](architecture/data-schema.md) | SQLite（WAL）DDL：表/列/索引/租约/迁移 |
+| [architecture/traceability.md](architecture/traceability.md) | FR → 模块 → 端口 → 表 追溯矩阵 |
+| [detailed-design/agent-adapter.md](detailed-design/agent-adapter.md) | AgentAdapter：argv/env、握手、resume/load |
+| [detailed-design/supervisor.md](detailed-design/supervisor.md) | ACP Supervisor：常驻、会话状态机、回合管线、nudge/完成 |
+| [detailed-design/turn-queue.md](detailed-design/turn-queue.md) | TurnQueue：FIFO/单活跃/有界/租约/幂等 |
+| [detailed-design/scheduler.md](detailed-design/scheduler.md) | Scheduler+Trigger：next_run/misfire/one-shot/预算 |
+| [detailed-design/event-bus-outbox.md](detailed-design/event-bus-outbox.md) | EventLog/EventBus/Outbox：append/订阅/投递/死信 |
+| [detailed-design/resource-store.md](detailed-design/resource-store.md) | ResourceStore/IdempotencyStore：CRUD/CAS/幂等/审计 |
+| [detailed-design/config-reconciler.md](detailed-design/config-reconciler.md) | ConfigProvider/Reconciler：监听/校验/CAS/回写 |
+| [detailed-design/secret-resolver.md](detailed-design/secret-resolver.md) | SecretResolver：env:/file:/cred://、fail-closed、脱敏 |
+| [detailed-design/authn-authz.md](detailed-design/authn-authz.md) | Authenticator/Authorizer/RateLimiter：认证/scope/限流 |
+
 ## 与 Hive 的关系
 
 借用的是**语义与不变量**，不是引擎与界面：

@@ -184,6 +184,47 @@ def main() -> int:
     check("interface catalog links resolve", not missing, str(missing))
     check("interface catalog tables well-formed", not table_errors(d17), str(table_errors(d17)))
 
+    # ---- 架构/详细设计下推回归（把下推过程中手工抓到的坑固化为检查）------------
+    arch = ROOT / "architecture"
+    dd = ROOT / "detailed-design"
+    d_ports = read(arch / "port-contracts.md")
+    d_schema = read(arch / "data-schema.md")
+
+    # 端口方法以 context.Context 首参（禁止无 ctx 阻塞方法）
+    port_names = re.findall(r"^type ([A-Z][A-Za-z]+) interface \{", d_ports, re.M)
+    port_bodies = re.split(r"^type [A-Z][A-Za-z]+ interface \{", d_ports, flags=re.M)[1:]
+    ctx_bad = []
+    for name, body in zip(port_names, port_bodies):
+        for line in body.split("\n}", 1)[0].splitlines():
+            if "context.Context" in line and not re.search(r"\(\s*ctx\s+context\.Context", line):
+                ctx_bad.append(f"{name}: {line.strip()}")
+    check("端口方法以 context.Context 首参", not ctx_bad, "; ".join(ctx_bad[:5]))
+
+    # DDL：运行态表必须带 environment_id（workspace/environment/user_account 除外）
+    tables = re.findall(r"CREATE TABLE ([a-z][a-z0-9_]+) \((.*?)\n\);", d_schema, re.S)
+    exempt = {"workspace", "environment", "user_account"}
+    no_env = [
+        name for name, body in tables
+        if name not in exempt and not re.search(r"(?m)^\s*environment_id\s+\w+", body)
+    ]
+    check("运行态表含 environment_id 列", bool(tables) and not no_env, "; ".join(no_env))
+
+    # 详设不得发明 port-contracts 之外的端口，且每个详设都要定义其端口 interface
+    port_ifaces = set(port_names)
+    dd_docs = [p for p in sorted(dd.glob("*.md")) if p.name != "index.md"]
+    invented = [
+        f"{p.name}: {name}"
+        for p in dd_docs
+        for name in re.findall(r"^type ([A-Z][A-Za-z]+) interface \{", read(p), re.M)
+        if name not in port_ifaces
+    ]
+    check("详设引用的端口在 port-contracts 中存在", not invented, "; ".join(invented))
+    no_iface = [
+        p.name for p in dd_docs
+        if not re.search(r"^type [A-Z][A-Za-z]+ interface \{", read(p), re.M)
+    ]
+    check("每个详设定义其端口 interface", not no_iface, ", ".join(no_iface))
+
     failed = [item for item in checks if not item[1]]
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'} - {name}{'' if ok else f' [{detail}]'}")

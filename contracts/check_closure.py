@@ -33,6 +33,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 CONTRACTS = ROOT / "contracts"
+ARCH = ROOT / "architecture"
+DD = ROOT / "detailed-design"
 
 # 形如 domain.entity(.action) 但不是事件的名字（ACP 方法名 / 配置字段 / 进程内信号）。
 NOT_EVENTS = {
@@ -90,9 +92,10 @@ def is_concept(path: pathlib.Path) -> bool:
 
 
 def concept_files() -> list[pathlib.Path]:
-    """docs/ 与 contracts/ 下的 OKF concept（用于内容扫描）。"""
+    """docs/ contracts/ architecture/ detailed-design/ 下的 OKF concept（用于内容扫描）。"""
     out = []
-    for p in sorted(DOCS.glob("*.md")) + sorted(CONTRACTS.glob("*.md")):
+    for p in (sorted(DOCS.glob("*.md")) + sorted(CONTRACTS.glob("*.md"))
+              + sorted(ARCH.glob("*.md")) + sorted(DD.glob("*.md"))):
         if p.name in RESERVED:
             continue
         if is_concept(p):
@@ -103,7 +106,9 @@ def concept_files() -> list[pathlib.Path]:
 def link_check_files() -> list[pathlib.Path]:
     """需要校验链接的文件：concept + 保留的 index.md/log.md（跳过 README/SPEC 等非 concept）。"""
     out = []
-    for p in sorted(ROOT.glob("*.md")) + sorted(DOCS.glob("*.md")) + sorted(CONTRACTS.glob("*.md")):
+    for p in (sorted(ROOT.glob("*.md")) + sorted(DOCS.glob("*.md"))
+              + sorted(CONTRACTS.glob("*.md")) + sorted(ARCH.glob("*.md"))
+              + sorted(DD.glob("*.md"))):
         if p.name in RESERVED or is_concept(p):
             out.append(p)
     return out
@@ -380,7 +385,8 @@ def main() -> int:
     # C11 README 导航闭合（concept + 资产；OKF 保留文件不强制）
     readme = read(ROOT / "README.md")
     nav_missing = []
-    for p in sorted(DOCS.glob("*.md")) + sorted(CONTRACTS.glob("*")):
+    for p in (sorted(DOCS.glob("*.md")) + sorted(CONTRACTS.glob("*"))
+              + sorted(ARCH.glob("*.md")) + sorted(DD.glob("*.md"))):
         if p.name == "README.md" or p.name.startswith("."):
             continue
         if p.name in RESERVED:
@@ -393,7 +399,8 @@ def main() -> int:
 
     # C12 OKF 收敛：docs/ 与 contracts/ 下每个 .md 要么是 concept，要么是保留/允许文件
     stray = []
-    for p in sorted(DOCS.glob("*.md")) + sorted(CONTRACTS.glob("*.md")):
+    for p in (sorted(DOCS.glob("*.md")) + sorted(CONTRACTS.glob("*.md"))
+              + sorted(ARCH.glob("*.md")) + sorted(DD.glob("*.md"))):
         if p.name in RESERVED or p.name in NON_CONCEPT_OK:
             continue
         if not is_concept(p):
@@ -404,6 +411,72 @@ def main() -> int:
         re.search(r"^okf_version:", frontmatter_block(read(root_index)) or "", re.M)
     )
     check("C12b bundle 根 index.md 声明 okf_version", has_ver)
+
+    # C13 首轮模块 ↔ 详细设计闭合
+    d_layer = read(ARCH / "layering-and-modules.md")
+    layer_sec = ""
+    if "## 3. 首轮模块清单" in d_layer:
+        layer_sec = d_layer.split("## 3. 首轮模块清单", 1)[1].split("\n## ", 1)[0]
+    slugs = re.findall(r"^\|\s*`([a-z][a-z0-9-]+)`\s*\|", layer_sec, re.M)
+    missing_dd = [s for s in slugs if not ((DD / f"{s}.md").exists() and is_concept(DD / f"{s}.md"))]
+    check("C13 首轮模块在 detailed-design 有同名 concept", bool(slugs) and not missing_dd,
+          f"slugs={slugs}; 缺 {missing_dd}")
+
+    # C14 P0 端口签名闭合
+    d17 = read(DOCS / "17-interface-catalog.md")
+    p0_ports: set[str] = set()
+    for line in d17.splitlines():
+        if "P0" in line and "无签名" in line:
+            p0_ports |= set(re.findall(r"`([A-Z][A-Za-z]+)`", line))
+    d_ports = read(ARCH / "port-contracts.md")
+    have_iface = set(re.findall(r"^type ([A-Z][A-Za-z]+) interface \{", d_ports, re.M))
+    required = {"AgentAdapter", "Supervisor", "Scheduler", "TurnQueue", "SenderTransport",
+                "ResourceStore", "EventLog", "Outbox", "SecretResolver"}
+    missing_iface = sorted(required - have_iface)
+    check("C14 P0 端口都有 Go interface 签名", not missing_iface, "; ".join(missing_iface))
+    not_in_ports = sorted(p for p in p0_ports if p not in have_iface)
+    check("C14b port-contracts 覆盖 17 §7 P0 端口", bool(p0_ports) and not not_in_ports,
+          f"17 P0={sorted(p0_ports)}; 缺 {not_in_ports}")
+
+    # C15 数据 schema 闭合
+    d_schema = read(ARCH / "data-schema.md")
+    map_sec = ""
+    if "## 1. 实体 → 表映射" in d_schema:
+        map_sec = d_schema.split("## 1. 实体 → 表映射", 1)[1].split("\n## ", 1)[0]
+    mapped_tables = []
+    for line in map_sec.splitlines():
+        m = re.match(r"^\|\s*[^|]+\|\s*`([a-z][a-z0-9_]+)`\s*\|", line)
+        if m:
+            mapped_tables.append(m.group(1))
+    created = set(re.findall(r"^CREATE TABLE ([a-z][a-z0-9_]+)", d_schema, re.M))
+    missing_create = sorted(set(mapped_tables) - created)
+    check("C15 映射表每张表都有 CREATE TABLE", bool(mapped_tables) and not missing_create,
+          f"mapped={len(mapped_tables)}; 缺 {missing_create}")
+
+    # C16 需求追溯闭合
+    d_trace = read(ARCH / "traceability.md")
+    prd_frs = set(re.findall(r"^\|\s*(FR-[A-Z0-9]+)\s*\|", d11, re.M))
+    traced_frs = set(re.findall(r"(FR-[A-Z0-9]+)", d_trace))
+    missing_fr = sorted(prd_frs - traced_frs)
+    check("C16 追溯覆盖 11-prd 全部 FR", bool(prd_frs) and not missing_fr,
+          f"PRD={len(prd_frs)}; 缺 {missing_fr}")
+    first_round = {"agent-adapter", "supervisor", "turn-queue", "scheduler",
+                   "event-bus-outbox", "resource-store", "config-reconciler",
+                   "secret-resolver", "authn-authz"}
+    untraced_mod = sorted(s for s in first_round if f"`{s}`" not in d_trace)
+    check("C16b 首轮每模块被至少一条 FR 追溯", not untraced_mod, "; ".join(untraced_mod))
+
+    # C17 详细设计统一模板
+    dd_docs = [p for p in sorted(DD.glob("*.md")) if p.name not in RESERVED]
+    template = ["职责与边界", "接口契约", "数据结构", "关键流程",
+                "状态机", "并发与事务", "错误处理", "验收判据"]
+    incomplete = []
+    for p in dd_docs:
+        text = read(p)
+        missing = [k for k in template if not re.search(r"^##\s+.*" + re.escape(k), text, re.M)]
+        if missing:
+            incomplete.append(f"{p.name}: {missing}")
+    check("C17 详设含统一 8 段模板", bool(dd_docs) and not incomplete, "; ".join(incomplete))
 
     failed = [c for c in checks if not c[1]]
     for name, ok, detail in checks:
