@@ -508,6 +508,10 @@ API Key 本身在运行时经 API 管理，**不**由环境变量预置（引导
 | `ACP_AGENT_PROTOCOL_VERSION` | `auto` | `1` / `2` / `auto`（按能力协商） |
 | `ACP_AGENT_STDERR_BUFFER_BYTES` | `1048576` | stderr 环形缓冲 |
 | `ACP_AGENT_ENV_JSON` | 无 | 透传给 agent 的环境变量（JSON 对象，禁止密钥明文外泄到日志） |
+| `ACP_PROD_AGENT_ENV_JSON` | 无 | v1 `cmd/server` 实际读取：显式覆盖到 agent 子进程的环境变量（JSON 对象，值必须为字符串；显式值优先于继承值且不受 env_block 过滤） |
+| `ACP_PROD_AGENT_ENV_ALLOW` | 空 | v1 `cmd/server` 实际读取：从服务端进程继承给 agent 子进程的环境变量模式（逗号分隔，支持 `PREFIX_*`）；凭据可只保留在父进程环境中 |
+
+> v1 服务端二进制读取 `ACP_PROD_AGENT_KEY` / `ACP_PROD_AGENT_CMD` / `ACP_PROD_AGENT_ARGS` / `ACP_PROD_AGENT_ENV_JSON` / `ACP_PROD_AGENT_ENV_ALLOW`；表中其余键是库级 `RuntimeConfig` / `Supervisor.Options` 的部署映射，由上层部署配置落实。
 
 ACP Prod 不实现 ACP 认证方法：agent 凭据应经 `ACP_AGENT_ENV_JSON`（或 `secret_ref`）注入；不认证就无法工作的 agent 在握手后明确失败（`session.failed`），不回退到协议认证（[08 ADR-024](08-risks-and-decisions.md)）。
 

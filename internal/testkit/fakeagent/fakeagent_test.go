@@ -43,7 +43,7 @@ func TestA05RoundTrip(t *testing.T) {
 	var ns struct {
 		SessionID string `json:"sessionId"`
 	}
-	if err := c.Call(ctx, "session/new", map[string]any{"cwd": "/tmp"}, &ns); err != nil {
+	if err := c.Call(ctx, "session/new", map[string]any{"cwd": "/tmp", "mcpServers": []any{}}, &ns); err != nil {
 		t.Fatalf("session/new: %v", err)
 	}
 	if !strings.HasPrefix(ns.SessionID, "sess_fake_") {
@@ -76,5 +76,30 @@ func TestA05RoundTrip(t *testing.T) {
 	err = c.Call(ctx, "bogus/method", map[string]any{}, &ignored)
 	if !errors.As(err, &rpcErr) || rpcErr.Code != -32601 {
 		t.Fatalf("bogus/method: want -32601, got %v", err)
+	}
+}
+
+// W-ACP-MCP regression: real opcteam rejects session/new without an mcpServers
+// array with -32602, so the fake must too. This guards the client in
+// internal/supervisor/supervisor.go from silently dropping the field again.
+func TestSessionNewRequiresMcpServers(t *testing.T) {
+	srv := New()
+	clientSide, serverSide := net.Pipe()
+	deadline := time.Now().Add(5 * time.Second)
+	_ = clientSide.SetDeadline(deadline)
+	_ = serverSide.SetDeadline(deadline)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	go func() { _ = srv.Serve(ctx, serverSide, serverSide) }()
+
+	c := Dial(clientSide)
+	defer c.Close()
+
+	var out map[string]any
+	err := c.Call(ctx, "session/new", map[string]any{"cwd": "/tmp"}, &out)
+	var rpcErr *RPCError
+	if !errors.As(err, &rpcErr) || rpcErr.Code != -32602 {
+		t.Fatalf("session/new without mcpServers: want -32602, got %v", err)
 	}
 }

@@ -35,6 +35,8 @@ type Adapter struct {
 	key      string
 	template []string
 	auth     AuthResolver
+	envSet   map[string]string
+	envAllow []string
 }
 
 var _ ports.AgentAdapter = (*Adapter)(nil)
@@ -47,6 +49,24 @@ func NewAdapter(key string, template []string) *Adapter {
 // WithAuthResolver sets the credential-to-env resolver.
 func (a *Adapter) WithAuthResolver(r AuthResolver) *Adapter {
 	a.auth = r
+	return a
+}
+
+// WithEnv sets static KEY=VALUE pairs passed to every child process. Explicit
+// values win over inherited ones and survive EnvBlock: they are administrator
+// configuration, not inherited environment. This is how an agent that needs a
+// fixed switch (e.g. OPCTEAM_CODE_USE_OPCTEAM=1) is launched without widening
+// the inherited allowlist.
+func (a *Adapter) WithEnv(vars map[string]string) *Adapter {
+	if len(vars) == 0 {
+		return a
+	}
+	if a.envSet == nil {
+		a.envSet = make(map[string]string, len(vars))
+	}
+	for k, v := range vars {
+		a.envSet[k] = v
+	}
 	return a
 }
 
@@ -122,9 +142,19 @@ var baseEnv = map[string]bool{
 	"SHELL": true, "TERM": true,
 }
 
+// WithEnvAllow adds adapter-level allow patterns to the inherited environment,
+// on top of the per-spec AgentSpec.EnvAllow. Operators use it to pass a real
+// agent's credential variables (e.g. OPCTEAM_API_KEY) from the parent process
+// without copying secrets into a second configuration value.
+func (a *Adapter) WithEnvAllow(patterns ...string) *Adapter {
+	a.envAllow = append(a.envAllow, patterns...)
+	return a
+}
+
 // Environment builds the child process environment: base whitelist, plus
 // EnvAllow matches, minus EnvBlock matches (prefix `PREFIX_*` supported), plus
-// any credential env from the AuthResolver.
+// explicit administrator-set values, plus any credential env from the
+// AuthResolver.
 func (a *Adapter) Environment(ctx context.Context, spec ports.AgentSpec) ([]string, error) {
 	env := make(map[string]string)
 	for _, kv := range os.Environ() {
@@ -132,7 +162,7 @@ func (a *Adapter) Environment(ctx context.Context, spec ports.AgentSpec) ([]stri
 		if !ok {
 			continue
 		}
-		if baseEnv[k] || matchAny(spec.EnvAllow, k) {
+		if baseEnv[k] || matchAny(spec.EnvAllow, k) || matchAny(a.envAllow, k) {
 			env[k] = v
 		}
 	}
@@ -142,6 +172,11 @@ func (a *Adapter) Environment(ctx context.Context, spec ports.AgentSpec) ([]stri
 				delete(env, k)
 			}
 		}
+	}
+	// Administrator-set values are explicit configuration: they win over inherited
+	// values and are not subject to EnvBlock (which only filters inheritance).
+	for k, v := range a.envSet {
+		env[k] = v
 	}
 	if a.auth != nil && spec.AuthRef != "" {
 		extra, err := a.auth.ResolveEnv(ctx, spec)

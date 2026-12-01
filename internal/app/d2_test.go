@@ -150,3 +150,92 @@ func TestD2_RealTokenLayerStillLimits(t *testing.T) {
 		t.Fatalf("acp_rate_limited_total{scope=token}=%v present=%v want >=1:\n%s", v, ok, metrics)
 	}
 }
+
+// TestD2_RealWorkspaceLayerSpansRoutes proves the workspace layer, with the real
+// token-bucket limiter, is a workspace-wide budget rather than a per-route one:
+// the second request to a different endpoint is throttled, the contract headers
+// and problem body are present, and the denial is attributed to scope=workspace
+// (the disabled token layer is not consumed).
+func TestD2_RealWorkspaceLayerSpansRoutes(t *testing.T) {
+	_, _, srv := startD2Access(t, func(ac *app.AccessConfig, rc *app.RuntimeConfig) {
+		ac.WorkspaceRate = ports.RateSpec{Limit: 1, Window: time.Hour}
+	})
+	first, _ := d2Do(t, authReq(t, "GET", srv.URL+"/v1/audit", nil))
+	if first.StatusCode != http.StatusOK {
+		t.Fatalf("first /v1/audit status=%d want 200", first.StatusCode)
+	}
+	if got := first.Header.Get("RateLimit-Limit"); got != "1" {
+		t.Fatalf("first 200 RateLimit-Limit=%q want 1", got)
+	}
+	if got := first.Header.Get("RateLimit-Remaining"); got != "0" {
+		t.Fatalf("first 200 RateLimit-Remaining=%q want 0", got)
+	}
+
+	resp, body := d2Do(t, authReq(t, "GET", srv.URL+"/v1/usage?group_by=day", nil))
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("second route in same workspace status=%d want 429", resp.StatusCode)
+	}
+	if resp.Header.Get("Retry-After") == "" {
+		t.Fatal("429 missing Retry-After")
+	}
+	if got := resp.Header.Get("RateLimit-Limit"); got != "1" {
+		t.Fatalf("429 RateLimit-Limit=%q want 1", got)
+	}
+	if got := resp.Header.Get("RateLimit-Remaining"); got != "0" {
+		t.Fatalf("429 RateLimit-Remaining=%q want 0", got)
+	}
+	if !strings.Contains(body, `"code":"rate_limited"`) {
+		t.Fatalf("429 body missing rate_limited code: %s", body)
+	}
+
+	metrics := callText(t, authReq(t, "GET", srv.URL+"/metrics", nil), http.StatusOK)
+	if v, ok := metricScopeValue(metrics, "acp_rate_limited_total", "workspace"); !ok || v < 1 {
+		t.Fatalf("acp_rate_limited_total{scope=workspace}=%v present=%v want >=1:\n%s", v, ok, metrics)
+	}
+	if v, _ := metricScopeValue(metrics, "acp_rate_limited_total", "token"); v != 0 {
+		t.Fatalf("acp_rate_limited_total{scope=token}=%v want 0 (token layer disabled)", v)
+	}
+}
+
+// TestD2_RealEndpointLayerPerRoute proves the endpoint layer, with the real
+// token-bucket limiter, spends one budget per method+route template: two
+// snapshots of the same session share a bucket and the second is throttled,
+// while a different route is unaffected; the denial is attributed to
+// scope=endpoint.
+func TestD2_RealEndpointLayerPerRoute(t *testing.T) {
+	_, _, srv := startD2Access(t, func(ac *app.AccessConfig, rc *app.RuntimeConfig) {
+		ac.EndpointRate = ports.RateSpec{Limit: 1, Window: time.Hour}
+	})
+	sid := createSession(t, srv) // POST /v1/sessions has its own budget
+	snapPath := srv.URL + "/v1/sessions/" + sid + "/snapshot"
+
+	first, _ := d2Do(t, authReq(t, "GET", snapPath, nil))
+	if first.StatusCode != http.StatusOK {
+		t.Fatalf("first snapshot status=%d want 200", first.StatusCode)
+	}
+	if got := first.Header.Get("RateLimit-Remaining"); got != "0" {
+		t.Fatalf("first snapshot RateLimit-Remaining=%q want 0", got)
+	}
+	resp, body := d2Do(t, authReq(t, "GET", snapPath, nil))
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("second snapshot status=%d want 429", resp.StatusCode)
+	}
+	if resp.Header.Get("Retry-After") == "" {
+		t.Fatal("429 missing Retry-After")
+	}
+	if !strings.Contains(body, `"code":"rate_limited"`) {
+		t.Fatalf("429 body missing rate_limited code: %s", body)
+	}
+	// A different route keeps its own endpoint bucket.
+	if other, _ := d2Do(t, authReq(t, "GET", srv.URL+"/v1/audit", nil)); other.StatusCode != http.StatusOK {
+		t.Fatalf("different route status=%d want 200 (endpoint isolation)", other.StatusCode)
+	}
+
+	metrics := callText(t, authReq(t, "GET", srv.URL+"/metrics", nil), http.StatusOK)
+	if v, ok := metricScopeValue(metrics, "acp_rate_limited_total", "endpoint"); !ok || v < 1 {
+		t.Fatalf("acp_rate_limited_total{scope=endpoint}=%v present=%v want >=1:\n%s", v, ok, metrics)
+	}
+	if v, _ := metricScopeValue(metrics, "acp_rate_limited_total", "token"); v != 0 {
+		t.Fatalf("acp_rate_limited_total{scope=token}=%v want 0 (token layer disabled)", v)
+	}
+}

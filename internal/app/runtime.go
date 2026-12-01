@@ -47,6 +47,15 @@ type RuntimeConfig struct {
 	// AgentArgv overrides the adapter argv template. Empty falls back to the
 	// builtin registry template for AgentKey.
 	AgentArgv []string
+	// AgentEnv is a static KEY=VALUE set injected into every agent child process
+	// (explicit values win over inherited ones). Operators use it for fixed
+	// switches a real agent needs, e.g. OPCTEAM_CODE_USE_OPCTEAM=1. Empty leaves
+	// the child environment untouched.
+	AgentEnv map[string]string
+	// AgentEnvAllow adds inherited-environment allow patterns for the agent child
+	// (on top of AgentSpec.EnvAllow). Operators use it to pass a real agent's
+	// credentials (e.g. `OPCTEAM_*`) without copying secrets into AgentEnv.
+	AgentEnvAllow []string
 
 	// TurnQueueDepth bounds a session's queued turns (<=0 uses the default 32).
 	TurnQueueDepth int
@@ -694,16 +703,18 @@ func (r *Runtime) Close() {
 
 // buildAdapter resolves the adapter key to an argv template. An explicit
 // AgentArgv wins; otherwise the builtin registry provides the template.
+// AgentEnv is applied as an explicit child-environment overlay.
 func buildAdapter(cfg RuntimeConfig) (ports.AgentAdapter, error) {
 	if len(cfg.AgentArgv) > 0 {
-		return agent.NewAdapter(cfg.AgentKey, append([]string(nil), cfg.AgentArgv...)), nil
+		return agent.NewAdapter(cfg.AgentKey, append([]string(nil), cfg.AgentArgv...)).
+			WithEnv(cfg.AgentEnv).WithEnvAllow(cfg.AgentEnvAllow...), nil
 	}
 	registry := agent.NewRegistry()
 	adapter, err := registry.For(cfg.AgentKey)
 	if err != nil {
 		return nil, fmt.Errorf("app: agent %q: %w", cfg.AgentKey, err)
 	}
-	return adapter, nil
+	return adapter.WithEnv(cfg.AgentEnv).WithEnvAllow(cfg.AgentEnvAllow...), nil
 }
 
 // persistingSupervisor decorates the supervisor port to mirror session state

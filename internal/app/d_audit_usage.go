@@ -89,18 +89,21 @@ func (r *Runtime) AuditList(ctx context.Context, env ports.EnvScope, f ports.Aud
 // (D3). It is the billing/report read surface.
 func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.UsageQuery) ([]map[string]any, error) {
 	group := q.GroupBy
-	keyCol, groupCol := "day", "day"
+	keyExpr, groupExpr := "u.day", "u.day"
+	from := `usage_record u`
 	switch group {
 	case "", "day":
 		group = "day"
 	case "session":
-		keyCol = "COALESCE(session_id,'')"
-		groupCol = "session_id"
+		keyExpr = "COALESCE(u.session_id,'')"
+		groupExpr = "u.session_id"
 	case "agent":
-		// usage_record has no agent column in v1; group by session is the closest
-		// attributable key, reported under an explicit label.
-		keyCol = "COALESCE(session_id,'')"
-		groupCol = "session_id"
+		// usage_record is written per session; the durable agent attribution
+		// lives on agent_session, so join it instead of proxying agent by
+		// session (D3 requires a real agent dimension).
+		from += ` LEFT JOIN agent_session ag ON ag.id = u.session_id`
+		keyExpr = "COALESCE(ag.agent_id,'')"
+		groupExpr = "ag.agent_id"
 	default:
 		group = "day"
 	}
@@ -108,21 +111,21 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 	if limit <= 0 || limit > 1000 {
 		limit = 200
 	}
-	where := ` WHERE workspace_id = ? AND environment_id = ?`
+	where := ` WHERE u.workspace_id = ? AND u.environment_id = ?`
 	args := []any{env.WorkspaceID, env.EnvironmentID}
 	if !q.From.IsZero() {
-		where += ` AND day >= ?`
+		where += ` AND u.day >= ?`
 		args = append(args, q.From.UTC().Format("2006-01-02"))
 	}
 	if !q.To.IsZero() {
-		where += ` AND day <= ?`
+		where += ` AND u.day <= ?`
 		args = append(args, q.To.UTC().Format("2006-01-02"))
 	}
-	sql := `SELECT ` + keyCol + ` AS k,
-	               SUM(turns), SUM(input_tokens), SUM(output_tokens),
-	               SUM(active_minutes), SUM(cost_usd)
-	          FROM usage_record` + where +
-		` GROUP BY ` + groupCol + ` ORDER BY k DESC LIMIT ?`
+	sql := `SELECT ` + keyExpr + ` AS k,
+	               SUM(u.turns), SUM(u.input_tokens), SUM(u.output_tokens),
+	               SUM(u.active_minutes), SUM(u.cost_usd)
+	          FROM ` + from + where +
+		` GROUP BY ` + groupExpr + ` ORDER BY k DESC LIMIT ?`
 	args = append(args, limit)
 
 	rows, err := r.DB.QueryContext(ctx, sql, args...)

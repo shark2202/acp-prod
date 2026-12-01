@@ -1,0 +1,125 @@
+==> 1/9 CGO_ENABLED=0 cross-platform build (darwin/arm64, linux/amd64)
+==> 2/9 go vet
+==> 3/9 go test -count=1 ./...
+?   	acpprod/cmd/acp	[no test files]
+?   	acpprod/cmd/fake-agent	[no test files]
+?   	acpprod/cmd/server	[no test files]
+ok  	acpprod/internal/agent-adapter	0.398s
+ok  	acpprod/internal/api	0.701s
+ok  	acpprod/internal/app	8.722s
+ok  	acpprod/internal/approval-service	1.403s
+ok  	acpprod/internal/authn-authz	1.718s
+ok  	acpprod/internal/channel-host	2.206s
+ok  	acpprod/internal/cli	2.461s
+ok  	acpprod/internal/config-reconciler	2.739s
+ok  	acpprod/internal/event-bus-outbox	3.149s
+ok  	acpprod/internal/mcp-adapter	3.470s
+ok  	acpprod/internal/notifier	3.826s
+ok  	acpprod/internal/object-store	3.908s
+ok  	acpprod/internal/observer	3.386s
+ok  	acpprod/internal/platform/bounded	3.404s
+ok  	acpprod/internal/platform/db	3.276s
+?   	acpprod/internal/platform/envelope	[no test files]
+ok  	acpprod/internal/platform/migrate	3.395s
+?   	acpprod/internal/platform/problem	[no test files]
+?   	acpprod/internal/platform/reqid	[no test files]
+ok  	acpprod/internal/plugin-host	3.605s
+ok  	acpprod/internal/ports	3.328s
+ok  	acpprod/internal/resource-store	3.416s
+ok  	acpprod/internal/scheduler	3.381s
+ok  	acpprod/internal/secret-resolver	3.309s
+ok  	acpprod/internal/sender-transport	3.381s
+ok  	acpprod/internal/sentinel-evaluator	3.394s
+ok  	acpprod/internal/supervisor	5.747s
+ok  	acpprod/internal/testkit/fakeagent	3.332s
+ok  	acpprod/internal/turn-queue	3.248s
+ok  	acpprod/internal/webhook-matcher	4.019s
+==> 4/9 core -race
+ok  	acpprod/internal/scheduler	3.280s
+ok  	acpprod/internal/webhook-matcher	27.724s
+ok  	acpprod/internal/api	2.662s
+ok  	acpprod/internal/app	22.581s
+==> 5/9 dependency direction
+OK  A0-2: internal/ports deps clean (no os/database-sql/fsnotify)
+OK  A0-3: no cross-module imports among 20 packages
+OK  A0-3: internal/api imports only ports
+DEP DIRECTION: PASS
+==> 6/9 contract closure
+PASS - C1 链接闭合
+PASS - C2 端点闭合（文档端点 ⊆ API 定义源）
+PASS - C3 OpenAPI 路径在文档中有定义
+PASS - C4 事件闭合（文档事件 ⊆ 事件目录）
+PASS - C5 schema 字段在配置参考中有说明
+PASS - C6 需求闭合（每条 FR 有优先级/里程碑/验收）
+PASS - C6c 验收要点可判定（≥6 字符）
+PASS - C6b 需求编号唯一
+PASS - C7 里程碑闭合（每个里程碑有 FR 覆盖）
+PASS - C7b FR 里程碑在 roadmap 中存在
+PASS - C8 错误码闭合（文档状态码 ⊆ 错误目录）
+PASS - C9 MCP 工具集与 09 §5.3 工具目录一致
+PASS - C9c 被禁用的工具不出现在暴露清单中
+PASS - C9b MCP 工具都有 scope 行
+PASS - C10 开放问题编号在 08 与 11 一致
+PASS - C10b 15 §12 的开放问题已被 Q13 引用
+PASS - C11 README 导航覆盖全部文档与契约
+PASS - C12 OKF 收敛（无既非 concept 又非保留的 .md）
+PASS - C12b bundle 根 index.md 声明 okf_version
+PASS - C13 两轮模块在 detailed-design 有同名 concept
+PASS - C14 P0 端口都有 Go interface 签名
+PASS - C14b port-contracts 覆盖 17 §7 P0 端口
+PASS - C15 映射表每张表都有 CREATE TABLE
+PASS - C16 追溯覆盖 11-prd 全部 FR
+PASS - C16b 每个模块被至少一条 FR 追溯
+PASS - C17 详设含统一 8 段模板
+PASS - C18 详设模块均在 layering §3 列出
+PASS - C18b 详设模块数与 layering 模块数一致
+PASS - C19 系统拆解含三视角（本体/规则/过程）
+PASS - C19b 系统拆解覆盖全部模块
+PASS - C19c 系统拆解 §2.1 实体均为已知表
+PASS - C20 实施计划含架构基线/MVP/源码门
+PASS - C20b 实施计划排期覆盖全部模块
+PASS - C20c 里程碑顺序：架构基线在 MVP 前
+
+34/34 passed
+==> 7/9 contract consistency
+PASS - schema refs resolve
+PASS - mcp schema refs resolve
+PASS - mcp schema is an array with stdio/http
+PASS - 09-config-and-mcp.md JSON examples parse
+PASS - 14-config-reference.md JSON examples parse
+PASS - escalation all-failed stays open
+PASS - session permission default approve-reads
+PASS - schedule.timezone documented
+PASS - plugin min_runtime_version documented
+PASS - schema has schedule.timezone
+PASS - schema has PluginSpec.min_runtime_version
+PASS - FR-SEN17 permission maps to permission
+PASS - FR-CFG11 file permissions precise
+PASS - FR-CFG3 db is not v1 scope
+PASS - FR-ACC1 sqlite is not a write surface
+PASS - rate-limit layer count not undefined
+PASS - open questions include Q11-Q13
+PASS - loop breaker has a definition
+PASS - MCP injection list is canonical
+PASS - MCP merge rules documented
+PASS - MCP third-party scope explicit
+PASS - MCP failure observability
+PASS - MCP schema linked
+PASS - MCP token server named
+PASS - interface catalog enumerates interfaces
+PASS - interface ids unique
+PASS - interface catalog covers cross-cutting ports
+PASS - interface catalog linked
+PASS - interface catalog links resolve
+PASS - interface catalog tables well-formed
+PASS - 端口方法以 context.Context 首参
+PASS - 运行态表含 environment_id 列
+PASS - 详设引用的端口在 port-contracts 中存在
+PASS - 每个详设定义其端口 interface
+PASS - 详设模块与 layering §3 一致
+
+35/35 passed
+==> 8/9 migration up -> down -> up roundtrip
+==> 9/9 OpenAPI + alerts parse
+openapi.yaml + alerts.yml parse OK
+RELEASE GATE: PASS

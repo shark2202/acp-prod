@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -43,9 +44,10 @@ func TestD7_GracefulDrainConvergesInFlight(t *testing.T) {
 	access2, rt2, srv2 := startD5(t, path, helperArgv("resume=1"))
 	defer closeD5(srv2, rt2, access2)
 
-	// 1) The in-flight turn converged to an explicit terminal event.
-	if n := countEvents(t, rt2, sid, "turn.cancelled") + countEvents(t, rt2, sid, "turn.failed"); n < 1 {
-		t.Fatalf("in-flight turn left no terminal event after drain (convergence or loss failure)")
+	// 1) The in-flight turn converged to an explicit cancelled terminal event
+	// (the drain-cancel path, not a forced abandoned failure).
+	if n := countEvents(t, rt2, sid, "turn.cancelled"); n < 1 {
+		t.Fatalf("in-flight turn did not converge to turn.cancelled after drain")
 	}
 
 	// 2) Accepted events are not lost: the durable head did not regress and the
@@ -72,4 +74,65 @@ func maxEventSeq(t *testing.T, rt *app.Runtime) int64 {
 		t.Fatalf("max event seq: %v", err)
 	}
 	return n
+}
+
+// TestD7_GracefulDrainForceFailsAbandoner exercises the bounded-drain abandoner
+// path (STATUS §3.8 D7: "放弃者标记显式失败"). With a DrainTimeout that expires
+// immediately, a still-running turn must be force-failed explicitly — a durable
+// turn.failed event carrying code=drain_timeout and a failed session state —
+// rather than silently lost when the database closes.
+func TestD7_GracefulDrainForceFailsAbandoner(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "drain-abandon.db")
+	access, rt, srv := startD5c(t, path, helperArgv("resume=1", "delay=10s"), func(rc *app.RuntimeConfig) {
+		rc.Supervisor.DrainTimeout = time.Nanosecond
+	})
+	sid := createSession(t, srv)
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/sessions/"+sid+"/turns",
+		map[string]any{"text": "slow work"}), http.StatusAccepted)
+	if !waitCond(t, 5*time.Second, func() bool {
+		return countEvents(t, rt, sid, "turn.started") >= 1
+	}) {
+		t.Fatalf("turn did not start before drain")
+	}
+
+	// The drain bound expires immediately, so Shutdown must force-fail the turn.
+	closeD5(srv, rt, access)
+
+	// Reopen the same file (retry briefly: the drained runtime's last writer can
+	// still hold the single SQLite connection while it converges).
+	var access2 *app.Access
+	var rt2 *app.Runtime
+	var srv2 *httptest.Server
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var err error
+		access2, rt2, srv2, err = tryStartD5(t, path, helperArgv("resume=1"), nil)
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("reopen after drained abandoner: %v", err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	defer closeD5(srv2, rt2, access2)
+
+	var forced int
+	if err := rt2.DB.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM event
+		  WHERE session_id = ? AND type = 'turn.failed' AND data LIKE '%drain_timeout%'`,
+		sid).Scan(&forced); err != nil {
+		t.Fatalf("drain_timeout event query: %v", err)
+	}
+	if forced < 1 {
+		t.Fatalf("abandoned turn has no durable turn.failed{drain_timeout} event")
+	}
+	var status string
+	if err := rt2.DB.QueryRowContext(context.Background(),
+		`SELECT status FROM agent_session WHERE id = ?`, sid).Scan(&status); err != nil {
+		t.Fatalf("agent_session status: %v", err)
+	}
+	if status != "failed" {
+		t.Fatalf("abandoned session status=%q want failed", status)
+	}
 }

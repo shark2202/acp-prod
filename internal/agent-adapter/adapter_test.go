@@ -140,6 +140,41 @@ func TestEnvironmentAllowBlock(t *testing.T) {
 	}
 }
 
+// A configured agent may require a fixed switch (e.g. OPCTEAM_CODE_USE_OPCTEAM=1)
+// that is neither inherited nor allowlisted. WithEnv injects it explicitly, wins
+// over an inherited value of the same name, and survives EnvBlock.
+func TestEnvironmentExplicitSet(t *testing.T) {
+	t.Setenv("ACP_TEST_INHERITED", "from-parent")
+	t.Setenv("ACP_TEST_ADAPTER_ALLOW", "ok")
+	t.Setenv("OPCTEAM_CODE_USE_OPCTEAM", "0")
+
+	a := NewAdapter("x", []string{"agent"}).
+		WithEnv(map[string]string{"OPCTEAM_CODE_USE_OPCTEAM": "1"}).
+		WithEnvAllow("ACP_TEST_ADAPTER_*")
+	env, err := a.Environment(testCtx(t), ports.AgentSpec{
+		EnvBlock: []string{"ACP_TEST_INHERITED", "OPCTEAM_*"},
+	})
+	if err != nil {
+		t.Fatalf("Environment: %v", err)
+	}
+	got := map[string]string{}
+	for _, kv := range env {
+		k, v, ok := strings.Cut(kv, "=")
+		if ok {
+			got[k] = v
+		}
+	}
+	if got["OPCTEAM_CODE_USE_OPCTEAM"] != "1" {
+		t.Fatalf("explicit env not set/winning: %q", got["OPCTEAM_CODE_USE_OPCTEAM"])
+	}
+	if got["ACP_TEST_ADAPTER_ALLOW"] != "ok" {
+		t.Fatalf("adapter-level allow missing: %v", env)
+	}
+	if _, ok := got["ACP_TEST_INHERITED"]; ok {
+		t.Fatalf("EnvBlock must still filter inherited vars: %v", env)
+	}
+}
+
 // A2: initialize must not advertise fs/*, terminal/* or auth.
 func TestNegotiateOmitsClientCaps(t *testing.T) {
 	conn := newFakeConn()

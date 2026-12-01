@@ -25,6 +25,11 @@ const protocolVersion = 1
 // ErrMethodNotFound is the JSON-RPC -32601 sentinel for client-side use.
 var ErrMethodNotFound = &RPCError{Code: -32601, Message: "method not found"}
 
+// ErrInvalidParams is the JSON-RPC -32602 sentinel. Real opcteam requires
+// session/new to carry an mcpServers array (even empty); returning this when the
+// field is absent keeps the fake faithful to that wire contract (W-ACP-MCP).
+var ErrInvalidParams = &RPCError{Code: -32602, Message: "Invalid params"}
+
 // ErrCrashed is returned by Serve when CrashOnPrompt consumes a prompt that
 // carries the crash sentinel. The caller (a test helper process) exits non-zero
 // to simulate an agent process dying mid-turn.
@@ -174,6 +179,12 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 		}), nil
 
 	case msg.Method == "session/new":
+		// Real opcteam rejects session/new without an mcpServers array; enforce
+		// the same contract so a client regression fails here instead of only
+		// against the real binary (REG: session/new must send mcpServers).
+		if !hasArrayField(msg.Params, "mcpServers") {
+			return errResp(id, ErrInvalidParams), nil
+		}
 		return okResp(id, map[string]any{"sessionId": s.newSessionID()}), nil
 
 	case msg.Method == "session/resume":
@@ -283,6 +294,22 @@ func promptHasMarker(raw json.RawMessage) bool {
 		}
 	}
 	return false
+}
+
+func hasArrayField(raw json.RawMessage, field string) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return false
+	}
+	v, ok := m[field]
+	if !ok {
+		return false
+	}
+	var arr []json.RawMessage
+	return json.Unmarshal(v, &arr) == nil
 }
 
 func paramsString(raw json.RawMessage, field string) string {

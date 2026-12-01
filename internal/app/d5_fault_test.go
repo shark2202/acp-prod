@@ -20,6 +20,25 @@ import (
 // start a replacement on the same database file.
 func startD5(t *testing.T, dbPath string, argv []string) (*app.Access, *app.Runtime, *httptest.Server) {
 	t.Helper()
+	return startD5c(t, dbPath, argv, nil)
+}
+
+// startD5c is startD5 with a hook to mutate the RuntimeConfig (e.g. a tiny
+// DrainTimeout to exercise the bounded-drain abandoner path).
+func startD5c(t *testing.T, dbPath string, argv []string, mutate func(*app.RuntimeConfig)) (*app.Access, *app.Runtime, *httptest.Server) {
+	t.Helper()
+	access, rt, srv, err := tryStartD5(t, dbPath, argv, mutate)
+	if err != nil {
+		t.Fatalf("NewRuntime: %v", err)
+	}
+	return access, rt, srv
+}
+
+// tryStartD5 is the non-fatal form used when reopening a database that a drain
+// just released: the previous runtime's last in-flight writer can still hold the
+// single SQLite connection for a moment, so callers may retry on error.
+func tryStartD5(t *testing.T, dbPath string, argv []string, mutate func(*app.RuntimeConfig)) (*app.Access, *app.Runtime, *httptest.Server, error) {
+	t.Helper()
 	access, err := app.NewAccess(app.AccessConfig{
 		ObjectRoot:    t.TempDir(),
 		APIBaseURL:    "http://127.0.0.1",
@@ -32,19 +51,26 @@ func startD5(t *testing.T, dbPath string, argv []string) (*app.Access, *app.Runt
 	if err != nil {
 		t.Fatalf("NewAccess: %v", err)
 	}
-	rt, err := app.NewRuntime(context.Background(), app.RuntimeConfig{
+	rc := app.RuntimeConfig{
 		DBPath:    dbPath,
 		AgentKey:  "fake",
 		AgentArgv: argv,
-	})
+	}
+	if mutate != nil {
+		mutate(&rc)
+	}
+	rt, err := app.NewRuntime(context.Background(), rc)
 	if err != nil {
-		t.Fatalf("NewRuntime: %v", err)
+		access.Close()
+		return nil, nil, nil, err
 	}
 	access.AttachRuntime(rt)
 	if _, err := access.Health.Check(context.Background()); err != nil {
-		t.Fatalf("health check: %v", err)
+		rt.Close()
+		access.Close()
+		return nil, nil, nil, err
 	}
-	return access, rt, httptest.NewServer(access.Handler())
+	return access, rt, httptest.NewServer(access.Handler()), nil
 }
 
 func closeD5(srv *httptest.Server, rt *app.Runtime, access *app.Access) {

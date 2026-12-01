@@ -336,7 +336,7 @@ func (s *Supervisor) provision(ctx context.Context, sessionID string, spec ports
 	var res struct {
 		SessionID string `json:"sessionId"`
 	}
-	if err := proc.conn.Call(ctx, "session/new", map[string]any{"cwd": spec.Workdir}, &res); err != nil {
+	if err := proc.conn.Call(ctx, "session/new", map[string]any{"cwd": spec.Workdir, "mcpServers": []any{}}, &res); err != nil {
 		proc.kill()
 		return nil, "", typedErr("agent_handshake_failed", 502, "session/new: "+err.Error())
 	}

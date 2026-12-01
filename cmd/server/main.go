@@ -5,8 +5,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -54,11 +56,18 @@ func main() {
 	defer access.Close()
 
 	agentArgv := buildAgentArgv(*agentCmd, *agentArgs)
+	agentEnv, err := parseEnvJSON(os.Getenv("ACP_PROD_AGENT_ENV_JSON"))
+	if err != nil {
+		log.Fatalf("server: ACP_PROD_AGENT_ENV_JSON: %v", err)
+	}
+	agentEnvAllow := splitPatterns(os.Getenv("ACP_PROD_AGENT_ENV_ALLOW"))
 	startCtx, cancelStart := context.WithTimeout(context.Background(), 30*time.Second)
 	runtime, err := app.NewRuntime(startCtx, app.RuntimeConfig{
-		DBPath:    *dbPath,
-		AgentKey:  *agentKey,
-		AgentArgv: agentArgv,
+		DBPath:        *dbPath,
+		AgentKey:      *agentKey,
+		AgentArgv:     agentArgv,
+		AgentEnv:      agentEnv,
+		AgentEnvAllow: agentEnvAllow,
 		// A3: poll parked sessions on a fixed cadence. No classifier is wired in
 		// the MVP, so only the deterministic paths (hard blocker / budget /
 		// wait_reason map) act; a missing classifier is fail-safe by design.
@@ -117,6 +126,47 @@ func buildAgentArgv(cmd, args string) []string {
 	return argv
 }
 
+// parseEnvJSON decodes a JSON object of KEY:VALUE strings that is injected into
+// every agent child process. Empty means "no overlay". Values must be strings;
+// anything else is rejected (fail closed) rather than silently coerced.
+func parseEnvJSON(raw string) (map[string]string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var out map[string]string
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, err
+	}
+	for k, v := range out {
+		if k == "" || strings.ContainsAny(k, "=\x00\r\n") {
+			return nil, fmt.Errorf("invalid env key %q", k)
+		}
+		if strings.ContainsAny(v, "\x00") {
+			return nil, fmt.Errorf("invalid NUL in value for %q", k)
+		}
+	}
+	return out, nil
+}
+
+// splitPatterns parses a comma-separated env-allow list, trimming spaces and
+// dropping empty entries. Empty input yields nil (no adapter-level allowlist).
+func splitPatterns(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// envOr returns the environment value for key, or def when unset/empty.
 func envOr(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
