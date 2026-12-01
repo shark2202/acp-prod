@@ -307,11 +307,73 @@ func safeDialContext(allowPrivate bool) func(ctx context.Context, network, addr 
 	}
 }
 
-// isForbiddenIP reports loopback, private, link-local, ULA and unspecified
-// addresses that an outbound webhook must never reach.
+// extraForbiddenV4 lists special-use IPv4 blocks that are not covered by the
+// netip predicates (this-network, CGNAT, documentation, benchmarking, reserved,
+// multicast) but must never be outbound webhook targets.
+var extraForbiddenV4 = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("192.0.2.0/24"),
+	netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("198.51.100.0/24"),
+	netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("224.0.0.0/4"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+}
+
+var (
+	nat64Prefix   = netip.MustParsePrefix("64:ff9b::/96")
+	sixToFourPrfx = netip.MustParsePrefix("2002::/16")
+	teredoPrefix  = netip.MustParsePrefix("2001::/32")
+)
+
+// isForbiddenIP reports loopback, private, link-local, ULA, unspecified,
+// multicast and other special-use addresses that an outbound webhook must never
+// reach. IPv4-mapped IPv6 (::ffff:a.b.c.d) is normalized first: netip's
+// IsPrivate/IsLoopback/IsUnspecified do not classify 4-in-6 forms as IPv4, so
+// ::ffff:0.0.0.0 previously slipped through as "public" (D-G3 round 2).
 func isForbiddenIP(ip netip.Addr) bool {
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
-		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+	if !ip.IsValid() {
+		return true
+	}
+	ip = ip.Unmap()
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
+		return true
+	}
+	if ip.Is4() {
+		for _, p := range extraForbiddenV4 {
+			if p.Contains(ip) {
+				return true
+			}
+		}
+		return false
+	}
+	// IPv6: reject IPv4-compatible ::a.b.c.d (all-zero high 96 bits), Teredo,
+	// and classify the IPv4 destination embedded in NAT64 / 6to4 addresses
+	// instead of allowing the translation prefix wholesale.
+	b := ip.As16()
+	zero96 := true
+	for _, x := range b[:12] {
+		if x != 0 {
+			zero96 = false
+			break
+		}
+	}
+	if zero96 {
+		return true
+	}
+	if teredoPrefix.Contains(ip) {
+		return true
+	}
+	if nat64Prefix.Contains(ip) {
+		return isForbiddenIP(netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]}))
+	}
+	if sixToFourPrfx.Contains(ip) {
+		return isForbiddenIP(netip.AddrFrom4([4]byte{b[2], b[3], b[4], b[5]}))
+	}
+	return false
 }
 
 // --- small spec/meta helpers ------------------------------------------------

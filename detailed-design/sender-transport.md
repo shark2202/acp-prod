@@ -50,7 +50,7 @@ worker(msg):
   terminal(err): Tx{ 释放预留; status=failed; emit message.failed }
 ```
 
-**webhook 出站安全**：`Verify` 与 `Send` 都对初始 URL 执行 `CheckURL`；HTTP 客户端 `CheckRedirect` 对**每一跳**复验（最多 10 跳），拨号层解析一次、只连接已校验 IP（防 DNS rebinding）；策略拒绝归为 `invalid_outbound_url`（终态、不重试）。`AllowPrivate` 默认 false，仅进程内测试/显式放行时绕过。
+**webhook 出站安全**：`Verify` 与 `Send` 都对初始 URL 执行 `CheckURL`；HTTP 客户端 `CheckRedirect` 对**每一跳**复验（最多 10 跳），拨号层解析一次、只连接已校验 IP（防 DNS rebinding）；地址分类先归一化 IPv4-mapped/兼容形式，并递归判定 NAT64/6to4 嵌入的 IPv4；策略拒绝归为 `invalid_outbound_url`（终态、不重试）。`AllowPrivate` 默认 false，仅进程内测试/显式放行时绕过。
 
 **回复回接**：provider inbound webhook 或 IMAP 拉取 → `Verify` → 用 `conversation_token` 找会话 → 注入 `source=channel`/邮件回复回合，发 `email.replied`；找不到会话则仅记录，不猜测。
 

@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -185,5 +187,135 @@ func TestD6_DialRejectsLocalhostHostname(t *testing.T) {
 	if err == nil {
 		conn.Close()
 		t.Fatal("dial localhost succeeded, want a forbidden-address rejection")
+	}
+}
+
+// TestD6_ForbiddenIPMappedAndSpecialForms is the D-G3 round-2 regression: an
+// IPv4-mapped IPv6 literal (::ffff:0.0.0.0) reached loopback because the old
+// classifier did not normalize 4-in-6 addresses. Every special-use form must be
+// refused, while genuinely public destinations (including public addresses
+// embedded in NAT64/6to4 and mapped public IPv4) stay allowed.
+func TestD6_ForbiddenIPMappedAndSpecialForms(t *testing.T) {
+	forbidden := []string{
+		"::ffff:0.0.0.0",         // mapped unspecified -> loopback
+		"::ffff:127.0.0.1",       // mapped loopback
+		"::ffff:10.0.0.1",        // mapped private
+		"::ffff:169.254.169.254", // mapped link-local metadata
+		"::ffff:100.64.0.1",      // mapped CGNAT
+		"::127.0.0.1",            // IPv4-compatible (::/96)
+		"0.0.0.0",
+		"0.1.2.3",    // this-network
+		"100.64.0.1", // CGNAT
+		"192.0.2.1",  // documentation
+		"198.18.0.1", // benchmarking
+		"240.0.0.1",  // reserved
+		"224.0.0.1",  // multicast
+		"::1",
+		"fe80::1",
+		"2001::1",        // Teredo
+		"64:ff9b::a00:1", // NAT64 embedding 10.0.0.1
+		"2002:a00:1::",   // 6to4 embedding 10.0.0.1
+	}
+	for _, raw := range forbidden {
+		ip, err := netip.ParseAddr(raw)
+		if err != nil {
+			t.Fatalf("parse %s: %v", raw, err)
+		}
+		if !isForbiddenIP(ip) {
+			t.Errorf("isForbiddenIP(%s)=false, want forbidden", raw)
+		}
+	}
+	allowed := []string{
+		"8.8.8.8",
+		"1.1.1.1",
+		"::ffff:8.8.8.8",       // mapped public IPv4
+		"2606:4700:4700::1111", // public IPv6
+		"64:ff9b::808:808",     // NAT64 embedding 8.8.8.8
+		"2002:808:808::",       // 6to4 embedding 8.8.8.8
+	}
+	for _, raw := range allowed {
+		ip, err := netip.ParseAddr(raw)
+		if err != nil {
+			t.Fatalf("parse %s: %v", raw, err)
+		}
+		if isForbiddenIP(ip) {
+			t.Errorf("isForbiddenIP(%s)=true, want allowed", raw)
+		}
+	}
+}
+
+// TestD6_CheckURLRejectsMappedForms pins the URL-level guard for the literal
+// forms that bypassed it: CheckURL must reject mapped unspecified/loopback and
+// private NAT64 literals, but not a public NAT64 address.
+func TestD6_CheckURLRejectsMappedForms(t *testing.T) {
+	ctx := context.Background()
+	for _, raw := range []string{
+		"https://[::ffff:0.0.0.0]:8443/hook",
+		"https://[::ffff:127.0.0.1]/hook",
+		"https://[::ffff:10.0.0.1]/hook",
+		"https://[64:ff9b::a00:1]/hook",
+	} {
+		if err := CheckURL(ctx, raw, false); err == nil {
+			t.Fatalf("CheckURL(%s) allowed a forbidden literal", raw)
+		}
+	}
+	if err := CheckURL(ctx, "https://[64:ff9b::808:808]/hook", false); err != nil {
+		t.Fatalf("CheckURL rejected a public NAT64 address: %v", err)
+	}
+}
+
+// TestD6_DialRejectsMappedForms pins the connection-time guard for mapped
+// literals (the path the D-G3 probe used to reach a local listener).
+func TestD6_DialRejectsMappedForms(t *testing.T) {
+	dial := safeDialContext(false)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	for _, addr := range []string{
+		"[::ffff:0.0.0.0]:443",
+		"[::ffff:127.0.0.1]:443",
+		"[::ffff:10.0.0.1]:443",
+		"[::ffff:169.254.169.254]:80",
+	} {
+		conn, err := dial(ctx, "tcp", addr)
+		if err == nil {
+			conn.Close()
+			t.Fatalf("dial %s succeeded, want a forbidden-address rejection", addr)
+		}
+	}
+}
+
+// TestD6_SendRejectsMappedUnspecified reproduces the D-G3 round-2 probe: a
+// concrete TCP listener counts accepts while Send targets the mapped-unspecified
+// literal. Send must reject before any connection, so the listener sees zero.
+func TestD6_SendRejectsMappedUnspecified(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+	var accepted int32
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			atomic.AddInt32(&accepted, 1)
+			c.Close()
+		}
+	}()
+	port := ln.Addr().(*net.TCPAddr).Port
+
+	tr := NewWebhookTransport(WebhookOptions{AllowPrivate: false, Timeout: 500 * time.Millisecond})
+	_, err = tr.Send(context.Background(), ports.Message{Meta: map[string]any{
+		"url": fmt.Sprintf("https://[::ffff:0.0.0.0]:%d/hook", port),
+	}})
+	var de *DeliverError
+	if !errors.As(err, &de) || de.Code != "invalid_outbound_url" || de.Retryable {
+		t.Fatalf("error=%v want terminal invalid_outbound_url", err)
+	}
+	time.Sleep(50 * time.Millisecond) // give a hypothetical dial a moment to land
+	if got := atomic.LoadInt32(&accepted); got != 0 {
+		t.Fatalf("listener accepted %d connection(s); Send must reject before dialing", got)
 	}
 }

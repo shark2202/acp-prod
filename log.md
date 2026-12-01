@@ -1,5 +1,13 @@
 # 目录更新日志
 
+## 2026-12-01（D-G3 第二轮 FAIL → IPv4-mapped SSRF 绕过修复；其余判据全部 PASS）
+
+* **Finding（独立 D-G3 第二轮，默认 FAIL）**: 在 `4697db8`（代码=`4020363`）判 **FAIL，1 阻断**：`isForbiddenIP` 未先 `Unmap()`，IPv4-mapped IPv6 `https://[::ffff:0.0.0.0]:port/` 绕过地址分类，`CheckURL` 放行、拨号后真实连到本机 TCP listener（验证者复现 `acceptedLocalConnections=1`）。首轮的 302→metadata 复现已确认关闭（`originHits=0`、逐跳拒绝、第二跳未发出）；plugin env fail-closed、D1–D5、D7、A0–C、发布门、反向检查均 PASS。
+* **Fix（地址归一化 + 特殊用途段）**: `internal/sender-transport/transport.go` 的 `isForbiddenIP` 先 `ip.Unmap()`；新增 IPv4 特殊用途段（0/8、100.64/10、192.0.0/24、192.0.2/24、198.18/15、198.51.100/24、203.0.113/24、224/4、240/4）、IPv4-compatible `::/96` 与 Teredo `2001::/32` 拒绝；NAT64 `64:ff9b::/96` 与 6to4 `2002::/16` 不整段封禁，而是**递归判定其嵌入的 IPv4**（公网嵌入放行、私网/特殊段拒绝）。
+* **Regression（准则 5）**: `internal/sender-transport/d6_ssrf_redirect_test.go` 新增：mapped/兼容/NAT64/6to4 地址表（forbidden 与 allowed 双向）、`CheckURL` 对 mapped 字面量拒绝且公网 NAT64 放行、`safeDialContext` 对 mapped 形式拒绝、真实 `127.0.0.1` listener 下 `Send` 到 `[::ffff:0.0.0.0]` **零连接**并返回终态 `invalid_outbound_url`。全部 PASS。
+* **Docs sync**: `docs/07-security-ops.md` §13 记录两轮真实缺陷与修复；`detailed-design/sender-transport.md` 补充地址归一化与 NAT64/6to4 嵌入判定。
+* **Evidence（修后最终树，team-lead 实跑）**: `make a0` PASS；`release_gate.sh` PASS（9/9，closure 34/34、consistency 35/35）；`govulncheck` No vulnerabilities。**第三轮 D-G3 未回传前，D 不记通过。**
+
 ## 2026-12-01（D-G3 首轮 FAIL → SSRF 重定向绕过修复 + 插件 env fail-closed；其余 D 判据 PASS）
 
 * **Finding（独立 D-G3，默认 FAIL）**: 在 `b4229db`（代码=`b7e0924`）判 **FAIL，1 阻断**：`internal/sender-transport/transport.go` 用默认 `http.Client` **跟随 302**、`Send` 不重验 URL，已校验的公网 https 可被 302 到 `169.254.169.254`/私网（验证者用两个 httptest server 的真实 302 链复现，`AllowPrivate=false` 仍跟随第二跳）。其余 D1/D2/D3/D4/D5/D7、A0–C 无回归、发布门、反向检查均 PASS（详见 STATUS 17:28Z）。
