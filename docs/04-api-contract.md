@@ -237,7 +237,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | POST | `/v1/event-subscriptions/{subscription_id}/test` | 发送测试事件 |
 | GET | `/v1/event-subscriptions/{subscription_id}/deliveries` | 投递记录（含死信） |
 | GET | `/v1/usage` | 用量与配额 |
-| GET | `/v1/audit-logs` | 审计导出 |
+| GET | `/v1/audit` | 审计导出 |
 
 ### 2.11 身份（Identity）
 

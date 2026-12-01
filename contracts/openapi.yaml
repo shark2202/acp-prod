@@ -28,6 +28,8 @@ tags:
   - name: Channels
   - name: Supervision
   - name: Events
+  - name: Audit
+  - name: Usage
 
 paths:
   /v1/agents:
@@ -928,6 +930,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventSubscription'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/audit:
+    get:
+      tags: [Audit]
+      operationId: listAudit
+      summary: List attributed audit rows (tenant-scoped, newest first)
+      parameters:
+        - {name: actor, in: query, schema: {type: string}}
+        - {name: resource, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 200
+      responses:
+        '200':
+          description: Audit rows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditList'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/usage:
+    get:
+      tags: [Usage]
+      operationId: listUsage
+      summary: Aggregate durable usage_record by day, session or agent
+      parameters:
+        - name: group_by
+          in: query
+          schema:
+            type: string
+            enum: [day, session, agent]
+            default: day
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 200
+      responses:
+        '200':
+          description: Usage buckets
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageList'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -1945,6 +2005,49 @@ components:
         resolved_at:
           type: string
           format: date-time
+
+    AuditEntry:
+      type: object
+      required: [id, surface, actor, action, created_at]
+      properties:
+        id: {type: string}
+        surface: {type: string}
+        actor: {type: string}
+        action: {type: string}
+        resource: {type: string}
+        result: {type: string}
+        request_id: {type: string}
+        created_at: {type: string, format: date-time}
+
+    AuditList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+
+    UsageBucket:
+      type: object
+      required: [group, key, turns, input_tokens, output_tokens, active_minutes, cost_usd]
+      properties:
+        group: {type: string, enum: [day, session, agent]}
+        key: {type: string}
+        turns: {type: integer, format: int64}
+        input_tokens: {type: integer, format: int64}
+        output_tokens: {type: integer, format: int64}
+        active_minutes: {type: integer, format: int64}
+        cost_usd: {type: number}
+
+    UsageList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageBucket'
 
     EscalationList:
       type: object

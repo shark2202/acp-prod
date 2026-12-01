@@ -681,7 +681,7 @@ acp-prod usage show [--session <id>] [--agent <key>] [--from <rfc3339>] [--to <r
                     [--group-by session|agent|day]
 ```
 
-映射 `GET /v1/usage`；scope `usage:read`。
+映射 `GET /v1/usage`；scope `usage:read`。**（规划中：v1 `acp` 仅实现 `db` 子命令，`usage show` 尚未接线；端点已可用。）**
 
 ### 15.4 `audit`
 
@@ -690,7 +690,7 @@ acp-prod audit export [--from <rfc3339>] [--to <rfc3339>] [--type <t>]
                       [--format json|ndjson] [--out <path>|-] [--limit <n>] [--all]
 ```
 
-映射 `GET /v1/audit-logs`；`--format ndjson` 便于流式归档；scope `admin:*`。导出默认脱敏，不含明文凭据（[14 §14](14-config-reference.md)）。
+映射 `GET /v1/audit`；`--format ndjson` 便于流式归档；scope `admin:*`。导出默认脱敏，不含明文凭据（[14 §14](14-config-reference.md)）。**（规划中：v1 `acp` 仅实现 `db` 子命令，`audit export` 尚未接线；端点已可用。）**
 
 ### 15.5 `version` / `completion`
 
@@ -789,7 +789,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 | `escalations ls/get/reply/resolve/reopen` | `/v1/escalations`、`/{id}/reply`、`/resolve`、`/reopen` | `supervision:*` |
 | `mcp tokens ...` | `/v1/mcp-tokens` | `admin:*` |
 | `usage show` | `GET /v1/usage` | `usage:read` |
-| `audit export` | `GET /v1/audit-logs` | `admin:*` |
+| `audit export` | `GET /v1/audit` | `admin:*` |
 | `serve` / `gateway` / `mcp serve` / `db` | 本地进程 | 本机权限 |
 
 ## 21. 验收

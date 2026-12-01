@@ -30,6 +30,11 @@ type migration struct {
 
 // Open opens a SQLite database with WAL, foreign keys and a busy timeout.
 // A single connection serializes writes (BEGIN IMMEDIATE model).
+//
+// busy_timeout is applied first and every pragma is retried on SQLITE_BUSY:
+// a restart can race the previous runtime's last writer, and with the timeout
+// set only after journal_mode=WAL the first pragma would fail immediately
+// (observed as a rare reopen flake, not a data error).
 func Open(dsn string) (*sql.DB, error) {
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -37,16 +42,57 @@ func Open(dsn string) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	for _, pragma := range []string{
+		"PRAGMA busy_timeout=5000",
 		"PRAGMA journal_mode=WAL",
 		"PRAGMA foreign_keys=ON",
-		"PRAGMA busy_timeout=5000",
 	} {
-		if _, err := db.Exec(pragma); err != nil {
+		if err := execPragma(db, pragma); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("migrate.Open %q: %w", pragma, err)
 		}
 	}
 	return db, nil
+}
+
+const (
+	busyRetries = 5
+	busyBackoff = 100 * time.Millisecond
+)
+
+// execPragma applies one pragma, retrying transient SQLITE_BUSY lock errors with
+// a bounded backoff. busy_timeout normally makes these wait, but a connection
+// closing mid-checkpoint can still surface BUSY before the timeout is armed.
+func execPragma(db *sql.DB, pragma string) error {
+	return retryBusy(func() error {
+		_, err := db.Exec(pragma)
+		return err
+	})
+}
+
+// retryBusy runs fn until it succeeds, returns a non-busy error, or the bounded
+// retry budget is exhausted.
+func retryBusy(fn func() error) error {
+	var err error
+	for attempt := 0; attempt < busyRetries; attempt++ {
+		if err = fn(); err == nil {
+			return nil
+		}
+		if !isBusyError(err) {
+			return err
+		}
+		if attempt < busyRetries-1 {
+			time.Sleep(busyBackoff)
+		}
+	}
+	return err
+}
+
+func isBusyError(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := err.Error()
+	return strings.Contains(s, "SQLITE_BUSY") || strings.Contains(s, "database is locked")
 }
 
 // loadMigrations reads sql/NNNN_name.up.sql and matching .down.sql, sorted asc.

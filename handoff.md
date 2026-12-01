@@ -25,22 +25,22 @@
 | A3 Sentinel MVP | ✅ 已完成（独立 PASS） | park→escalate→reply→resume、显式完成、审批超时驱动 |
 | B 机制补全 | ✅ 已完成（独立 PASS） | Sender/Channel/PluginHost + 生产 park 源 + F1 SMTP 头注入修复 |
 | C 控制面 | ✅ 已完成（独立 PASS，13:10Z） | MCP 适配器（openapi 为唯一生成源、24 工具真跨源对账）、CLI（`--follow` 游标、`--token-stdin`、`db`、`cmd/acp`）、Observer/Health（healthz/readyz/metrics、down→503 写拒、递归脱敏）、Config db provider |
-| **D 生产加固 / GA** | ⏳ **进行中（未通过，D-G3 未跑）** | 见下 |
+| **D 生产加固 / GA** | ✅ **已完成（独立 D-G3 最终轮 PASS，`295d03e`）** | 见下 §3.9（STATUS）；四轮验证，首/二轮 SSRF FAIL→修复，三轮/最终轮 PASS |
 
 ### D 阶段逐条状态（出口判据见 `STATUS.md` §3.8）
 
 | 判据 | 任务 | 状态 | 证据/缺口 |
 |---|---|---|---|
-| D1 多租户/环境隔离审计 | #50 | ✅ 已落（verifier 基线 MET；我抽跑 PASS） | `internal/app/tenant_isolation_test.go` 11 子测；修了 sessions 快照/turns 注入/cancel/supervision GET/park/complete 越权，新增端口 `Supervisor.SessionScope/TurnScope` |
-| D2 五层限流 | #48 | ⚠️ **五维+逐维真实限流测试已落、待 D-G3** | `internal/api/api.go:403-406` 分层（workspace/token/endpoint/session）+ `runtime.go` sender 维 + `cmd/server` env；`TestD2_*` 全 PASS（api: 维度顺序/短路/关闭/endpoint-session 隔离；sender: defer dispatch；app: session/token/workspace/endpoint 四维真实 token-bucket 429 + `RateLimit-Remaining`），提交 `b9cc63e`/`07748b0`/`b7e0924` |
-| D3 审计导出+用量+计费 | #55 | ⚠️ 基本落、待验 | `internal/api/audit_usage.go`（GET /v1/audit、/v1/usage）；`internal/app/d_audit_usage.go`（usage_record 录制）；**`internal/app/d3_audit_usage_test.go` 专用数值测试**；`group_by=agent` 已改为 `agent_session` JOIN 的**真 agent 聚合**（两会话同 agent → 1 桶 turns/tokens 求和断言） |
-| D4 可观测闭环+告警 | #49 | ✅ 已落（verifier 基线 MET） | `internal/app/access.go` refreshMetrics 12 series + `/metrics`；`acp_rate_limited_total` 接线；修 escalations_open 状态误报；`alerts.yml`(9 规则) 解析 OK；`internal/app/d4_test.go` |
-| D5 故障演练 | #52 | ✅ 已落（我抽跑 6 命名测 PASS） | crash 恢复无重复升级 / DB 断 503 恢复 / 写失败 503 干净 / sender 死信不丢不重 / 慢消费者隔离 / 重复 webhook 单回合 |
-| D6 安全评审 | #53 | ⚠️ 机制+文档已落、待验 | SSRF `CheckURL`、插件 no-shell argv+env_allow、内容寻址、OB2 递归脱敏；`internal/object-store/d6_test.go`；`docs/07-security-ops.md` §13 评审结论/残余低危/依赖扫描；**`govulncheck ./...` 复跑 = No vulnerabilities（2026-12-01）** |
-| D7 发布门+drain | #54 | ⚠️ **已实跑 PASS、待独立 D-G3** | `scripts/release_gate.sh`(9 步 fail-closed) 实跑 `RELEASE GATE: PASS`；`TestD7_GracefulDrainConvergesInFlight`（必须 `turn.cancelled`）+ `TestD7_GracefulDrainForceFailsAbandoner`（`DrainTimeout=1ns` → durable `turn.failed{code=drain_timeout}` + session failed）均 PASS |
-| D-G3 独立验证 | #51 | ⏳ 进行中（已在 b7e0924 派独立 verifier） | 基线判 **NOT PASS**（D2 缺、D3/D6/D7 待实跑）；本轮已补齐并在 **b7e0924** 冻结代码点，等待独立 VERDICT |
+| D1 多租户/环境隔离审计 | #50 | ✅ 已随 D 关闭（最终轮独立 PASS） | `internal/app/tenant_isolation_test.go` 11 子测；修了 sessions 快照/turns 注入/cancel/supervision GET/park/complete 越权，新增端口 `Supervisor.SessionScope/TurnScope` |
+| D2 五层限流 | #48 | ✅ **已随 D 关闭（最终轮独立 PASS）** | `internal/api/api.go:403-406` 分层（workspace/token/endpoint/session）+ `runtime.go` sender 维 + `cmd/server` env；`TestD2_*` 全 PASS（api: 维度顺序/短路/关闭/endpoint-session 隔离；sender: defer dispatch；app: session/token/workspace/endpoint 四维真实 token-bucket 429 + `RateLimit-Remaining`），提交 `b9cc63e`/`07748b0`/`b7e0924` |
+| D3 审计导出+用量+计费 | #55 | ✅ 已随 D 关闭（最终轮独立 PASS） | `internal/api/audit_usage.go`（GET /v1/audit、/v1/usage）；`internal/app/d_audit_usage.go`（usage_record 录制）；**`internal/app/d3_audit_usage_test.go` 专用数值测试**；`group_by=agent` 已改为 `agent_session` JOIN 的**真 agent 聚合**（两会话同 agent → 1 桶 turns/tokens 求和断言） |
+| D4 可观测闭环+告警 | #49 | ✅ 已落（最终轮独立 PASS） | `internal/app/access.go` refreshMetrics 12 series + `/metrics`；`acp_rate_limited_total` 接线；修 escalations_open 状态误报；`alerts.yml`(9 规则) 解析 OK；`internal/app/d4_test.go` |
+| D5 故障演练 | #52 | ✅ 已落（最终轮独立 PASS） | crash 恢复无重复升级 / DB 断 503 恢复 / 写失败 503 干净 / sender 死信不丢不重 / 慢消费者隔离 / 重复 webhook 单回合 |
+| D6 安全评审 | #53 | ✅ 已随 D 关闭（两轮 SSRF 修复 + 最终轮 PASS） | SSRF `CheckURL`、插件 no-shell argv+env_allow、内容寻址、OB2 递归脱敏；`internal/object-store/d6_test.go`；`docs/07-security-ops.md` §13 评审结论/残余低危/依赖扫描；**`govulncheck ./...` 复跑 = No vulnerabilities（2026-12-01）** |
+| D7 发布门+drain | #54 | ✅ **独立 PASS（最终轮）** | `scripts/release_gate.sh`(9 步 fail-closed) 实跑 `RELEASE GATE: PASS`；`TestD7_GracefulDrainConvergesInFlight`（必须 `turn.cancelled`）+ `TestD7_GracefulDrainForceFailsAbandoner`（`DrainTimeout=1ns` → durable `turn.failed{code=drain_timeout}` + session failed）均 PASS |
+| D-G3 独立验证 | #51 | ✅ **PASS（最终轮，`295d03e`，无阻断）** | 四轮：302 SSRF FAIL→修、mapped-unspecified FAIL→修、三轮 PASS、最终轮 PASS（A2 确定性 + SSRF 硬化） |
 
-**一句话**：A0–C 全部独立 PASS 并关闭；D 的 D1–D7 机制与逐条证据已落并全部实跑通过（D2 五维真实限流、D3 agent 真聚合、D6 评审+govulncheck、D7 发布门+drain 双路径），**只差独立 D-G3 在 b7e0924 上出 VERDICT**（无大块未实现功能）。
+**一句话**：A0–C 全部独立 PASS 并关闭；**D 亦经四轮独立 D-G3（首/二轮 SSRF FAIL→修复，三轮/最终轮 PASS）关闭于 `295d03e`**，无阻断；post-D 只剩非阻断硬化（migrate 重开 flake、openapi D3 端点、审计 cursor 等），GA 全量项按 §3.8 诚实延后。
 
 ---
 
@@ -88,6 +88,12 @@ bash scripts/release_gate.sh                # 期望打印 RELEASE GATE: PASS
 
 ---
 
+### 第 5 步：post-D 硬化（D 已关闭，非阻断）
+D 关闭于 `295d03e`。之后只做非阻断硬化，不重开 D：
+- `migrate.Open`：`busy_timeout` 先于 `journal_mode=WAL` + BUSY 有界重试，修复 pre-existing 重开 flake；回归 `internal/platform/migrate/migrate_busy_test.go`。
+- `contracts/openapi.yaml`：补 `/v1/audit`、`/v1/usage`；`docs/04`/`docs/16` 命名对齐（`audit export`/`usage show` 标注规划中）。
+- 产品口径待定：`/v1/audit` cursor、usage 重启回填、notifier callback SSRF（运维面）、`turn.status` 投影、选项 B（W4 时延断言门控到专用 perf 作业）。
+
 ## 4. 团队与协作设置（冷启动需重建）
 
 上次会话团队 `acp-prod`（配置在 `.opcteam/teams/acp-prod/config.json`，任务板在 `.opcteam/tasks/acp-prod/`）。角色：
@@ -111,7 +117,7 @@ bash scripts/release_gate.sh                # 期望打印 RELEASE GATE: PASS
   - `README.md` — 产品/架构总览 + 当前状态行。
 - 计划与设计：`architecture/implementation-plan.md`（阶段出口）、`architecture/{port-contracts,data-schema,layering-and-modules,traceability}.md`、`detailed-design/*.md`、`docs/00..17*.md`、`docs/06-roadmap.md` §5 发布门。
 - 契约：`contracts/openapi.yaml`（含 `x-acp-tool/scope/risk`）、`contracts/mcp-tool-catalog.md`、`contracts/check_closure.py`(34/34)、`contracts/check_consistency.py`(35/35)。
-- 代码（**已提交**：`85046c0` 整体 A0–C + D 检查点、`1f2d3de` D2 接线、`b9cc63e`/`07748b0` D2 逐维测试、**`b7e0924` D 收尾（D3 agent 真聚合 / D2 真实桶 / D7 放弃者 / agent env 接线）**；提交时 `go build ./...`、`make a0`、`release_gate.sh` 均通过、工作树干净）：
+- 代码（**已提交**：`85046c0` 整体 A0–C + D 检查点、`1f2d3de` D2 接线、`b9cc63e`/`07748b0` D2 逐维测试、`b7e0924` D3 agent 真聚合/D2 真实桶/D7 放弃者/agent env、`4020363` SSRF 逐跳+拨号钉扎+插件 env fail-closed、`6e42972` IPv4-mapped 归一化、`295d03e` A2 投影确定性 + SSRF 硬化；提交时门禁均通过、工作树干净）：
   - 组装根 `internal/app`；接入面 `internal/api`；端口 `internal/ports`（只含接口/契约类型）。
   - 20 实现包互不 import，依赖单向：接入面→控制面→运行时→存储。
   - D 新增文件：`internal/app/{tenant_isolation_test.go,d_audit_usage.go,d3_audit_usage_test.go,d2_test.go,d4_test.go,d5_fault_test.go,d7_drain_test.go}`、`internal/api/audit_usage.go`、`internal/object-store/d6_test.go`、`internal/sender-transport/d5_fault_test.go`、`cmd/server/main_test.go`、`alerts.yml`、`scripts/release_gate.sh`。
@@ -142,9 +148,9 @@ bash scripts/release_gate.sh                # 期望打印 RELEASE GATE: PASS
 
 ## 8. 一分钟速览（TL;DR）
 
-1. A0–C 已独立 PASS；D 实现与门禁已收尾并在 **b7e0924** 冻结，**只差独立 D-G3 的 VERDICT**（D2 五维真实限流 / D3 agent 真聚合 / D6 评审+govulncheck / D7 发布门+drain 双路径全部实跑通过）。
-2. 冷启动先 `go build ./...`，确认 HEAD = `b7e0924` 且工作树干净。
-3. D 已收尾（见第 1 步）；下一步是独立 D-G3 复验，不是继续写功能。
-4. D-G3 已在 b7e0924 派出（默认 FAIL、只读、探针用后删）；回传 FAIL 则按 file:line 修并重跑门。
-5. D-G3 PASS 才关 #46/D、才可称「D 通过」；GA 全量项如实列为延后。
+1. A0–D 全部独立 PASS；**D 关闭于 `295d03e`**（四轮 D-G3，首/二轮 SSRF FAIL→修复，三轮/最终轮 PASS）。
+2. 冷启动先 `go build ./...`，确认工作树干净；HEAD 见 `git log`（post-D 硬化提交在其后）。
+3. post-D 只剩非阻断硬化（migrate 重开 flake、openapi D3 端点、审计 cursor 等），**不再重开 D**。
+4. 验收以独立验证者回传的 VERDICT 与可复跑证据为准；看门狗/自报不作为验收。
+5. GA 全量项（多副本 HA/Postgres、3 真实 agent、真实 provider、TS SDK、公开 API 站点）如实列为延后。
 6. 不做：自评通过、放宽断言、伪造证据、把模拟当真实。
