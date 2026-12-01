@@ -361,18 +361,26 @@ func (p *procClient) kill() {
 	}
 }
 
+// basePluginEnv is the minimal inherited environment for a plugin process when
+// the spec omits env_allow. Omission must not inherit the whole server
+// environment (fail-closed): otherwise a plugin could read unrelated credentials
+// simply by not declaring an allowlist.
+var basePluginEnv = map[string]bool{
+	"PATH": true, "HOME": true, "TMPDIR": true, "TMP": true, "TEMP": true,
+	"LANG": true, "LC_ALL": true, "LC_CTYPE": true, "USER": true, "LOGNAME": true,
+	"SHELL": true, "TERM": true,
+}
+
 // filteredEnv applies spec.Config["env_allow"] as the process environment
-// allowlist (PL3: argv/env cannot be widened by an agent). A missing key means
-// "inherit"; a present list means "pass only these".
+// allowlist (PL3: argv/env cannot be widened by an agent). A missing key
+// inherits only the minimal base set; a present list passes exactly those names.
 func filteredEnv(spec ports.PluginSpec) []string {
-	raw, ok := spec.Config["env_allow"]
-	if !ok {
-		return os.Environ()
-	}
-	allow := toStrings(raw)
-	set := make(map[string]bool, len(allow))
-	for _, k := range allow {
-		set[k] = true
+	set := basePluginEnv
+	if raw, ok := spec.Config["env_allow"]; ok {
+		set = make(map[string]bool)
+		for _, k := range toStrings(raw) {
+			set[k] = true
+		}
 	}
 	var env []string
 	for _, kv := range os.Environ() {

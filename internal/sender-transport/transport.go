@@ -98,7 +98,11 @@ type WebhookTransport struct {
 
 var _ ports.SenderTransport = (*WebhookTransport)(nil)
 
-// NewWebhookTransport builds an outbound webhook transport.
+// NewWebhookTransport builds an outbound webhook transport. The delivery client
+// always installs (a) a redirect policy that re-validates every hop against the
+// same SSRF policy and (b) a dialer that resolves once, rejects forbidden
+// addresses, and connects to the validated IP (so a DNS rebind between Verify
+// and Send cannot reach a private target).
 func NewWebhookTransport(opt WebhookOptions) *WebhookTransport {
 	if opt.Timeout <= 0 {
 		opt.Timeout = defaultWebhookTimeout
@@ -109,9 +113,22 @@ func NewWebhookTransport(opt WebhookOptions) *WebhookTransport {
 	if opt.Now == nil {
 		opt.Now = time.Now
 	}
-	client := opt.Client
-	if client == nil {
-		client = &http.Client{Timeout: opt.Timeout}
+	var client *http.Client
+	if opt.Client == nil {
+		client = &http.Client{
+			Timeout:       opt.Timeout,
+			Transport:     safeWebhookTransport(opt.AllowPrivate),
+			CheckRedirect: redirectPolicy(opt.AllowPrivate),
+		}
+	} else {
+		// Never mutate a caller-supplied client; enforce the redirect policy on a
+		// shallow copy (tests inject clients with a TLS-trusting transport).
+		clone := *opt.Client
+		clone.CheckRedirect = redirectPolicy(opt.AllowPrivate)
+		if clone.Transport == nil {
+			clone.Transport = safeWebhookTransport(opt.AllowPrivate)
+		}
+		client = &clone
 	}
 	return &WebhookTransport{opt: opt, client: client}
 }
@@ -136,6 +153,11 @@ func (t *WebhookTransport) Send(ctx context.Context, msg ports.Message) (ports.D
 	raw := metaString(msg.Meta, "url")
 	if raw == "" {
 		return ports.DeliveryReceipt{}, deliverErr("invalid_outbound_url", false, 422, nil)
+	}
+	// Re-validate at send time: Send must be safe even when a caller did not run
+	// Verify first, and the redirect policy re-checks every subsequent hop.
+	if err := CheckURL(ctx, raw, t.opt.AllowPrivate); err != nil {
+		return ports.DeliveryReceipt{}, deliverErr("invalid_outbound_url", false, http.StatusUnprocessableEntity, err)
 	}
 	method := metaString(msg.Meta, "method")
 	if method == "" {
@@ -166,6 +188,12 @@ func (t *WebhookTransport) Send(ctx context.Context, msg ports.Message) (ports.D
 	}
 	resp, err := t.client.Do(req)
 	if err != nil {
+		// A redirect/URL policy rejection is terminal, not a retryable transport
+		// failure: retrying an SSRF target cannot succeed.
+		var pe *ports.Error
+		if errors.As(err, &pe) && pe.Code == "invalid_outbound_url" {
+			return ports.DeliveryReceipt{}, deliverErr("invalid_outbound_url", false, http.StatusUnprocessableEntity, err)
+		}
 		// Network/timeout failures are retryable.
 		return ports.DeliveryReceipt{}, deliverErr("webhook_delivery_failed", true, 502, err)
 	}
@@ -219,6 +247,64 @@ func CheckURL(ctx context.Context, raw string, allowPrivate bool) error {
 		}
 	}
 	return nil
+}
+
+// redirectPolicy re-validates every redirect hop against the same SSRF policy
+// as Verify. Without it, an already-verified public URL could 302 to a private
+// or metadata address (D6 blocker: the client followed redirects by default).
+func redirectPolicy(allowPrivate bool) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return &ports.Error{Code: "invalid_outbound_url", Message: "too many redirects", HTTPStatus: http.StatusUnprocessableEntity}
+		}
+		return CheckURL(req.Context(), req.URL.String(), allowPrivate)
+	}
+}
+
+// safeWebhookTransport is the production delivery transport. Proxy is nil on
+// purpose: an environment proxy would resolve the target itself and bypass the
+// pinned dialer. The dialer resolves once, validates every address, and connects
+// to a validated IP, so a DNS rebind between Verify and Send cannot reach a
+// private target.
+func safeWebhookTransport(allowPrivate bool) *http.Transport {
+	return &http.Transport{
+		Proxy:                  nil,
+		DialContext:            safeDialContext(allowPrivate),
+		ForceAttemptHTTP2:      true,
+		TLSHandshakeTimeout:    10 * time.Second,
+		IdleConnTimeout:        90 * time.Second,
+		MaxIdleConnsPerHost:    2,
+		MaxResponseHeaderBytes: 64 << 10,
+	}
+}
+
+// safeDialContext returns a dialer that enforces the outbound address policy at
+// connection time. With allowPrivate it dials the given address directly (used
+// by in-process tests and explicitly permissive deployments).
+func safeDialContext(allowPrivate bool) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if allowPrivate {
+			return dialer.DialContext(ctx, network, addr)
+		}
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		if err != nil {
+			return nil, err
+		}
+		if len(ips) == 0 {
+			return nil, &ports.Error{Code: "invalid_outbound_url", Message: "target has no addresses", HTTPStatus: http.StatusUnprocessableEntity}
+		}
+		for _, ip := range ips {
+			if isForbiddenIP(ip) {
+				return nil, &ports.Error{Code: "invalid_outbound_url", Message: "target address is not public", HTTPStatus: http.StatusUnprocessableEntity}
+			}
+		}
+		return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].String(), port))
+	}
 }
 
 // isForbiddenIP reports loopback, private, link-local, ULA and unspecified

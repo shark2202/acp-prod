@@ -1,5 +1,13 @@
 # 目录更新日志
 
+## 2026-12-01（D-G3 首轮 FAIL → SSRF 重定向绕过修复 + 插件 env fail-closed；其余 D 判据 PASS）
+
+* **Finding（独立 D-G3，默认 FAIL）**: 在 `b4229db`（代码=`b7e0924`）判 **FAIL，1 阻断**：`internal/sender-transport/transport.go` 用默认 `http.Client` **跟随 302**、`Send` 不重验 URL，已校验的公网 https 可被 302 到 `169.254.169.254`/私网（验证者用两个 httptest server 的真实 302 链复现，`AllowPrivate=false` 仍跟随第二跳）。其余 D1/D2/D3/D4/D5/D7、A0–C 无回归、发布门、反向检查均 PASS（详见 STATUS 17:28Z）。
+* **Fix（SSRF 逐跳复验 + 拨号 IP 钉扎）**: `NewWebhookTransport` 现在始终安装 `CheckRedirect`（每跳用同一 `CheckURL` 复验、最多 10 跳）与 `safeDialContext`（解析一次、拒绝 `isForbiddenIP` 的环回/私有/链路本地/ULA/未指定/组播，只连接已校验 IP，防 DNS rebinding）；`Send` 在拨号前独立 `CheckURL`；策略拒绝返回 `invalid_outbound_url`（终态、不重试）。`Proxy` 置空避免环境代理自行解析绕过。`AllowPrivate` 语义保留（仅进程内测试/显式放行）。回归 `internal/sender-transport/d6_ssrf_redirect_test.go`（7 测）：302→metadata 被拒且第二跳未发出、Send 直调被拒、逐跳策略单测、AllowPrivate 下真实 TLS 302 仍跟随、拨号层拒绝 127.0.0.1/169.254.169.254/10.x/localhost。
+* **Fix（插件 env 缺省 fail-closed）**: `internal/plugin-host/process.go` 的 `filteredEnv` 在 `env_allow` 缺省时不再返回 `os.Environ()`（会把服务端无关凭据泄露给插件），改为最小基础集（PATH/HOME/TMPDIR/LANG/…）；显式 `env_allow` 行为不变。回归 `internal/plugin-host/d6_env_failclosed_test.go`。
+* **Docs sync**: `docs/07-security-ops.md` §5.2/§13 删除「重定向默认不跟随」的错误表述，改为逐跳复验 + 拨号 IP 钉扎；命令注入小节注明 env allowlist 缺省 fail-closed；残余低危新增 notifier callback（运维配置面，未接 SSRF 策略）。
+* **Evidence（修后最终树，team-lead 实跑）**: `make a0` → `A0 GATE: PASS`；`release_gate.sh` → `RELEASE GATE: PASS`（9/9，全量 `-count=1` + 四包 `-race` + closure 34/34 + consistency 35/35）；`govulncheck` → `No vulnerabilities found.`；新增 9 个回归测全 PASS。**D-G3 尚未在修复后重判，D 不记通过。**
+
 ## 2026-12-01（D 收尾：D3 agent 真聚合 / D2 五维真实限流证据 / D7 drain 放弃者路径 / 真实 agent 认证 env 接线；门禁全绿，待 D-G3）
 
 * **Fix（D3 `group_by=agent` 真聚合）**: [internal/app/d_audit_usage.go](internal/app/d_audit_usage.go) 原先把 agent 维代理为 `session_id`（自带注释承认）。现改为 `usage_record u LEFT JOIN agent_session ag ON ag.id = u.session_id` 并按 `ag.agent_id` 分组；`TestD3_AuditAndUsage` 扩展为**两个会话同一 agent**：断言恰好 1 个桶、`turns=2`、`input_tokens=2`/`output_tokens=4`（真实数值，不是形状）。实跑 PASS。

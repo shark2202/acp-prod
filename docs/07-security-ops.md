@@ -96,7 +96,7 @@ status: stable
   - 只允许 HTTPS；
   - 默认拒绝 RFC1918/loopback/link-local 地址，除非显式 allowlist；
   - 校验 DNS 解析结果，防止 DNS rebinding；
-  - 超时、响应体上限、重定向不跟随（或限制）。
+  - 超时、响应体上限、重定向逐跳复检（最多 10 跳，每跳重新做 SSRF 校验）；拨号层只连接已校验 IP。
 
 ## 5. Sender 安全与滥用（email + outbound webhook）
 
@@ -114,7 +114,7 @@ status: stable
 ### 5.2 outbound webhook
 
 - **URL 固定**：创建后不可原地修改；改地址=新建 Sender 并重新审批，防止 agent 把出口改到自己的服务器外传数据。
-- **SSRF**：出站前解析并二次校验 IP，拒绝私有/环回/链路本地/保留网段（`allow_private_ip=false` 默认）；强制 HTTPS；默认不跟随重定向（或仅允许同 host 一次）。
+- **SSRF**：出站前解析并二次校验 IP，拒绝私有/环回/链路本地/保留网段（`allow_private_ip=false` 默认）；强制 HTTPS；重定向逐跳重新校验且最多 10 跳；拨号层解析一次、只连接已校验 IP（防 DNS rebinding）。
 - **签名**：出站带 `X-ACP-Timestamp` + `X-ACP-Signature`（HMAC-SHA256），目标可验真、可去重。
 - **出口内容**：`payload` 上限（默认 256 KiB）；只发事件摘要与引用，不发密钥、完整路径或其他租户数据。
 - **重试**：仅对 `timeout / 5xx / 429` 重试；目标响应体有界读取且视为不可信，不回灌会话、不驱动状态机。
@@ -245,10 +245,10 @@ status: stable
 
 范围：SSRF / 路径穿越 / 命令注入 / 密钥脱敏 / 依赖扫描。结论：**覆盖面无已知高危**；逐项如下（证据可复核）。
 
-- **SSRF（出站 webhook/sender）**：`internal/sender-transport/transport.go` 在拨号前解析并二次校验 IP（`isForbiddenIP`：环回/私有/链路本地/ULA/未指定），`AllowPrivate` 默认 false，重定向默认不跟随。回归：`internal/sender-transport/b_test.go` SND3（loopback 被拒；`AllowPrivate:true` 放行）。
+- **SSRF（出站 webhook/sender）**：**D-G3 发现并修复真实缺陷**——原 `WebhookTransport` 用默认 `http.Client` 跟随 302，且 `Send` 不重验 URL，已校验的公网地址可跳转到 `169.254.169.254`/私网（D-G3 以真实 302 链复现）。修复：`transport.go` 的 `NewWebhookTransport` 始终安装 `CheckRedirect`（每跳用同一 `CheckURL` 复验、最多 10 跳）与 `safeDialContext`（解析一次、拒绝 `isForbiddenIP` 的环回/私有/链路本地/ULA/未指定/组播，只连接已校验 IP，防 DNS rebinding）；`Send` 在拨号前也独立复验 URL；策略拒绝归为 `invalid_outbound_url`（**终态、不重试**）。`AllowPrivate` 仍默认 false（仅进程内测试/显式放行时绕过）。回归：`internal/sender-transport/d6_ssrf_redirect_test.go`（302→metadata 被拒且第二跳未发出、Send 直调被拒、AllowPrivate 下重定向仍可跟随、拨号层拒绝环回/元数据/私有与本机名）+ SND3。
 - **路径穿越（object key）**：**修复真实缺陷**——`internal/object-store/store.go` 原先对 `ObjectRef` 的 sha256 不做校验，`blobPath` 取 `sum[:2]` 并 `filepath.Join`，恶意 ref（如 `SHA256:"../../../../etc/passwd"`）可越出对象根读文件、短 ref 还会 `sum[:2]` panic。已加 `validSHA256`（64 位小写 hex）守卫，Get/Stat/Delete 对非法 ref 一律 `object_not_found`。回归：`internal/object-store/d6_test.go`（6 类恶意/畸形 ref 均拒）。该 ref 当前不经 HTTP 入参，属纵深防御修复。
 - **路径穿越（config key）**：配置经 `os.DirFS(cfg.ConfigDir)` + `config.NewFileProvider` 读取，`io/fs` 语义拒绝越出根（`..` 返回 invalid），结构性不可穿越。
-- **命令注入（plugin/channel argv）**：`internal/plugin-host/process.go` 用 `exec.Command(entrypoint[0], entrypoint[1:]...)`，不经 shell；子进程环境走 `filteredEnv` allowlist。回归：`internal/plugin-host/b_test.go` PL3（非 allowlist 环境变量不泄露）。
+- **命令注入（plugin/channel argv）**：`internal/plugin-host/process.go` 用 `exec.Command(entrypoint[0], entrypoint[1:]...)`，不经 shell；子进程环境走 `filteredEnv` allowlist；**省略 `env_allow` 时只继承最小基础集（fail-closed）**，不再继承整个服务端环境（D-G3 指出的 fail-open 已修）。回归：`internal/plugin-host/b_test.go` PL3（非 allowlist 环境变量不泄露）+ `d6_env_failclosed_test.go`（未声明 allowlist 不泄露 secret、PATH 保留）。
 - **密钥不落日志/审计/指标**：`internal/observer/observer.go` 递归脱敏（键名与值形）后再入有界日志队列；审计只记 actor/action/resource/result，不记请求体；指标为计数/计量，无内容。回归：`TestOB2_NestedRedaction`。
 - **依赖扫描**：`govulncheck ./...`（Go 1.26.11，2026-12-01）→ **No vulnerabilities found**。依赖面小（modernc sqlite / google-uuid / x-sys 等，均 indirect）。
 
@@ -257,3 +257,4 @@ status: stable
 2. MCP stdio/HTTP 传输未接线（能力边界，非漏洞）；接通后需复核请求串/头注入面。
 3. 限流为单节点内存桶（多副本 HA 属规模化后置，见 STATUS §3.8 诚实延后）。
 4. API 密钥走 0600 文件；系统 keychain 未接（能力边界）。
+5. Sentinel notifier 的 `SupervisionCallbackURL` 出站为运维配置面（非租户可达），未做 SSRF 校验；若未来暴露给租户配置，需接入同一 `CheckURL`/拨号层策略（D-G3 记录为残余）。
