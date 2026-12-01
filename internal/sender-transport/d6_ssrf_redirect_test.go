@@ -212,9 +212,12 @@ func TestD6_ForbiddenIPMappedAndSpecialForms(t *testing.T) {
 		"224.0.0.1",  // multicast
 		"::1",
 		"fe80::1",
-		"2001::1",        // Teredo
-		"64:ff9b::a00:1", // NAT64 embedding 10.0.0.1
-		"2002:a00:1::",   // 6to4 embedding 10.0.0.1
+		"2001::1",            // Teredo
+		"64:ff9b::a00:1",     // NAT64 embedding 10.0.0.1
+		"2002:a00:1::",       // 6to4 embedding 10.0.0.1
+		"64:ff9b:1::a00:1",   // RFC 8215 local-use NAT64 (whole prefix refused)
+		"64:ff9b:1::808:808", // local-use NAT64 even with a public embedding
+		"192.88.99.1",        // deprecated 6to4 relay anycast
 	}
 	for _, raw := range forbidden {
 		ip, err := netip.ParseAddr(raw)

@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-01（第三轮 D-G3 PASS；A2 run_count 测试竞态修复 + SSRF 本地 NAT64/6to4 anycast 硬化）
+
+* **Finding（A2 flake，看门狗报告并复现）**: `internal/app/automation_test.go:301` 在 `turn.completed` 后立即读 trigger 行，而 `markInjected` 的 `run_count/last_run_at` 投影在其后提交；快速 fake agent 下可观察到 `run_count=0 want 1`（旧树 2/30 `-race`）。不是数据丢失：`trigger.fired` 在投影 COMMIT 后才发出。
+* **Fix（测试按投影提交信号排序，不放宽断言）**: 新增 `a2HasEventField`，在读取 trigger 前等待该 `trigger_id` 的 `trigger.fired` 事件；断言仍是立即 `run_count==1`/`last_run_at`/list-detail 一致。`TestA2_WebhookAndTriggerEndToEnd` **30 + 60 = 90 次 `-race` 连跑 0 失败**（旧码 2/30 失败），形成确定性回归。
+* **Hardening（SSRF 残余）**: `isForbiddenIP` 增 `64:ff9b:1::/48`（RFC 8215 本地 NAT64）整段拒绝与 `192.88.99.0/24`（废弃 6to4 relay anycast）；回归表加 `64:ff9b:1::a00:1`、`64:ff9b:1::808:808`、`192.88.99.1`；`docs/07` §13 同步。
+* **Evidence（最终树，team-lead 实跑）**: `make a0` PASS；`release_gate.sh` PASS（9/9，closure 34/34、consistency 35/35）；A2 e2e 90/90 `-race` 通过。**第三轮 D-G3 PASS 对应 `6e42972`；当前 HEAD 含上述 delta，最终独立复验回传前不把最终 HEAD 记为 D 关闭。**
+
 ## 2026-12-01（D-G3 第二轮 FAIL → IPv4-mapped SSRF 绕过修复；其余判据全部 PASS）
 
 * **Finding（独立 D-G3 第二轮，默认 FAIL）**: 在 `4697db8`（代码=`4020363`）判 **FAIL，1 阻断**：`isForbiddenIP` 未先 `Unmap()`，IPv4-mapped IPv6 `https://[::ffff:0.0.0.0]:port/` 绕过地址分类，`CheckURL` 放行、拨号后真实连到本机 TCP listener（验证者复现 `acceptedLocalConnections=1`）。首轮的 302→metadata 复现已确认关闭（`originHits=0`、逐跳拒绝、第二跳未发出）；plugin env fail-closed、D1–D5、D7、A0–C、发布门、反向检查均 PASS。

@@ -318,6 +318,7 @@ var extraForbiddenV4 = []netip.Prefix{
 	netip.MustParsePrefix("198.18.0.0/15"),
 	netip.MustParsePrefix("198.51.100.0/24"),
 	netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("192.88.99.0/24"), // deprecated 6to4 relay anycast
 	netip.MustParsePrefix("224.0.0.0/4"),
 	netip.MustParsePrefix("240.0.0.0/4"),
 }
@@ -326,6 +327,12 @@ var (
 	nat64Prefix   = netip.MustParsePrefix("64:ff9b::/96")
 	sixToFourPrfx = netip.MustParsePrefix("2002::/16")
 	teredoPrefix  = netip.MustParsePrefix("2001::/32")
+	// extraForbiddenV6 covers translation/transition prefixes that embed IPv4 in
+	// a non-standard position. They are rejected wholesale rather than decoded
+	// (local-use NAT64 is for internal translation, never an outbound webhook).
+	extraForbiddenV6 = []netip.Prefix{
+		netip.MustParsePrefix("64:ff9b:1::/48"),
+	}
 )
 
 // isForbiddenIP reports loopback, private, link-local, ULA, unspecified,
@@ -366,6 +373,11 @@ func isForbiddenIP(ip netip.Addr) bool {
 	}
 	if teredoPrefix.Contains(ip) {
 		return true
+	}
+	for _, p := range extraForbiddenV6 {
+		if p.Contains(ip) {
+			return true
+		}
 	}
 	if nat64Prefix.Contains(ip) {
 		return isForbiddenIP(netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]}))

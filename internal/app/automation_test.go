@@ -137,6 +137,33 @@ func a2HasEvent(t *testing.T, rt *app.Runtime, typ string) bool {
 	}
 }
 
+// a2HasEventField reports whether an event of typ exists whose Data[key] equals
+// value. Used to wait for a specific projection commit signal (e.g. trigger.fired
+// for one trigger id) instead of racing a fast turn completion.
+func a2HasEventField(t *testing.T, rt *app.Runtime, typ, key, value string) bool {
+	t.Helper()
+	ctx := context.Background()
+	from := uint64(0)
+	for {
+		evs, next, err := rt.EventLog.Read(ctx, from, 1000, ports.Filter{})
+		if err != nil {
+			t.Fatalf("read events: %v", err)
+		}
+		for _, e := range evs {
+			if e.Type != typ {
+				continue
+			}
+			if s, _ := e.Data[key].(string); s == value {
+				return true
+			}
+		}
+		if len(evs) == 0 || next < from {
+			return false
+		}
+		from = next + 1
+	}
+}
+
 // TestA2_WebhookAndTriggerEndToEnd drives A2-1/A2-2/A2-5 over the real access
 // plane, real supervisor and real scheduler loop:
 //   - signed POST /hooks/{key} (no Bearer) -> 202 -> a turn is injected;
@@ -294,6 +321,13 @@ func TestA2_WebhookAndTriggerEndToEnd(t *testing.T) {
 	}
 	a2WaitFor(t, 5*time.Second, "manual run injection", func() bool {
 		return a2CountTurnCompleted(t, rt, sid) == before+1
+	})
+	// The run_count/last_run_at projection is committed by markInjected, which
+	// emits trigger.fired only after COMMIT. A fast fake agent can finish the
+	// turn before that commit lands, so order the read on the projection signal
+	// instead of racing turn.completed (A2-5 deterministic regression).
+	a2WaitFor(t, 5*time.Second, "manual run projection (trigger.fired)", func() bool {
+		return a2HasEventField(t, rt, "trigger.fired", "trigger_id", manualID)
 	})
 
 	got := callJSON(t, authReq(t, "GET", srv.URL+"/v1/triggers/"+manualID, nil), http.StatusOK)
