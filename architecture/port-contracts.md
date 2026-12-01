@@ -1,7 +1,7 @@
 ---
 type: Architecture
 title: "架构 · 运行时端口契约"
-description: "规范化 Go 端口签名：收敛 17 §4 建议签名，全部 P0 与横切端口"
+description: "规范化 Go 端口签名：收敛 17 §4 建议签名，全部 P0、横切与机制/基础设施端口"
 tags: [architecture, ports, go]
 status: stable
 ---
@@ -32,9 +32,17 @@ status: stable
 | ConfigProvider | ✅ | config-reconciler | §3.10 |
 | SchemaRegistry | ◐ → ✅ | config-reconciler | §3.11 |
 | Authenticator / Authorizer / RateLimiter | ✗ → ✅ | authn-authz | §3.12 |
-| SenderTransport | ✗ → ✅ | （后续轮） | §3.13 |
-| ApprovalService | ✗ → ✅ | （后续轮） | §3.14 |
-| WebhookMatcher | ✗ → ✅ | （后续轮） | §3.15 |
+| SenderTransport | ✗ → ✅ | sender-transport | §3.13 |
+| ApprovalService | ✗ → ✅ | approval-service | §3.14 |
+| WebhookMatcher | ✗ → ✅ | webhook-matcher | §3.15 |
+| ChannelModule / ChannelHost | ◐ → ✅ | channel-host | §3.16 |
+| SentinelEvaluator | ✗ → ✅ | sentinel-evaluator | §3.17 |
+| Notifier | ✅（17 §3.3） | notifier | §3.18 |
+| MCPToolAdapter | ✗ → ✅ | mcp-adapter | §3.19 |
+| PluginHost | ✗ → ✅ | plugin-host | §3.20 |
+| CLI | ✗ → ✅ | cli | §3.21 |
+| Observer / Health | ✗ → ✅ | observer | §3.22 |
+| ObjectStore | ✗ → ✅ | object-store | §3.23 |
 
 ## 2. 共享契约类型
 
@@ -43,6 +51,7 @@ package ports
 
 import (
     "context"
+    "io"
     "time"
 )
 
@@ -370,7 +379,7 @@ type Principal struct {
 type Decision struct { Allowed bool; RetryAfter time.Duration; Remaining int }
 ```
 
-### 3.13 SenderTransport（P0，后续轮实现）
+### 3.13 SenderTransport（P0）
 
 （[05 §3](../docs/05-mechanisms.md)）email / webhook 共用 Message。
 
@@ -382,7 +391,7 @@ type SenderTransport interface {
 }
 ```
 
-### 3.14 ApprovalService（P0，后续轮实现）
+### 3.14 ApprovalService（P0）
 
 （[03 §7 Approval](../docs/03-domain-model.md)）
 
@@ -395,7 +404,7 @@ type ApprovalService interface {
 }
 ```
 
-### 3.15 WebhookMatcher（P0，后续轮实现）
+### 3.15 WebhookMatcher（P0）
 
 （[05 §2](../docs/05-mechanisms.md)、[FR-W5](../docs/11-prd.md)）
 
@@ -404,6 +413,136 @@ type WebhookMatcher interface {
     Match(ctx context.Context, env EnvScope, d WebhookDelivery) ([]TriggerRef, error) // endpoint+method+JSONPath
 }
 ```
+
+### 3.16 ChannelModule / ChannelHost（P0，通道）
+
+（[02 §7](../docs/02-architecture.md)、[05 §4.9](../docs/05-mechanisms.md)）三种形态（`builtin`/`source`/`process`）实现同一逻辑接口；Host 不链接平台 SDK。
+
+```go
+type ChannelModule interface {
+    Manifest() ModuleManifest                              // builtin|source|process
+    Hello(ctx context.Context) (ModuleCapabilities, error) // process 形态握手
+    Start(ctx context.Context, cfg BindingConfig) error
+    Stop(ctx context.Context, reason string) error
+    Send(ctx context.Context, out Outbound) (DeliveryReceipt, error)
+    Subscribe(ctx context.Context, b BindingRef) (<-chan Inbound, error)
+    Unsubscribe(ctx context.Context, b BindingRef) error
+    Health(ctx context.Context) (ModuleHealth, error)
+}
+
+type ChannelHost interface {
+    Register(ctx context.Context, m ChannelModule) error
+    Start(ctx context.Context, channelID string) error
+    Stop(ctx context.Context, channelID string, reason string) error
+    Ingest(ctx context.Context, in Inbound) error   // → channel.inbound → binding → 注入
+    Deliver(ctx context.Context, out Outbound) error // 5 类有序有界队列
+}
+```
+
+契约：模块只由管理员安装/注册；`process` 崩溃只置该 channel `failed`；单向通道必须显式声明，Sentinel 不得作为回复入口。
+
+### 3.17 SentinelEvaluator（P0，监督）
+
+（[02 §9](../docs/02-architecture.md)、[05 §5](../docs/05-mechanisms.md)、[15 §7.1](../docs/15-pause-vs-done.md)）
+
+```go
+type SentinelEvaluator interface {
+    Tick(ctx context.Context, now time.Time) ([]EvaluationResult, error) // 轮询 waiting 会话
+    Evaluate(ctx context.Context, sessionID string, now time.Time) (EvaluationResult, error)
+}
+
+type ClassifyFn func(ctx context.Context, in ClassifyInput) (ClassifyResult, error)
+```
+
+契约：判定顺序「硬阻塞 → 预算耗尽 → `response_duplicate`（loop breaker）→ 分类器」；完成只来自显式声明；detector/classifier 不联网、不调 LLM。
+
+### 3.18 Notifier（P0，通知）
+
+（[17 §3.3](../docs/17-interface-catalog.md)、[05 §5.12.6](../docs/05-mechanisms.md)）
+
+```go
+type Notifier interface {
+    Send(ctx context.Context, n NotificationEnvelope) (DeliveryReceipt, error)
+}
+
+type ReplySink func(ctx context.Context, r Reply) error
+```
+
+契约：Notifier 无策略、无状态、不直连 DB/EventLog/session；失败 fail-safe，只能「不动作 / 保持 open」；不变量 K1–K6。
+
+### 3.19 MCPToolAdapter（P0，MCP 工具）
+
+（[09 §5.3](../docs/09-config-and-mcp.md)）
+
+```go
+type MCPToolAdapter interface {
+    Generate(ctx context.Context, spec ToolSpec) ([]ToolDescriptor, error) // OpenAPI → 工具
+    Invoke(ctx context.Context, p Principal, tool string, args []byte) (ToolResult, error)
+}
+```
+
+契约：输出有界/脱敏；不暴露禁止工具与内部错误；scope 随 `Principal`；工具目录 ↔ OpenAPI 对账进 CI。
+
+### 3.20 PluginHost（P0，插件宿主）
+
+（[05 §4.9](../docs/05-mechanisms.md)）
+
+```go
+type PluginHost interface {
+    Install(ctx context.Context, spec PluginSpec) (PluginID, error)
+    Start(ctx context.Context, id PluginID) error
+    Stop(ctx context.Context, id PluginID, reason string) error
+    Upgrade(ctx context.Context, id PluginID, spec PluginSpec) error
+    Health(ctx context.Context, id PluginID) (ModuleHealth, error)
+}
+```
+
+契约：`builtin`/`source`/`process` 三形态；注册、协议/能力协商、生命周期、隔离、版本与安全点热更新；agent/MCP 不能安装或改 argv。
+
+### 3.21 CLI（P0，薄客户端）
+
+（[04](../docs/04-api-contract.md)、[12 §6](../docs/12-access-plane.md)）
+
+```go
+type CLI interface {
+    Run(ctx context.Context, argv []string, stdin io.Reader, stdout, stderr io.Writer) (ExitCode, error)
+}
+```
+
+契约：命令↔API 映射；全局参数（`--env`/`--workspace`/`--token`）；稳定退出码；`--follow` 续传；token 存 keychain/0600。
+
+### 3.22 Observer / Health（P0，可观测）
+
+（[07 §8](../docs/07-security-ops.md)、[17 §4](../docs/17-interface-catalog.md)）
+
+```go
+type Observer interface {
+    Event(ctx context.Context, name string, attrs map[string]any)
+    Span(ctx context.Context, name string) (context.Context, func())
+    Metric(ctx context.Context, name string, value float64, labels map[string]string)
+}
+
+type Health interface {
+    Check(ctx context.Context) (HealthReport, error) // /healthz /readyz /metrics
+}
+```
+
+契约：可观测调用不阻塞请求关键路径；属性脱敏；导出缓冲有界。
+
+### 3.23 ObjectStore（P0，对象存储）
+
+（[02 §10](../docs/02-architecture.md)）事件只存 `storage_ref`，大对象走对象存储。
+
+```go
+type ObjectStore interface {
+    Put(ctx context.Context, r io.Reader, meta ObjectMeta) (ObjectRef, error) // 内容寻址
+    Get(ctx context.Context, ref ObjectRef) (io.ReadCloser, error)
+    Stat(ctx context.Context, ref ObjectRef) (ObjectMeta, error)
+    Delete(ctx context.Context, ref ObjectRef) error
+}
+```
+
+契约：v1 本地对象目录（可选 S3）；内容寻址去重；大小上限；按引用计数/保留策略回收。
 
 ## 4. 端口 → 错误码映射
 
@@ -423,7 +562,7 @@ type WebhookMatcher interface {
 
 ## 5. 验收判据
 
-- **P1**：§3.1–§3.9 的 9 个 P0 端口均有 `type Xxx interface {` 定义，且每个接口块含至少一个 `ctx context.Context` 首参方法。
+- **P1**：§3.1–§3.23 的全部端口均有 `type Xxx interface {` 定义，且每个接口块含至少一个 `ctx context.Context` 首参方法。
 - **P2**：所有返回错误的端口方法，其错误可映射到 §4 的稳定 `code`；实现测试断言哨兵错误可被 `errors.Is` 识别。
 - **P3**：`go vet` / `go build` 通过；端口包只含接口与契约类型，不含实现或 `os`/`database/sql` 导入。
 - **P4**：`go list -deps internal/config/reconciler` 不含 `os`/`fsnotify`/`database/sql`（[layering §2](layering-and-modules.md) 约束 4）。

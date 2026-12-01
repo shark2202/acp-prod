@@ -412,14 +412,14 @@ def main() -> int:
     )
     check("C12b bundle 根 index.md 声明 okf_version", has_ver)
 
-    # C13 首轮模块 ↔ 详细设计闭合
+    # C13 两轮模块 ↔ 详细设计闭合（§3 下 3.1 首轮 + 3.2 后续轮）
     d_layer = read(ARCH / "layering-and-modules.md")
     layer_sec = ""
-    if "## 3. 首轮模块清单" in d_layer:
-        layer_sec = d_layer.split("## 3. 首轮模块清单", 1)[1].split("\n## ", 1)[0]
+    if "## 3. 模块清单" in d_layer:
+        layer_sec = d_layer.split("## 3. 模块清单", 1)[1].split("\n## ", 1)[0]
     slugs = re.findall(r"^\|\s*`([a-z][a-z0-9-]+)`\s*\|", layer_sec, re.M)
     missing_dd = [s for s in slugs if not ((DD / f"{s}.md").exists() and is_concept(DD / f"{s}.md"))]
-    check("C13 首轮模块在 detailed-design 有同名 concept", bool(slugs) and not missing_dd,
+    check("C13 两轮模块在 detailed-design 有同名 concept", bool(slugs) and not missing_dd,
           f"slugs={slugs}; 缺 {missing_dd}")
 
     # C14 P0 端口签名闭合
@@ -460,11 +460,9 @@ def main() -> int:
     missing_fr = sorted(prd_frs - traced_frs)
     check("C16 追溯覆盖 11-prd 全部 FR", bool(prd_frs) and not missing_fr,
           f"PRD={len(prd_frs)}; 缺 {missing_fr}")
-    first_round = {"agent-adapter", "supervisor", "turn-queue", "scheduler",
-                   "event-bus-outbox", "resource-store", "config-reconciler",
-                   "secret-resolver", "authn-authz"}
-    untraced_mod = sorted(s for s in first_round if f"`{s}`" not in d_trace)
-    check("C16b 首轮每模块被至少一条 FR 追溯", not untraced_mod, "; ".join(untraced_mod))
+    # 模块全集来自 layering §3（两轮），逐个须在追溯矩阵中以 `slug` 出现
+    untraced_mod = sorted(s for s in slugs if f"`{s}`" not in d_trace)
+    check("C16b 每个模块被至少一条 FR 追溯", not untraced_mod, "; ".join(untraced_mod))
 
     # C17 详细设计统一模板
     dd_docs = [p for p in sorted(DD.glob("*.md")) if p.name not in RESERVED]
@@ -477,6 +475,14 @@ def main() -> int:
         if missing:
             incomplete.append(f"{p.name}: {missing}")
     check("C17 详设含统一 8 段模板", bool(dd_docs) and not incomplete, "; ".join(incomplete))
+
+    # C18 详细设计反向闭合：每个详设 slug 必须在 layering §3 模块表中列出
+    dd_slugs = {p.stem for p in dd_docs}
+    orphan_dd = sorted(dd_slugs - set(slugs))
+    check("C18 详设模块均在 layering §3 列出", bool(dd_slugs) and not orphan_dd,
+          "; ".join(orphan_dd))
+    check("C18b 详设模块数与 layering 模块数一致", len(dd_slugs) == len(set(slugs)),
+          f"dd={len(dd_slugs)} layering={len(set(slugs))}")
 
     failed = [c for c in checks if not c[1]]
     for name, ok, detail in checks:

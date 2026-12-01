@@ -1,8 +1,8 @@
 # 详细设计（detailed-design/）
 
-本目录是**逐模块的可实现详细设计**（首轮 P0 核心 9 个模块）。每篇遵循统一 8 段模板：**职责与边界 / 接口契约 / 数据结构 / 关键流程 / 状态机 / 并发与事务 / 错误处理 / 验收判据**。端口签名以 [../architecture/port-contracts.md](../architecture/port-contracts.md) 为准，DDL 以 [../architecture/data-schema.md](../architecture/data-schema.md) 为准，模块依赖以 [../architecture/layering-and-modules.md](../architecture/layering-and-modules.md) 为准。
+本目录是**逐模块的可实现详细设计**（两轮共 20 个模块：首轮 P0 核心 9 + 第二轮机制/接入面/基础设施 11）。每篇遵循统一 8 段模板：**职责与边界 / 接口契约 / 数据结构 / 关键流程 / 状态机 / 并发与事务 / 错误处理 / 验收判据**。端口签名以 [../architecture/port-contracts.md](../architecture/port-contracts.md) 为准，DDL 以 [../architecture/data-schema.md](../architecture/data-schema.md) 为准，模块依赖以 [../architecture/layering-and-modules.md](../architecture/layering-and-modules.md) 为准。
 
-## 首轮模块
+## 首轮模块（P0 核心 9）
 
 | 模块 | 主题 | 主要端口 | 主要 FR |
 | --- | --- | --- | --- |
@@ -16,9 +16,23 @@
 | [secret-resolver.md](secret-resolver.md) | env:/file:/cred://、fail-closed、脱敏、轮换 | SecretResolver | FR-CLI3、FR-CFG11、FR-ENV2、FR-W8、FR-C8 |
 | [authn-authz.md](authn-authz.md) | 认证、scope 矩阵、跨环境 404、分层限流 | Authenticator/Authorizer/RateLimiter | FR-ACC6、FR-MCP3/4/5、FR-ENV1/5、FR-OPS3、FR-A4 |
 
-## 后续轮（已定位端口）
+## 第二轮模块（机制 / 接入面 / 基础设施 11）
 
-`WebhookMatcher`（FR-W*）、`SenderTransport`（FR-SND*）、`ChannelModule`+`ChannelHost`（FR-C*）、Sentinel Evaluator + `Notifier`（FR-SEN1–14/16）、`MCPToolAdapter`（FR-MCP2/6）、CLI 薄客户端（FR-CLI1/2/4/5）、`Observer`（FR-OPS4）。签名与归属见 [../architecture/port-contracts.md](../architecture/port-contracts.md) 与 [../docs/17-interface-catalog.md](../docs/17-interface-catalog.md) §4/§7。
+| 模块 | 主题 | 主要端口 | 主要 FR |
+| --- | --- | --- | --- |
+| [webhook-matcher.md](webhook-matcher.md) | 验签、去重、delivery、endpoint+method+JSONPath 匹配、扇出、replay | WebhookMatcher | FR-W1–W8 |
+| [sender-transport.md](sender-transport.md) | email/webhook 出站、reserve、抑制/配额、退避、死信、回复回接 | SenderTransport | FR-SND1–SND9 |
+| [channel-host.md](channel-host.md) | 三形态、入站去重注入、出站 5 类有序有界、失败域隔离 | ChannelModule · ChannelHost | FR-C1–C8 |
+| [sentinel-evaluator.md](sentinel-evaluator.md) | 轮询 waiting、确定性判定、nudge/escalate/noop、episode 持久化 | SentinelEvaluator · ClassifyFn | FR-SEN1–14/16/18 |
+| [notifier.md](notifier.md) | 多通道通知扇出、ReplySink、fail-safe、K1–K6 | Notifier · ReplySink | FR-SEN6/14 |
+| [mcp-adapter.md](mcp-adapter.md) | OpenAPI→MCP 工具生成、scope 过滤、有界脱敏、目录对账 | MCPToolAdapter | FR-MCP2/3/5/6 |
+| [approval-service.md](approval-service.md) | 审批请求-决定-过期、仅人/策略可决、超时 deny、撤销未决 | ApprovalService | FR-A1/3/4 |
+| [plugin-host.md](plugin-host.md) | 三形态模块宿主、协商、生命周期、隔离、安全点热更新 | PluginHost | FR-C8、FR-SEN12 |
+| [cli.md](cli.md) | 命令↔API 映射、全局参数、稳定退出码、`--follow` | CLI | FR-CLI1–6 |
+| [observer.md](observer.md) | OTel 追踪、Prometheus 指标、日志、healthz/readyz/metrics | Observer · Health | FR-OPS4 |
+| [object-store.md](object-store.md) | 内容寻址大对象、storage_ref、保留回收 | ObjectStore | FR-ACC1、FR-OPS5 |
+
+端口签名见 [../architecture/port-contracts.md](../architecture/port-contracts.md) §3.13–§3.23；模块归属见 [../architecture/layering-and-modules.md](../architecture/layering-and-modules.md) §3.2。
 
 ## 相关
 

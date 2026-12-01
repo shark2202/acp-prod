@@ -225,6 +225,16 @@ def main() -> int:
     ]
     check("每个详设定义其端口 interface", not no_iface, ", ".join(no_iface))
 
+    # 详设模块与 layering §3 反向闭合（防孤儿详设 / 漏列模块）
+    d_layer = read(arch / "layering-and-modules.md")
+    layer_sec = ""
+    if "## 3. 模块清单" in d_layer:
+        layer_sec = d_layer.split("## 3. 模块清单", 1)[1].split("\n## ", 1)[0]
+    layer_slugs = set(re.findall(r"^\|\s*`([a-z][a-z0-9-]+)`\s*\|", layer_sec, re.M))
+    dd_slugs = {p.stem for p in dd_docs}
+    check("详设模块与 layering §3 一致", bool(dd_slugs) and dd_slugs == layer_slugs,
+          f"dd={sorted(dd_slugs)} layering={sorted(layer_slugs)}")
+
     failed = [item for item in checks if not item[1]]
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'} - {name}{'' if ok else f' [{detail}]'}")

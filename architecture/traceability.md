@@ -8,11 +8,11 @@ status: stable
 
 # 架构 · 需求追溯矩阵
 
-> 本文建立 [11-prd.md §5](../docs/11-prd.md) 每条 FR 到**首轮模块**、**端口**、**表/契约**的双向追溯，作为实现与验收的锚点。要求：追溯的 FR 集合覆盖 11-prd 全部 FR；首轮 9 个模块每个至少被一条 FR 追溯。未纳入首轮详设的机制（webhook/sender/channel/sentinel-evaluator/mcp-adapter/cli/observer）标注「后续轮」并给出已定位端口，确保没有 FR 悬空。
+> 本文建立 [11-prd.md §5](../docs/11-prd.md) 每条 FR 到**模块**、**端口**、**表/契约**的双向追溯，作为实现与验收的锚点。要求：追溯的 FR 集合覆盖 11-prd 全部 FR；两轮 20 个模块每个至少被一条 FR 追溯。所有机制（webhook/sender/channel/sentinel/notifier/mcp-adapter/approval/plugin/cli/observer/object-store）均已落为模块 slug 与详细设计，无 FR 悬空、无「后续轮」占位。
 
-## 1. 首轮模块覆盖度（每个模块至少一条 FR）
+## 1. 模块覆盖度（每个模块至少一条 FR）
 
-| 首轮模块（slug） | 主要端口 | 代表性 FR | 详细设计 |
+| 模块（slug） | 主要端口 | 代表性 FR | 详细设计 |
 | --- | --- | --- | --- |
 | `agent-adapter` | AgentAdapter | FR-S2 FR-S7 FR-S8 FR-S9 | [agent-adapter.md](../detailed-design/agent-adapter.md) |
 | `supervisor` | Supervisor | FR-S1 FR-S3 FR-S5 FR-T1 FR-SEN18 | [supervisor.md](../detailed-design/supervisor.md) |
@@ -23,10 +23,21 @@ status: stable
 | `config-reconciler` | ConfigProvider · SchemaRegistry | FR-CFG1 FR-CFG5 FR-CFG9 | [config-reconciler.md](../detailed-design/config-reconciler.md) |
 | `secret-resolver` | SecretResolver | FR-CLI3 FR-CFG11 FR-ENV2 | [secret-resolver.md](../detailed-design/secret-resolver.md) |
 | `authn-authz` | Authenticator · Authorizer · RateLimiter | FR-ACC6 FR-MCP3 FR-ENV1 | [authn-authz.md](../detailed-design/authn-authz.md) |
+| `webhook-matcher` | WebhookMatcher | FR-W1 FR-W5 FR-W6 | [webhook-matcher.md](../detailed-design/webhook-matcher.md) |
+| `sender-transport` | SenderTransport | FR-SND1 FR-SND4 FR-SND5 | [sender-transport.md](../detailed-design/sender-transport.md) |
+| `channel-host` | ChannelModule · ChannelHost | FR-C1 FR-C3 FR-C8 | [channel-host.md](../detailed-design/channel-host.md) |
+| `sentinel-evaluator` | SentinelEvaluator · ClassifyFn | FR-SEN1 FR-SEN3 FR-SEN10 | [sentinel-evaluator.md](../detailed-design/sentinel-evaluator.md) |
+| `notifier` | Notifier · ReplySink | FR-SEN6 FR-SEN14 | [notifier.md](../detailed-design/notifier.md) |
+| `mcp-adapter` | MCPToolAdapter | FR-MCP2 FR-MCP6 | [mcp-adapter.md](../detailed-design/mcp-adapter.md) |
+| `approval-service` | ApprovalService | FR-A1 FR-A3 FR-A4 | [approval-service.md](../detailed-design/approval-service.md) |
+| `plugin-host` | PluginHost | FR-C8 FR-SEN12 | [plugin-host.md](../detailed-design/plugin-host.md) |
+| `cli` | CLI | FR-CLI1 FR-CLI4 FR-CLI5 | [cli.md](../detailed-design/cli.md) |
+| `observer` | Observer · Health | FR-OPS4 | [observer.md](../detailed-design/observer.md) |
+| `object-store` | ObjectStore | FR-ACC1 FR-OPS5 | [object-store.md](../detailed-design/object-store.md) |
 
 ## 2. 逐条 FR 追溯
 
-> 「模块」列：首轮模块为 slug；否则为「后续轮 · 端口」。每条 FR 的 id 显式列出（可被机器校验覆盖）。
+> 「模块」列均为模块 slug（首轮或第二轮）；每条 FR 的 id 显式列出（可被机器校验覆盖）。
 
 ### 2.1 常驻 ACP 会话（FR-S）
 
@@ -89,62 +100,62 @@ status: stable
 
 | FR | 模块 | 端口 | 表/契约 |
 | --- | --- | --- | --- |
-| FR-W1 | 后续轮 · WebhookMatcher | WebhookMatcher | `webhook_endpoint.endpoint_key` |
-| FR-W2 | 后续轮 · WebhookMatcher | WebhookMatcher | HMAC-SHA256 ±5min |
-| FR-W3 | 后续轮 · WebhookMatcher | WebhookMatcher | `webhook_delivery(endpoint_id, dedup_key)` |
-| FR-W4 | 后续轮 · WebhookMatcher | WebhookMatcher | ingress 顺序 p99<100ms |
-| FR-W5 | 后续轮 · WebhookMatcher | WebhookMatcher.Match | endpoint+method+JSONPath |
-| FR-W6 | 后续轮 · WebhookMatcher | WebhookMatcher | delivery 状态机 |
-| FR-W7 | 后续轮 · WebhookMatcher | WebhookMatcher | replay（不重验签） |
-| FR-W8 | 后续轮 · WebhookMatcher | SecretResolver | secret 轮换双读窗口 |
+| FR-W1 | `webhook-matcher` | WebhookMatcher | `webhook_endpoint.endpoint_key` |
+| FR-W2 | `webhook-matcher` | WebhookMatcher | HMAC-SHA256 ±5min |
+| FR-W3 | `webhook-matcher` | WebhookMatcher | `webhook_delivery(endpoint_id, dedup_key)` |
+| FR-W4 | `webhook-matcher` | WebhookMatcher | ingress 顺序 p99<100ms |
+| FR-W5 | `webhook-matcher` | WebhookMatcher.Match | endpoint+method+JSONPath |
+| FR-W6 | `webhook-matcher` | WebhookMatcher | delivery 状态机 |
+| FR-W7 | `webhook-matcher` | WebhookMatcher | replay（不重验签） |
+| FR-W8 | `webhook-matcher` | SecretResolver | secret 轮换双读窗口 |
 
 ### 2.7 Sender / Message（FR-SND，后续轮 SenderTransport）
 
 | FR | 模块 | 端口 | 表/契约 |
 | --- | --- | --- | --- |
-| FR-SND1 | 后续轮 · SenderTransport | SenderTransport.Type | `sender`/`message.kind` |
-| FR-SND2 | 后续轮 · SenderTransport | SenderTransport.Verify | SPF/DKIM/DMARC |
-| FR-SND3 | 后续轮 · SenderTransport | SenderTransport | 固定 URL/SSRF 拒绝 |
-| FR-SND4 | 后续轮 · SenderTransport | SenderTransport.Send（reserve） | `message(suppression/quota)` |
-| FR-SND5 | 后续轮 · SenderTransport | SenderTransport | `message` 的 `status` 状态机 |
+| FR-SND1 | `sender-transport` | SenderTransport.Type | `sender`/`message.kind` |
+| FR-SND2 | `sender-transport` | SenderTransport.Verify | SPF/DKIM/DMARC |
+| FR-SND3 | `sender-transport` | SenderTransport | 固定 URL/SSRF 拒绝 |
+| FR-SND4 | `sender-transport` | SenderTransport.Send（reserve） | `message(suppression/quota)` |
+| FR-SND5 | `sender-transport` | SenderTransport | `message` 的 `status` 状态机 |
 | FR-SND6 | `event-bus-outbox` | Outbox.Nack（死信） | `message.retrying/failed` |
-| FR-SND7 | 后续轮 · SenderTransport | — | `conversation_token` 回接 |
-| FR-SND8 | 后续轮 · SenderTransport | SenderTransport | 配额 fail closed |
-| FR-SND9 | 后续轮 · SenderTransport | — | `suppression(address)` |
+| FR-SND7 | `sender-transport` | — | `conversation_token` 回接 |
+| FR-SND8 | `sender-transport` | SenderTransport | 配额 fail closed |
+| FR-SND9 | `sender-transport` | — | `suppression(address)` |
 
 ### 2.8 Channel（FR-C，后续轮 ChannelModule/Host）
 
 | FR | 模块 | 端口 | 表/契约 |
 | --- | --- | --- | --- |
-| FR-C1 | 后续轮 · ChannelModule | ChannelModule | `acp-channel/1` |
-| FR-C2 | 后续轮 · ChannelModule | ChannelModule | `channel.inbound(binding_id, platform_message_id)` |
-| FR-C3 | 后续轮 · ChannelModule | ChannelModule | 出站 5 类有序有界 |
-| FR-C4 | 后续轮 · ChannelHost | — | `channel_binding(channel_id, target)` 唯一 |
-| FR-C5 | 后续轮 · ChannelModule | — | 单向显式标记 |
-| FR-C6 | 后续轮 · ChannelModule | — | Telegram/Slack E2E |
+| FR-C1 | `channel-host` | ChannelModule | `acp-channel/1` |
+| FR-C2 | `channel-host` | ChannelModule | `channel.inbound(binding_id, platform_message_id)` |
+| FR-C3 | `channel-host` | ChannelModule | 出站 5 类有序有界 |
+| FR-C4 | `channel-host` | — | `channel_binding(channel_id, target)` 唯一 |
+| FR-C5 | `channel-host` | — | 单向显式标记 |
+| FR-C6 | `channel-host` | — | Telegram/Slack E2E |
 | FR-C7 | `secret-resolver` | SecretResolver | 凭据经 env/临时文件 |
-| FR-C8 | 后续轮 · ChannelHost | ChannelModule | 三形态 + 失败域隔离 |
+| FR-C8 | `channel-host` | ChannelModule | 三形态 + 失败域隔离 |
 
 ### 2.9 Sentinel / 监督（FR-SEN）
 
 | FR | 模块 | 端口 | 表/契约 |
 | --- | --- | --- | --- |
-| FR-SEN1 | 后续轮 · Sentinel Evaluator | — | `supervision_policy` |
-| FR-SEN2 | 后续轮 · Sentinel Evaluator | — | `agent_session.status=waiting` |
-| FR-SEN3 | 后续轮 · Sentinel Evaluator | — | 确定性优先顺序 |
-| FR-SEN4 | 后续轮 · Sentinel Evaluator | ClassifyFn | continue/needs_human/errored |
-| FR-SEN5 | 后续轮 · Sentinel Evaluator | — | `escalation` 同会话唯一 open |
-| FR-SEN6 | 后续轮 · Notifier | Notifier.Send | `escalation.notified` |
-| FR-SEN7 | 后续轮 · Sentinel Evaluator | ReplySink | token→唯一 open→thread |
+| FR-SEN1 | `sentinel-evaluator` | — | `supervision_policy` |
+| FR-SEN2 | `sentinel-evaluator` | — | `agent_session.status=waiting` |
+| FR-SEN3 | `sentinel-evaluator` | — | 确定性优先顺序 |
+| FR-SEN4 | `sentinel-evaluator` | ClassifyFn | continue/needs_human/errored |
+| FR-SEN5 | `sentinel-evaluator` | — | `escalation` 同会话唯一 open |
+| FR-SEN6 | `notifier` | Notifier.Send | `escalation.notified` |
+| FR-SEN7 | `sentinel-evaluator` | ReplySink | token→唯一 open→thread |
 | FR-SEN8 | `supervisor` | Supervisor | `supervision_state`（持久 episode） |
 | FR-SEN9 | `supervisor` | Supervisor（首 token/整回合计时） | `anomaly.detected` |
-| FR-SEN10 | 后续轮 · Sentinel Evaluator | — | `response_duplicate` |
-| FR-SEN11 | 后续轮 · Sentinel Evaluator | — | `supervision_policy` 阈值 |
-| FR-SEN12 | 后续轮 · Sentinel Evaluator | — | 模块选择 |
-| FR-SEN13 | 后续轮 · Sentinel Evaluator | — | detector 禁 LLM/网络 |
-| FR-SEN14 | 后续轮 · Notifier | Notifier | K1–K6 |
+| FR-SEN10 | `sentinel-evaluator` | — | `response_duplicate` |
+| FR-SEN11 | `sentinel-evaluator` | — | `supervision_policy` 阈值 |
+| FR-SEN12 | `sentinel-evaluator` | — | 模块选择 |
+| FR-SEN13 | `sentinel-evaluator` | — | detector 禁 LLM/网络 |
+| FR-SEN14 | `notifier` | Notifier | K1–K6 |
 | FR-SEN15 | `supervisor` | Supervisor.Prompt（nudge 注入） | `source=supervision` 回合 |
-| FR-SEN16 | 后续轮 · Sentinel Evaluator | — | `nudge_append` 白名单替换 |
+| FR-SEN16 | `sentinel-evaluator` | — | `nudge_append` 白名单替换 |
 | FR-SEN17 | `supervisor` | Supervisor（可观测信号） | `wait_reason`/`stop_reason` |
 | FR-SEN18 | `supervisor` | Supervisor.Complete | `supervision_state.completed_at` |
 
@@ -170,11 +181,11 @@ status: stable
 | FR | 模块 | 端口 | 表/契约 |
 | --- | --- | --- | --- |
 | FR-MCP1 | `supervisor` | Supervisor（mcpServers 注入） | `mcp_token` |
-| FR-MCP2 | 后续轮 · MCPToolAdapter | — | OpenAPI→工具生成 |
+| FR-MCP2 | `mcp-adapter` | — | OpenAPI→工具生成 |
 | FR-MCP3 | `authn-authz` | Authorizer | `mcp:self/operator/admin` |
 | FR-MCP4 | `authn-authz` | Authorizer · ApprovalService | 无 decide |
 | FR-MCP5 | `authn-authz` | — | 不暴露清单 |
-| FR-MCP6 | 后续轮 · MCPToolAdapter | — | 有界/脱敏 |
+| FR-MCP6 | `mcp-adapter` | — | 有界/脱敏 |
 | FR-MCP7 | `scheduler` | Scheduler | `trigger.paused_budget` |
 
 ### 2.12 环境隔离（FR-ENV）
@@ -197,10 +208,10 @@ status: stable
 | FR-ACC4 | `resource-store` | ResourceStore（单写者） | SQLite 非公共接口 |
 | FR-ACC5 | `resource-store` | ResourceStore.Tx | 同 generation/事件/审计 |
 | FR-ACC6 | `authn-authz` | Authenticator·Authorizer | 面×凭据×scope×环境 |
-| FR-CLI1 | 后续轮 · CLI | — | 命令↔API 映射 |
-| FR-CLI2 | 后续轮 · CLI | — | 全局参数 |
+| FR-CLI1 | `cli` | — | 命令↔API 映射 |
+| FR-CLI2 | `cli` | — | 全局参数 |
 | FR-CLI3 | `secret-resolver` | SecretResolver | token 存 keychain/0600 |
-| FR-CLI4 | 后续轮 · CLI | IdempotencyStore | 稳定退出码 |
+| FR-CLI4 | `cli` | IdempotencyStore | 稳定退出码 |
 | FR-CLI5 | `event-bus-outbox` | EventLog.Read | `--follow` 续传 |
 | FR-CLI6 | `resource-store` | — | `db backup/check/migrate` |
 
@@ -211,7 +222,7 @@ status: stable
 | FR-OPS1 | `resource-store` | ResourceStore.Tx（AppendAudit） | `audit_log` |
 | FR-OPS2 | `resource-store` | ResourceStore | `usage_record` |
 | FR-OPS3 | `authn-authz` | RateLimiter | 429 `quota_exceeded`/`rate_limited` |
-| FR-OPS4 | 后续轮 · Observer | Observer | OTel + Prometheus |
+| FR-OPS4 | `observer` | Observer | OTel + Prometheus |
 | FR-OPS5 | `resource-store` | — | `VACUUM INTO` 备份 |
 
 ## 3. 端口 → 模块 反查
@@ -227,6 +238,17 @@ status: stable
 | ConfigProvider/SchemaRegistry | `config-reconciler` | FR-CFG1 FR-CFG2 FR-CFG3 FR-CFG4 FR-CFG5 FR-CFG6 FR-CFG7 FR-CFG8 FR-CFG9 FR-CFG10 FR-CFG12 FR-ENV4 |
 | SecretResolver | `secret-resolver` | FR-CLI3 FR-CFG11 FR-ENV2 FR-C8 FR-W8 |
 | Authenticator/Authorizer/RateLimiter | `authn-authz` | FR-ACC6 FR-MCP3 FR-MCP4 FR-MCP5 FR-ENV1 FR-ENV5 FR-OPS3 FR-A4 |
+| WebhookMatcher | `webhook-matcher` | FR-W1 FR-W2 FR-W3 FR-W4 FR-W5 FR-W6 FR-W7 FR-W8 |
+| SenderTransport | `sender-transport` | FR-SND1 FR-SND2 FR-SND3 FR-SND4 FR-SND5 FR-SND6 FR-SND7 FR-SND8 FR-SND9 |
+| ChannelModule/ChannelHost | `channel-host` | FR-C1 FR-C2 FR-C3 FR-C4 FR-C5 FR-C6 FR-C7 FR-C8 |
+| SentinelEvaluator | `sentinel-evaluator` | FR-SEN1–SEN14 FR-SEN16 FR-SEN18 |
+| Notifier/ReplySink | `notifier` | FR-SEN6 FR-SEN14 |
+| MCPToolAdapter | `mcp-adapter` | FR-MCP2 FR-MCP3 FR-MCP5 FR-MCP6 |
+| ApprovalService | `approval-service` | FR-A1 FR-A3 FR-A4 FR-MCP4 |
+| PluginHost | `plugin-host` | FR-C8 FR-SEN12 |
+| CLI | `cli` | FR-CLI1–CLI6 |
+| Observer/Health | `observer` | FR-OPS4 |
+| ObjectStore | `object-store` | FR-ACC1 FR-OPS5 |
 
 ## 4. 验收判据
 
@@ -234,3 +256,4 @@ status: stable
 - **T2**：首轮 9 个模块（`agent-adapter` `supervisor` `turn-queue` `scheduler` `event-bus-outbox` `resource-store` `config-reconciler` `secret-resolver` `authn-authz`）每个至少被一条 FR 追溯到。
 - **T3**：每条 FR 的端口在 [port-contracts.md](port-contracts.md) 中存在（或标「后续轮」且端口已在 17 §4 出现）。
 - **T4**：§3 反查表与 §2 一致（无端口覆盖差集）。
+- **T5**：§1 覆盖两轮全部 20 个模块；每个 `detailed-design/*.md`（非 index）的 slug 在本文 §1 出现，且其余模块与 `layering-and-modules.md §3` 的模块集合一致。

@@ -104,7 +104,7 @@ flowchart LR
 
 | 文档 | 内容 |
 | --- | --- |
-| [architecture/layering-and-modules.md](architecture/layering-and-modules.md) | 分层、模块分解、依赖规则、所有权；首轮 9 模块清单 |
+| [architecture/layering-and-modules.md](architecture/layering-and-modules.md) | 分层、模块分解、依赖规则、所有权；两轮 20 模块清单 |
 | [architecture/port-contracts.md](architecture/port-contracts.md) | 规范化 Go 端口签名（全部 P0 + 横切端口） |
 | [architecture/data-schema.md](architecture/data-schema.md) | SQLite（WAL）DDL：表/列/索引/租约/迁移 |
 | [architecture/traceability.md](architecture/traceability.md) | FR → 模块 → 端口 → 表 追溯矩阵 |
@@ -117,6 +117,17 @@ flowchart LR
 | [detailed-design/config-reconciler.md](detailed-design/config-reconciler.md) | ConfigProvider/Reconciler：监听/校验/CAS/回写 |
 | [detailed-design/secret-resolver.md](detailed-design/secret-resolver.md) | SecretResolver：env:/file:/cred://、fail-closed、脱敏 |
 | [detailed-design/authn-authz.md](detailed-design/authn-authz.md) | Authenticator/Authorizer/RateLimiter：认证/scope/限流 |
+| [detailed-design/webhook-matcher.md](detailed-design/webhook-matcher.md) | WebhookMatcher：验签/去重/匹配/扇出/replay |
+| [detailed-design/sender-transport.md](detailed-design/sender-transport.md) | SenderTransport：出站 reserve/抑制/配额/退避/死信 |
+| [detailed-design/channel-host.md](detailed-design/channel-host.md) | ChannelModule/ChannelHost：三形态/入站注入/有序出站 |
+| [detailed-design/sentinel-evaluator.md](detailed-design/sentinel-evaluator.md) | SentinelEvaluator：轮询/判定/nudge/escalate/episode |
+| [detailed-design/notifier.md](detailed-design/notifier.md) | Notifier：多通道通知/ReplySink/fail-safe/K1–K6 |
+| [detailed-design/mcp-adapter.md](detailed-design/mcp-adapter.md) | MCPToolAdapter：OpenAPI→工具/scope/有界脱敏 |
+| [detailed-design/approval-service.md](detailed-design/approval-service.md) | ApprovalService：请求/决定/过期/撤销未决 |
+| [detailed-design/plugin-host.md](detailed-design/plugin-host.md) | PluginHost：三形态宿主/协商/生命周期/热更新 |
+| [detailed-design/cli.md](detailed-design/cli.md) | CLI：命令↔API/全局参数/退出码/--follow |
+| [detailed-design/observer.md](detailed-design/observer.md) | Observer/Health：追踪/指标/日志/healthz/readyz |
+| [detailed-design/object-store.md](detailed-design/object-store.md) | ObjectStore：内容寻址/大对象/storage_ref/回收 |
 
 ## 与 Hive 的关系
 
