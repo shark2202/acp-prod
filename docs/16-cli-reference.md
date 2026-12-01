@@ -1,3 +1,11 @@
+---
+type: Reference
+title: "16 · CLI 参考（acp-prod）"
+description: "CLI 全量参考：命令、参数、映射端点、scope、退出码"
+tags: [cli, reference]
+status: stable
+---
+
 # 16 · CLI 参考（`acp-prod`）
 
 > 本文是 `acp-prod` 命令行的**唯一全量参考**：全部命令、子命令、参数、映射端点、scope、退出码与脚本约定。实现、测试与 `--help` 文案以本文为准；[12 §6](12-access-plane.md) 只是摘要并链接本文，两处冲突时以本文为准。
@@ -251,11 +259,11 @@ acp-prod logout [--profile <name>] [--all]
 acp-prod whoami [--output <fmt>]
 ```
 
-显示当前 `api_url` / `workspace` / `env` / scopes / token 过期时间 / profile 名。映射身份面（token introspection）；目标端点 `/v1/whoami`†（[04 §1.2](04-api-contract.md)；openapi 骨架未含）。
+显示当前 `api_url` / `workspace` / `env` / scopes / token 过期时间 / profile 名。映射身份面（token introspection）；目标端点 `/v1/whoami`†（[04 §2.11](04-api-contract.md)；openapi 骨架为部分子集）。
 
 ### 6.4 `keys` †
 
-API Key 管理（身份 / 管理面；不在 [04 §2](04-api-contract.md) 核心子集，目标端点 `/v1/keys`†）。
+API Key 管理（身份 / 管理面；目标端点 `/v1/keys`†，见 [04 §2.11](04-api-contract.md)）。
 
 ```text
 acp-prod keys ls [--all]
@@ -573,7 +581,7 @@ acp-prod messages replay <message_id> [--yes]
 | --- | --- | --- |
 | `send` | `POST /v1/messages` | `202`；`kind` 必须与 Sender 的 `type` 一致 |
 | `get` | `GET /v1/messages/{id}` | 状态、尝试记录、投递事件 |
-| `replay`† | 目标面待补（[04 §2.7](04-api-contract.md) 未列 replay） | 以原 `message_id` 派生幂等键重发；服务端若未提供则返回 5xx，CLI 以 exit 9 透出，**不伪造成功** |
+| `replay`† | `POST /v1/messages/{id}/replay`（[04 §2.7](04-api-contract.md)） | 以原 `message_id` 派生幂等键重发，**不伪造成功** |
 
 **email target**：`--to <csv>`、`--subject <s>`、`--text <t>` / `--text-file`、`--html <h>` / `--html-file`、`--reply-to <addr>`。
 
@@ -775,7 +783,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 | `webhooks deliveries .../replay` | `/v1/webhook-deliveries/{id}`、`/replay` | `webhooks:*` |
 | `senders ...` / `pools ...` | `/v1/senders`、`/v1/sender-pools` | `senders:*` |
 | `senders suppressions ...`† | `/v1/suppressions` | `senders:*` |
-| `messages send/get/replay`† | `POST /v1/messages`、`GET /v1/messages/{id}` | `messages:write` |
+| `messages send/get/replay`† | `POST /v1/messages`、`GET /v1/messages/{id}`、`POST /v1/messages/{id}/replay` | `messages:write` |
 | `channels ...` / `bindings ...` | `/v1/channels`、`/v1/channel-bindings` | `channels:*` |
 | `escalations ls/get/reply/resolve/reopen` | `/v1/escalations`、`/{id}/reply`、`/resolve`、`/reopen` | `supervision:*` |
 | `mcp tokens ...` | `/v1/mcp-tokens` | `admin:*` |

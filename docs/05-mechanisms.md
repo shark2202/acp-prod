@@ -1,3 +1,11 @@
+---
+type: Design
+title: "05 · 五个机制"
+description: "trigger / webhook / sender / channel / sentinel 逐项设计"
+tags: [design]
+status: stable
+---
+
 # 05 · 五个机制
 
 本文逐个定义 trigger、webhook、sender、channel、sentinel。每个机制都按同一结构写：**要解决的问题 → 资源模型 → 生命周期 → API 面 → 失败与重试 → 安全 → 验收 → 与 Hive 的关系。**

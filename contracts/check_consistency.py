@@ -46,6 +46,30 @@ def schema_refs_resolve(schema: dict) -> list[str]:
     return unresolved
 
 
+def table_errors(text: str) -> list[str]:
+    """Return line numbers whose unescaped pipe count differs from the table header."""
+    errors: list[str] = []
+    block: list[tuple[int, str]] = []
+
+    def flush() -> None:
+        if len(block) < 2:
+            block.clear()
+            return
+        expected = block[0][1].count("|")
+        for line_no, line in block[1:]:
+            if line.count("|") != expected:
+                errors.append(f"line {line_no}: {line.count('|')} pipes, expected {expected}")
+        block.clear()
+
+    for line_no, line in enumerate(text.splitlines(), 1):
+        if line.startswith("|"):
+            block.append((line_no, line))
+        else:
+            flush()
+    flush()
+    return errors
+
+
 def main() -> int:
     schema = json.loads(read(ROOT / "contracts/config-bundle.schema.json"))
     mcp_schema = json.loads(read(ROOT / "contracts/mcp-servers.schema.json"))
@@ -57,6 +81,8 @@ def main() -> int:
     d10 = read(DOCS / "10-acp-capabilities.md")
     contracts_readme = read(ROOT / "contracts/README.md")
     event_catalog = read(ROOT / "contracts/event-catalog.md")
+    d17 = read(DOCS / "17-interface-catalog.md")
+    root_readme = read(ROOT / "README.md")
 
     checks: list[tuple[str, bool, str]] = []
 
@@ -137,6 +163,26 @@ def main() -> int:
         and "mcp-servers.schema.json" in contracts_readme,
     )
     check("MCP token server named", "`acp_prod` server" in d14)
+    ids = re.findall(r"^\|\s*`([WPD]-[A-Z0-9-]+)`", d17, re.M)
+    check("interface catalog enumerates interfaces", len(ids) >= 45, f"{len(ids)} ids")
+    check("interface ids unique", len(ids) == len(set(ids)))
+    check(
+        "interface catalog covers cross-cutting ports",
+        all(f"`{p}`" in d17 for p in ("P-AUTHN", "P-AUTHZ", "P-RATELIMIT", "P-SCHEMA", "P-OBS")),
+    )
+    check(
+        "interface catalog linked",
+        "17-interface-catalog.md" in root_readme and "17-interface-catalog.md" in d11,
+    )
+    missing = []
+    for target in re.findall(r"\]\(([^)]+)\)", d17):
+        if target.startswith(("http://", "https://", "#")):
+            continue
+        path = target.split("#", 1)[0]
+        if path and not (DOCS / path).resolve().exists():
+            missing.append(target)
+    check("interface catalog links resolve", not missing, str(missing))
+    check("interface catalog tables well-formed", not table_errors(d17), str(table_errors(d17)))
 
     failed = [item for item in checks if not item[1]]
     for name, ok, detail in checks:

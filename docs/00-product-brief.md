@@ -1,3 +1,11 @@
+---
+type: Product Brief
+title: "00 · 产品简报"
+description: "问题、用户、价值主张、定位、指标与商业模式"
+tags: [product]
+status: stable
+---
+
 # 00 · 产品简报
 
 ## 1. 问题

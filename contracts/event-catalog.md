@@ -1,3 +1,11 @@
+---
+type: Catalog
+title: "事件目录"
+description: "事件类型与信封契约"
+tags: [contract, events]
+status: stable
+---
+
 # 事件目录
 
 事件是**信号**，不是业务真相。资源状态以各自资源表为准；事件用于实时性、审计、回放与外部通知。

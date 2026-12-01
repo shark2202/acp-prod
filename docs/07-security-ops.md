@@ -1,3 +1,11 @@
+---
+type: Operations
+title: "07 · 安全与运维"
+description: "威胁模型、安全控制、可观测性、SLO、容量与运行手册"
+tags: [ops, security]
+status: stable
+---
+
 # 07 · 安全与运维
 
 ## 1. 威胁模型

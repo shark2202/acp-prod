@@ -1,3 +1,11 @@
+---
+type: Decisions
+title: "08 · 决策、风险与开放问题"
+description: "ADR、风险登记与开放问题"
+tags: [decisions]
+status: stable
+---
+
 # 08 · 决策、风险与开放问题
 
 ## 1. 架构决策记录（ADR）

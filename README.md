@@ -87,9 +87,13 @@ flowchart LR
 | [14-config-reference.md](docs/14-config-reference.md) | 配置项与环境变量全量参考：每个配置文件字段、默认值、引用规则与环境变量清单 |
 | [15-pause-vs-done.md](docs/15-pause-vs-done.md) | 暂停 / 完成判定：Sentinel 如何区分待处理与可继续；**完成判定归 agent**（显式声明、信号、判序、分类器、动作、去重、验收） |
 | [16-cli-reference.md](docs/16-cli-reference.md) | CLI 全量参考：全部命令、参数、映射端点、scope、退出码与脚本约定 |
+| [17-interface-catalog.md](docs/17-interface-catalog.md) | 接口与端口全量目录：外部线协议、运行时端口、数据契约、形式化状态与缺口 |
 | [contracts/openapi.yaml](contracts/openapi.yaml) | OpenAPI 3.1 骨架：Agents / Sessions / Turns / Events / Approvals 及机制核心端点 |
 | [contracts/config-bundle.schema.json](contracts/config-bundle.schema.json) | 配置文件 JSON Schema：Sender / Trigger / Webhook / Channel / Binding / Supervision |
 | [contracts/mcp-tool-catalog.md](contracts/mcp-tool-catalog.md) | MCP 工具、参数、scope 与风险等级 |
+| [contracts/mcp-servers.schema.json](contracts/mcp-servers.schema.json) | `session/new` 注入的 `mcpServers` 归一化信封（stdio / http、唯一名、保留名 `acp_prod`） |
+| [contracts/check_consistency.py](contracts/check_consistency.py) | 定点回归：已修问题复发即红 |
+| [contracts/check_closure.py](contracts/check_closure.py) | 闭合性检查：跨文档引用/定义/需求双向闭合 |
 | [contracts/event-catalog.md](contracts/event-catalog.md) | 事件类型与信封契约 |
 | [contracts/error-catalog.md](contracts/error-catalog.md) | 错误码与 RFC 9457 映射 |
 | [contracts/README.md](contracts/README.md) | 契约治理与 CI 校验方式 |

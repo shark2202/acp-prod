@@ -1,3 +1,11 @@
+---
+type: Design
+title: "15 · 暂停 / 完成判定（Sentinel）"
+description: "Sentinel 如何区分待处理与可继续；完成判定归 agent"
+tags: [design]
+status: stable
+---
+
 # 15 · 暂停 / 完成判定（Sentinel）
 
 > 本文是 Sentinel 对 `status=waiting` 会话做「暂停待处理 vs 还能继续」判定的**单一事实源**。其他文档只摘要并链接本文；实现、测试与排障以本文为准。

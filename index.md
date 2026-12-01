@@ -1,0 +1,15 @@
+---
+okf_version: "0.3"
+title: ACP Prod（工作名）
+description: 常驻智能体运行时（harness as a service）的产品、架构与接口知识库，用于查询 ACP-native、API-first、无自带 UI 的设计与契约。
+---
+
+# ACP Prod 知识库
+
+本 bundle 是 ACP Prod 的产品、架构与接口知识库。规范与格式遵循 Open Knowledge
+Format (OKF) v0.3（见仓库根 [`SPEC.md`](SPEC.md)）；人类入口见 [`README.md`](README.md)。
+
+# 分组
+
+* [文档](docs/index.md) - 产品简报、架构、领域模型、API 契约、PRD、路线图等 18 篇
+* [契约](contracts/index.md) - OpenAPI、配置 Schema、事件/错误/MCP 目录等机器契约与资产

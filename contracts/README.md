@@ -30,6 +30,9 @@
 # 文档/契约一致性（stdlib，默认对任何失败返回非零）
 uv run --no-project contracts/check_consistency.py
 
+# 闭合性检查：链接/端点/事件/schema 字段/需求/里程碑/错误码/MCP 工具/开放问题/README 导航
+uv run --no-project contracts/check_closure.py
+
 # 校验 OpenAPI 结构
 npx @redocly/cli lint contracts/openapi.yaml
 

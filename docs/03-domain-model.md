@@ -1,3 +1,11 @@
+---
+type: Domain Model
+title: "03 · 领域模型"
+description: "资源模型、状态机、事件分类与存储模型"
+tags: [architecture, domain]
+status: stable
+---
+
 # 03 · 领域模型
 
 ## 1. 资源总览

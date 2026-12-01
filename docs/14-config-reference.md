@@ -1,3 +1,11 @@
+---
+type: Reference
+title: "14 · 配置项与环境变量全量参考"
+description: "配置项与环境变量全量参考"
+tags: [config, reference]
+status: stable
+---
+
 # 14 · 配置项与环境变量全量参考
 
 > 本文是**配置文件字段**与**环境变量**的穷举清单，回答“到底有哪些配置项、默认值是什么、从哪里读”。

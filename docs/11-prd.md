@@ -1,3 +1,11 @@
+---
+type: PRD
+title: "11 · 产品需求文档（PRD）"
+description: "编号 FR、优先级、里程碑、验收、指标与发布范围"
+tags: [requirements]
+status: stable
+---
+
 # 11 · 产品需求文档（PRD）
 
 > 本文是 **需求的单一事实源**：回答“要做什么、做到什么程度、怎么验收”。
@@ -29,6 +37,9 @@
 | [12-access-plane.md](12-access-plane.md) | 五种接入面 | 接入需求的实现依据 |
 | [13-cfg-dfg.md](13-cfg-dfg.md) | 控制流图 / 数据流图 | 行为与数据的可验证模型 |
 | [14-config-reference.md](14-config-reference.md) | 配置项与环境变量全量清单 | 配置/部署需求的可校验清单 |
+| [15-pause-vs-done.md](15-pause-vs-done.md) | 暂停 / 完成判定 | Sentinel 需求与验收依据 |
+| [16-cli-reference.md](16-cli-reference.md) | CLI 全量参考 | CLI 需求与脚本约定 |
+| [17-interface-catalog.md](17-interface-catalog.md) | 接口与端口全量目录 | 形式化状态、签名与缺口 |
 | [contracts/](../contracts/) | OpenAPI / schema / 事件 / 错误 / MCP 目录 | 契约的可执行子集 |
 
 ### 0.2 术语
@@ -208,7 +219,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | FR-TR4 | `one_shot` / `at` / `delay` 执行后自动 completed；`delay` 不因重启或重复 apply 重算；`max_runs`/`expires_at` 到点停用 | P0 | M2 | 事件可见；`next_run_at`/`scheduled_for` 稳定 |
 | FR-TR5 | 注入格式含来源、时间、payload，`source=trigger`；模板只做字符串替换 | P0 | M2 | 不执行表达式/代码；payload 超限截断 + 引用 |
 | FR-TR6 | `POST .../run` 手动执行可带一次性 payload | P0 | M2 | 文件面不支持 run（避免手滑） |
-| FR-TR7 | 列表返回 `next_run_at/scheduled_for/last_run_at/run_count/last_error/completed` | P0 | M2 | 三面一致 |
+| FR-TR7 | 列表返回 `next_run_at/scheduled_for/last_run_at/run_count/last_error/completed` | P0 | M2 | 文件/API/MCP 三面列表返回这 6 个字段且取值逐字段一致 |
 
 ### 5.6 Webhook（FR-W）
 
@@ -283,7 +294,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | ID | 需求 | 优先级 | 里程碑 | 验收要点 |
 | --- | --- | --- | --- | --- |
 | FR-CFG1 | 声明式定义可由文件 / API / MCP 管理，写同一资源服务 | P0 | M2–M4 | 三面同权，无隐藏特权通道 |
-| FR-CFG2 | 文件面布局固定；`key` 稳定不可变；引用不存在整份失败（带 JSON Pointer） | P0 | M2 | 不部分应用 |
+| FR-CFG2 | 文件面布局固定；`key` 稳定不可变；引用不存在整份失败（带 JSON Pointer） | P0 | M2 | 引用缺失则整份 apply 失败并返回 JSON Pointer，不落任何部分变更 |
 | FR-CFG3 | ConfigProvider 端口：v1 实现 `file`；`db` 为预留实现（不在 v1 验收）；`authority` 只选择预设 | P0 | M2 | 切 provider 需迁移确认 |
 | FR-CFG4 | `file` provider：文件监听 500ms 防抖；忽略 `.acp-prod/` 与回写回声 | P0 | M2 | `file_hash` 相同则跳过 |
 | FR-CFG5 | 统一 reconciler：解析→校验→diff→CAS→单事务→通知；`file` provider 回写 | P0 | M2 | 全有或全无；读者看不到半套 |
@@ -314,7 +325,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | FR-ENV1 | 资源按 `(workspace_id, environment)` 双作用域；跨环境 404 | P0 | M0/M5 | 查询强制双过滤 |
 | FR-ENV2 | 默认一环境一部署：独立 DB/存储/密钥/config/ingress/API Key | P0 | M5 | 即使代码有 bug 也无法跨环境读写 |
 | FR-ENV3 | 会话只在本环境节点运行，永不跨环境迁移/接管 | P0 | M5 | runtime 节点标记 environment |
-| FR-ENV4 | 跨环境提升只经 `config/export` + `config/apply`（dry-run+diff）；运行态不提升 | P0 | M5 | 有审计 |
+| FR-ENV4 | 跨环境提升只经 `config/export` + `config/apply`（dry-run+diff）；运行态不提升 | P0 | M5 | 每次 export/apply 留一条审计事件，含操作者、源/目标环境与 diff 摘要 |
 | FR-ENV5 | prod 守卫：更严默认、独立凭据、禁 dev seed | P0 | M5 | 审批/配额更严 |
 
 ### 5.13 接入面（FR-ACC / FR-CLI）
@@ -332,8 +343,8 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | FR-CLI1 | `acp-prod` 是薄客户端：`serve/login/config/sessions/turns/events/approvals/triggers/webhooks/senders/messages/channels/escalations/mcp/db` | P0 | M0 | 命令↔API 一一映射 |
 | FR-CLI2 | 全局 `--api/--env/--workspace/--output json\|table\|yaml/--timeout/--idempotency-key/--dry-run` | P0 | M0 | 非 tty 默认 json |
 | FR-CLI3 | 配置 profile（按环境）；token 存 keychain/0600；不出现在 argv/日志 | P0 | M0 | `--token-stdin`；脱敏 |
-| FR-CLI4 | 稳定退出码（0/2/3/4/5/6/7/8/9）；重试沿用幂等键 | P0 | M0 | 脚本可判错 |
-| FR-CLI5 | 流式：`events tail` 走 WS/SSE；`--follow` 可续传 | P1 | M1 | 断线重连 |
+| FR-CLI4 | 稳定退出码（0/2/3/4/5/6/7/8/9）；重试沿用幂等键 | P0 | M0 | 错误路径返回约定非零码；重试命中同一幂等键且不产生重复副作用 |
+| FR-CLI5 | 流式：`events tail` 走 WS/SSE；`--follow` 可续传 | P1 | M1 | 断线后 `--follow` 以最后 `seq` 续传，不丢事件、不重复投递 |
 | FR-CLI6 | `db backup\|vacuum\|check\|migrate\|shell --read-only` 为本地管理员操作 | P0 | M0 | 加锁、不暴露网络 |
 
 ### 5.14 运维：用量、审计、配额（FR-OPS）
@@ -341,10 +352,10 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | ID | 需求 | 优先级 | 里程碑 | 验收要点 |
 | --- | --- | --- | --- | --- |
 | FR-OPS1 | AuditLog 只追加：谁/对什么/做了什么/结果/IP/UA/request_id；可导出 | P0 | M5 | 所有写面（file/api/mcp/cli/ws）都留审计 |
-| FR-OPS2 | UsageRecord 按 workspace/session/day 聚合；计费与配额共用 | P0 | M5 | 可查询 |
+| FR-OPS2 | UsageRecord 按 workspace/session/day 聚合；计费与配额共用 | P0 | M5 | 可按 workspace/session/day 三维查询，聚合值等于原始记录求和 |
 | FR-OPS3 | Quota 硬限制；超限 429 `quota_exceeded` + `retry_after` | P0 | M5 | 分层限流（见 07 §4/§5） |
 | FR-OPS4 | 指标/日志/追踪（OTel + Prometheus），关键告警 | P0 | M5 | 能回答“哪个会话/投递/升级出问题” |
-| FR-OPS5 | 备份恢复：单机 `VACUUM INTO` + 配置/对象目录；RPO/RTO 达标 | P0 | M5 | 季度演练 |
+| FR-OPS5 | 备份恢复：单机 `VACUUM INTO` + 配置/对象目录；RPO/RTO 达标 | P0 | M5 | 每季度一次恢复演练，实测 RPO/RTO 达标并留书面记录 |
 
 ## 6. 非功能需求（NFR）
 

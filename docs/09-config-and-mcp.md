@@ -1,3 +1,11 @@
+---
+type: Design
+title: "09 · 文件面与 MCP 面"
+description: "文件面布局、声明式配置、冲突处理、MCP 工具目录与权限预设"
+tags: [config, mcp]
+status: stable
+---
+
 # 09 · 文件面与 MCP 面
 
 产品的控制面有三个入口，指向同一份资源：

@@ -1,3 +1,11 @@
+---
+type: Architecture
+title: "02 · 总体架构"
+description: "总体架构、常驻 ACP 监督器、事件总线与部署拓扑"
+tags: [architecture]
+status: stable
+---
+
 # 02 · 总体架构
 
 ## 1. 分层

@@ -1,3 +1,11 @@
+---
+type: Catalog
+title: "错误目录"
+description: "错误码与 RFC 9457 映射"
+tags: [contract, errors]
+status: stable
+---
+
 # 错误目录
 
 所有错误使用 `application/problem+json`（RFC 9457）：

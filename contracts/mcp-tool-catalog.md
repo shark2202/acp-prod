@@ -1,3 +1,11 @@
+---
+type: Catalog
+title: "MCP 工具目录"
+description: "MCP 工具、参数、scope 与风险等级"
+tags: [contract, mcp]
+status: stable
+---
+
 # MCP 工具目录
 
 `acp_prod` MCP server 把控制面资源以工具暴露给 ACP agent。它是三个控制面（文件 / API / MCP）中的 MCP 面，调用最终落到同一个资源服务、同一个 `generation`、同一组事件与审计（`surface=mcp`）。

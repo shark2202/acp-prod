@@ -1,3 +1,11 @@
+---
+type: Reference
+title: "01 · Hive 参考与取舍"
+description: "Hive 概念对照：借用、改造与不移植的清单"
+tags: [reference]
+status: stable
+---
+
 # 01 · Hive 参考与取舍
 
 本文只回答一个问题：**Hive 的哪些东西值得继承，哪些必须改，哪些坚决不搬。**

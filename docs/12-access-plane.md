@@ -1,3 +1,11 @@
+---
+type: Design
+title: "12 · 接入平面设计"
+description: "CLI / HTTP API / WebSocket / JSON 文件 / SQLite 五面统一契约"
+tags: [api, architecture]
+status: stable
+---
+
 # 12 · 接入平面设计（CLI / API / WS / JSON 文件 / SQLite）
 
 > 接入平面（access plane）回答一个问题：**人和系统怎样“进入”运行时**。

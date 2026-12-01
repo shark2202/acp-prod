@@ -1,3 +1,11 @@
+---
+type: Reference
+title: "10 · ACP 协议能力清单与协作边界"
+description: "ACP 协议能力清单与协作边界"
+tags: [reference, acp]
+status: stable
+---
+
 # 10 · ACP 协议能力清单与协作边界
 
 > 本文回答两个问题：**ACP 协议本身支持哪些能力**，以及**ACP 是否支持“协作”**。

@@ -1,0 +1,20 @@
+# 文档
+
+* [00 · 产品简报](00-product-brief.md) - 问题、用户、价值主张、定位、指标与商业模式
+* [01 · Hive 参考与取舍](01-hive-reference.md) - Hive 概念对照：借用、改造与不移植的清单
+* [02 · 总体架构](02-architecture.md) - 总体架构、常驻 ACP 监督器、事件总线与部署拓扑
+* [03 · 领域模型](03-domain-model.md) - 资源模型、状态机、事件分类与存储模型
+* [04 · API 契约](04-api-contract.md) - API 设计规范、资源端点、请求响应示例、SSE 与回调
+* [05 · 五个机制](05-mechanisms.md) - trigger / webhook / sender / channel / sentinel 逐项设计
+* [06 · 路线图](06-roadmap.md) - M0–M5 里程碑、验收标准、依赖与发布门
+* [07 · 安全与运维](07-security-ops.md) - 威胁模型、安全控制、可观测性、SLO、容量与运行手册
+* [08 · 决策、风险与开放问题](08-risks-and-decisions.md) - ADR、风险登记与开放问题
+* [09 · 文件面与 MCP 面](09-config-and-mcp.md) - 文件面布局、声明式配置、冲突处理、MCP 工具目录与权限预设
+* [10 · ACP 协议能力清单与协作边界](10-acp-capabilities.md) - ACP 协议能力清单与协作边界
+* [11 · 产品需求文档（PRD）](11-prd.md) - 编号 FR、优先级、里程碑、验收、指标与发布范围
+* [12 · 接入平面设计](12-access-plane.md) - CLI / HTTP API / WebSocket / JSON 文件 / SQLite 五面统一契约
+* [13 · 控制流图（CFG）与数据流图（DFG）](13-cfg-dfg.md) - 回合、生命周期、机制、热更新
+* [14 · 配置项与环境变量全量参考](14-config-reference.md) - 配置项与环境变量全量参考
+* [15 · 暂停 / 完成判定（Sentinel）](15-pause-vs-done.md) - Sentinel 如何区分待处理与可继续；完成判定归 agent
+* [16 · CLI 参考（acp-prod）](16-cli-reference.md) - CLI 全量参考：命令、参数、映射端点、scope、退出码
+* [17 · 接口与端口全量目录](17-interface-catalog.md) - 外部线协议、运行时端口、数据契约

@@ -1,3 +1,11 @@
+---
+type: Roadmap
+title: "06 · 路线图"
+description: "M0–M5 里程碑、验收标准、依赖与发布门"
+tags: [roadmap]
+status: stable
+---
+
 # 06 · 路线图
 
 ## 0. 排序原则
