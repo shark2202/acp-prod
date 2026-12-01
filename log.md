@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-01（D 关闭：最终轮 D-G3 PASS；post-D 硬化：migrate BUSY 重试 + OpenAPI D3 端点）
+
+* **D 关闭（独立最终轮 VERDICT: PASS，无阻断，`295d03e`）**: 四轮 D-G3——首轮 FAIL（302 绕过 SSRF）、二轮 FAIL（IPv4-mapped 绕过分类）、三轮 PASS（`6e42972`）、最终轮 PASS（`295d03e`）。最终轮逐条：D1 11/11 + 同 ws 跨 env；D2 9/9 五维真实桶；D3 9 类审计 + 过滤 + agent 真 JOIN + durable；D4 12 指标 + 三路定位 + alerts 9 规则；D5 六演练；D6 14 安全测 + govulncheck；D7 发布门 9 步 + drain 双测；A0–C 无回归；反向检查无放宽；A2 e2e 90 次 `-race` 0 失败。`README`/`STATUS` §2·§3.9·§6/`handoff` 同步关闭。**#46/#48–#55 全部完成。**
+* **Post-D hardening（非阻断）**: `internal/platform/migrate/migrate.go` 将 `busy_timeout` 置于 `journal_mode=WAL` 之前并对 `SQLITE_BUSY` 做有界重试，修复 pre-existing 重开 flake（`TestOpenWaitsForConcurrentWriter` + retry 单测；A2-3 30/30 `-race`）；`contracts/openapi.yaml` 补 `GET /v1/audit`、`GET /v1/usage`（`AuditEntry/AuditList/UsageBucket/UsageList`，未加 `x-acp-tool`，MCP 目录仍 24）；`docs/04`/`docs/16` 统一 `/v1/audit`，`audit export`/`usage show` 标注规划中。
+* **Evidence**: `make a0` PASS；`release_gate.sh` PASS（9/9、closure 34/34、consistency 35/35）。post-D 提交 `b44f01a` 的独立聚焦复验结果单独记录；**D 的 PASS 对应 `295d03e`，post-D delta 不冒充为 D-G3 证据。**
+
 ## 2026-12-01（第三轮 D-G3 PASS；A2 run_count 测试竞态修复 + SSRF 本地 NAT64/6to4 anycast 硬化）
 
 * **Finding（A2 flake，看门狗报告并复现）**: `internal/app/automation_test.go:301` 在 `turn.completed` 后立即读 trigger 行，而 `markInjected` 的 `run_count/last_run_at` 投影在其后提交；快速 fake agent 下可观察到 `run_count=0 want 1`（旧树 2/30 `-race`）。不是数据丢失：`trigger.fired` 在投影 COMMIT 后才发出。
