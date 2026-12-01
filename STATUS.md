@@ -165,6 +165,8 @@
 
 - 2026-12-01T13:42Z 快照（看门狗·D 监控 #8）。①目标不变。②进度：A0–C 独立 PASS 关闭；D 收尾中——`internal/app/d3_audit_usage_test.go`(D3 专用测试) 与 `internal/app/d7_drain_test.go`(D7 drain+测试) 已落；b-impl 近 4 分钟在做 **D6**（`internal/object-store/d6_test.go`+`store.go` 路径穿越加固）。仍缺：**D2 四维限流**（`api.go` Scope 仅 token，workspace/endpoint/session/sender=0）、**D6 docs/07 评审结论+依赖扫描结论**（grep=0）。③质量：**D 当前判 FAIL（D-G3 只读基线）**；本轮按协议**未跑 Go 门**（object-store/d3 测试近 3 分钟仍被写）；A0–C 基线以 13:10Z C-G3 为证；D1/D4/D5 已落并部分经我抽查。④时间与效率：D3/D7 落地、D6 进行中、D2 待做；补齐且我跑门后再派一次性 D-G3。⑤问题：自动派单噪声已缓解；GA 全量项按 §3.8「诚实延后」不冒充。
 
+- 2026-12-01T13:49Z 快照（关机交接前）。①目标不变：逐门 A0→A1→A2→A3→B/C→D，独立验证 PASS 才关。②进度：A0–C 全部独立 PASS 并关闭（C 见 13:10Z）；D 收尾——**D2 五维限流逐维测试已落**：`internal/api/d2_test.go` 4 命名测 `TestD2_DimensionOrderAndKeys/ShortCircuitSkipsLowerLayers/DisabledAndAbsentLayersSkipped/EndpointSharedSessionIsolated` 全 PASS（我 `-count=1` 抽跑）；D1/D4/D5 已落（D1 11 子测、D5 六演练我抽跑 PASS）；D3/D6/D7 机制+测试/文档已落待 D-G3。③质量：**D 仍判未通过（D-G3 未在最终树执行）**；证据：`go build ./...`=BUILD_OK、D2 四测 PASS、D1 11 子测 PASS、D5 六演练 PASS；A0–C 基线 13:10Z C-G3（A2 早已独立 PASS 关闭，§3.4）。④时间与效率：用户关机前已 `git commit`（`85046c0` 整体检查点 + `1f2d3de` D2 接线 + `5a4d876` handoff），工作树干净；续作见 `handoff.md`。⑤问题：自动派单噪声历史存在已缓解；GA 全量项按 §3.8「诚实延后」不冒充；下一步冷启动：`go build`→跑全量门→派独立 D-G3 在稳定树上出 VERDICT。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0
