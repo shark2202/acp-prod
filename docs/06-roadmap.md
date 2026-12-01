@@ -10,6 +10,8 @@ status: stable
 
 ## 0. 排序原则
 
+> 实施顺序、模块排期与源码门见 [architecture/implementation-plan.md](../architecture/implementation-plan.md)：**先过架构基线，再交付 MVP，后做机制补全与 GA**。
+
 按**依赖**而不是按口号排序：
 
 - **Webhook 是 Trigger 的入口**，所以 Trigger 与 Webhook 同一个里程碑交付，避免“只能定时、不能接事件”的半成品。

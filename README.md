@@ -109,6 +109,7 @@ flowchart LR
 | [architecture/data-schema.md](architecture/data-schema.md) | SQLite（WAL）DDL：表/列/索引/租约/迁移 |
 | [architecture/traceability.md](architecture/traceability.md) | FR → 模块 → 端口 → 表 追溯矩阵 |
 | [architecture/system-decomposition.md](architecture/system-decomposition.md) | 三视角拆解：本体 / 行为·规则 / 行为·过程 |
+| [architecture/implementation-plan.md](architecture/implementation-plan.md) | 实施里程碑：架构基线 → MVP → 补全 → GA |
 | [detailed-design/agent-adapter.md](detailed-design/agent-adapter.md) | AgentAdapter：argv/env、握手、resume/load |
 | [detailed-design/supervisor.md](detailed-design/supervisor.md) | ACP Supervisor：常驻、会话状态机、回合管线、nudge/完成 |
 | [detailed-design/turn-queue.md](detailed-design/turn-queue.md) | TurnQueue：FIFO/单活跃/有界/租约/幂等 |

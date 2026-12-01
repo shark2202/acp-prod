@@ -500,6 +500,16 @@ def main() -> int:
     check("C19c 系统拆解 §2.1 实体均为已知表", bool(decomp_entities) and not bad_entities,
           "; ".join(bad_entities))
 
+    # C20 实施里程碑计划闭合：架构基线优先 + MVP + 源码门 + 全模块排期
+    plan_path = ARCH / "implementation-plan.md"
+    d_plan = read(plan_path) if plan_path.exists() else ""
+    plan_ok = all(k in d_plan for k in ("架构基线", "MVP", "OPCTEAM", "源码"))
+    check("C20 实施计划含架构基线/MVP/源码门", bool(d_plan) and plan_ok)
+    plan_missing = sorted(s for s in slugs if f"`{s}`" not in d_plan)
+    check("C20b 实施计划排期覆盖全部模块", bool(slugs) and not plan_missing, "; ".join(plan_missing))
+    check("C20c 里程碑顺序：架构基线在 MVP 前",
+          0 <= d_plan.find("| **A0**") < d_plan.find("| **A3**"))
+
     failed = [c for c in checks if not c[1]]
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'} - {name}{'' if ok else f'  [{detail}]'}")
