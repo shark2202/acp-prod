@@ -38,6 +38,7 @@ type AgentAdapter interface {
 ## 3. 数据结构
 
 - `AgentSpec{Adapter, Argv, CWD, EnvAllow, EnvBlock, AuthRef, AccessMode}`（来自 `agent` 行 + 已解析 `auth_ref`）。
+- adapter 级配置 `WithEnvAllow` / `WithEnv`（来自组装根 `RuntimeConfig.AgentEnvAllow` / `AgentEnv`；v1 `cmd/server` 读 `ACP_PROD_AGENT_ENV_ALLOW` / `ACP_PROD_AGENT_ENV_JSON`）在装配期设置，**不进入 AgentSpec 端口**；用于给真实 agent 放行凭据继承或注入固定开关（如 `OPCTEAM_CODE_USE_OPCTEAM=1`）。
 - `AgentCapabilities{ProtocolVersion, Resume, LoadSession, MCP, ConfigOptions, Elicitation, Raw}` —— 写入 `agent.capabilities`（JSON 快照，最近一次握手）。
 - 进程句柄 `ACPConn`（JSON-RPC over stdio 的分帧读写器，见 [supervisor.md](supervisor.md) §3）。
 
@@ -49,8 +50,9 @@ Command(spec):
   argv := tmpl.Argv; if spec.Argv != nil { argv = spec.Argv }  // 仅管理员可覆盖
   校验 argv 不含 shell 元字符（exec.Command(argv[0], argv[1:]...) 不经过 shell）
 Environment(spec):
-  env := 基础白名单继承（PATH/HOME 等）+ spec.EnvAllow 过滤
+  env := 基础白名单继承（PATH/HOME 等）+ spec.EnvAllow / adapter 级 EnvAllow 过滤
   移除 spec.EnvBlock 命中项（支持前缀匹配如 AWS_*）
+  叠加 adapter 级显式 Env（管理员配置；优先于继承值，且不被 EnvBlock 移除）
   注入 auth_ref 解析后的凭据（仅进 env，绝不出现在 argv/日志/事件）
 Negotiate(conn):
   发送 initialize{protocolVersion, clientCapabilities: {无 fs/terminal/auth}}
@@ -75,7 +77,7 @@ unavailable/misconfigured ──修复后下次握手成功──▶ available
 
 ## 6. 并发与事务
 
-- adapter 无共享可变状态；`Command`/`Environment` 纯函数；`Negotiate`/`Resume`/`Load` 单连接内串行（由 Supervisor 的读/写泵保证，[supervisor.md §6](supervisor.md)）。
+- adapter 无共享可变状态；`Command`/`Environment` 为只读函数（构造期 `WithEnv`/`WithEnvAllow` 设置的配置在装配后不再修改）；`Negotiate`/`Resume`/`Load` 单连接内串行（由 Supervisor 的读/写泵保证，[supervisor.md §6](supervisor.md)）。
 - 能力快照写入经 Supervisor 的 `agent` 更新（`BEGIN IMMEDIATE` 单事务）；不在 adapter 层直接写 DB。
 
 ## 7. 错误处理
