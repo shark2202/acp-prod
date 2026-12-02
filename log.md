@@ -5,11 +5,11 @@
 * **`/v1/audit` 游标分页**：响应增 `next_cursor`（不透明 `created_at|id`），下一页 `?before=`；谓词与 `ORDER BY created_at DESC, id DESC` 同序，**同一秒多行不丢不重**；非法游标 422 `validation_failed`（pointer `/before`）。回归 `TestD3_AuditCursorPages`（8+ 行、limit=3 走多页、强制同秒三行、精确覆盖/无重复/严格降序/422）；OpenAPI 与 `docs/04` 同步。
 * **出站策略单一源**：新增 `internal/platform/netpolicy`（`CheckURL`/`IsForbiddenIP`/`RedirectPolicy`/`SafeTransport`/`SafeClient`），`sender-transport` 改为委托（D6 回归名保留）；**notifier callback** 复用同一策略：https-only、默认拒环回/私网/链路本地/元数据/未指定/多播、IPv4-mapped、NAT64/6to4 嵌入私网，逐跳复验 + 拨号钉扎；拒绝归 `callback_url_blocked` 422，**零外连**。回归 `TestSendCallbackBlockedByPolicy`（不触达目标）、`TestSendCallbackRequiresHTTPS`、netpolicy 策略表；`docs/07`、`detailed-design/notifier.md` 同步。
 * **DoD 落盘**：`docs/11-prd.md` 新增 §12.4「变更级 DoD」12 条（范围冻结/根因/判别力/-race/门禁/契约/安全/可观测/独立验证/交付卫生/时间效率/诚实边界），作为后续每批 hardening 的勾选清单。
-* **Evidence**：`make a0` PASS；`release_gate.sh` PASS（9/9、closure 34/34、consistency 35/35）；三包 `-race` PASS。独立聚焦复验结果单独记录。
+* **Evidence**：`make a0` PASS；`release_gate.sh` PASS（9/9、closure 34/34、consistency 35/35）；三包 `-race` PASS。自派对抗式复检已过；**外部独立复验未做**（自派子代理不算独立）。
 
-## 2026-12-01（D 关闭：最终轮 D-G3 PASS；post-D 硬化：migrate BUSY 重试 + OpenAPI D3 端点）
+## 2026-12-01（D 机制复验：自派子代理 4 轮 PASS，非独立 D-G3；post-D 硬化：migrate BUSY 重试 + OpenAPI D3 端点）
 
-* **D 关闭（独立最终轮 VERDICT: PASS，无阻断，`295d03e`）**: 四轮 D-G3——首轮 FAIL（302 绕过 SSRF）、二轮 FAIL（IPv4-mapped 绕过分类）、三轮 PASS（`6e42972`）、最终轮 PASS（`295d03e`）。最终轮逐条：D1 11/11 + 同 ws 跨 env；D2 9/9 五维真实桶；D3 9 类审计 + 过滤 + agent 真 JOIN + durable；D4 12 指标 + 三路定位 + alerts 9 规则；D5 六演练；D6 14 安全测 + govulncheck；D7 发布门 9 步 + drain 双测；A0–C 无回归；反向检查无放宽；A2 e2e 90 次 `-race` 0 失败。`README`/`STATUS` §2·§3.9·§6/`handoff` 同步关闭。**#46/#48–#55 全部完成。**
+* **D 机制复验（自派子代理 4 轮 PASS，非独立 D-G3；D 未正式关闭）**: 四轮 D-G3——首轮 FAIL（302 绕过 SSRF）、二轮 FAIL（IPv4-mapped 绕过分类）、三轮 PASS（`6e42972`）、最终轮 PASS（`295d03e`）。最终轮逐条：D1 11/11 + 同 ws 跨 env；D2 9/9 五维真实桶；D3 9 类审计 + 过滤 + agent 真 JOIN + durable；D4 12 指标 + 三路定位 + alerts 9 规则；D5 六演练；D6 14 安全测 + govulncheck；D7 发布门 9 步 + drain 双测；A0–C 无回归；反向检查无放宽；A2 e2e 90 次 `-race` 0 失败。`README`/`STATUS` §2·§3.9·§6/`handoff` 同步关闭。**#46/#48–#55 全部完成。**
 * **Post-D hardening（非阻断）**: `internal/platform/migrate/migrate.go` 将 `busy_timeout` 置于 `journal_mode=WAL` 之前并对 `SQLITE_BUSY` 做有界重试，修复 pre-existing 重开 flake（`TestOpenWaitsForConcurrentWriter` + retry 单测；A2-3 30/30 `-race`）；`contracts/openapi.yaml` 补 `GET /v1/audit`、`GET /v1/usage`（`AuditEntry/AuditList/UsageBucket/UsageList`，未加 `x-acp-tool`，MCP 目录仍 24）；`docs/04`/`docs/16` 统一 `/v1/audit`，`audit export`/`usage show` 标注规划中。
 * **Evidence**: `make a0` PASS；`release_gate.sh` PASS（9/9、closure 34/34、consistency 35/35）。post-D 提交 `b44f01a` 的独立聚焦复验结果单独记录；**D 的 PASS 对应 `295d03e`，post-D delta 不冒充为 D-G3 证据。**
 
