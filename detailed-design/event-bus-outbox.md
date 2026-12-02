@@ -104,7 +104,7 @@ dispatcher loop:
 | --- | --- | --- |
 | 慢消费者/缓冲溢出 | 发 `lag` + `resync`，不阻塞写者 | [FR-E4](../docs/11-prd.md) |
 | 订阅游标过旧/超窗口 | `resync`，客户端拉快照后续订 | [FR-E3](../docs/11-prd.md) |
-| 回调目标失败 | 指数退避 → 死信 → 可 replay | [FR-SND6](../docs/11-prd.md)（复用 outbox） |
+| 回调目标失败 | 指数退避 → 死信 → 可 replay（P2 仅暴露投递历史；replay 端点未实现） | [FR-SND6](../docs/11-prd.md)（复用 outbox） |
 | debug 无 admin | 拒绝 `insufficient_scope` 403 | [FR-E5](../docs/11-prd.md) |
 | event 表写入失败 | 整个业务事务回滚 | [02 §5.2.2](../docs/02-architecture.md) |
 
@@ -115,5 +115,5 @@ dispatcher loop:
 - **E3**（FR-E3）：断线以 `resume_from`/`Last-Event-ID` 续传，不重不漏（按 `event.id` 去重）；缺口显式 `resync`。
 - **E4**（FR-E4）：缓冲上限可配；溢出发 `lag`/`resync` 且有事件；写者永不因慢消费者阻塞（压测慢 SSE）。
 - **E5**（FR-E5）：类型前缀/会话过滤生效；debug 需 `admin:*`；事件不含密钥/完整环境变量（脱敏断言）。
-- **E6**（FR-SND6）：回调死信可 replay，重放沿用原 `event_id`、生成新 delivery id。
+- **E6**（FR-SND6）：回调死信可 replay，重放沿用原 `event_id`、生成新 delivery id。**P2 当前未实现 replay 端点，只暴露投递历史；本判据暂不宣称通过。**
 - **E7**（FR-CFG10）：`config.applied/rejected/conflict` 经 append 落库且可订阅。
