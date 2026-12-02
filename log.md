@@ -1,5 +1,13 @@
 # 目录更新日志
 
+## 2026-12-02（P1 CLI usage/audit + 交付批次 DoD）
+
+* **后端过滤**：`GET /v1/usage` 支持 `session_id`/`agent_id`（agent 过滤走 `agent_session` join，`group_by=day` 也生效）；`GET /v1/audit` 支持 `action` 子串。
+* **CLI**：`acp usage show`（session/agent/from/to/group-by/limit）；`acp audit export`（`--all` 游标、`json|ndjson`、`--out` 0600、`--type`→action、`--actor/--resource`）。
+* **测试**：`TestD3_UsageSessionAndAgentFilters`、`TestCLI_UsageAndAuditExport`；`-race` 两包通过；289 internal / 291 全仓。
+* **清单/DoD**：`docs/18` 新增 §6 批次 DoD；P1 勾选完成，P2–P7 列明判据。
+* **门禁**：closure 37/37、consistency 35/35、claims PASS、`make a0` PASS、`release_gate` PASS。
+
 ## 2026-12-02（外部验收清单复验：C11 幽灵证据 / CLI 低估 / closure 计数 + C22）
 
 * 外部报告 `docs/reports/acceptance-D-20261202-1955.md` 在 `778784f` 上判 **13/17 PASS**；4 条缺陷在本轮修复：

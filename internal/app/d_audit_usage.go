@@ -67,6 +67,10 @@ func (r *Runtime) AuditList(ctx context.Context, env ports.EnvScope, f ports.Aud
 		q += ` AND resource = ?`
 		args = append(args, f.Resource)
 	}
+	if f.Action != "" {
+		q += ` AND action LIKE ?`
+		args = append(args, "%"+f.Action+"%")
+	}
 	if !f.From.IsZero() {
 		q += ` AND created_at >= ?`
 		args = append(args, f.From.UTC().Format(time.RFC3339))
@@ -118,6 +122,7 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 	group := q.GroupBy
 	keyExpr, groupExpr := "u.day", "u.day"
 	from := `usage_record u`
+	joinedAgent := false
 	switch group {
 	case "", "day":
 		group = "day"
@@ -129,6 +134,7 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 		// lives on agent_session, so join it instead of proxying agent by
 		// session (D3 requires a real agent dimension).
 		from += ` LEFT JOIN agent_session ag ON ag.id = u.session_id`
+		joinedAgent = true
 		keyExpr = "COALESCE(ag.agent_id,'')"
 		groupExpr = "ag.agent_id"
 	default:
@@ -140,6 +146,18 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 	}
 	where := ` WHERE u.workspace_id = ? AND u.environment_id = ?`
 	args := []any{env.WorkspaceID, env.EnvironmentID}
+	if q.SessionID != "" {
+		where += ` AND u.session_id = ?`
+		args = append(args, q.SessionID)
+	}
+	if q.AgentID != "" {
+		if !joinedAgent {
+			from += ` LEFT JOIN agent_session ag ON ag.id = u.session_id`
+			joinedAgent = true
+		}
+		where += ` AND ag.agent_id = ?`
+		args = append(args, q.AgentID)
+	}
 	if !q.From.IsZero() {
 		where += ` AND u.day >= ?`
 		args = append(args, q.From.UTC().Format("2006-01-02"))

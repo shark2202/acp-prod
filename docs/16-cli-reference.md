@@ -677,20 +677,21 @@ acp-prod mcp tokens revoke <token_id> [--yes]
 ### 15.3 `usage`
 
 ```text
-acp-prod usage show [--session <id>] [--agent <key>] [--from <rfc3339>] [--to <rfc3339>]
-                    [--group-by session|agent|day]
+acp-prod usage show [--session <id>] [--agent <agent_id>] [--from <date>] [--to <date>]
+                    [--group-by session|agent|day] [--limit <n>]
 ```
 
-映射 `GET /v1/usage`；scope `usage:read`。**（规划中：v1 `acp` 仅实现 `db` 子命令，`usage show` 尚未接线；端点已可用。）**
+映射 `GET /v1/usage`；scope `usage:read`。`--session`/`--agent` 是服务端过滤（`session_id`/`agent_id`），`--agent` 取 `agent.id`；`--from`/`--to` 按 UTC 日期聚合。
 
 ### 15.4 `audit`
 
 ```text
 acp-prod audit export [--from <rfc3339>] [--to <rfc3339>] [--type <t>]
+                      [--actor <a>] [--resource <r>]
                       [--format json|ndjson] [--out <path>|-] [--limit <n>] [--all]
 ```
 
-映射 `GET /v1/audit`；`--format ndjson` 便于流式归档；scope `admin:*`。导出默认脱敏，不含明文凭据（[14 §14](14-config-reference.md)）。**（规划中：v1 `acp` 仅实现 `db` 子命令，`audit export` 尚未接线；端点已可用。）**
+映射 `GET /v1/audit`；`--type` 是对 `action` 的大小写敏感子串过滤（审计行没有独立 type 列）；`--all` 沿 `next_cursor` 取完所有页，缺省只取一页；`--format ndjson` 每行一个对象，便于流式归档；`--out` 以 0600 写入。scope `admin:*`。导出默认脱敏，不含明文凭据（[14 §14](14-config-reference.md)）。
 
 ### 15.5 `version` / `completion`
 

@@ -76,6 +76,7 @@ type SessionFilter struct {
 type AuditFilter struct {
 	Actor    string
 	Resource string
+	Action   string
 	From     time.Time
 	To       time.Time
 	Before   string
@@ -85,10 +86,12 @@ type AuditFilter struct {
 // UsageQuery selects an aggregate over usage_record (D3). GroupBy is one of
 // day|session|agent; zero From/To are unbounded.
 type UsageQuery struct {
-	GroupBy string
-	From    time.Time
-	To      time.Time
-	Limit   int
+	GroupBy   string
+	SessionID string
+	AgentID   string
+	From      time.Time
+	To        time.Time
+	Limit     int
 }
 
 // Delivery is a durable outbox item awaiting at-least-once dispatch.

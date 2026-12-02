@@ -86,6 +86,7 @@ func (s *Server) handleListAudit(w http.ResponseWriter, r *http.Request) {
 	items, err := s.deps.Audit.AuditList(r.Context(), envScope(p), ports.AuditFilter{
 		Actor:    strings.TrimSpace(q.Get("actor")),
 		Resource: strings.TrimSpace(q.Get("resource")),
+		Action:   strings.TrimSpace(q.Get("action")),
 		From:     parseTime(q.Get("from")),
 		To:       parseTime(q.Get("to")),
 		Before:   strings.TrimSpace(q.Get("before")),
@@ -128,10 +129,12 @@ func (s *Server) handleListUsage(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	items, err := s.deps.Usage.UsageList(r.Context(), envScope(p), ports.UsageQuery{
-		GroupBy: strings.TrimSpace(q.Get("group_by")),
-		From:    parseTime(q.Get("from")),
-		To:      parseTime(q.Get("to")),
-		Limit:   intParam(q.Get("limit")),
+		GroupBy:   strings.TrimSpace(q.Get("group_by")),
+		SessionID: strings.TrimSpace(q.Get("session_id")),
+		AgentID:   strings.TrimSpace(q.Get("agent_id")),
+		From:      parseTime(q.Get("from")),
+		To:        parseTime(q.Get("to")),
+		Limit:     intParam(q.Get("limit")),
 	})
 	if err != nil {
 		writeProblem(w, r, err)

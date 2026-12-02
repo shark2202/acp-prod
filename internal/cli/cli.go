@@ -121,7 +121,7 @@ func parseArgs(argv []string) (*parsed, error) {
 		switch {
 		case strings.HasPrefix(a, "--"):
 			name := a[2:]
-			if name == "follow" || name == "token-stdin" {
+			if name == "follow" || name == "token-stdin" || name == "all" {
 				p.flags[name] = "true"
 				continue
 			}
@@ -403,6 +403,12 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 	case "approvals decide":
 		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/approvals/", http.MethodPost, stdout, stderr, "/decide")
 
+	// --- usage / audit export -------------------------------------------------
+	case "usage show":
+		return c.usageShow(ctx, g, p, stdout, stderr)
+	case "audit export":
+		return c.auditExport(ctx, g, p, stdout, stderr)
+
 	// --- local db maintenance (CLI6) ------------------------------------------
 	case "db backup":
 		return c.dbBackup(ctx, p, stdout, stderr)
@@ -538,6 +544,128 @@ func (c *Runner) writeBodyByFlag(ctx context.Context, g globalOpts, p *parsed, f
 
 func (c *Runner) read(ctx context.Context, g globalOpts, path string, stdout, stderr io.Writer) (ports.ExitCode, error) {
 	return c.request(ctx, g, http.MethodGet, path, nil, "", stdout, stderr)
+}
+
+// usageShow maps usage flags onto GET /v1/usage. The server validates the
+// group-by value; the CLI rejects an obviously bad one before any request.
+func (c *Runner) usageShow(ctx context.Context, g globalOpts, p *parsed, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	if gb := p.flags["group-by"]; gb != "" && gb != "day" && gb != "session" && gb != "agent" {
+		return usageErr(stderr, "usage: --group-by must be day|session|agent")
+	}
+	q := url.Values{}
+	for flag, param := range map[string]string{
+		"session": "session_id", "agent": "agent_id", "from": "from",
+		"to": "to", "group-by": "group_by", "limit": "limit",
+	} {
+		if v := p.flags[flag]; v != "" {
+			q.Set(param, v)
+		}
+	}
+	path := "/v1/usage"
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	return c.read(ctx, g, path, stdout, stderr)
+}
+
+// auditExport pages GET /v1/audit and writes JSON or NDJSON. --all follows
+// next_cursor; without it exactly one page is exported. --type filters the
+// action field (audit rows have no separate type column).
+func (c *Runner) auditExport(ctx context.Context, g globalOpts, p *parsed, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	format := p.flags["format"]
+	if format == "" {
+		format = "json"
+	}
+	if format != "json" && format != "ndjson" {
+		return usageErr(stderr, "usage: --format must be json|ndjson")
+	}
+	all := p.flags["all"] == "true"
+	base := url.Values{}
+	for flag, param := range map[string]string{
+		"from": "from", "to": "to", "limit": "limit",
+		"actor": "actor", "resource": "resource",
+	} {
+		if v := p.flags[flag]; v != "" {
+			base.Set(param, v)
+		}
+	}
+	if v := p.flags["type"]; v != "" {
+		base.Set("action", v)
+	}
+	token, err := c.resolveToken(g)
+	if err != nil {
+		_, _ = io.WriteString(stderr, err.Error()+"\n")
+		return ExitAuth, nil
+	}
+
+	var rows []json.RawMessage
+	cursor := ""
+	for page := 0; page < 10000; page++ {
+		q := cloneValues(base)
+		if cursor != "" {
+			q.Set("before", cursor)
+		}
+		path := "/v1/audit"
+		if len(q) > 0 {
+			path += "?" + q.Encode()
+		}
+		status, data, err := c.doWithRetry(ctx, token, g, http.MethodGet, path, nil, "")
+		if err != nil {
+			_, _ = io.WriteString(stderr, "request failed: "+err.Error()+"\n")
+			return ExitNetwork, nil
+		}
+		if status != http.StatusOK {
+			_, _ = stderr.Write(data)
+			if len(data) > 0 && data[len(data)-1] != '\n' {
+				_, _ = io.WriteString(stderr, "\n")
+			}
+			return exitForStatus(status), nil
+		}
+		var resp struct {
+			Data []json.RawMessage `json:"data"`
+			Next string            `json:"next_cursor"`
+		}
+		if err := json.Unmarshal(data, &resp); err != nil {
+			_, _ = io.WriteString(stderr, "invalid audit response: "+err.Error()+"\n")
+			return ExitError, nil
+		}
+		rows = append(rows, resp.Data...)
+		if !all || resp.Next == "" || resp.Next == cursor {
+			break
+		}
+		cursor = resp.Next
+	}
+
+	var buf bytes.Buffer
+	if format == "ndjson" {
+		for _, row := range rows {
+			buf.Write(row)
+			buf.WriteByte('\n')
+		}
+	} else {
+		out, _ := json.Marshal(map[string]any{"data": rows})
+		buf.Write(out)
+		buf.WriteByte('\n')
+	}
+	outPath := p.flags["out"]
+	if outPath != "" && outPath != "-" {
+		if err := os.WriteFile(outPath, buf.Bytes(), 0o600); err != nil {
+			_, _ = io.WriteString(stderr, "write "+outPath+": "+err.Error()+"\n")
+			return ExitError, nil
+		}
+		_, _ = io.WriteString(stdout, "wrote "+strconv.Itoa(len(rows))+" rows to "+outPath+"\n")
+		return ExitOK, nil
+	}
+	_, _ = stdout.Write(buf.Bytes())
+	return ExitOK, nil
+}
+
+func cloneValues(v url.Values) url.Values {
+	out := url.Values{}
+	for k, vs := range v {
+		out[k] = append([]string(nil), vs...)
+	}
+	return out
 }
 
 func (c *Runner) write(ctx context.Context, g globalOpts, p *parsed, method, path string, body map[string]any, stdout, stderr io.Writer) (ports.ExitCode, error) {

@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 30 / 45 |
 | OpenAPI 已路由 | 41 / 45（缺 4） |
 | MCP 工具已路由 | 24 / 24 |
-| 测试函数 | 287（internal）/ 289（internal+cmd） |
+| 测试函数 | 289（internal）/ 291（internal+cmd） |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
@@ -66,7 +66,7 @@ FR 域计数（供 §1 行校验）：
 | MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio、24 工具 | `TestMCPStdioTransportRealWire`、`TestToolsFromSpecCarriesMethodAndPath`、C3b | 24/24 路由；HTTP/注入/scope 过滤/`surface=mcp` 未做 |
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
-| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp <53 子命令>`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError` | 已接线 53 个子命令（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries）；未接 `usage show`/`audit export`（docs/16 标规划） |
+| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp <55 子命令>`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport` | 55 个子命令全部接线（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit） |
 | 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | `TestD4_MetricsCoverageAndFailureLocatable`、`TestD7_GracefulDrainConvergesInFlight` | 机制已落；usage 重启回填、turn 状态投影残余 |
 
 ## 2. 业务线清单矩阵
@@ -79,7 +79,7 @@ FR 域计数（供 §1 行校验）：
 | 双向通道接入 | 入站消息→回合→有序出站 | C | HTTP + in-process | B、C1–C8 | 机制已落；真实平台 E2E 延后 |
 | 人机监督与审批 | park→升级→回复→续跑；审批不可自批 | SEN/A | HTTP + inbox/callback | A3、D5、K1–K6 | 机制已落 |
 | 平台治理 | 租户/环境隔离、限流、审计、用量、计费 | ACC/ENV/OPS | HTTP + metrics | D1–D4、release gate | 机制已落；审计 best-effort、usage 回填残余 |
-| 开发者与 Agent 界面 | 24 工具、CLI、MCP 接入 | MCP/CLI | stdio + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio 已验；CLI 53 命令已接线（usage/audit 例外）；MCP HTTP/注入/scope 未做 |
+| 开发者与 Agent 界面 | 24 工具、CLI、MCP 接入 | MCP/CLI | stdio + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio 已验；CLI 55 命令全接线；MCP HTTP/注入/scope 未做 |
 | 运维与发布 | 健康、指标、告警、drain、发布门 | OPS | HTTP + scripts | D4/D7、9 步门 | 机制已落；独立 VERDICT 未成立 |
 
 ## 3. 产品面清单矩阵
@@ -89,7 +89,7 @@ FR 域计数（供 §1 行校验）：
 | HTTP `/v1` API | `cmd/server` | 76 条 `/v1` 路由；OpenAPI 45 op 中 41 已路由 | 门禁 + app/api 测试 | 剩 4：agents C/U/D、event-subscriptions POST；session PATCH 仅 name/metadata |
 | MCP stdio | `cmd/acp-mcp` | 24/24 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（7 调用） | 无 |
 | MCP Streamable HTTP | — | **未实现** | — | 协议/鉴权/测试 |
-| CLI | `cmd/acp` | 53 个子命令（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries） | CLI 测试 | `usage show`、`audit export` 未接线（docs/16 标规划） |
+| CLI | `cmd/acp` | 55 个子命令（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit） | CLI 测试 | 无 |
 | ACP gateway | `access_mode=gateway` | 配置/契约预留 | — | 真实 ACP server/client wire 未实现 |
 | 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | agents/bindings/supervision 投影待核 |
 | Web UI | — | **无（headless）** | — | 无 |
@@ -110,12 +110,12 @@ FR 域计数（供 §1 行校验）：
 | # | 发布级判据 | 本清单对应 | 状态 |
 |---|---|---|---|
 | 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
-| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（287 internal / 289 全仓，0 fail） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（289 internal / 291 全仓，0 fail） |
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21/C22 + consistency | 已验（closure 37/37、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
 | 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21/C22 | 已验（closure C11/C21/C22） |
-| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio 已验；CLI 53 子命令已接线（仅 usage show/audit export 未接）；无 SDK |
+| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio 已验；CLI 55 子命令全部接线；无 SDK |
 | 8 | 回滚：迁移可回滚、旧 API 可读新数据 | `release_gate` 第 8 步 | 迁移 up/down/up 已验；数据回滚演练未做 |
 
 ### 4.2 PRD §12.2 GA 端到端验收（11 条）
@@ -138,7 +138,56 @@ FR 域计数（供 §1 行校验）：
 
 `architecture/traceability.md` 覆盖 116 条 FR（FR → 模块 → 端口 → 表/契约）；closure C16 校验覆盖，C21 校验本清单的 FR 域计数与实现一致。**结论：追溯面已覆盖；独立 VERDICT 仍未成立。**
 
-## 5. 维护与判定
+## 6. 交付批次与完成定义（DoD）
+
+每个批次必须同时满足：代码/契约 + 判别性测试（新码过、旧码失败）+ 必要 `-race` + 文档同步 + `make a0`/`release_gate` 绿 + 可复跑证据；未列缺口不得用「机制已落」代替交付。
+
+### P1 CLI `usage show` / `audit export` — **已交付（本轮）**
+
+- [x] `GET /v1/usage` 支持 `session_id`、`agent_id` 服务端过滤（含 `group_by=day` 的 agent join）。
+- [x] `GET /v1/audit` 支持 `action` 子串过滤；游标分页保持不变。
+- [x] `acp usage show` 映射全部过滤参数；非法 `--group-by` 本地拒绝。
+- [x] `acp audit export` 实现 `--all` 游标遍历、`--format json|ndjson`、`--out` 0600、`--type`→action、`--actor/--resource/--from/--to/--limit`。
+- [x] 回归：`TestD3_UsageSessionAndAgentFilters`、`TestCLI_UsageAndAuditExport`；`go test ./internal/cli ./internal/app` 通过。
+- [x] `docs/04`、`docs/16`、`docs/18`、OpenAPI 参数同步。
+
+### P2 事件订阅投递 — 待做
+
+- [ ] `POST /v1/event-subscriptions` 落库并可读回。
+- [ ] 投递 worker：按订阅过滤事件、HMAC 签名、有界重试/死信、走 `netpolicy`、指标。
+- [ ] 测试：真实 HTTP callback 收到签名事件；坏 URL/私网拒绝；重启不重复。
+- [ ] `docs/04`、`docs/07`、OpenAPI/事件契约同步。
+
+### P3 Agents C/U/D + 多适配器注册表 — 待设计
+
+- [ ] `RuntimeConfig` 支持多个适配器模板；会话按 `agent.id`/`agent.key` 选择适配器。
+- [ ] `POST/PATCH/DELETE /v1/agents` 与会话可用性一致（不再只是 `agent` 表投影）。
+- [ ] 测试：两个不同 agent 各自建会话并跑回合；活跃会话下删除返回 409。
+- [ ] 迁移/配置文档/架构文档同步。
+
+### P4 MCP Streamable HTTP / scope / 审计 — 待做
+
+- [ ] HTTP 传输（POST/GET SSE/DELETE，`Mcp-Session-Id`、Bearer）。
+- [ ] `tools/list` 按 token scope 过滤；`tools/call` 拒绝越权。
+- [ ] `surface=mcp` 审计字段；与 stdio 共用同一 bridge。
+- [ ] 测试：真实 HTTP 客户端 initialize/list/call/断线。
+
+### P5 运维残余 — 待做
+
+- [ ] usage recorder 重启回填（从 durable turn 记录重建当日桶）。
+- [ ] `turn` 记录的状态字段从恒 `queued` 改为真实状态投影（queued/running/completed/failed/cancelled）。
+- [ ] 测试：重启后 usage 不丢；状态迁移与事件一致。
+
+### P6 独立 D 验收 — 待外部
+
+- [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
+- [ ] 在此之前 D 保持「未正式关闭」。
+
+### P7 GA 全量 — 诚实延后
+
+多副本 HA/Postgres、3 个真实 ACP agent、真实 provider（邮件/通道）、TS SDK、公开 API 站点；未完成前不得宣称 GA。
+
+## 7. 维护与判定
 
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
