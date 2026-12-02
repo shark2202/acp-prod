@@ -234,6 +234,7 @@ func (s *Server) routes() {
 	// Audit export + usage report (D3).
 	s.mux.HandleFunc("GET /v1/audit", s.handleListAudit)
 	s.mux.HandleFunc("GET /v1/usage", s.handleListUsage)
+	s.mux.HandleFunc("GET /v1/whoami", s.handleWhoami)
 	s.mux.HandleFunc("POST /v1/event-subscriptions", s.handleCreateEventSubscription)
 	s.mux.HandleFunc("GET /v1/event-subscriptions", s.handleListEventSubscriptions)
 	s.mux.HandleFunc("GET /v1/event-subscriptions/{id}", s.handleGetEventSubscription)

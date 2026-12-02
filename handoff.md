@@ -24,7 +24,7 @@
 | A2 自动化入口 | ✅ 已完成（独立 PASS） | trigger/webhook（HMAC/去重/匹配/replay/密钥轮换双读）；p99 负载依赖已如实披露 |
 | A3 Sentinel MVP | ✅ 已完成（独立 PASS） | park→escalate→reply→resume、显式完成、审批超时驱动 |
 | B 机制补全 | ✅ 已完成（独立 PASS） | Sender/Channel/PluginHost + 生产 park 源 + F1 SMTP 头注入修复 |
-| C 控制面 | ✅ 已完成（独立 PASS，13:10Z） | MCP 适配器（openapi 为唯一生成源、24 工具真跨源对账）、CLI（`--follow` 游标、`--token-stdin`、`db`、`cmd/acp`）、Observer/Health（healthz/readyz/metrics、down→503 写拒、递归脱敏）、Config db provider |
+| C 控制面 | ✅ 已完成（独立 PASS，13:10Z） | MCP 适配器（openapi 为唯一生成源、25 工具真跨源对账）、CLI（`--follow` 游标、`--token-stdin`、`db`、`cmd/acp`）、Observer/Health（healthz/readyz/metrics、down→503 写拒、递归脱敏）、Config db provider |
 | **D 生产加固 / GA** | **机制 PASS @`295d03e`；独立 VERDICT 未成立（D 未正式关闭）** | D1–D7 机制 clean-room 复跑全绿；4 轮复验由实现方自派子代理执行，主体独立性不成立（外部复核判「不通过（来源）」）；见 STATUS §3.9 |
 
 > **DoD**：发布级判据见 `docs/11-prd.md` §12.1；**变更级 DoD** 见 §12.4（12 条，含「独立验证必须是实现者之外的主体，自派子代理只算对抗式复验」）。

@@ -1,5 +1,15 @@
 # 目录更新日志
 
+## 2026-12-02（P4 MCP Streamable HTTP / scope / 审计）
+
+* **HTTP**：`cmd/acp-mcp --http <addr>` 在 `/mcp` 提供 Streamable HTTP：POST 单条 JSON-RPC（通知 202、批量 400）、GET SSE keepalive、DELETE 204；`Mcp-Session-Id`，Bearer 必填。
+* **scope**：启动用 `/v1/whoami` 取 scopes；`tools/list` 按 `mcp:self → operator → admin` 过滤，`tools/call` 对隐藏工具 `-32601`；whoami 不可用 fail-closed。
+* **审计**：bridge 全请求带 `X-ACP-Surface: mcp`，API 审计行 `surface=mcp`；stdio/HTTP 共用 bridge。
+* **API**：新增 `GET /v1/whoami`（principal/scopes，不返回 token/过期时间）并纳入 OpenAPI。
+* **测试**：`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、`TestFetchScopes`；stdio E2E 增加 `surface=mcp` 审计断言；`-race` 30/30。
+* **规模**：路由 87、OpenAPI 52 op/52 已路由、MCP 25/25、测试 295 internal / 298 internal+cmd；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate` PASS。
+* **未做**：`session/new` 注入 `acp-mcp` 与 `mcp_token` 会话级签发（§3.1）。
+
 ## 2026-12-02（P3 Agents CRUD + 多适配器注册表）
 
 * **注册表**：启动加载 `agent` 表 + CRUD 动态更新；`AgentSpec` 携带 `AgentKey/WorkspaceID/EnvironmentID`，supervisor 通过 `AdapterFor` 按会话选择 adapter。

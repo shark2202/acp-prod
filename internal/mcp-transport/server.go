@@ -31,6 +31,10 @@ type Server struct {
 	Caller  Caller
 	Name    string
 	Version string
+	// Scopes is the token's granted scope set (mcp:self/operator/admin). nil
+	// keeps the historical "all tools" behavior for in-process tests; an empty
+	// non-nil slice exposes none. cmd/acp-mcp always sets it from /v1/whoami.
+	Scopes []string
 }
 
 // NewServer builds a stdio server over the generated catalog.
@@ -96,6 +100,9 @@ func (s *Server) handle(ctx context.Context, req rpcRequest) rpcResponse {
 		if err := json.Unmarshal(req.Params, &p); err != nil || p.Name == "" {
 			return errorResponse(req.ID, -32602, "invalid params")
 		}
+		if !s.toolAllowed(p.Name) {
+			return errorResponse(req.ID, -32601, "method not found")
+		}
 		if s.Caller == nil {
 			return errorResponse(req.ID, -32603, "no caller")
 		}
@@ -110,6 +117,46 @@ func (s *Server) handle(ctx context.Context, req rpcRequest) rpcResponse {
 	}
 }
 
+// scopeAllows applies the MCP preset hierarchy: admin implies operator implies
+// self; "*" and admin:* are administrator scopes. A nil Scopes slice keeps the
+// historical in-process "all tools" behavior.
+func (s *Server) scopeAllows(required string) bool {
+	if s.Scopes == nil {
+		return true
+	}
+	if required == "" {
+		return true
+	}
+	for _, granted := range s.Scopes {
+		switch granted {
+		case "*", "admin:*", "mcp:admin":
+			return true
+		case "mcp:operator":
+			if required == "mcp:self" || required == "mcp:operator" {
+				return true
+			}
+		case "mcp:self":
+			if required == "mcp:self" {
+				return true
+			}
+		default:
+			if granted == required {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (s *Server) toolAllowed(name string) bool {
+	for _, t := range s.Tools {
+		if t.Name == name {
+			return s.scopeAllows(t.Scope)
+		}
+	}
+	return false
+}
+
 // descriptors renders tools/list. Path parameters are advertised as required
 // strings; the backing operation may accept more (additionalProperties keeps
 // query/body arguments expressible without a hand-written second schema).
@@ -118,6 +165,9 @@ func (s *Server) descriptors() []map[string]any {
 	sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })
 	out := make([]map[string]any, 0, len(tools))
 	for _, t := range tools {
+		if !s.scopeAllows(t.Scope) {
+			continue
+		}
 		props := map[string]any{}
 		var required []string
 		for _, p := range pathParams(t.Path) {

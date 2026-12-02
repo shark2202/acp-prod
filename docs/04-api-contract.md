@@ -245,7 +245,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/v1/whoami` | Token 自省：当前 workspace / environment / scopes / 过期时间 |
+| GET | `/v1/whoami` | Token 自省：当前 `workspace_id` / `environment_id` / `scopes` / `kind` / `session_id`；不返回 token 或过期时间 |
 | GET | `/v1/keys` | 列出 API Key（不返回明文 secret；`admin:*`） |
 | POST | `/v1/keys` | 创建 API Key，返回一次性明文 secret 并绑定 `(workspace, environment)`；`admin:*` |
 | DELETE | `/v1/keys/{key_id}` | 吊销 API Key；`admin:*` |

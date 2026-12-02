@@ -68,10 +68,14 @@ func (s *Server) recordAudit(r *http.Request, p ports.Principal, status int) {
 	action := strings.ToLower(r.Method) + " " + r.URL.Path
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
 	defer cancel()
+	surface := "http"
+	if r.Header.Get("X-ACP-Surface") == "mcp" {
+		surface = "mcp"
+	}
 	_ = s.deps.Audit.AuditAppend(ctx, ports.AuditRecord{
 		WorkspaceID:   p.WorkspaceID,
 		EnvironmentID: p.EnvironmentID,
-		Surface:       "http",
+		Surface:       surface,
 		Actor:         "api_key:" + tokenID(r),
 		Action:        action,
 		Resource:      r.URL.Path,

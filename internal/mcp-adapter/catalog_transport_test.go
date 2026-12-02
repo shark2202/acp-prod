@@ -17,8 +17,8 @@ func TestToolsFromSpecCarriesMethodAndPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToolsFromSpec: %v", err)
 	}
-	if len(tools) != 24 {
-		t.Fatalf("tools=%d want 24", len(tools))
+	if len(tools) != 25 {
+		t.Fatalf("tools=%d want 25", len(tools))
 	}
 	var got *Tool
 	for i := range tools {

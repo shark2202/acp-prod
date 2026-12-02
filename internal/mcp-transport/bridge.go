@@ -106,6 +106,7 @@ func (b *Bridge) Call(ctx context.Context, tool string, args map[string]any) ([]
 		return nil, false, err
 	}
 	req.Header.Set("Authorization", "Bearer "+b.token)
+	req.Header.Set("X-ACP-Surface", "mcp")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

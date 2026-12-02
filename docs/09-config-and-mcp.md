@@ -383,10 +383,14 @@ flowchart LR
 #### 5.1.1 v1 实现状态（stdio）
 
 - **已接线**：`cmd/acp-mcp` 以 `--spec <openapi>`（或 `ACP_PROD_OPENAPI`）、`--url`（或 `ACP_PROD_API_URL`）启动；token 只从 `ACP_PROD_MCP_TOKEN`/`ACP_PROD_TOKEN` 读取，不进 argv、不进 stdout（stdout 是 JSON-RPC 线）。
-- **工具**：由 OpenAPI 的 `x-acp-tool` 生成（24 个；禁止工具不生成）；`tools/list` 返回 `name`/`description`/`inputSchema`（路径参数为 required，其余 `additionalProperties`）。
+- **工具**：由 OpenAPI 的 `x-acp-tool` 生成（25 个；禁止工具不生成）；`tools/list` 返回 `name`/`description`/`inputSchema`（路径参数为 required，其余 `additionalProperties`）。
 - **调用**：`tools/call` 桥接到同一 `/v1` 操作（GET/DELETE 的剩余参数→query，其余→JSON body；Bearer token），非 2xx 映射为工具错误（problem `code`）；不复制资源语义，authz/校验/审计仍在 API。
-- **证据**：`internal/app/mcp_transport_e2e_test.go`（24 工具 + `acp_session_get`/`acp_session_list` 实连 + 404 映射）；`internal/mcp-transport` 的 server/bridge 单测。
-- **未做**：Streamable HTTP；supervisor 在 `session/new` 注入 `acp-mcp`（v1 仍用运行时命令解析，注入清单见 §5.2.1）；按 scope 过滤 `tools/list`（当前由 API 鉴权拒绝）；逐调用 `surface=mcp` 审计（API 审计记录已覆盖，但未标 surface 字段）。
+- **证据**：`internal/app/mcp_transport_e2e_test.go`（25 工具 + `acp_session_get`/`acp_session_list` 实连 + 404 映射）；`internal/mcp-transport` 的 server/bridge 单测。
+- **HTTP**：`cmd/acp-mcp --http <addr>` 在 `/mcp` 提供 MCP Streamable HTTP；`POST` 单条 JSON-RPC（通知返回 `202`，批量数组拒绝 `400`）、`GET` 为 SSE keepalive 流、`DELETE` 结束无状态会话；响应带 `Mcp-Session-Id`，Bearer token 必填。
+- **scope**：启动时用同一 token 调 `GET /v1/whoami` 取 scopes；`tools/list` 按 `mcp:self → mcp:operator → mcp:admin` 预设过滤，`tools/call` 对隐藏工具返回 `-32601`，不泄露目录；whoami 不可用则 fail-closed 不启动。in-process `NewServer` 的 `Scopes==nil` 仅用于单测。
+- **审计**：bridge 的每次 `/v1` 调用带 `X-ACP-Surface: mcp`，API 审计行 `surface=mcp`；stdio/HTTP 共用同一 bridge。
+- **证据**：`TestMCPStdioTransportRealWire`（25 工具、真实 bridge、`surface=mcp` 审计）、`TestMCPHTTPTransportRealWire`（真实 HTTP initialize/call）、`TestHTTPTransportAndScopeFiltering`（scope 过滤/越权/SSE/通知/鉴权/批量拒绝）、`TestFetchScopes`、server/bridge 单测。
+- **未做**：supervisor 在 `session/new` 注入 `acp-mcp`（v1 仍用运行时命令解析，注入清单见 §5.2.1）；`mcp_token` 会话级签发/吊销仍未接线，HTTP 使用部署配置的 Bearer token。
 
 ### 5.2 注入到 ACP 会话
 
@@ -443,6 +447,7 @@ flowchart LR
 
 | 域 | 工具 | 风险 |
 | --- | --- | --- |
+| 身份 | `acp_whoami`（返回 principal/scopes，不含 token） | read |
 | 会话 | `acp_session_get`, `acp_session_list`（operator） | read |
 | 会话完成 | `acp_session_complete`（声明本会话当前任务完成；MCP 侧完成声明入口） | low；无 Approval；只作用于本会话 |
 | 事件 | `acp_events_tail`（有界，默认 50 条） | read |
@@ -465,7 +470,7 @@ flowchart LR
 - **插件安装/卸载/升级、修改插件 `entrypoint`/argv**：插件是可执行代码，只允许管理员经文件/API 管理；agent 只能在已注册模块内通过 `supervision.json` 选择。
 - 原始文件读写、任意 URL 请求、shell。
 
-当前 v1 生成的工具集即上表所列 24 项。发件器 / 发件池 / 抑制名单、Webhook 投递与密钥轮换、通道查询 / 更新 / 删除 / 启停、通道绑定查询 / 更新 / 删除、升级与审批详情、配置导出 / 校验、身份自述等尚无 v1 API operation，属规划能力，不由 OpenAPI 生成（详见 [mcp-tool-catalog.md §2.7](../contracts/mcp-tool-catalog.md)）。
+当前 v1 生成的工具集即上表所列 25 项（含 `acp_whoami`）。发件器 / 发件池 / 抑制名单、Webhook 投递与密钥轮换、通道查询 / 更新 / 删除 / 启停、通道绑定查询 / 更新 / 删除、升级与审批详情、配置导出 / 校验等尚无 v1 API operation，属规划能力，不由 OpenAPI 生成（详见 [mcp-tool-catalog.md §2.7](../contracts/mcp-tool-catalog.md)）。
 
 ### 5.4 权限预设
 

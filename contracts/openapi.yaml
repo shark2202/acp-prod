@@ -30,6 +30,7 @@ tags:
   - name: Events
   - name: Audit
   - name: Usage
+  - name: Identity
 
 paths:
   /v1/agents:
@@ -1090,6 +1091,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UsageList'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/whoami:
+    get:
+      tags: [Identity]
+      operationId: whoami
+      summary: Return the authenticated principal and granted scopes
+      x-acp-tool: acp_whoami
+      x-acp-scope: self
+      x-acp-risk: read
+      responses:
+        '200':
+          description: Principal identity (never the token)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workspace_id, environment_id, scopes, kind]
+                properties:
+                  workspace_id: {type: string}
+                  environment_id: {type: string}
+                  scopes:
+                    type: array
+                    items: {type: string}
+                  kind: {type: string}
+                  session_id: {type: string}
         default:
           $ref: '#/components/responses/Problem'
 

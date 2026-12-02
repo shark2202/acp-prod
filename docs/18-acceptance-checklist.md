@@ -16,11 +16,11 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 86 |
-| OpenAPI path / op | 33 / 51 |
-| OpenAPI 已路由 | 51 / 51（缺 0） |
-| MCP 工具已路由 | 24 / 24 |
-| 测试函数 | 293（internal）/ 295（internal+cmd） |
+| `/v1` 路由 | 87 |
+| OpenAPI path / op | 34 / 52 |
+| OpenAPI 已路由 | 52 / 52（缺 0） |
+| MCP 工具已路由 | 25 / 25 |
+| 测试函数 | 295（internal）/ 298（internal+cmd） |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
@@ -60,7 +60,7 @@ FR 域计数（供 §1 行校验）：
 | 审批 | FR-A1–A5（5） | `approval-service` | `/v1/approvals` | `TestApprovalLifecycle_A3`、`TestDecideRejectsAgent_A35` | 机制已落；MCP 明确不暴露 decide |
 | 事件与订阅 | FR-E1–E5（5） | `event-bus-outbox`、`app` | `/v1/events`、`/v1/event-subscriptions` | `TestEventBusFanoutAndFilter`、`TestEventSubscriptionCRUDAndDelivery` | 机制已落（P2：CRUD、HMAC、重试/死信、指标） |
 | 配置与文件面 | FR-CFG1–CFG12（12） | `config-reconciler`、`app` | `/v1/config`、`/v1/agents`、`*.json` | `TestAcceptance_C2`、`TestApplyAllOrNothing`、`TestAgentCRUDAndSessionUsesRegisteredAdapter` | 机制已落；P3 多适配器注册表已落 |
-| MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio、24 工具 | `TestMCPStdioTransportRealWire`、`TestToolsFromSpecCarriesMethodAndPath`、C3b | 24/24 路由；HTTP/注入/scope 过滤/`surface=mcp` 未做 |
+| MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio + Streamable HTTP、25 工具 | `TestMCPStdioTransportRealWire`、`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、C3b | 25/25 路由；HTTP/scope 过滤/`surface=mcp` 审计已落；`session/new` 注入与 `mcp_token` 签发未接线 |
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
 | CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp <67 子命令>`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport` | 67 个子命令接线；`agents probe`/`agent-catalog` 规划中 |
@@ -76,16 +76,16 @@ FR 域计数（供 §1 行校验）：
 | 双向通道接入 | 入站消息→回合→有序出站 | C | HTTP + in-process | B、C1–C8 | 机制已落；真实平台 E2E 延后 |
 | 人机监督与审批 | park→升级→回复→续跑；审批不可自批 | SEN/A | HTTP + inbox/callback | A3、D5、K1–K6 | 机制已落 |
 | 平台治理 | 租户/环境隔离、限流、审计、用量、计费 | ACC/ENV/OPS | HTTP + metrics | D1–D4、release gate | 机制已落；审计 best-effort |
-| 开发者与 Agent 界面 | 24 工具、CLI、MCP 接入 | MCP/CLI | stdio + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio 已验；CLI 62 命令全接线；MCP HTTP/注入/scope 未做 |
+| 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 67 命令全接线；`session/new` 注入未做 |
 | 运维与发布 | 健康、指标、告警、drain、发布门 | OPS | HTTP + scripts | D4/D7、9 步门 | 机制已落；独立 VERDICT 未成立 |
 
 ## 3. 产品面清单矩阵
 
 | 产品面 | 入口 | 实现范围 | 验证 | 缺口 |
 |---|---|---|---|---|
-| HTTP `/v1` API | `cmd/server` | 86 条 `/v1` 路由；OpenAPI 51 op 中 51 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
-| MCP stdio | `cmd/acp-mcp` | 24/24 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（7 调用） | 无 |
-| MCP Streamable HTTP | — | **未实现** | — | 协议/鉴权/测试 |
+| HTTP `/v1` API | `cmd/server` | 87 条 `/v1` 路由；OpenAPI 52 op 中 52 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
+| MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
+| MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new` 注入与 `mcp_token` 签发未接线 |
 | CLI | `cmd/acp` | 67 个子命令（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents） | CLI 测试 | `agents probe`/`agent-catalog` 未接线 |
 | ACP gateway | `access_mode=gateway` | 配置/契约预留 | — | 真实 ACP server/client wire 未实现 |
 | 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | bindings/supervision 投影待核 |
@@ -97,6 +97,8 @@ FR 域计数（供 §1 行校验）：
 | 操作 | 现状 | 为什么不做「只补路由」 |
 |---|---|---|
 | `PATCH /v1/sessions/{id}` | 已路由（部分） | 仅 `name`/`metadata`；`permission_policy`/`supervision` 被 supervisor 按会话缓存，需更新语义后才能接受，故显式 422 而非静默忽略。 |
+| `session/new` 注入 `acp-mcp` | 未接线 | 需要会话级 `mcp_token` 签发/吊销与 supervisor 注入清单；当前 `mcp_token` 表无 store，HTTP 使用部署配置的 Bearer token。 |
+| `mcp_token` 会话级签发 | 未接线 | 静态 Bearer authenticator 不支持动态签发；只加 endpoint 会绕过撤销/过期语义，故不宣称已交付。 |
 
 ## 4. 与发布级 DoD / GA E2E 的覆盖关系
 
@@ -105,12 +107,12 @@ FR 域计数（供 §1 行校验）：
 | # | 发布级判据 | 本清单对应 | 状态 |
 |---|---|---|---|
 | 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
-| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（293 internal / 295 全仓，0 fail） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（295 internal / 298 internal+cmd，0 fail） |
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21/C22 + consistency | 已验（closure 37/37、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
 | 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21/C22 | 已验（closure C11/C21/C22） |
-| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio 已验；CLI 67 子命令接线（probe/catalog 未做）；无 SDK |
+| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio/HTTP/scope 已验；CLI 67 子命令接线（probe/catalog 未做）；无 SDK |
 | 8 | 回滚：迁移可回滚、旧 API 可读新数据 | `release_gate` 第 8 步 | 迁移 up/down/up 已验；数据回滚演练未做 |
 
 ### 4.2 PRD §12.2 GA 端到端验收（11 条）
@@ -161,12 +163,13 @@ FR 域计数（供 §1 行校验）：
 - [x] 测试：`TestAgentCRUDAndSessionUsesRegisteredAdapter`（API 建 agent → 会话用它跑回合 → 活跃删除 409 → 关闭后软删 → 404）；`-race` 30/30。
 - [x] 迁移 `0004_agent_soft_delete`；`docs/18`、OpenAPI、`architecture/data-schema` 同步。
 
-### P4 MCP Streamable HTTP / scope / 审计 — 待做
+### P4 MCP Streamable HTTP / scope / 审计 — **已交付（本轮）**
 
-- [ ] HTTP 传输（POST/GET SSE/DELETE，`Mcp-Session-Id`、Bearer）。
-- [ ] `tools/list` 按 token scope 过滤；`tools/call` 拒绝越权。
-- [ ] `surface=mcp` 审计字段；与 stdio 共用同一 bridge。
-- [ ] 测试：真实 HTTP 客户端 initialize/list/call/断线。
+- [x] HTTP 传输（POST/GET SSE/DELETE，`Mcp-Session-Id`、Bearer）。
+- [x] `tools/list` 按 token scope 过滤；`tools/call` 拒绝越权。
+- [x] `surface=mcp` 审计字段；与 stdio 共用同一 bridge。
+- [x] 测试：真实 HTTP 客户端 initialize/list/call/断线（`TestMCPHTTPTransportRealWire`）。
+- 注：`session/new` 注入 `acp-mcp` 与 `mcp_token` 会话级签发不在本批 DoD，仍在 §3.1/§6 登记。
 
 ### P5 运维残余 — **已交付（本轮）**
 

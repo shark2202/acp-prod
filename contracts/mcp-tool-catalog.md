@@ -37,6 +37,7 @@ status: stable
 
 | 工具 | scope | 风险 | 主要参数 | 说明 |
 | --- | --- | --- | --- | --- |
+| `acp_whoami` | self | read | — | 返回 principal、workspace/env 与 scopes；不含 token |
 | `acp_session_get` | self | read | `session_id` | 本会话详情；越权返回 404 |
 | `acp_session_list` | operator | read | `status?`, `limit`, `cursor` | 工作区内会话 |
 | `acp_session_complete` | self | low | `summary?`, `idempotency_key?` | **MCP 侧完成声明入口**：声明本会话当前监督 episode 完成；只作用于本会话；无 Approval；不关闭 AgentSession；存在 open permission escalation 时 `409 approval_pending` |
