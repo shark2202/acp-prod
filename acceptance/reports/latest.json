@@ -1,26 +1,26 @@
 {
-  "run_id": "20261202T164325Z",
-  "started_at": "2026-12-02T16:43:18Z",
-  "ended_at": "2026-12-02T16:43:25Z",
-  "duration_ms": 6841,
-  "target": "http://127.0.0.1:56730",
-  "git_head": "6f69ff2",
+  "run_id": "20261202T233930Z",
+  "started_at": "2026-12-02T23:39:22Z",
+  "ended_at": "2026-12-02T23:39:30Z",
+  "duration_ms": 8068,
+  "target": "http://127.0.0.1:65102",
+  "git_head": "9ae2e5d",
   "total": 16,
-  "passed": 15,
-  "failed": 1,
+  "passed": 16,
+  "failed": 0,
   "blocked": 0,
   "coverage": {
     "requirements": 116,
     "covered": 41,
-    "pass": 39,
-    "fail": 2,
+    "pass": 41,
+    "fail": 0,
     "gap": 75
   },
   "notes": [
     "独立黑盒工程：不导入 internal/ 包；用例通过 HTTP/stdio/CLI 与真实二进制交互。",
     "需求来源 docs/11-prd.md §5（116 条 FR）；模块来源 architecture/traceability.md。",
     "GAP 表示本轮没有映射用例，不是通过；未覆盖项即验收缺口。",
-    "本地真实服务端：http://127.0.0.1:56730（临时 DB，fake-agent）"
+    "本地真实服务端：http://127.0.0.1:65102（临时 DB，fake-agent）"
   ],
   "cases": [
     {
@@ -35,7 +35,7 @@
       ],
       "description": "The process is live/ready, exposes metrics, and identity/auth fail closed.",
       "status": "PASS",
-      "duration_ms": 1,
+      "duration_ms": 2,
       "evidence": [
         "healthz=200 readyz=200 metrics=200",
         "anonymous=401 bad-token=401 scopes=['admin:*']"
@@ -56,9 +56,9 @@
       ],
       "description": "Create a managed session, run a real fake-agent turn, read it back.",
       "status": "PASS",
-      "duration_ms": 192,
+      "duration_ms": 448,
       "evidence": [
-        "session=sess_02af86efda8cf1764a691a03 status=idle",
+        "session=sess_d04af80ff7c585d244661888 status=idle",
         "turn=turn_1 status=succeeded"
       ],
       "error": "",
@@ -74,9 +74,9 @@
       ],
       "description": "DELETE closes the session; unknown ids return 404.",
       "status": "PASS",
-      "duration_ms": 4,
+      "duration_ms": 12,
       "evidence": [
-        "session=sess_764843c6d8e59557159553c9 closed=closed",
+        "session=sess_bc2998cf52a337c51066169c closed=closed",
         "missing session delete=404"
       ],
       "error": "",
@@ -92,9 +92,9 @@
       ],
       "description": "SSE event stream is authenticated and carries JSON turn events.",
       "status": "PASS",
-      "duration_ms": 3407,
+      "duration_ms": 3412,
       "evidence": [
-        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_e6609758c8382a06412f5373"
+        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_8966f8996e0a28412ed3381d"
       ],
       "error": "",
       "traceback": ""
@@ -109,10 +109,10 @@
       ],
       "description": "A session-targeted trigger is durably projected and listed.",
       "status": "PASS",
-      "duration_ms": 7,
+      "duration_ms": 20,
       "evidence": [
-        "trigger=trg_e5920b92a34dca19b6d11906",
-        "next_run_at=2026-12-02T17:43:24Z scheduled_for=2026-12-02T17:43:24Z"
+        "trigger=trg_e07d10deb96403969b56b500",
+        "next_run_at=2026-12-03T00:39:29Z scheduled_for=2026-12-03T00:39:29Z"
       ],
       "error": "",
       "traceback": ""
@@ -126,7 +126,7 @@
       ],
       "description": "Public agent CRUD persists a real launch configuration.",
       "status": "PASS",
-      "duration_ms": 1,
+      "duration_ms": 4,
       "evidence": [
         "agent=agt_571bed3d2202a604 key=acceptance-agent",
         "create/get/list/delete=ok"
@@ -142,11 +142,14 @@
         "FR-CFG10"
       ],
       "description": "Config and status endpoints answer with the current generation metadata.",
-      "status": "FAIL",
-      "duration_ms": 1,
-      "evidence": [],
-      "error": "AcceptanceFailure: config status=404 body=404 page not found\n",
-      "traceback": "Traceback (most recent call last):\n  File \"/Users/mac/hive/acp_prod/acceptance/harness.py\", line 333, in run_case\n    evidence = case.fn(ctx) or []\n  File \"/Users/mac/hive/acp_prod/acceptance/cases.py\", line 242, in case_config_surface\n    require(cfg.status == 200, f\"config status={cfg.status} body={cfg.text[:300]}\")\n  File \"/Users/mac/hive/acp_prod/acceptance/harness.py\", line 37, in require\n    raise AcceptanceFailure(message)\nacceptance.harness.AcceptanceFailure: config status=404 body=404 page not found\n\n"
+      "status": "PASS",
+      "duration_ms": 0,
+      "evidence": [
+        "config=200 status=200",
+        "keys=['authoritative', 'capabilities', 'configured', 'conflicts', 'file_count', 'file_missing', 'generation', 'hash']"
+      ],
+      "error": "",
+      "traceback": ""
     },
     {
       "id": "ACC-08",
@@ -157,9 +160,9 @@
       ],
       "description": "Create/list/get/delete an endpoint using an env secret reference.",
       "status": "PASS",
-      "duration_ms": 1,
+      "duration_ms": 2,
       "evidence": [
-        "endpoint=whe_8f0f4ab68f4b4904511a71fd key=whe_8f0f4ab68f4b4904511a71fd",
+        "endpoint=whe_be463593c1edb62008aff114 key=whe_be463593c1edb62008aff114",
         "create/get/list/delete=ok"
       ],
       "error": "",
@@ -175,7 +178,7 @@
       ],
       "description": "Write-side audit rows and usage aggregation survive a real turn.",
       "status": "PASS",
-      "duration_ms": 159,
+      "duration_ms": 22,
       "evidence": [
         "audit_rows=15 surface=http",
         "usage_buckets=1"
@@ -193,7 +196,7 @@
       ],
       "description": "The shipped CLI client reads the shipped API with a real token.",
       "status": "PASS",
-      "duration_ms": 268,
+      "duration_ms": 582,
       "evidence": [
         "usage exit=0 data=1",
         "audit export exit=0 json=ok"
@@ -211,7 +214,7 @@
       ],
       "description": "Real acp-mcp process, JSON-RPC stdio, 25 tools, whoami, no token echo.",
       "status": "PASS",
-      "duration_ms": 203,
+      "duration_ms": 887,
       "evidence": [
         "initialize=2025-06-18",
         "tools=25 whoami=ok",
@@ -231,7 +234,7 @@
       "status": "PASS",
       "duration_ms": 109,
       "evidence": [
-        "session_id=mcp_eae0457d8d714ab37f51df0f37f6d613",
+        "session_id=mcp_31c90ffc82b7fdf6ee5d94cdb01fa8fe",
         "tools=25",
         "bad_token=401"
       ],
@@ -247,7 +250,7 @@
       ],
       "description": "OpenAPI is the single source; approval decide and escalation reply are absent.",
       "status": "PASS",
-      "duration_ms": 0,
+      "duration_ms": 1,
       "evidence": [
         "tools=25",
         "forbidden_tools_absent=true"
@@ -264,9 +267,9 @@
       ],
       "description": "Explicit park sets waiting + wait_reason and exposes the escalation inbox.",
       "status": "PASS",
-      "duration_ms": 4,
+      "duration_ms": 6,
       "evidence": [
-        "session=sess_13deb767e6a60556ebaf0ab0 status=waiting",
+        "session=sess_dcc438fc3c1bc0e86c43f10b status=waiting",
         "wait_reason=ask_user"
       ],
       "error": "",
@@ -283,9 +286,9 @@
       ],
       "description": "A permission approval can be opened and denied by the human API surface.",
       "status": "PASS",
-      "duration_ms": 27,
+      "duration_ms": 6,
       "evidence": [
-        "approval=apr_b6ca8c0d120531f108764d43 -> denied"
+        "approval=apr_4ceabaab8312b252ff090d92 -> denied"
       ],
       "error": "",
       "traceback": ""
@@ -301,7 +304,7 @@
       ],
       "description": "The outbound/channel control-plane collections answer with bounded lists.",
       "status": "PASS",
-      "duration_ms": 1,
+      "duration_ms": 0,
       "evidence": [
         "senders=0 channels=0 messages=0"
       ],
@@ -607,7 +610,7 @@
       "module": "config-reconciler",
       "port": "ConfigProvider · SchemaRegistry",
       "contract": "三面同权",
-      "coverage": "FAIL",
+      "coverage": "PASS",
       "cases": [
         "ACC-06",
         "ACC-07"
@@ -738,7 +741,7 @@
       "module": "config-reconciler",
       "port": "EventLog.Append",
       "contract": "config.applied/rejected/conflict",
-      "coverage": "FAIL",
+      "coverage": "PASS",
       "cases": [
         "ACC-07"
       ]
