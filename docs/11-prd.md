@@ -584,4 +584,4 @@ ACP 远程传输、多 agent 横向协作/colony、更多通道/发件 provider�
 | ACP gateway | `access_mode=gateway` | 配置/契约预留 | — | 真实 ACP server/client wire 未实现 |
 | 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | agents/bindings/supervision 投影待核 |
 | Web UI | — | **无（headless）** | — | 无 |
-| 文档/契约 | `docs/`、`contracts/` | 17 docs + OpenAPI + 目录 + 闭合检查 | closure 35/35、consistency 35/35 | 公开 API 站点延后 |
+| 文档/契约 | `docs/`、`contracts/` | 18 docs（00–17）+ OpenAPI + 目录 + 闭合检查 | closure 35/35、consistency 35/35 | 公开 API 站点延后 |
