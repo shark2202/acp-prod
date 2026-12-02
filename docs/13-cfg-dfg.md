@@ -709,7 +709,7 @@ flowchart LR
 
 - **顺序**：同一 `session_id` 内事件按 `seq` 有序；跨会话不保证全局顺序；WS 只保证同一订阅内有序。
 - **去重**：回合 `(session_id, idempotency_key)`；delivery `(endpoint_id, delivery_key)`；消息 `(workspace, idempotency_key)`；事件消费按 `event.id`。
-- **outbox**：至少一次；失败指数退避；死信可重放。
+- **outbox**：至少一次；失败指数退避；死信可查看（webhook/message 有 replay；event subscription 的 replay 端点尚未实现）。
 - **读己之写**：写成功后同 token 的后续读看到新 `generation`；WS 订阅者经 `config.applied` 感知。
 - **快照隔离**：单次调度/评估/注入读同一快照；SQLite WAL 下读事务要么提交前、要么提交后。
 - **不丢写**：CAS 失败显式 409/412；`take_file/take_api` 收敛。
