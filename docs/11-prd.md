@@ -527,7 +527,7 @@ ACP 远程传输、多 agent 横向协作/colony、更多通道/发件 provider�
 2. **根因**：定位到 `file:line`；用 `grep` 检查同类调用点/兄弟实现并一并修；禁止只修症状。
 3. **测试判别力**：新增回归必须在**旧码上失败、新码上通过**（`go test -overlay` 或临时 revert 的证据）；不得 `t.Skip`、不得放宽断言/阈值。
 4. **并发/资源**：涉及并发、重启、锁、后台任务的，`-race` 且重复 ≥30 次；有失败即阻断。
-5. **门禁**：`gofmt -l` 空；`go build ./...`；`make a0`；`bash scripts/release_gate.sh` 打印 `RELEASE GATE: PASS`（closure 34/34、consistency 35/35）；依赖变更加 `govulncheck`。
+5. **门禁**：`gofmt -l` 空；`go build ./...`；`make a0`；`bash scripts/release_gate.sh` 打印 `RELEASE GATE: PASS`（closure 37/37、consistency 35/35）；依赖变更加 `govulncheck`。
 6. **契约/文档同步**：OpenAPI/事件/错误/MCP 目录与实现一致；`docs/04`、`docs/07`、`docs/14`、`docs/16`、`detailed-design/`、`STATUS`、`log`、`handoff` 按影响面更新；`grep` 无旧名残留。
 7. **安全**：凭据不进 argv/日志/事件；所有出站请求过 `netpolicy`；新增端点有 authz、租户+环境隔离、限流/配额归属。
 8. **可观测**：新增端点/worker 有指标或事件；失败路径带 `request_id` 可定位；告警规则（如适用）同步。

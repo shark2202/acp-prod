@@ -545,6 +545,18 @@ def main() -> int:
     check("C21 验收清单矩阵与实现一致", proc.returncode == 0,
           (proc.stdout + proc.stderr).strip()[-300:])
 
+    # C22 验收清单 cite-or-exist：清单引用的每个测试函数都必须存在。
+    checklist = read(DOCS / "18-acceptance-checklist.md")
+    cited_tests = set(re.findall(r"`(Test[A-Za-z0-9_]+)`", checklist))
+    test_src = ""
+    for f in (list((ROOT / "internal").rglob("*_test.go")) +
+              list((ROOT / "cmd").rglob("*_test.go"))):
+        test_src += read(f) + "\n"
+    missing_tests = sorted(t for t in cited_tests
+                           if not re.search(r"^func " + re.escape(t) + r"\b", test_src, re.M))
+    check("C22 清单引用的测试函数都存在", bool(cited_tests) and not missing_tests,
+          "; ".join(missing_tests))
+
     failed = [c for c in checks if not c[1]]
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'} - {name}{'' if ok else f'  [{detail}]'}")

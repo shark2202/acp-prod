@@ -1,5 +1,14 @@
 # 目录更新日志
 
+## 2026-12-02（外部验收清单复验：C11 幽灵证据 / CLI 低估 / closure 计数 + C22）
+
+* 外部报告 `docs/reports/acceptance-D-20261202-1955.md` 在 `778784f` 上判 **13/17 PASS**；4 条缺陷在本轮修复：
+  * **C11**：清单证据列不再用 `TestCFG*`/`TestSEN*`/`TestE*`/`TestA*` 通配，全部改为真实函数名；实测 **28 个引用全部存在**。
+  * **C13/C15**：CLI 不再写「仅 `db` 接线」——实测 **53 个子命令**已接线（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries），仅 `usage show`/`audit export` 未接。
+  * **N1**：PRD §12.4 closure 计数 34→**37**。
+  * **C22**：`check_closure` 新增 cite-or-exist（清单引用的 `Test*` 必须存在）；外部 `check-acceptance-claims.sh` 的前缀断言同步改为逐引用校验，现 **PASS**。
+* 会话写端点同批：`DELETE /v1/sessions/{id}`（Supervisor.Close）与 `PATCH`（name/metadata；policy/supervision 显式 422），`8bfb139`。
+
 ## 2026-12-02（会话写端点：DELETE 关闭 + PATCH 投影字段）
 
 * **`DELETE /v1/sessions/{id}`**：调用 `Supervisor.Close`（取消进行中回合、杀进程、durable `closed`）；未知/跨 env id 404。回归 `TestSessionDeleteClosesResource`。
