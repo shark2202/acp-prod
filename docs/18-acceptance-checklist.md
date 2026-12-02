@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 30 / 45 |
 | OpenAPI 已路由 | 39 / 45（缺 6） |
 | MCP 工具已路由 | 24 / 24 |
-| 测试函数 | 285 |
+| 测试函数 | 285（internal）/ 287（internal+cmd） |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
@@ -55,21 +55,21 @@ FR 域计数（供 §1 行校验）：
 
 | 功能域 | FR（数量） | 主要实现 | 对外面 | 验收证据 | 状态 / 缺口 |
 |---|---|---|---|---|---|
-| 会话托管与生命周期 | FR-S1–S9（9） | `supervisor`、`agent-adapter` | `/v1/sessions`、MCP `acp_session_*` | A1/D1 测试、`TestSessionListCursorAndFilters` | 机制已落；`PATCH`/`DELETE /v1/sessions/{id}` 未路由（2） |
-| 回合与 FIFO | FR-T1–T6（6） | `supervisor`、`turn-queue` | `/v1/sessions/{id}/turns`、`/v1/turns/{id}`、cancel | A1/A2、D7 drain、`TestReadSurfaces…` | 机制已落；读写面已补 |
-| 触发与调度 | FR-TR1–TR7（7） | `scheduler` | `/v1/triggers`、`/v1/triggers/{id}/runs` | A2、`TestA2_*`、`TestReadSurfaces…` | 机制已落 |
-| Webhook 入站 | FR-W1–W8（8） | `webhook-matcher`、`sender-transport` | `/v1/webhook-endpoints`、`/hooks/{key}` | A2/D6、`TestW*`、SSRF 回归 | 机制已落；真实第三方验签未做 |
-| 出站消息与回复 | FR-SND1–SND9（9） | `sender-transport` | `/v1/senders`、`/v1/messages`、MCP `acp_message_*` | B/D2、`TestSND*`、`netpolicy` | 机制已落；真实 provider 外呼延后 |
-| 双向通道 | FR-C1–C8（8） | `channel-host` | `/v1/channels`、`/v1/channel-bindings` | B、`TestC1..C8` | 机制已落；真实 Telegram/Slack E2E 延后 |
-| 监督与升级 | FR-SEN1–SEN18（18） | `sentinel-evaluator`、`notifier` | `/v1/escalations`、supervision | A3/D5、`TestSEN*` | 机制已落；callback 已接 `netpolicy` |
-| 审批 | FR-A1–A5（5） | `approval-service` | `/v1/approvals` | A3/K1–K6、`TestA*` | 机制已落；MCP 明确不暴露 decide |
-| 事件与订阅 | FR-E1–E5（5） | `event-bus-outbox` | `/v1/events`、`/v1/event-subscriptions` | A0–A2、`TestE*` | 机制已落；`POST /v1/event-subscriptions` 未路由（1） |
-| 配置与文件面 | FR-CFG1–CFG12（12） | `config-reconciler` | `/v1/config`、`*.json` | `TestCFG*`、`ApplyConfig` | 机制已落；agents 文件面投影待核 |
-| MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio、24 工具 | `TestMCP2_*`、`TestMCPStdioTransportRealWire`、C3b | 24/24 路由；HTTP/注入/scope 过滤/`surface=mcp` 未做 |
-| 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | A0/D1/D2、`TestD2_*` | 机制已落 |
-| 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | D1 11 子测、D6 45 形态 | 机制已落 |
-| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp db …`、`acp-mcp` | `TestCLI*`、`TestAcceptance_CLI5` | **部分**：仅 `db` 与 MCP stdio 接线；docs/16 其余命令为规划 |
-| 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | D4 12 指标、发布门 9 步、drain 双测 | 机制已落；usage 重启回填、turn 状态投影残余 |
+| 会话托管与生命周期 | FR-S1–S9（9） | `supervisor`、`agent-adapter` | `/v1/sessions`、MCP `acp_session_*` | `TestSessionListCursorAndFilters`、`TestA1_1_FullLifecycle`、`TestTenantIsolation` | 机制已落；`PATCH`/`DELETE /v1/sessions/{id}` 未路由（2） |
+| 回合与 FIFO | FR-T1–T6（6） | `supervisor`、`turn-queue` | `/v1/sessions/{id}/turns`、`/v1/turns/{id}`、cancel | `TestReadSurfacesTurnsAgentsTriggerRuns`、`TestA1_1_FullLifecycle` | 机制已落；读写面已补 |
+| 触发与调度 | FR-TR1–TR7（7） | `scheduler` | `/v1/triggers`、`/v1/triggers/{id}/runs` | `TestA2_WebhookAndTriggerEndToEnd`、`TestReadSurfacesTurnsAgentsTriggerRuns` | 机制已落 |
+| Webhook 入站 | FR-W1–W8（8） | `webhook-matcher`、`sender-transport` | `/v1/webhook-endpoints`、`/hooks/{key}` | `TestW3_DedupReturnsSameDeliveryAndInjectsOnce`、`TestD6_RedirectToMetadataRejected` | 机制已落；真实第三方验签未做 |
+| 出站消息与回复 | FR-SND1–SND9（9） | `sender-transport` | `/v1/senders`、`/v1/messages`、MCP `acp_message_*` | `TestSND_AcceptRejectsHeaderInjection`、`TestD2_SenderDimensionDefersDispatch` | 机制已落；真实 provider 外呼延后 |
+| 双向通道 | FR-C1–C8（8） | `channel-host` | `/v1/channels`、`/v1/channel-bindings` | `TestC3_BoundedQueueDropsOldest`、`TestC8_ChannelIsolation` | 机制已落；真实 Telegram/Slack E2E 延后 |
+| 监督与升级 | FR-SEN1–SEN18（18） | `sentinel-evaluator`、`notifier` | `/v1/escalations`、supervision | `TestParkEscalateReply_A31`、`TestRestartNoDuplicateNotification_A33` | 机制已落；callback 已接 `netpolicy` |
+| 审批 | FR-A1–A5（5） | `approval-service` | `/v1/approvals` | `TestApprovalLifecycle_A3`、`TestDecideRejectsAgent_A35` | 机制已落；MCP 明确不暴露 decide |
+| 事件与订阅 | FR-E1–E5（5） | `event-bus-outbox` | `/v1/events`、`/v1/event-subscriptions` | `TestEventBusFanoutAndFilter`、`TestAcceptance_E1_SeqMonotonicAndUnique` | 机制已落；`POST /v1/event-subscriptions` 未路由（1） |
+| 配置与文件面 | FR-CFG1–CFG12（12） | `config-reconciler` | `/v1/config`、`*.json` | `TestAcceptance_C2`、`TestApplyAllOrNothing`、`ApplyConfig` | 机制已落；agents 文件面投影待核 |
+| MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio、24 工具 | `TestMCPStdioTransportRealWire`、`TestToolsFromSpecCarriesMethodAndPath`、C3b | 24/24 路由；HTTP/注入/scope 过滤/`surface=mcp` 未做 |
+| 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
+| 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
+| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp db …`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError` | **部分**：仅 `db` 与 MCP stdio 接线；docs/16 其余命令为规划 |
+| 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | `TestD4_MetricsCoverageAndFailureLocatable`、`TestD7_GracefulDrainConvergesInFlight` | 机制已落；usage 重启回填、turn 状态投影残余 |
 
 ## 2. 业务线清单矩阵
 
@@ -97,7 +97,42 @@ FR 域计数（供 §1 行校验）：
 | Web UI | — | **无（headless）** | — | 无 |
 | 文档/契约 | `docs/`、`contracts/` | 19 docs（00–18）+ OpenAPI + 目录 + 闭合检查 | closure/consistency 全绿 | 公开 API 站点延后 |
 
-## 4. 维护与判定
+## 4. 与发布级 DoD / GA E2E 的覆盖关系
+
+### 4.1 PRD §12.1 发布级 DoD（8 条）
+
+| # | 发布级判据 | 本清单对应 | 状态 |
+|---|---|---|---|
+| 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（285 internal / 287 全仓，0 fail） |
+| 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21 + consistency | 已验（closure 36/36、consistency 35/35） |
+| 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
+| 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
+| 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21 | 已验（closure C11/C21） |
+| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio 已验；CLI 仅 `db` 接线 |
+| 8 | 回滚：迁移可回滚、旧 API 可读新数据 | `release_gate` 第 8 步 | 迁移 up/down/up 已验；数据回滚演练未做 |
+
+### 4.2 PRD §12.2 GA 端到端验收（11 条）
+
+| # | GA E2E | 状态 | 说明 |
+|---|---|---|---|
+| 1 | CLI 登录 → 3 个真实 agent → 两轮 → 首 token 延迟 | **未执行** | 3 个真实 ACP agent 未接入（§3.8 延后） |
+| 2 | trigger + webhook → API 改 → MCP 读 → generation 一致 | **部分** | 文件/API/MCP 各自有测；三面同一 generation 的统一 E2E 未做 |
+| 3 | 签名 webhook → 202 → 回合 → WS → email/webhook 各送达 | **部分** | fake agent + in-process 已测；真实 provider 外呼未做 |
+| 4 | 重复/重放/错签/过期/超限/无匹配六分支 | 已验 | A2 分支测试 |
+| 5 | park → 升级 → 回复 → 续跑；重启后仍在 | 已验 | A3 + D5 测试 |
+| 6 | complete → supervision.completed；重复幂等 | 已验 | `TestAppA34_ExplicitCompletion` |
+| 7 | response_timeout / duplicate → anomaly → 动作 | **部分** | fake classifier；真实判定器未接 |
+| 8 | 并发改 trigger → 409 config_conflict | 已验 | C2/CFG 测试 |
+| 9 | dev key 访问 prod → 404；config export/apply | 已验 | D1 跨环境测试 |
+| 10 | 杀 agent / 断 DB / 慢 WS / 队列溢出 | 已验 | D5 六演练 |
+| 11 | db backup → 还原 → resume/不重复/outbox 不丢 | **部分** | `db backup/check` 已实现；真实还原演练未做 |
+
+### 4.3 PRD §12.3 需求追溯
+
+`architecture/traceability.md` 覆盖 116 条 FR（FR → 模块 → 端口 → 表/契约）；closure C16 校验覆盖，C21 校验本清单的 FR 域计数与实现一致。**结论：追溯面已覆盖；独立 VERDICT 仍未成立。**
+
+## 5. 维护与判定
 
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。

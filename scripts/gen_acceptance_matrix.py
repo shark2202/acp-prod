@@ -75,11 +75,14 @@ def openapi_facts(routes: set[tuple[str, str]]):
     return len(paths), len(ops), missing, len(tools), len(tools_routed)
 
 
-def test_funcs() -> int:
-    total = 0
-    for f in (ROOT / "internal").rglob("*_test.go"):
-        total += sum(1 for line in read(f).splitlines() if line.startswith("func Test"))
-    return total
+def test_funcs() -> tuple[int, int]:
+    per_root: dict[str, int] = {}
+    for root in ("internal", "cmd"):
+        total = 0
+        for f in (ROOT / root).rglob("*_test.go"):
+            total += sum(1 for line in read(f).splitlines() if line.startswith("func Test"))
+        per_root[root] = total
+    return per_root["internal"], per_root["internal"] + per_root["cmd"]
 
 
 def docs_count() -> int:
@@ -88,7 +91,7 @@ def docs_count() -> int:
 
 def render_block(total_fr: int, frs: dict[str, tuple[int, int, int]], v1_routes: int,
                  paths: int, ops: int, missing: list[dict[str, str]], tools: int, tools_routed: int,
-                 tests: int, docs: int) -> str:
+                 tests_internal: int, tests_all: int, docs: int) -> str:
     lines = [
         "| 指标 | 实测 |",
         "|---|---|",
@@ -97,7 +100,7 @@ def render_block(total_fr: int, frs: dict[str, tuple[int, int, int]], v1_routes:
         f"| OpenAPI path / op | {paths} / {ops} |",
         f"| OpenAPI 已路由 | {ops - len(missing)} / {ops}（缺 {len(missing)}） |",
         f"| MCP 工具已路由 | {tools_routed} / {tools} |",
-        f"| 测试函数 | {tests} |",
+        f"| 测试函数 | {tests_internal}（internal）/ {tests_all}（internal+cmd） |",
         f"| docs（00–{docs - 1:02d}） | {docs} |",
         "",
         "缺口（OpenAPI op 无实现路由）：",
@@ -119,7 +122,7 @@ def compute():
     paths, ops, missing, tools, tools_routed = openapi_facts(routes)
     v1_routes = sum(1 for m, p in routes if p.startswith("/v1/"))
     return render_block(total_fr, frs, v1_routes, paths, ops, missing, tools, tools_routed,
-                        test_funcs(), docs_count()), frs
+                        *test_funcs(), docs_count()), frs
 
 
 def main() -> int:
@@ -147,9 +150,12 @@ def main() -> int:
     problems = []
     if text[i:j].strip() != block.strip():
         problems.append("auto block is stale (run --write)")
+    matrix = ""
+    if "### 1.1 功能域汇总" in text:
+        matrix = text.split("### 1.1 功能域汇总", 1)[1].split("## 2.", 1)[0]
     for p, (n, lo, hi) in sorted(frs.items()):
         expected = f"FR-{p}{lo}–{p}{hi}（{n}）"
-        if expected not in text:
+        if expected not in matrix:
             problems.append(f"matrix row missing {expected}")
     if problems:
         print("FAIL: " + "; ".join(problems))

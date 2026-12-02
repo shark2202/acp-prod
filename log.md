@@ -4,7 +4,7 @@
 
 * **独立文档**：三张矩阵从 `docs/11-prd.md` §13 迁到 `docs/18-acceptance-checklist.md`（OKF `type: Reference`），状态/缺口手工维护，数字由生成器写入 `BEGIN:auto` 块。
 * **生成器/防漂移**：`scripts/gen_acceptance_matrix.py --write|--check` 计算 FR 总数与 15 个域的计数串、`/v1` 路由、OpenAPI op/已路由、MCP 工具、测试函数、docs 数；`--check` 校验自动块与每个 FR 域行，`check_closure` 新增 **C21**（closure 36/36）。
-* **当前数字**：116 FR、74 条 `/v1` 路由、OpenAPI 30 path/45 op/39 已路由（缺 6）、MCP 24/24、285 个测试函数、19 docs。
+* **当前数字**：116 FR、74 条 `/v1` 路由、OpenAPI 30 path/45 op/39 已路由（缺 6）、MCP 24/24、285 internal / 287 全仓测试函数、19 docs。
 * **导航**：README docs 表与 `docs/index.md` 增加 §18；PRD 结束于 §12.4（DoD），矩阵不再内嵌。
 
 ## 2026-12-02（MCP 24 工具全路由；closure 新增 C3b）
