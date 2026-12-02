@@ -139,7 +139,7 @@ D 机制在 `295d03e` 全绿，但独立 VERDICT 未成立、**D 未正式关闭
 
 ## 7. 诚实边界（已知、非伪造；禁止宣称已满足）
 
-- **MCP stdio/HTTP 传输未接线**：adapter 端口 + 契约已实现/测试，但未挂到真实 wire；「agent 经真实 MCP 线上跑」**不可用**、未宣称。
+- **MCP stdio/HTTP 传输已接线**：`cmd/acp-mcp` 支持 stdio 与 `--http /mcp`（Bearer、`Mcp-Session-Id`、scope 过滤、`surface=mcp` 审计）；**未接** `session/new` 注入与 `mcp_token` 会话级签发，故「agent 经真实 MCP 线上跑」仍不宣称。
 - CLI token 用 0600 文件，**keychain 未连**；`--output` 仅 `raw/json`。
 - DBProvider 的 SQLite `DocStore` 与 db-authoritative 为**预留**（C3 明示不验收）。
 - 邮件为本机 SMTP sink（**无真实 SPF/DKIM/DMARC、明文无 TLS**）；通道为 in-process（**无真实 Telegram/Slack E2E**）。

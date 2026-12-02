@@ -256,7 +256,7 @@ status: stable
 
 残余低危（如实列出，非阻断）：
 1. `buildRFC5322` 头值路径仅挡 CR/LF，未覆盖其余 C0/DEL；`Accept` 是唯一写者且一律 `validation_failed`，生产不可达（B 阶段记录，可选加固）。
-2. MCP stdio/HTTP 传输未接线（能力边界，非漏洞）；接通后需复核请求串/头注入面。
+2. MCP stdio/HTTP 传输已接线（`/mcp` Bearer + `Mcp-Session-Id`），scope 过滤与 `surface=mcp` 审计已落；`session/new` 注入与 `mcp_token` 签发未接；后续需复核请求串/头注入面。
 3. 限流为单节点内存桶（多副本 HA 属规模化后置，见 STATUS §3.8 诚实延后）。
 4. API 密钥走 0600 文件；系统 keychain 未接（能力边界）。
 5. Sentinel notifier 的 `SupervisionCallbackURL` 出站为运维配置面（非租户可达），未做 SSRF 校验；若未来暴露给租户配置，需接入同一 `CheckURL`/拨号层策略（D-G3 记录为残余）。
