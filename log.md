@@ -8,7 +8,7 @@
 * **迁移**：`0004_agent_soft_delete`（up/down 可回滚）。
 * **测试**：`TestAgentCRUDAndSessionUsesRegisteredAdapter`；`-race` 30/30；路由 86、测试 293 internal / 295 全仓。
 * **门禁**：closure 37/37、consistency 35/35、claims PASS、`make a0` PASS、`release_gate` PASS。
-* **安全补丁**：P2 `secret` 输入仅接受 `env:`/`file:`，拒绝裸值与 `inline:`；回归断言数据库无明文行。
+* **安全补丁**：P2 `secret` 输入仅接受 `env:`/`file:`，拒绝裸值与 `inline:`；agent `auth_ref` 同校验；回归断言数据库无明文行；`/deliveries` 未知 id 404。
 
 ## 2026-12-02（P2 事件订阅投递：CRUD + HMAC + 重试/死信）
 

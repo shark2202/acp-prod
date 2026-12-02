@@ -109,9 +109,13 @@ func (r *Runtime) EventSubscriptionCreate(ctx context.Context, env ports.EnvScop
 }
 
 func (r *Runtime) checkSecretRef(ctx context.Context, ref string) error {
+	return r.checkSecretRefAt(ctx, ref, "/secret")
+}
+
+func (r *Runtime) checkSecretRefAt(ctx context.Context, ref, pointer string) error {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
-		return subValidation("secret is required", "/secret")
+		return subValidation("secret is required", pointer)
 	}
 	// The contract accepts only env:/file: references. A bare value (or the
 	// resolver's inline fallback) would be stored and echoed as plaintext, so it
@@ -119,21 +123,21 @@ func (r *Runtime) checkSecretRef(ctx context.Context, ref string) error {
 	switch {
 	case strings.HasPrefix(ref, "env:"):
 		if strings.TrimSpace(strings.TrimPrefix(ref, "env:")) == "" {
-			return subValidation("secret env reference must name a variable", "/secret")
+			return subValidation("secret env reference must name a variable", pointer)
 		}
 	case strings.HasPrefix(ref, "file:"):
 		if strings.TrimSpace(strings.TrimPrefix(ref, "file:")) == "" {
-			return subValidation("secret file reference must name a path", "/secret")
+			return subValidation("secret file reference must name a path", pointer)
 		}
 	default:
-		return subValidation("secret must be an env: or file: reference", "/secret")
+		return subValidation("secret must be an env: or file: reference", pointer)
 	}
 	if r.SecretResolver == nil {
-		return subValidation("secret resolver is not configured", "/secret")
+		return subValidation("secret resolver is not configured", pointer)
 	}
 	ok, err := r.SecretResolver.Present(ctx, ref)
 	if err != nil || !ok {
-		return subValidation("secret reference cannot be resolved", "/secret")
+		return subValidation("secret reference cannot be resolved", pointer)
 	}
 	return nil
 }
@@ -289,6 +293,9 @@ func (r *Runtime) EventSubscriptionTest(ctx context.Context, env ports.EnvScope,
 
 // EventSubscriptionDeliveries returns recent outbox rows for this subscription.
 func (r *Runtime) EventSubscriptionDeliveries(ctx context.Context, env ports.EnvScope, id string) ([]map[string]any, error) {
+	if _, err := r.loadEventSubscription(ctx, env, id); err != nil {
+		return nil, err
+	}
 	rows, err := r.DB.QueryContext(ctx, `
 		SELECT o.id, o.event_id, e.type, o.status, o.attempts,
 		       o.next_attempt, COALESCE(o.delivered_at,'')

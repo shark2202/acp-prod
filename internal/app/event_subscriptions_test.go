@@ -183,6 +183,7 @@ func TestEventSubscriptionCRUDAndDelivery(t *testing.T) {
 
 	callJSON(t, authReq(t, "DELETE", srv2.URL+"/v1/event-subscriptions/"+subID, nil), http.StatusNoContent)
 	callJSON(t, authReq(t, "GET", srv2.URL+"/v1/event-subscriptions/"+subID, nil), http.StatusNotFound)
+	callJSON(t, authReq(t, "GET", srv2.URL+"/v1/event-subscriptions/"+subID+"/deliveries", nil), http.StatusNotFound)
 }
 
 func TestEventSubscriptionRejectsInsecureAndMissingSecret(t *testing.T) {

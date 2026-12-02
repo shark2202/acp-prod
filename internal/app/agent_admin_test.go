@@ -19,6 +19,9 @@ func TestAgentCRUDAndSessionUsesRegisteredAdapter(t *testing.T) {
 	if agentID == "" || created["key"] != "custom-agent" {
 		t.Fatalf("created agent=%v", created)
 	}
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/agents", map[string]any{
+		"name": "Bad Auth", "adapter": "fake", "auth_ref": "plaintext-secret",
+	}), http.StatusUnprocessableEntity)
 
 	list := callJSON(t, authReq(t, "GET", srv.URL+"/v1/agents", nil), http.StatusOK)
 	if rows, _ := list["data"].([]any); len(rows) < 1 {

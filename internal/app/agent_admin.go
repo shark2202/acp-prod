@@ -75,6 +75,11 @@ func (r *Runtime) AgentCreate(ctx context.Context, env ports.EnvScope, in map[st
 	rawAllow, _ := json.Marshal(envAllow)
 	rawBlock, _ := json.Marshal(envBlock)
 	authRef := strings.TrimSpace(stringField(in, "auth_ref"))
+	if authRef != "" {
+		if err := r.checkSecretRefAt(ctx, authRef, "/auth_ref"); err != nil {
+			return nil, err
+		}
+	}
 	cwd := strings.TrimSpace(stringField(in, "cwd"))
 	if existingID != "" {
 		if _, err := r.DB.ExecContext(ctx, `
@@ -154,7 +159,14 @@ func (r *Runtime) AgentUpdate(ctx context.Context, env ports.EnvScope, id string
 		e.EnvBlock = block
 	}
 	if v, ok := in["auth_ref"]; ok {
-		e.AuthRef, _ = v.(string)
+		authRef, _ := v.(string)
+		authRef = strings.TrimSpace(authRef)
+		if authRef != "" {
+			if err := r.checkSecretRefAt(ctx, authRef, "/auth_ref"); err != nil {
+				return nil, err
+			}
+		}
+		e.AuthRef = authRef
 	}
 	if v, ok := in["access_mode"]; ok {
 		mode, _ := v.(string)
