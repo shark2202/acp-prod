@@ -26,9 +26,9 @@ func TestP5_TurnStatusProjectionAndUsageBackfill(t *testing.T) {
 	turn := callJSON(t, authReq(t, "GET", srv.URL+"/v1/turns/"+tid, nil), http.StatusOK)
 	if !waitCond(t, 5*time.Second, func() bool {
 		turn = callJSON(t, authReq(t, "GET", srv.URL+"/v1/turns/"+tid, nil), http.StatusOK)
-		return turn["status"] == "completed"
+		return turn["status"] == "succeeded"
 	}) {
-		t.Fatalf("live turn status=%v want completed", turn["status"])
+		t.Fatalf("live turn status=%v want succeeded", turn["status"])
 	}
 	if turn["ended_at"] == nil || turn["ended_at"] == "" {
 		t.Fatalf("live turn ended_at=%v want non-empty", turn["ended_at"])
@@ -52,7 +52,7 @@ func TestP5_TurnStatusProjectionAndUsageBackfill(t *testing.T) {
 		t.Fatalf("backfilled usage turns=%d want 1 (no loss, no double count)", got)
 	}
 	turn = callJSON(t, authReq(t, "GET", srv2.URL+"/v1/turns/"+tid, nil), http.StatusOK)
-	if turn["status"] != "completed" {
-		t.Fatalf("backfilled turn status=%v want completed", turn["status"])
+	if turn["status"] != "succeeded" {
+		t.Fatalf("backfilled turn status=%v want succeeded", turn["status"])
 	}
 }

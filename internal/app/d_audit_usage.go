@@ -371,7 +371,7 @@ func backfillTurnStatus(ctx context.Context, database *db.DB) error {
 			st.status = "running"
 			st.started = true
 		case "turn.completed":
-			st.status = "completed"
+			st.status = "succeeded"
 			st.terminal = true
 			st.errCode = ""
 		case "turn.failed":
@@ -424,7 +424,7 @@ func projectTurnStatus(ctx context.Context, database *db.DB, ev ports.Event) {
 	case "turn.started":
 		status, started = "running", at
 	case "turn.completed":
-		status, ended = "completed", at
+		status, ended = "succeeded", at
 	case "turn.failed":
 		status, ended = "failed", at
 		if code, _ := ev.Data["code"].(string); code != "" {

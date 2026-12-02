@@ -175,7 +175,7 @@ FR 域计数（供 §1 行校验）：
 ### P5 运维残余 — **已交付（本轮）**
 
 - [x] usage recorder 启动时从 durable `turn.completed` 事件**重算** `usage_record`（绝对聚合，不是增量；重启不丢不重）。
-- [x] `turn` 状态由 `turn.started/completed/failed/cancelled` 事件投影（live + 启动回填）；`started_at`/`ended_at`/`error` 同步。
+- [x] `turn` 状态由 `turn.started/completed/failed/cancelled` 事件投影（live + 启动回填）；状态值为 `queued/running/succeeded/failed/cancelled`，`started_at`/`ended_at`/`error` 同步。
 - [x] 回归：`TestP5_TurnStatusProjectionAndUsageBackfill`（实时状态 + 删除 usage 后重启回填为 1 次，非 2 次）。
 - [x] 文档：本清单、`STATUS`、`log`、`handoff` 同步。
 
