@@ -114,7 +114,7 @@ FR 域计数（供 §1 行校验）：
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21/C22 + consistency | 已验（closure 37/37、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
-| 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21 | 已验（closure C11/C21） |
+| 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21/C22 | 已验（closure C11/C21/C22） |
 | 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio 已验；CLI 53 子命令已接线（仅 usage show/audit export 未接）；无 SDK |
 | 8 | 回滚：迁移可回滚、旧 API 可读新数据 | `release_gate` 第 8 步 | 迁移 up/down/up 已验；数据回滚演练未做 |
 

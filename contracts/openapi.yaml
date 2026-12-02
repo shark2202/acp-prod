@@ -178,6 +178,11 @@ paths:
     patch:
       tags: [Sessions]
       operationId: updateSession
+      description: >-
+        Updates name and/or metadata. permission_policy and supervision are
+        create-time only: the supervisor caches them per session, so PATCH
+        rejects them with 422 validation_failed. Recreate the session to
+        change them.
       requestBody:
         required: true
         content:
@@ -1280,13 +1285,16 @@ components:
       properties:
         name:
           type: string
+          description: Mutable at runtime.
         permission_policy:
           type: string
+          description: Create-time only; PATCH rejects it with 422.
           enum: [approve-all, approve-reads, deny-all]
         supervision:
           $ref: '#/components/schemas/SupervisionPolicy'
         metadata:
           type: object
+          description: Mutable at runtime; PATCH replaces the whole object.
           additionalProperties: true
 
     SessionParkRequest:
