@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -536,6 +537,13 @@ def main() -> int:
     check("C20b 实施计划排期覆盖全部模块", bool(slugs) and not plan_missing, "; ".join(plan_missing))
     check("C20c 里程碑顺序：架构基线在 MVP 前",
           0 <= d_plan.find("| **A0**") < d_plan.find("| **A3**"))
+
+    # C21 验收清单矩阵与实现一致（独立维护 + --check 防漂移）
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "gen_acceptance_matrix.py"), "--check"],
+        capture_output=True, text=True)
+    check("C21 验收清单矩阵与实现一致", proc.returncode == 0,
+          (proc.stdout + proc.stderr).strip()[-300:])
 
     failed = [c for c in checks if not c[1]]
     for name, ok, detail in checks:

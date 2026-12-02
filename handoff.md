@@ -74,7 +74,7 @@ make a0
 CGO_ENABLED=0 go test -count=1 ./...
 CGO_ENABLED=0 go test -count=1 -race ./internal/{scheduler,webhook-matcher,api,app,supervisor,sender-transport,channel-host,plugin-host,mcp-adapter,cli,observer}/
 bash scripts/check_deps.sh
-python3 contracts/check_closure.py          # 期望 35/35
+python3 contracts/check_closure.py          # 期望 36/36
 python3 contracts/check_consistency.py      # 期望 35/35
 bash scripts/release_gate.sh                # 期望打印 RELEASE GATE: PASS
 ```
@@ -117,8 +117,8 @@ D 机制在 `295d03e` 全绿，但独立 VERDICT 未成立、**D 未正式关闭
   - `STATUS.md` — 运行状态快照；**§3.8 = D 出口判据（开工前写定）**；§6 变更记录（追加）。
   - `log.md` — 目录更新日志（最新在前）。
   - `README.md` — 产品/架构总览 + 当前状态行。
-- 计划与设计：`architecture/implementation-plan.md`（阶段出口）、`architecture/{port-contracts,data-schema,layering-and-modules,traceability}.md`、`detailed-design/*.md`、`docs/00..17*.md`、`docs/06-roadmap.md` §5 发布门。
-- 契约：`contracts/openapi.yaml`（含 `x-acp-tool/scope/risk`）、`contracts/mcp-tool-catalog.md`、`contracts/check_closure.py`(35/35)、`contracts/check_consistency.py`(35/35)。
+- 计划与设计：`architecture/implementation-plan.md`（阶段出口）、`architecture/{port-contracts,data-schema,layering-and-modules,traceability}.md`、`detailed-design/*.md`、`docs/00..18*.md`、`docs/06-roadmap.md` §5 发布门。
+- 契约：`contracts/openapi.yaml`（含 `x-acp-tool/scope/risk`）、`contracts/mcp-tool-catalog.md`、`contracts/check_closure.py`(36/36)、`contracts/check_consistency.py`(35/35)。
 - 代码（**已提交**：`85046c0` 整体 A0–C + D 检查点、`1f2d3de` D2 接线、`b9cc63e`/`07748b0` D2 逐维测试、`b7e0924` D3 agent 真聚合/D2 真实桶/D7 放弃者/agent env、`4020363` SSRF 逐跳+拨号钉扎+插件 env fail-closed、`6e42972` IPv4-mapped 归一化、`295d03e` A2 投影确定性 + SSRF 硬化；提交时门禁均通过、工作树干净）：
   - 组装根 `internal/app`；接入面 `internal/api`；端口 `internal/ports`（只含接口/契约类型）。
   - 20 实现包互不 import，依赖单向：接入面→控制面→运行时→存储。
