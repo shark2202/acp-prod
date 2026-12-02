@@ -49,6 +49,14 @@ Invoke(p, tool, args):
 
 **边界**：不暴露「明确不提供」的工具（如 `acp_session_complete` 不经 MCP 推断完成、审批 decide 等）；不返回内部错误细节、不返回跨 workspace 数据；大结果截断并置 `truncated`。
 
+## 4.1 传输（stdio）
+
+- `cmd/acp-mcp` 读 OpenAPI（`--spec`/`ACP_PROD_OPENAPI`），用 `ToolsFromSpec` 生成工具集；`--url`/`ACP_PROD_API_URL` 指向控制面；token 只从 env 读取。
+- 线协议：newline-delimited JSON-RPC 2.0（MCP stdio）；支持 `initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`。
+- 调用桥：工具携带 `Method`/`Path`（由 `x-acp-tool` 所在 operation 解析），Path 参数替换、GET/DELETE 剩余参数→query、其余→JSON body；Bearer token 转发；非 2xx 归工具错误（problem code），不复制资源语义。
+- 有界：单行 ≤4 MiB、响应 ≤1 MiB；协议错误码 `-32700/-32601/-32602/-32603`；调用失败脱敏为 `{"error":"tool_call_failed"}`。
+- 证据：`internal/mcp-transport/{server,bridge}_test.go`、`internal/app/mcp_transport_e2e_test.go`（真实 24 工具 + `acp_session_get` + 404）。
+
 ## 5. 状态机
 
 无持久状态机：`Generate`/`Invoke` 均为无状态纯函数式调用；工具可见性由每次请求的 `Principal` 计算，不做缓存跨越请求。

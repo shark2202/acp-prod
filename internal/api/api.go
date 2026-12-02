@@ -20,10 +20,18 @@ import (
 	"acpprod/internal/ports"
 )
 
+// SessionReader is the session resource read surface. The runtime satisfies it.
+type SessionReader interface {
+	SessionGet(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+}
+
 // Deps is the port surface the access plane needs, injected by the composition
 // root (internal/app). Nil optional ports degrade closed (501/503/401).
 type Deps struct {
-	Supervisor    ports.Supervisor
+	Supervisor ports.Supervisor
+	// Sessions is the session resource read surface (GET /v1/sessions/{id}).
+	// Structural so api never imports the runtime implementation.
+	Sessions      SessionReader
 	TurnQueue     ports.TurnQueue
 	EventLog      ports.EventLog
 	EventBus      ports.EventBus
@@ -145,6 +153,7 @@ func (s *Server) Handler() http.Handler { return s.handler }
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/sessions", s.handleCreateSession)
+	s.mux.HandleFunc("GET /v1/sessions/{id}", s.handleGetSession)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/snapshot", s.handleSnapshot)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/turns", s.handleCreateTurn)
 	s.mux.HandleFunc("POST /v1/turns/{id}/cancel", s.handleCancelTurn)
@@ -510,6 +519,25 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"session_id": h.SessionID, "status": h.Status})
+}
+
+func (s *Server) handleGetSession(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "sessions:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Sessions == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	out, err := s.deps.Sessions.SessionGet(r.Context(), envScope(p), id)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {

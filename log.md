@@ -1,5 +1,13 @@
 # 目录更新日志
 
+## 2026-12-02（MCP stdio 接线；补齐 GET /v1/sessions/{id}）
+
+* **MCP stdio**：新增 `internal/mcp-transport`（newline-delimited JSON-RPC 2.0：`initialize`/`ping`/`tools/list`/`tools/call`）与 `cmd/acp-mcp`。工具由 OpenAPI `x-acp-tool` 生成（24 个），调用桥接到同一 `/v1`（path/query/body 映射、Bearer、非 2xx→problem code、4 MiB/1 MiB 有界）；token 只从 env 读取。`ToolsFromSpec` 现携带 `Method`/`Path`，`tools/list` 的 `inputSchema` 把路径参数标为 required。
+* **E2E**：`TestMCPStdioTransportRealWire` 在真实 runtime 上列出 24 工具、执行 `acp_session_get`、验证缺会话 404 映射；`internal/mcp-transport` 覆盖 initialize/通知静默/未知方法/解析错误/工具错误/桥接 path-query-body-auth。
+* **补齐端点（R2 实证）**：`getSession` 在 openapi/docs 声明但实现未注册（E2E 404）→ 新增 `Runtime.SessionGet`（workspace+environment 过滤，跨 env 404）、`GET /v1/sessions/{id}` 路由与 `api.Deps.Sessions` 接线；`docs/04` 的「详情」一行自此为真。
+* **文档**：`docs/09` §5.1.1、`detailed-design/mcp-adapter.md` §4.1 记录 v1 边界（HTTP/注入/scope 过滤/审计字段未做）。
+* **Evidence**：`make a0` PASS；`release_gate.sh` PASS（9/9、closure 34/34、consistency 35/35）；mcp-transport/mcp-adapter/api/app 全绿。外部独立 VERDICT 未做。
+
 ## 2026-12-02（post-D 批次 2：audit 游标分页 + netpolicy 统一出站策略 / notifier SSRF）
 
 * **`/v1/audit` 游标分页**：响应增 `next_cursor`（不透明 `created_at|id`），下一页 `?before=`；谓词与 `ORDER BY created_at DESC, id DESC` 同序，**同一秒多行不丢不重**；非法游标 422 `validation_failed`（pointer `/before`）。回归 `TestD3_AuditCursorPages`（8+ 行、limit=3 走多页、强制同秒三行、精确覆盖/无重复/严格降序/422）；OpenAPI 与 `docs/04` 同步。

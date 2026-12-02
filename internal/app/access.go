@@ -185,6 +185,7 @@ func (a *Access) depsFor(rt *Runtime) api.Deps {
 	}
 	if rt != nil {
 		d.Supervisor = rt.Supervisor
+		d.Sessions = rt
 		d.EventLog = rt.EventLog
 		d.EventBus = rt.EventBus
 		// D3: the runtime owns audit_log/usage_record and satisfies both surfaces.

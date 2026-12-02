@@ -30,6 +30,8 @@ type Tool struct {
 	Scope     string // mcp:self|mcp:operator|mcp:admin
 	Risk      string // read|low|medium|high
 	Operation string // backing OpenAPI operationId (set by ToolsFromSpec)
+	Method    string // backing HTTP method, lower-case (set by ToolsFromSpec)
+	Path      string // backing OpenAPI path template (set by ToolsFromSpec)
 }
 
 func scopeFromCell(cell string) string {
@@ -72,6 +74,7 @@ func ToolsFromSpec(spec []byte) ([]Tool, error) {
 	seen := map[string]bool{}
 
 	var cur Tool
+	var curPath, curMethod string
 	hasTool := false
 	flush := func() error {
 		if !hasTool {
@@ -79,6 +82,9 @@ func ToolsFromSpec(spec []byte) ([]Tool, error) {
 		}
 		if cur.Name == "" || cur.Scope == "" || cur.Risk == "" || cur.Operation == "" {
 			return catalogErr("incomplete x-acp metadata for operation " + cur.Operation)
+		}
+		if cur.Method == "" || cur.Path == "" {
+			return catalogErr("operation " + cur.Operation + " has no backing HTTP method/path")
 		}
 		if seen[cur.Name] {
 			return catalogErr("duplicate MCP tool " + cur.Name)
@@ -92,12 +98,18 @@ func ToolsFromSpec(spec []byte) ([]Tool, error) {
 
 	for _, line := range strings.Split(string(spec), "\n") {
 		t := strings.TrimSpace(line)
+		indent := len(line) - len(strings.TrimLeft(line, " "))
 		switch {
+		case indent == 2 && strings.HasPrefix(t, "/") && strings.HasSuffix(t, ":"):
+			curPath = strings.TrimSuffix(t, ":")
+			curMethod = ""
+		case indent == 4 && isHTTPMethodLine(t):
+			curMethod = strings.TrimSuffix(t, ":")
 		case strings.HasPrefix(t, "operationId:"):
 			if err := flush(); err != nil {
 				return nil, err
 			}
-			cur = Tool{Operation: unquote(strings.TrimPrefix(t, "operationId:"))}
+			cur = Tool{Operation: unquote(strings.TrimPrefix(t, "operationId:")), Method: curMethod, Path: curPath}
 			hasTool = false
 		case strings.HasPrefix(t, "x-acp-tool:"):
 			cur.Name = unquote(strings.TrimPrefix(t, "x-acp-tool:"))
@@ -112,6 +124,19 @@ func ToolsFromSpec(spec []byte) ([]Tool, error) {
 		return nil, err
 	}
 	return tools, nil
+}
+
+// isHTTPMethodLine reports whether a YAML line is an OpenAPI operation key at
+// the path-item indentation (indent 4). The trailing colon is required.
+func isHTTPMethodLine(t string) bool {
+	if !strings.HasSuffix(t, ":") {
+		return false
+	}
+	switch strings.TrimSuffix(t, ":") {
+	case "get", "post", "put", "patch", "delete", "head", "options":
+		return true
+	}
+	return false
 }
 
 // ParseCatalog extracts tools from the markdown catalog's §2 tables. A row may
