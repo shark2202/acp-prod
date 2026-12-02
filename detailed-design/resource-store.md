@@ -81,7 +81,7 @@ Complete(...): 写 response（同本次事务，保证与副作用原子）
 Abandon(...): 执行失败且无副作用时删除占位，避免占用 key
 ```
 
-**审计/用量**：所有写面（file/api/mcp/cli/ws）在 Tx 内 `AppendAudit`；回合结束与投递回执累加 `usage_record`（按 ws/env/session/day）。
+**审计/用量**：所有写面（file/api/mcp/cli/ws）在 Tx 内 `AppendAudit`；回合结束与投递回执累加 `usage_record`（按 ws/env/session/day）。进程启动时先从 durable `turn.completed` 事件重算 turn 派生列（绝对聚合，重启幂等），再跟随 live 事件增量。
 
 ## 5. 状态机
 

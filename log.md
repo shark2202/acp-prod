@@ -4,7 +4,7 @@
 
 * **usage 回填**：启动时按 `turn.completed` 事件重算 `usage_record`（绝对聚合），不再从 `head+1` 开始而丢掉重启前事件；重复启动不重复计数。
 * **turn 状态**：live 订阅把 `turn.started/completed/failed/cancelled` 投影到 `turn.status`、`started_at`、`ended_at`、`error`；启动时从事件日志回填历史 turn。
-* **测试**：`TestP5_TurnStatusProjectionAndUsageBackfill`（实时 completed + 删 usage 后重启恢复为 1 次）；`-race` 30/30。
+* **测试**：`TestP5_TurnStatusProjectionAndUsageBackfill`（实时 `succeeded` 状态 + 删 usage 后重启恢复为 1 次）；`-race` 30/30。
 * **门禁**：closure 37/37、consistency 35/35、claims PASS、`make a0` PASS、`release_gate` PASS。
 * **清单**：`docs/18` P5 勾选完成；OPS 域残余关闭。
 
