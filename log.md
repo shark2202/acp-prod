@@ -1,12 +1,19 @@
 # 目录更新日志
 
+## 2026-12-02（配置面读端点；验收 16/16）
+
+* **API**：`GET /v1/config`（provider/generation/hash/文件路径与大小，不返回内容或 secret）与 `GET /v1/config/status`（capabilities、generation、冲突/缺失/回写有界投影）；未配置 `ConfigDir` 时稳定返回 `configured=false`。OpenAPI 纳入两条 GET；路由 89、OpenAPI 54/54。
+* **Go 回归**：`TestConfigStatusSurface`（无配置目录的稳定投影）。
+* **独立验收**：`ACC-07` 由失败转为 PASS；`acceptance/` 基线 **16 PASS / 0 FAIL**，FR 映射 41/116、75 GAP；HTML 报告已重新落盘。
+* **门禁**：closure 37/37、consistency 35/35、claims PASS；测试 296 internal / 299 internal+cmd。
+
 ## 2026-12-02（独立验收测试工程 `acceptance/`）
 
 * **需求注册表**：`acceptance/requirements.py` 从 `docs/11-prd.md` §5 与 `architecture/traceability.md` 解析 **116 条 FR**；源不一致或数量漂移即失败，禁止静默缩小验收面。
 * **黑盒夹具**：`acceptance/harness.py` 构建并启动真实 `acp-prod` + `fake-agent`（临时 SQLite），另构建 `acp-mcp`/`acp`；不导入 `internal/`。
 * **16 个场景**：健康/鉴权、会话/turn、关闭、SSE、trigger、agent CRUD、config、webhook、audit/usage、CLI、MCP stdio/HTTP/目录、park、approval、sender/channel/message 列表。
 * **报告**：每次运行（含失败/阻塞/中断）写 `acceptance/reports/acceptance-<UTC>.html`、JSON、`latest.html/json`；含 116 FR 覆盖矩阵、失败 traceback、证据、服务日志。
-* **基线**：15 PASS / 1 FAIL（`ACC-07`：`/v1/config`、`/v1/config/status` 404，真实产品缺口）；FR 映射 41/116，75 GAP；不替代 P6。
+* **基线**：16 PASS / 0 FAIL；FR 映射 41/116，75 GAP；不替代 P6。`ACC-07` 曾暴露的 `/v1/config` 缺口已由配置面读端点关闭。
 * **命令**：`make acceptance` / `python3 acceptance/run.py`；`--case`、`--base-url`、`--list`、`--strict-coverage`。
 
 ## 2026-12-02（P4 MCP Streamable HTTP / scope / 审计）

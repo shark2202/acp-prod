@@ -48,7 +48,9 @@ type Deps struct {
 	// Structural so api never imports the runtime implementation.
 	Sessions SessionReader
 	// Reads is the read-only turn/trigger-run/agent surface.
-	Reads         ResourceReader
+	Reads ResourceReader
+	// Config is the bounded config inventory/status surface.
+	Config        ConfigReader
 	TurnQueue     ports.TurnQueue
 	EventLog      ports.EventLog
 	EventBus      ports.EventBus
@@ -235,6 +237,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/audit", s.handleListAudit)
 	s.mux.HandleFunc("GET /v1/usage", s.handleListUsage)
 	s.mux.HandleFunc("GET /v1/whoami", s.handleWhoami)
+	s.mux.HandleFunc("GET /v1/config", s.handleConfigInventory)
+	s.mux.HandleFunc("GET /v1/config/status", s.handleConfigStatus)
 	s.mux.HandleFunc("POST /v1/event-subscriptions", s.handleCreateEventSubscription)
 	s.mux.HandleFunc("GET /v1/event-subscriptions", s.handleListEventSubscriptions)
 	s.mux.HandleFunc("GET /v1/event-subscriptions/{id}", s.handleGetEventSubscription)

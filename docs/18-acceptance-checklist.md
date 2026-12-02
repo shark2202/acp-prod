@@ -16,11 +16,11 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 87 |
-| OpenAPI path / op | 34 / 52 |
-| OpenAPI 已路由 | 52 / 52（缺 0） |
+| `/v1` 路由 | 89 |
+| OpenAPI path / op | 36 / 54 |
+| OpenAPI 已路由 | 54 / 54（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 295（internal）/ 298（internal+cmd） |
+| 测试函数 | 296（internal）/ 299（internal+cmd） |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
@@ -83,7 +83,7 @@ FR 域计数（供 §1 行校验）：
 
 | 产品面 | 入口 | 实现范围 | 验证 | 缺口 |
 |---|---|---|---|---|
-| HTTP `/v1` API | `cmd/server` | 87 条 `/v1` 路由；OpenAPI 52 op 中 52 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
+| HTTP `/v1` API | `cmd/server` | 89 条 `/v1` 路由；OpenAPI 54 op 中 54 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
 | MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new` 注入与 `mcp_token` 签发未接线 |
 | CLI | `cmd/acp` | 67 个子命令（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents） | CLI 测试 | `agents probe`/`agent-catalog` 未接线 |
@@ -99,7 +99,6 @@ FR 域计数（供 §1 行校验）：
 | `PATCH /v1/sessions/{id}` | 已路由（部分） | 仅 `name`/`metadata`；`permission_policy`/`supervision` 被 supervisor 按会话缓存，需更新语义后才能接受，故显式 422 而非静默忽略。 |
 | `session/new` 注入 `acp-mcp` | 未接线 | 需要会话级 `mcp_token` 签发/吊销与 supervisor 注入清单；当前 `mcp_token` 表无 store，HTTP 使用部署配置的 Bearer token。 |
 | `mcp_token` 会话级签发 | 未接线 | 静态 Bearer authenticator 不支持动态签发；只加 endpoint 会绕过撤销/过期语义，故不宣称已交付。 |
-| `GET /v1/config` / `/v1/config/status` | **文档有契约、路由未注册（404）** | 独立验收 `acceptance/` 的 `ACC-07` 实测 404；不是测试脚本问题，是配置面实现缺口。 |
 
 ## 4. 与发布级 DoD / GA E2E 的覆盖关系
 
@@ -108,7 +107,7 @@ FR 域计数（供 §1 行校验）：
 | # | 发布级判据 | 本清单对应 | 状态 |
 |---|---|---|---|
 | 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
-| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（295 internal / 298 internal+cmd，0 fail） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（296 internal / 299 internal+cmd，0 fail） |
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21/C22 + consistency | 已验（closure 37/37、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
@@ -190,7 +189,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（16 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html`、时间戳 JSON 与 `latest.html`，失败/阻塞也落盘。当前基线：15 PASS / 1 FAIL（`ACC-07`：`/v1/config` 与 `/v1/config/status` 路由未注册）；FR 已映射 41/116，其余 75 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（16 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html`、时间戳 JSON 与 `latest.html`，失败/阻塞也落盘。当前基线：**16 PASS / 0 FAIL**；FR 已映射 41/116，其余 75 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

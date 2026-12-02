@@ -194,6 +194,7 @@ func (a *Access) depsFor(rt *Runtime) api.Deps {
 		d.Usage = rt
 		d.EventSubs = rt
 		d.Agents = rt
+		d.Config = rt
 		if rt.Scheduler != nil {
 			d.Scheduler = rt.Scheduler
 			d.TriggerStore = rt.Scheduler

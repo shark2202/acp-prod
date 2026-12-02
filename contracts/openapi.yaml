@@ -31,6 +31,7 @@ tags:
   - name: Audit
   - name: Usage
   - name: Identity
+  - name: Config
 
 paths:
   /v1/agents:
@@ -107,6 +108,72 @@ paths:
       responses:
         '204':
           description: Deleted
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/config:
+    get:
+      tags: [Config]
+      operationId: getConfig
+      summary: Current configuration inventory (paths/sizes, no secret values)
+      responses:
+        '200':
+          description: Provider, generation, hash and file inventory
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, configured, generation, files]
+                properties:
+                  provider: {type: string}
+                  configured: {type: boolean}
+                  generation: {type: integer, format: int64}
+                  hash: {type: string}
+                  files:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        path: {type: string}
+                        bytes: {type: integer}
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/config/status:
+    get:
+      tags: [Config]
+      operationId: getConfigStatus
+      summary: Config generation, capabilities and conflict/writeback status
+      responses:
+        '200':
+          description: Bounded config health projection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, configured, generation, capabilities]
+                properties:
+                  provider: {type: string}
+                  configured: {type: boolean}
+                  generation: {type: integer, format: int64}
+                  hash: {type: string}
+                  file_count: {type: integer}
+                  capabilities:
+                    type: object
+                    properties:
+                      watch: {type: boolean}
+                      writeback: {type: boolean}
+                      cas: {type: boolean}
+                      namespaces: {type: boolean}
+                  conflicts:
+                    type: array
+                    items: {type: object}
+                  file_missing:
+                    type: array
+                    items: {type: string}
+                  writeback_pending: {type: boolean}
+                  last_error: {type: string}
+                  authoritative: {type: boolean}
         default:
           $ref: '#/components/responses/Problem'
 

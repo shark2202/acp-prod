@@ -250,6 +250,15 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | POST | `/v1/keys` | 创建 API Key，返回一次性明文 secret 并绑定 `(workspace, environment)`；`admin:*` |
 | DELETE | `/v1/keys/{key_id}` | 吊销 API Key；`admin:*` |
 
+### 2.12 配置面（Config）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/v1/config` | provider、generation、hash 与文件清单（只返回路径/字节数，不返回文件内容或 secret） |
+| GET | `/v1/config/status` | provider capabilities、generation、冲突/缺失/回写状态的**有界**投影；v1 的冲突/回写列表为空而不是伪造 |
+
+> 未配置 `ConfigDir` 时，两个端点仍返回 `configured=false` / `provider=none` 的稳定 200，不把「没有配置目录」误报成服务错误。
+
 ## 3. 关键请求/响应示例
 
 ### 3.1 托管会话并跑一个回合

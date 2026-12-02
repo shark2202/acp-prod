@@ -56,7 +56,7 @@ HTML 包含：
 | ACC-04 | SSE 事件流 | E1 E2 E3 |
 | ACC-05 | Trigger CRUD/投影 | TR1 TR2 TR7 |
 | ACC-06 | Agent 注册生命周期 | CFG1 CFG3 |
-| ACC-07 | Config 状态面（当前产品缺口） | CFG1 CFG10 |
+| ACC-07 | Config 状态面（已实现） | CFG1 CFG10 |
 | ACC-08 | Webhook endpoint 生命周期 | W1 W3 |
 | ACC-09 | Audit/usage 在一轮后可见 | OPS1 OPS2 ACC5 |
 | ACC-10 | CLI usage/audit 映射 | CLI1 CLI2 CLI4 |
@@ -71,8 +71,8 @@ HTML 包含：
 
 ## 当前基线
 
-- 16 个黑盒用例：15 PASS，**ACC-07 FAIL**。ACC-07 是真实产品缺口：`GET /v1/config` / `/v1/config/status` 在文档中有契约，但 `cmd/server` 当前未注册这两条路由（404）；工程不把它伪装成通过。
-- FR 覆盖为**已映射子集**（约 41/116），其余 75 条明确列为 GAP。这不是 116 条 FR 的独立签署，也不替代 P6 的外部独立 VERDICT。
+- 16 个黑盒用例：**16 PASS / 0 FAIL**。`GET /v1/config` 与 `/v1/config/status` 已由配置面读端点实现；未配置 `ConfigDir` 时返回稳定的 `configured=false`。
+- FR 覆盖为**已映射子集**（41/116），其余 75 条明确列为 GAP。这不是 116 条 FR 的独立签署，也不替代 P6 的外部独立 VERDICT。
 - 运行使用临时 SQLite、真实 `acp-prod`/`fake-agent`/`acp-mcp`/`acp` 二进制；不修改仓库数据。
 
 ## 目录

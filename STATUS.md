@@ -598,6 +598,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-02T16:45Z **独立验收测试工程 `acceptance/` 交付**：从 `docs/11-prd.md` §5 + `architecture/traceability.md` 加载 116 条 FR；16 个黑盒场景通过真实 `acp-prod`/`fake-agent`/`acp-mcp`/`acp` 二进制走 HTTP/stdio/CLI，不导入 `internal/`。每次运行（含失败/阻塞/中断）写 `acceptance/reports/acceptance-<UTC>.html` + 时间戳 JSON + `latest.html/json`；报告含用例证据、失败 traceback、116 FR 覆盖矩阵、按域表与服务日志。基线 **15 PASS / 1 FAIL**：`ACC-07` 实测 `GET /v1/config` 404（文档有契约、路由未注册，真实产品缺口）；FR 已映射 **41/116**，75 条明确 GAP。`make acceptance` 可复跑；不替代 P6 外部独立 VERDICT。
 
+- 2026-12-02T23:40Z **配置面读端点补齐 + 独立验收 16/16**：新增 `GET /v1/config`（provider/generation/hash/文件路径与大小，不返回内容或 secret）与 `GET /v1/config/status`（capabilities、generation、冲突/缺失/回写有界投影；无 ConfigDir 时 `configured=false`），接入 OpenAPI 与 `TestConfigStatusSurface`。**路由 89、OpenAPI 54/54、测试 296 internal / 299 internal+cmd**；独立 `acceptance/` 由 15/1 变为 **16 PASS / 0 FAIL**，FR 映射 41/116、75 GAP，HTML 报告已重新落盘；closure 37/37、consistency 35/35、claims PASS。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0
