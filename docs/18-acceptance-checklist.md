@@ -127,7 +127,7 @@ FR 域计数（供 §1 行校验）：
 | 6 | complete → supervision.completed；重复幂等 | 已验 | `TestAppA34_ExplicitCompletion` |
 | 7 | response_timeout / duplicate → anomaly → 动作 | **部分** | fake classifier；真实判定器未接 |
 | 8 | 并发改 trigger → 409 config_conflict | 已验 | C2/CFG 测试 |
-| 9 | dev key 访问 prod → 404；config export/apply | 已验 | D1 跨环境测试 |
+| 9 | dev key 访问 prod → 404；config export/apply | **部分**：跨环境 404 已验；config export/apply 路由未接线，独立验收只覆盖 `GET /v1/config` 与 `/status` | D1 跨环境测试；`ACC-07` 读端点 |
 | 10 | 杀 agent / 断 DB / 慢 WS / 队列溢出 | 已验 | D5 六演练 |
 | 11 | db backup → 还原 → resume/不重复/outbox 不丢 | **部分** | `db backup/check` 已实现；真实还原演练未做 |
 
