@@ -95,6 +95,14 @@ FR 域计数（供 §1 行校验）：
 | Web UI | — | **无（headless）** | — | 无 |
 | 文档/契约 | `docs/`、`contracts/` | 19 docs（00–18）+ OpenAPI + 目录 + 闭合检查 | closure/consistency 全绿 | 公开 API 站点延后 |
 
+### 3.1 未路由的 4 个 OpenAPI 操作：机制缺口（非路由缺失）
+
+| 操作 | 现状 | 为什么不做「只补路由」 |
+|---|---|---|
+| `POST/PATCH/DELETE /v1/agents*` | 未路由 | 运行时是**单一适配器**：`RuntimeConfig.AgentKey` + `buildAdapter` 只选一个内置模板；`agent` 表是会话投影（`persistSession` upsert）。API 建 agent 不会让会话可用 → 需多适配器注册表 + 按会话选适配器（设计 + 实现）。 |
+| `POST /v1/event-subscriptions` | 未路由 | `event_subscription` 表无投递 worker；只落库不投递是 façade → 需订阅投递服务（HMAC、重试、指标、netpolicy）。 |
+| `PATCH /v1/sessions/{id}` | 已路由（部分） | 仅 `name`/`metadata`；`permission_policy`/`supervision` 被 supervisor 按会话缓存，需更新语义后才能接受，故显式 422 而非静默忽略。 |
+
 ## 4. 与发布级 DoD / GA E2E 的覆盖关系
 
 ### 4.1 PRD §12.1 发布级 DoD（8 条）
