@@ -655,7 +655,7 @@ acp-prod agents register --name <n> --command <cmd> [--args <a> ...] [--cwd <dir
                          [--access-mode <csv>] [--file|--json]
 acp-prod agents update  <agent_id> [<字段>] [--if-match <etag>]
 acp-prod agents delete  <agent_id> [--yes]
-acp-prod agents probe   <agent_id> [--wait]
+acp-prod agents probe   <agent_id>
 ```
 
 | 子命令 | 映射端点 | Scope |
@@ -663,7 +663,7 @@ acp-prod agents probe   <agent_id> [--wait]
 | `ls` / `get` | `GET /v1/agents`、`/{id}` | `sessions:read` |
 | `register` / `update` / `delete` / `probe` | `POST` / `PATCH` / `DELETE` / `POST .../probe` | `admin:*` 或 `agents:write` |
 
-另有 `GET /v1/agent-catalog`（内置适配器模板与可用性）供 `agents register` 参考。scope 见 [04 §2.1](04-api-contract.md)。**`agents probe` 与 `agent-catalog` 为规划中（v1 未接线）。**
+另有 `GET /v1/agent-catalog`（内置适配器模板与命令可用性）供 `agents register` 参考。`agents probe` 检查已注册 agent 的可执行文件是否存在（不启动进程，不做 ACP 握手）；scope 见 [04 §2.1](04-api-contract.md)。
 
 ### 15.2 `mcp tokens`（规划中，v1 未接线）
 

@@ -55,7 +55,7 @@ HTML 包含：
 | ACC-03 | 关闭会话、缺失资源 404 | S1 S3 S6 |
 | ACC-04 | SSE 事件流 | E1 E2 E3 |
 | ACC-05 | Trigger CRUD/投影 | TR1 TR2 TR7 |
-| ACC-06 | Agent 注册生命周期 | CFG1 CFG3 |
+| ACC-06 | Agent 注册、catalog、probe、软删 | CFG1 CFG3 |
 | ACC-07 | Config 状态面（已实现） | CFG1 CFG10 |
 | ACC-08 | Webhook endpoint 生命周期 | W1 W3 |
 | ACC-09 | Audit/usage 在一轮后可见 | OPS1 OPS2 ACC5 |

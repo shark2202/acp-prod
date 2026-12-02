@@ -111,6 +111,63 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/agent-catalog:
+    get:
+      tags: [Agents]
+      operationId: listAgentCatalog
+      summary: Builtin adapter templates and local command availability
+      responses:
+        '200':
+          description: Catalog entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, count]
+                properties:
+                  count: {type: integer}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key: {type: string}
+                        argv:
+                          type: array
+                          items: {type: string}
+                        available: {type: boolean}
+                        resolved_path: {type: string}
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/agents/{agent_id}/probe:
+    parameters:
+      - $ref: '#/components/parameters/AgentId'
+    post:
+      tags: [Agents]
+      operationId: probeAgent
+      summary: Check a registered agent's executable availability (no process start)
+      responses:
+        '200':
+          description: Probe result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agent_id, available]
+                properties:
+                  agent_id: {type: string}
+                  key: {type: string}
+                  adapter: {type: string}
+                  command:
+                    type: array
+                    items: {type: string}
+                  available: {type: boolean}
+                  resolved_path: {type: string}
+                  error_class: {type: string}
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/config:
     get:
       tags: [Config]

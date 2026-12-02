@@ -106,8 +106,8 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | GET | `/v1/agents/{agent_id}` | 详情与能力快照 | `sessions:read` |
 | PATCH | `/v1/agents/{agent_id}` | 更新配置 | `agents:write` |
 | DELETE | `/v1/agents/{agent_id}` | 软删（`deleted_at`）；有活跃会话时 409 | `agents:write` |
-| POST | `/v1/agents/{agent_id}/probe` | 启动并握手，刷新 capabilities（规划中） | `agents:write` |
-| GET | `/v1/agent-catalog` | 内置适配器模板与可用性（规划中） | `sessions:read` |
+| POST | `/v1/agents/{agent_id}/probe` | 解析命令并检查可执行文件（不启动进程；ACP 握手探测未做） | `agents:write` |
+| GET | `/v1/agent-catalog` | 内置适配器模板与命令可用性 | `sessions:read` |
 
 ### 2.2 Sessions
 

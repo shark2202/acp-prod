@@ -1,5 +1,13 @@
 # 目录更新日志
 
+## 2026-12-02（Agent catalog / probe）
+
+* **API**：`GET /v1/agent-catalog`（内置适配器模板 + 命令可用性）与 `POST /v1/agents/{id}/probe`（解析命令并检查可执行文件，不启动进程、不做 ACP 握手）；软删/租户过滤沿用注册表。
+* **CLI**：`agents probe` 接线到真实端点，移除“未实现”占位；命令数仍 67。
+* **契约**：OpenAPI +2 op（路由 91、OpenAPI 56/56）；`docs/04`/`docs/16`/`docs/18` 同步。
+* **证据**：`TestAgentCRUDAndSessionUsesRegisteredAdapter` 追加 catalog/probe 断言；独立验收 `ACC-06` 追加真实 probe；16/16 PASS。
+* **门禁**：closure 37/37、consistency 35/35、claims PASS、`make a0`、`release_gate -p=1` PASS。
+
 ## 2026-12-02（配置面读端点；验收 16/16）
 
 * **API**：`GET /v1/config`（provider/generation/hash/文件路径与大小，不返回内容或 secret）与 `GET /v1/config/status`（capabilities、generation、冲突/缺失/回写有界投影）；未配置 `ConfigDir` 时稳定返回 `configured=false`。OpenAPI 纳入两条 GET；路由 89、OpenAPI 54/54。

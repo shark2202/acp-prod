@@ -190,6 +190,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/agents", s.handleCreateAgent)
 	s.mux.HandleFunc("PATCH /v1/agents/{id}", s.handlePatchAgent)
 	s.mux.HandleFunc("DELETE /v1/agents/{id}", s.handleDeleteAgent)
+	s.mux.HandleFunc("GET /v1/agent-catalog", s.handleAgentCatalog)
+	s.mux.HandleFunc("POST /v1/agents/{id}/probe", s.handleAgentProbe)
 	s.mux.HandleFunc("POST /v1/turns/{id}/cancel", s.handleCancelTurn)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/events", s.handleSSE)
 	s.mux.HandleFunc("GET /v1/events", s.handleSSE)

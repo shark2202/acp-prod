@@ -31,6 +31,15 @@ func TestAgentCRUDAndSessionUsesRegisteredAdapter(t *testing.T) {
 	if got["adapter"] != "fake" {
 		t.Fatalf("agent get=%v", got)
 	}
+	catalog := callJSON(t, authReq(t, "GET", srv.URL+"/v1/agent-catalog", nil), http.StatusOK)
+	entries, _ := catalog["data"].([]any)
+	if len(entries) < 5 {
+		t.Fatalf("agent catalog=%v", catalog)
+	}
+	probe := callJSON(t, authReq(t, "POST", srv.URL+"/v1/agents/"+agentID+"/probe", nil), http.StatusOK)
+	if probe["available"] != true || probe["resolved_path"] == "" {
+		t.Fatalf("agent probe=%v", probe)
+	}
 
 	patched := callJSON(t, authReq(t, "PATCH", srv.URL+"/v1/agents/"+agentID,
 		map[string]any{"name": "Renamed Agent"}), http.StatusOK)

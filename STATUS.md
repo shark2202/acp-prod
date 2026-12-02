@@ -600,6 +600,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-02T23:40Z **配置面读端点补齐 + 独立验收 16/16**：新增 `GET /v1/config`（provider/generation/hash/文件路径与大小，不返回内容或 secret）与 `GET /v1/config/status`（capabilities、generation、冲突/缺失/回写有界投影；无 ConfigDir 时 `configured=false`），接入 OpenAPI 与 `TestConfigStatusSurface`。**路由 89、OpenAPI 54/54、测试 296 internal / 299 internal+cmd**；独立 `acceptance/` 由 15/1 变为 **16 PASS / 0 FAIL**，FR 映射 41/116、75 GAP，HTML 报告已重新落盘；closure 37/37、consistency 35/35、claims PASS。
 
+- 2026-12-02T23:52Z **Agent catalog / probe 接线**：`GET /v1/agent-catalog` 返回内置适配器模板与命令可用性；`POST /v1/agents/{id}/probe` 解析命令并检查可执行文件（不启动进程、不做 ACP 握手）；CLI `agents probe` 接线。**路由 91、OpenAPI 56/56、测试 296 internal / 299 internal+cmd**；独立验收 `ACC-06` 追加 catalog/probe，**16 PASS / 0 FAIL**，FR 映射 41/116、75 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

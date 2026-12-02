@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"sort"
 	"strconv"
 	"strings"
@@ -89,6 +90,38 @@ func Builtins() map[string][]string {
 		"hermes":     {"hermes-acp"},
 		"pi-acp":     {"pi-acp"},
 	}
+}
+
+// CatalogEntry is one builtin adapter template and whether its executable is
+// resolvable on this host. Availability is a command-path check, not an ACP
+// handshake.
+type CatalogEntry struct {
+	Key          string
+	Argv         []string
+	Available    bool
+	ResolvedPath string
+}
+
+// Catalog lists the builtin adapter templates with local availability.
+func Catalog() []CatalogEntry {
+	templates := Builtins()
+	keys := make([]string, 0, len(templates))
+	for k := range templates {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]CatalogEntry, 0, len(keys))
+	for _, k := range keys {
+		argv := append([]string(nil), templates[k]...)
+		e := CatalogEntry{Key: k, Argv: argv}
+		if len(argv) > 0 {
+			if path, err := exec.LookPath(argv[0]); err == nil {
+				e.Available, e.ResolvedPath = true, path
+			}
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 // NewRegistry builds a registry with the builtin templates.

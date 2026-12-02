@@ -345,7 +345,7 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 	case "agents delete":
 		return c.deleteByFlag(ctx, g, p, "id", "/v1/agents/", stdout, stderr)
 	case "agents probe":
-		return usageErr(stderr, "agents probe is not implemented in v1")
+		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/agents/", http.MethodPost, stdout, stderr, "probe")
 
 	// --- triggers -------------------------------------------------------------
 	case "triggers list":
