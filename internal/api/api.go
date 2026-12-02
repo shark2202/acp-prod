@@ -91,6 +91,8 @@ type Deps struct {
 	Usage UsageAdmin
 	// EventSubs is the outbound event-subscription admin surface (P2).
 	EventSubs EventSubscriptionAdmin
+	// Agents is the agent registry write surface (P3).
+	Agents AgentAdmin
 
 	// RateLimit/RateWindow configure the per-token bucket; RateLimit<=0
 	// disables limiting.
@@ -183,6 +185,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/triggers/{id}/runs", s.handleListTriggerRuns)
 	s.mux.HandleFunc("GET /v1/agents", s.handleListAgents)
 	s.mux.HandleFunc("GET /v1/agents/{id}", s.handleGetAgent)
+	s.mux.HandleFunc("POST /v1/agents", s.handleCreateAgent)
+	s.mux.HandleFunc("PATCH /v1/agents/{id}", s.handlePatchAgent)
+	s.mux.HandleFunc("DELETE /v1/agents/{id}", s.handleDeleteAgent)
 	s.mux.HandleFunc("POST /v1/turns/{id}/cancel", s.handleCancelTurn)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/events", s.handleSSE)
 	s.mux.HandleFunc("GET /v1/events", s.handleSSE)

@@ -324,6 +324,29 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 			return ExitUsage, nil
 		}
 
+	case "agents ls":
+		return c.read(ctx, g, "/v1/agents", stdout, stderr)
+	case "agents get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/agents/", "", stdout, stderr)
+	case "agents register":
+		name, command := p.flags["name"], p.flags["command"]
+		if name == "" || command == "" {
+			return usageErr(stderr, "usage: agents register --name <n> --command <cmd> [--args <a>] [--cwd <dir>]")
+		}
+		argv := []string{command}
+		if args := strings.TrimSpace(p.flags["args"]); args != "" {
+			argv = append(argv, strings.Fields(args)...)
+		}
+		body := map[string]any{"name": name, "adapter": "custom", "argv": argv}
+		copyOpt(body, p, "cwd", "cwd")
+		return c.write(ctx, g, p, http.MethodPost, "/v1/agents", body, stdout, stderr)
+	case "agents update":
+		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/agents/", http.MethodPatch, stdout, stderr)
+	case "agents delete":
+		return c.deleteByFlag(ctx, g, p, "id", "/v1/agents/", stdout, stderr)
+	case "agents probe":
+		return usageErr(stderr, "agents probe is not implemented in v1")
+
 	// --- triggers -------------------------------------------------------------
 	case "triggers list":
 		return c.read(ctx, g, "/v1/triggers", stdout, stderr)

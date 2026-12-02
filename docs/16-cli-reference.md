@@ -662,7 +662,7 @@ acp-prod agents probe   <agent_id> [--wait]
 | `ls` / `get` | `GET /v1/agents`、`/{id}` | `sessions:read` |
 | `register` / `update` / `delete` / `probe` | `POST` / `PATCH` / `DELETE` / `POST .../probe` | `admin:*` 或 `agents:write` |
 
-另有 `GET /v1/agent-catalog`（内置适配器模板与可用性）供 `agents register` 参考。scope 见 [04 §2.1](04-api-contract.md)。
+另有 `GET /v1/agent-catalog`（内置适配器模板与可用性）供 `agents register` 参考。scope 见 [04 §2.1](04-api-contract.md)。**`agents probe` 与 `agent-catalog` 为规划中（v1 未接线）。**
 
 ### 15.2 `mcp tokens`
 

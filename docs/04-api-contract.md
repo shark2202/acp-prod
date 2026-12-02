@@ -105,9 +105,9 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | POST | `/v1/agents` | 注册 agent（argv 仅管理员） | `admin:*` 或 `agents:write` |
 | GET | `/v1/agents/{agent_id}` | 详情与能力快照 | `sessions:read` |
 | PATCH | `/v1/agents/{agent_id}` | 更新配置 | `agents:write` |
-| DELETE | `/v1/agents/{agent_id}` | 删除（有活跃会话时 409） | `agents:write` |
-| POST | `/v1/agents/{agent_id}/probe` | 启动并握手，刷新 capabilities | `agents:write` |
-| GET | `/v1/agent-catalog` | 内置适配器模板与可用性 | `sessions:read` |
+| DELETE | `/v1/agents/{agent_id}` | 软删（`deleted_at`）；有活跃会话时 409 | `agents:write` |
+| POST | `/v1/agents/{agent_id}/probe` | 启动并握手，刷新 capabilities（规划中） | `agents:write` |
+| GET | `/v1/agent-catalog` | 内置适配器模板与可用性（规划中） | `sessions:read` |
 
 ### 2.2 Sessions
 

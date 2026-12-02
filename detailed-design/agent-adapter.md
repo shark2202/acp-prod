@@ -37,7 +37,7 @@ type AgentAdapter interface {
 
 ## 3. 数据结构
 
-- `AgentSpec{Adapter, Argv, CWD, EnvAllow, EnvBlock, AuthRef, AccessMode}`（来自 `agent` 行 + 已解析 `auth_ref`）。
+- `AgentSpec{AgentKey, WorkspaceID, EnvironmentID, Adapter, Argv, CWD, EnvAllow, EnvBlock, AuthRef, AccessMode}`（来自 `agent` 行 + 已解析 `auth_ref`）。`Supervisor.Options.AdapterFor` 按 `(WorkspaceID, EnvironmentID, AgentKey)` 选择该会话的 adapter；`Adapter` 是模板名。
 - adapter 级配置 `WithEnvAllow` / `WithEnv`（来自组装根 `RuntimeConfig.AgentEnvAllow` / `AgentEnv`；v1 `cmd/server` 读 `ACP_PROD_AGENT_ENV_ALLOW` / `ACP_PROD_AGENT_ENV_JSON`）在装配期设置，**不进入 AgentSpec 端口**；用于给真实 agent 放行凭据继承或注入固定开关（如 `OPCTEAM_CODE_USE_OPCTEAM=1`）。
 - `AgentCapabilities{ProtocolVersion, Resume, LoadSession, MCP, ConfigOptions, Elicitation, Raw}` —— 写入 `agent.capabilities`（JSON 快照，最近一次握手）。
 - 进程句柄 `ACPConn`（JSON-RPC over stdio 的分帧读写器，见 [supervisor.md](supervisor.md) §3）。

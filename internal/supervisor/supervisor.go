@@ -28,8 +28,12 @@ const (
 // Options tunes lifecycle timings. Zero values fall back to the design defaults.
 type Options struct {
 	// AgentSpec maps a SessionSpec to the AgentSpec the adapter launches. Tests
-	// override it to inject a fixture argv.
+	// use it to launch a fixture subprocess with a short cancel grace.
 	AgentSpec func(ports.SessionSpec) ports.AgentSpec
+	// AdapterFor selects the adapter for one AgentSpec. nil keeps the single
+	// adapter passed to New (the primary agent); multi-agent deployments use it
+	// to launch a session under its own agent row.
+	AdapterFor func(ports.AgentSpec) (ports.AgentAdapter, error)
 
 	// LeaseTTL is the turn-queue lease; defaults to 2× TurnTimeout.
 	LeaseTTL time.Duration
@@ -81,7 +85,11 @@ type Options struct {
 func (o *Options) applyDefaults() {
 	if o.AgentSpec == nil {
 		o.AgentSpec = func(spec ports.SessionSpec) ports.AgentSpec {
-			return ports.AgentSpec{Adapter: spec.AgentKey, CWD: spec.Workdir, AccessMode: spec.Mode}
+			return ports.AgentSpec{
+				AgentKey: spec.AgentKey, WorkspaceID: spec.WorkspaceID,
+				EnvironmentID: spec.EnvironmentID, Adapter: spec.AgentKey,
+				CWD: spec.Workdir, AccessMode: spec.Mode,
+			}
 		}
 	}
 	if o.TurnTimeout <= 0 {
@@ -230,11 +238,21 @@ func (p *process) summary() string {
 
 // launch starts the agent process in its own process group and wires RPC.
 func (s *Supervisor) launch(ctx context.Context, sessionID string, spec ports.AgentSpec) (*process, error) {
-	argv, err := s.adapter.Command(spec)
+	adapter := s.adapter
+	if s.opts.AdapterFor != nil {
+		selected, err := s.opts.AdapterFor(spec)
+		if err != nil {
+			return nil, err
+		}
+		if selected != nil {
+			adapter = selected
+		}
+	}
+	argv, err := adapter.Command(spec)
 	if err != nil {
 		return nil, err
 	}
-	env, err := s.adapter.Environment(ctx, spec)
+	env, err := adapter.Environment(ctx, spec)
 	if err != nil {
 		return nil, err
 	}

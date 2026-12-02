@@ -189,7 +189,7 @@ func TestEventSubscriptionRejectsInsecureAndMissingSecret(t *testing.T) {
 	t.Setenv("ACP_EVENT_SECRET", "whsec_test")
 	cb := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	defer cb.Close()
-	_, _, srv := startEventRuntime(t, filepath.Join(t.TempDir(), "event-sub-bad.db"), cb)
+	_, rt, srv := startEventRuntime(t, filepath.Join(t.TempDir(), "event-sub-bad.db"), cb)
 
 	callJSON(t, authReq(t, "POST", srv.URL+"/v1/event-subscriptions", map[string]any{
 		"url": "http://example.com/cb", "event_types": []string{"turn.completed"}, "secret": "env:ACP_EVENT_SECRET",
@@ -197,7 +197,23 @@ func TestEventSubscriptionRejectsInsecureAndMissingSecret(t *testing.T) {
 	callJSON(t, authReq(t, "POST", srv.URL+"/v1/event-subscriptions", map[string]any{
 		"url": cb.URL, "event_types": []string{"turn.completed"}, "secret": "env:DOES_NOT_EXIST",
 	}), http.StatusUnprocessableEntity)
+	// A raw/inline secret would be stored and echoed as plaintext; only
+	// env:/file: references are accepted.
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/event-subscriptions", map[string]any{
+		"url": cb.URL, "event_types": []string{"turn.completed"}, "secret": "plaintext-secret",
+	}), http.StatusUnprocessableEntity)
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/event-subscriptions", map[string]any{
+		"url": cb.URL, "event_types": []string{"turn.completed"}, "secret": "inline:plaintext-secret",
+	}), http.StatusUnprocessableEntity)
 	callJSON(t, authReq(t, "POST", srv.URL+"/v1/event-subscriptions", map[string]any{
 		"url": cb.URL, "event_types": []string{}, "secret": "env:ACP_EVENT_SECRET",
 	}), http.StatusUnprocessableEntity)
+
+	var plaintext int
+	if err := rt.DB.QueryRow(`SELECT COUNT(*) FROM event_subscription WHERE secret_ref LIKE 'plaintext%' OR secret_ref LIKE 'inline:%'`).Scan(&plaintext); err != nil {
+		t.Fatalf("count secret: %v", err)
+	}
+	if plaintext != 0 {
+		t.Fatalf("plaintext secret rows=%d want 0", plaintext)
+	}
 }

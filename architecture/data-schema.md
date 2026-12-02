@@ -139,6 +139,7 @@ CREATE TABLE agent (
   generation    INTEGER NOT NULL DEFAULT 1,
   created_at    TEXT NOT NULL,
   updated_at    TEXT NOT NULL,
+  deleted_at    TEXT,                      -- P3 软删；保留 agent_session 历史
   UNIQUE (workspace_id, environment_id, key)
 );
 

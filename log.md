@@ -1,5 +1,15 @@
 # 目录更新日志
 
+## 2026-12-02（P3 Agents CRUD + 多适配器注册表）
+
+* **注册表**：启动加载 `agent` 表 + CRUD 动态更新；`AgentSpec` 携带 `AgentKey/WorkspaceID/EnvironmentID`，supervisor 通过 `AdapterFor` 按会话选择 adapter。
+* **API**：`POST/PATCH/DELETE /v1/agents`；删除软删（`deleted_at`），活跃会话 409，历史会话保留；OpenAPI 51/51 全路由。
+* **CLI**：`agents ls/get/register/update/delete`（probe/agent-catalog 未接线）。
+* **迁移**：`0004_agent_soft_delete`（up/down 可回滚）。
+* **测试**：`TestAgentCRUDAndSessionUsesRegisteredAdapter`；`-race` 30/30；路由 86、测试 293 internal / 295 全仓。
+* **门禁**：closure 37/37、consistency 35/35、claims PASS、`make a0` PASS、`release_gate` PASS。
+* **安全补丁**：P2 `secret` 输入仅接受 `env:`/`file:`，拒绝裸值与 `inline:`；回归断言数据库无明文行。
+
 ## 2026-12-02（P2 事件订阅投递：CRUD + HMAC + 重试/死信）
 
 * **API**：`POST/GET /v1/event-subscriptions`、`GET/PATCH/DELETE /{id}`、`POST /{id}/test`、`GET /{id}/deliveries`；写 `admin:*`、读 `events:read`。

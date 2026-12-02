@@ -109,8 +109,24 @@ func (r *Runtime) EventSubscriptionCreate(ctx context.Context, env ports.EnvScop
 }
 
 func (r *Runtime) checkSecretRef(ctx context.Context, ref string) error {
-	if strings.TrimSpace(ref) == "" {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
 		return subValidation("secret is required", "/secret")
+	}
+	// The contract accepts only env:/file: references. A bare value (or the
+	// resolver's inline fallback) would be stored and echoed as plaintext, so it
+	// is rejected before it reaches the database.
+	switch {
+	case strings.HasPrefix(ref, "env:"):
+		if strings.TrimSpace(strings.TrimPrefix(ref, "env:")) == "" {
+			return subValidation("secret env reference must name a variable", "/secret")
+		}
+	case strings.HasPrefix(ref, "file:"):
+		if strings.TrimSpace(strings.TrimPrefix(ref, "file:")) == "" {
+			return subValidation("secret file reference must name a path", "/secret")
+		}
+	default:
+		return subValidation("secret must be an env: or file: reference", "/secret")
 	}
 	if r.SecretResolver == nil {
 		return subValidation("secret resolver is not configured", "/secret")

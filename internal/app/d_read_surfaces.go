@@ -143,7 +143,7 @@ func (r *Runtime) AgentList(ctx context.Context, env ports.EnvScope, after strin
 	q := `SELECT rowid, id, key, name, adapter, argv, COALESCE(cwd,''),
 	             COALESCE(env_allow,''), COALESCE(env_block,''), COALESCE(capabilities,''),
 	             access_mode, status, COALESCE(last_error,''), created_at, updated_at
-	        FROM agent WHERE workspace_id = ? AND environment_id = ?`
+	        FROM agent WHERE workspace_id = ? AND environment_id = ? AND deleted_at IS NULL`
 	args := []any{env.WorkspaceID, env.EnvironmentID}
 	if n > 0 {
 		q += ` AND rowid < ?`
@@ -194,7 +194,8 @@ func (r *Runtime) AgentGet(ctx context.Context, env ports.EnvScope, id string) (
 	err := r.DB.QueryRowContext(ctx, `SELECT id, key, name, adapter, argv, COALESCE(cwd,''),
 	        COALESCE(env_allow,''), COALESCE(env_block,''), COALESCE(capabilities,''),
 	        access_mode, status, COALESCE(last_error,''), created_at, updated_at
-	   FROM agent WHERE id = ? AND workspace_id = ? AND environment_id = ?`,
+	   FROM agent WHERE id = ? AND workspace_id = ? AND environment_id = ?
+	    AND deleted_at IS NULL`,
 		id, env.WorkspaceID, env.EnvironmentID).
 		Scan(&id2, &key, &name, &adapter, &argv, &cwd, &allow, &block, &caps, &mode, &status, &lastErr, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {

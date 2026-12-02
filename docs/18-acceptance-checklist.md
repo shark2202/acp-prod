@@ -16,17 +16,15 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 83 |
+| `/v1` 路由 | 86 |
 | OpenAPI path / op | 33 / 51 |
-| OpenAPI 已路由 | 48 / 51（缺 3） |
+| OpenAPI 已路由 | 51 / 51（缺 0） |
 | MCP 工具已路由 | 24 / 24 |
-| 测试函数 | 292（internal）/ 294（internal+cmd） |
+| 测试函数 | 293（internal）/ 295（internal+cmd） |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
-- `POST /v1/agents`（createAgent）
-- `PATCH /v1/agents/{agent_id}`（updateAgent）
-- `DELETE /v1/agents/{agent_id}`（deleteAgent）
+- 无
 
 FR 域计数（供 §1 行校验）：
 - `FR-A1–A5（5）`
@@ -61,11 +59,11 @@ FR 域计数（供 §1 行校验）：
 | 监督与升级 | FR-SEN1–SEN18（18） | `sentinel-evaluator`、`notifier` | `/v1/escalations`、supervision | `TestParkEscalateReply_A31`、`TestRestartNoDuplicateNotification_A33` | 机制已落；callback 已接 `netpolicy` |
 | 审批 | FR-A1–A5（5） | `approval-service` | `/v1/approvals` | `TestApprovalLifecycle_A3`、`TestDecideRejectsAgent_A35` | 机制已落；MCP 明确不暴露 decide |
 | 事件与订阅 | FR-E1–E5（5） | `event-bus-outbox`、`app` | `/v1/events`、`/v1/event-subscriptions` | `TestEventBusFanoutAndFilter`、`TestEventSubscriptionCRUDAndDelivery` | 机制已落（P2：CRUD、HMAC、重试/死信、指标） |
-| 配置与文件面 | FR-CFG1–CFG12（12） | `config-reconciler` | `/v1/config`、`*.json` | `TestAcceptance_C2`、`TestApplyAllOrNothing`、`ApplyConfig` | 机制已落；agents 文件面投影待核 |
+| 配置与文件面 | FR-CFG1–CFG12（12） | `config-reconciler`、`app` | `/v1/config`、`/v1/agents`、`*.json` | `TestAcceptance_C2`、`TestApplyAllOrNothing`、`TestAgentCRUDAndSessionUsesRegisteredAdapter` | 机制已落；P3 多适配器注册表已落 |
 | MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio、24 工具 | `TestMCPStdioTransportRealWire`、`TestToolsFromSpecCarriesMethodAndPath`、C3b | 24/24 路由；HTTP/注入/scope 过滤/`surface=mcp` 未做 |
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
-| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp <62 子命令>`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport` | 62 个子命令全部接线（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions） |
+| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp <67 子命令>`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport` | 67 个子命令接线；`agents probe`/`agent-catalog` 规划中 |
 | 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | `TestD4_MetricsCoverageAndFailureLocatable`、`TestD7_GracefulDrainConvergesInFlight`、`TestP5_TurnStatusProjectionAndUsageBackfill` | 机制已落；usage 回填与 turn 状态投影已于 P5 补齐 |
 
 ## 2. 业务线清单矩阵
@@ -85,20 +83,19 @@ FR 域计数（供 §1 行校验）：
 
 | 产品面 | 入口 | 实现范围 | 验证 | 缺口 |
 |---|---|---|---|---|
-| HTTP `/v1` API | `cmd/server` | 83 条 `/v1` 路由；OpenAPI 51 op 中 48 已路由 | 门禁 + app/api 测试 | 剩 3：agents C/U/D；session PATCH 仅 name/metadata |
+| HTTP `/v1` API | `cmd/server` | 86 条 `/v1` 路由；OpenAPI 51 op 中 51 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 24/24 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（7 调用） | 无 |
 | MCP Streamable HTTP | — | **未实现** | — | 协议/鉴权/测试 |
-| CLI | `cmd/acp` | 62 个子命令（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions） | CLI 测试 | 无 |
+| CLI | `cmd/acp` | 67 个子命令（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents） | CLI 测试 | `agents probe`/`agent-catalog` 未接线 |
 | ACP gateway | `access_mode=gateway` | 配置/契约预留 | — | 真实 ACP server/client wire 未实现 |
-| 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | agents/bindings/supervision 投影待核 |
+| 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | bindings/supervision 投影待核 |
 | Web UI | — | **无（headless）** | — | 无 |
 | 文档/契约 | `docs/`、`contracts/` | 19 docs（00–18）+ OpenAPI + 目录 + 闭合检查 | closure/consistency 全绿 | 公开 API 站点延后 |
 
-### 3.1 未路由的 3 个 OpenAPI 操作：机制缺口（非路由缺失）
+### 3.1 剩余机制缺口（非路由缺失）
 
 | 操作 | 现状 | 为什么不做「只补路由」 |
 |---|---|---|
-| `POST/PATCH/DELETE /v1/agents*` | 未路由 | 运行时是**单一适配器**：`RuntimeConfig.AgentKey` + `buildAdapter` 只选一个内置模板；`agent` 表是会话投影（`persistSession` upsert）。API 建 agent 不会让会话可用 → 需多适配器注册表 + 按会话选适配器（设计 + 实现）。 |
 | `PATCH /v1/sessions/{id}` | 已路由（部分） | 仅 `name`/`metadata`；`permission_policy`/`supervision` 被 supervisor 按会话缓存，需更新语义后才能接受，故显式 422 而非静默忽略。 |
 
 ## 4. 与发布级 DoD / GA E2E 的覆盖关系
@@ -108,12 +105,12 @@ FR 域计数（供 §1 行校验）：
 | # | 发布级判据 | 本清单对应 | 状态 |
 |---|---|---|---|
 | 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
-| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（292 internal / 294 全仓，0 fail） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（293 internal / 295 全仓，0 fail） |
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21/C22 + consistency | 已验（closure 37/37、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
 | 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21/C22 | 已验（closure C11/C21/C22） |
-| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio 已验；CLI 62 子命令全部接线；无 SDK |
+| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio 已验；CLI 67 子命令接线（probe/catalog 未做）；无 SDK |
 | 8 | 回滚：迁移可回滚、旧 API 可读新数据 | `release_gate` 第 8 步 | 迁移 up/down/up 已验；数据回滚演练未做 |
 
 ### 4.2 PRD §12.2 GA 端到端验收（11 条）
@@ -157,12 +154,12 @@ FR 域计数（供 §1 行校验）：
 - [x] 指标：`acp_event_subscriptions_active`、`acp_event_subscription_deliveries_total`、`acp_event_subscription_dead_total`。
 - [x] `docs/04`、`docs/07`、`docs/14`、OpenAPI、本清单同步。
 
-### P3 Agents C/U/D + 多适配器注册表 — 待设计
+### P3 Agents C/U/D + 多适配器注册表 — **已交付（本轮）**
 
-- [ ] `RuntimeConfig` 支持多个适配器模板；会话按 `agent.id`/`agent.key` 选择适配器。
-- [ ] `POST/PATCH/DELETE /v1/agents` 与会话可用性一致（不再只是 `agent` 表投影）。
-- [ ] 测试：两个不同 agent 各自建会话并跑回合；活跃会话下删除返回 409。
-- [ ] 迁移/配置文档/架构文档同步。
+- [x] `agent` 注册表：启动加载 + CRUD 动态更新；`AgentSpec` 带 `AgentKey/WorkspaceID/EnvironmentID`，supervisor 按会话选择适配器。
+- [x] `POST/PATCH/DELETE /v1/agents` 与会话可用性一致；删除为软删（`deleted_at`），存在活跃会话时 409，历史会话保留。
+- [x] 测试：`TestAgentCRUDAndSessionUsesRegisteredAdapter`（API 建 agent → 会话用它跑回合 → 活跃删除 409 → 关闭后软删 → 404）；`-race` 30/30。
+- [x] 迁移 `0004_agent_soft_delete`；`docs/18`、OpenAPI、`architecture/data-schema` 同步。
 
 ### P4 MCP Streamable HTTP / scope / 审计 — 待做
 

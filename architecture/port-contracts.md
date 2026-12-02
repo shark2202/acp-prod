@@ -116,13 +116,16 @@ type AgentAdapter interface {
 }
 
 type AgentSpec struct {
-    Adapter   string
-    Argv      []string
-    CWD       string
-    EnvAllow  []string
-    EnvBlock  []string
-    AuthRef   string // SecretRef
-    AccessMode string // managed|gateway|both
+    AgentKey       string   // workspace-unique agent.key
+    WorkspaceID    string
+    EnvironmentID  string
+    Adapter        string   // adapter template name (Key())
+    Argv           []string
+    CWD            string
+    EnvAllow       []string
+    EnvBlock       []string
+    AuthRef        string   // SecretRef
+    AccessMode     string   // managed|gateway|both
 }
 
 type AgentCapabilities struct {

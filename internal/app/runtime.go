@@ -139,6 +139,7 @@ type Runtime struct {
 	// mirrors session state to agent_session around the concrete supervisor.
 	Supervisor ports.Supervisor
 	Agent      ports.AgentAdapter
+	agents     *agentRegistry
 
 	// Core and Queue expose the concrete runtime for lifecycle control and
 	// diagnostics (AwaitIdle, Suspend, Shutdown, turn Status).
@@ -216,8 +217,15 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		_ = database.Close()
 		return nil, err
 	}
+	agents, err := newAgentRegistry(ctx, database, cfg.AgentKey, cfg.AgentArgv, "managed", cfg.WorkspaceID, cfg.EnvironmentID)
+	if err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("app: agent registry: %w", err)
+	}
 
 	opts := cfg.Supervisor
+	opts.AgentSpec = agents.specFor
+	opts.AdapterFor = agents.adapterFor
 	// The supervisor emits session.*/turn.* lifecycle events into the shared
 	// log, so the realtime bindings see them without a second emitter.
 	opts.EventLog = eventLog
@@ -343,6 +351,7 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		TurnQueue:            queue,
 		Supervisor:           sup,
 		Agent:                adapter,
+		agents:               agents,
 		Core:                 core,
 		Queue:                queue,
 		Scheduler:            sched,
@@ -871,7 +880,7 @@ func (r *sessionRepo) save(ctx context.Context, rec *supervisor.Session) error {
 			INSERT INTO agent (id, key, workspace_id, environment_id, name, adapter, argv, cwd, access_mode, status, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', ?, ?)
 			ON CONFLICT(workspace_id, environment_id, key) DO UPDATE SET
-			  name=excluded.name, adapter=excluded.adapter, updated_at=excluded.updated_at`,
+			  updated_at=excluded.updated_at`,
 			agentID, rec.AgentKey, rec.WorkspaceID, rec.EnvironmentID, rec.AgentKey,
 			rec.AgentKey, "[]", rec.Workdir, mode, created, updated); err != nil {
 			return fmt.Errorf("app: upsert agent: %w", err)

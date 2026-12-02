@@ -124,13 +124,18 @@ type TypedError struct {
 
 // AgentSpec is how one agent implementation is launched and negotiated.
 type AgentSpec struct {
-	Adapter    string
-	Argv       []string
-	CWD        string
-	EnvAllow   []string
-	EnvBlock   []string
-	AuthRef    string
-	AccessMode string // managed|gateway|both
+	// AgentKey is the workspace-unique agent key (agent.key); Adapter is the
+	// adapter template name used to launch it.
+	AgentKey      string
+	WorkspaceID   string
+	EnvironmentID string
+	Adapter       string
+	Argv          []string
+	CWD           string
+	EnvAllow      []string
+	EnvBlock      []string
+	AuthRef       string
+	AccessMode    string // managed|gateway|both
 }
 
 // AgentCapabilities is the negotiated capability snapshot after initialize.
