@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.list:
         for case in CASES:
             print(f"{case.id}\t{case.title}\t{','.join(case.requirements)}")
-        return 0
+        return 2 if requirements_error else 0
 
     selected_ids = set(args.case)
     selected = [c for c in CASES if not selected_ids or c.id in selected_ids]

@@ -19,3 +19,4 @@
 * [16 · CLI 参考（acp-prod）](16-cli-reference.md) - CLI 全量参考：命令、参数、映射端点、scope、退出码
 * [17 · 接口与端口全量目录](17-interface-catalog.md) - 外部线协议、运行时端口、数据契约
 * [18 · 验收清单矩阵](18-acceptance-checklist.md) - 功能点 / 业务线 / 产品面三张矩阵与交付数字
+* [独立黑盒验收工程](../acceptance/README.md) - 116 FR → 16 场景 → 每次运行 HTML/JSON 报告

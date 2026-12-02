@@ -89,6 +89,7 @@ flowchart LR
 | [16-cli-reference.md](docs/16-cli-reference.md) | CLI 全量参考：全部命令、参数、映射端点、scope、退出码与脚本约定 |
 | [17-interface-catalog.md](docs/17-interface-catalog.md) | 接口与端口全量目录：外部线协议、运行时端口、数据契约、形式化状态与缺口 |
 | [18-acceptance-checklist.md](docs/18-acceptance-checklist.md) | 验收清单矩阵：功能点 / 业务线 / 产品面；数字由生成器校验 |
+| [acceptance/README.md](acceptance/README.md) | 独立黑盒验收工程：116 FR → 16 场景 → 每次运行落盘 HTML/JSON 报告 |
 | [contracts/openapi.yaml](contracts/openapi.yaml) | OpenAPI 3.1 骨架：Agents / Sessions / Turns / Events / Approvals 及机制核心端点 |
 | [contracts/config-bundle.schema.json](contracts/config-bundle.schema.json) | 配置文件 JSON Schema：Sender / Trigger / Webhook / Channel / Binding / Supervision |
 | [contracts/mcp-tool-catalog.md](contracts/mcp-tool-catalog.md) | MCP 工具、参数、scope 与风险等级 |
