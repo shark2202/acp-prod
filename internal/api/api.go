@@ -26,13 +26,25 @@ type SessionReader interface {
 	SessionList(ctx context.Context, env ports.EnvScope, f ports.SessionFilter) (items []map[string]any, next string, hasMore bool, err error)
 }
 
+// ResourceReader is the read-only resource surface behind the list/get
+// endpoints (turns, trigger runs, agents). The runtime satisfies it.
+type ResourceReader interface {
+	TurnList(ctx context.Context, env ports.EnvScope, sessionID, after string, limit int) (items []map[string]any, next string, hasMore bool, err error)
+	TurnGet(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+	TriggerRunList(ctx context.Context, env ports.EnvScope, triggerID string, limit int) ([]map[string]any, error)
+	AgentList(ctx context.Context, env ports.EnvScope, after string, limit int) (items []map[string]any, next string, hasMore bool, err error)
+	AgentGet(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+}
+
 // Deps is the port surface the access plane needs, injected by the composition
 // root (internal/app). Nil optional ports degrade closed (501/503/401).
 type Deps struct {
 	Supervisor ports.Supervisor
 	// Sessions is the session resource read surface (GET /v1/sessions/{id}).
 	// Structural so api never imports the runtime implementation.
-	Sessions      SessionReader
+	Sessions SessionReader
+	// Reads is the read-only turn/trigger-run/agent surface.
+	Reads         ResourceReader
 	TurnQueue     ports.TurnQueue
 	EventLog      ports.EventLog
 	EventBus      ports.EventBus
@@ -158,6 +170,11 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/sessions/{id}", s.handleGetSession)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/snapshot", s.handleSnapshot)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/turns", s.handleCreateTurn)
+	s.mux.HandleFunc("GET /v1/sessions/{id}/turns", s.handleListTurns)
+	s.mux.HandleFunc("GET /v1/turns/{id}", s.handleGetTurn)
+	s.mux.HandleFunc("GET /v1/triggers/{id}/runs", s.handleListTriggerRuns)
+	s.mux.HandleFunc("GET /v1/agents", s.handleListAgents)
+	s.mux.HandleFunc("GET /v1/agents/{id}", s.handleGetAgent)
 	s.mux.HandleFunc("POST /v1/turns/{id}/cancel", s.handleCancelTurn)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/events", s.handleSSE)
 	s.mux.HandleFunc("GET /v1/events", s.handleSSE)
