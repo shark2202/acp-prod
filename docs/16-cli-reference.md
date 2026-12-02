@@ -693,7 +693,16 @@ acp-prod audit export [--from <rfc3339>] [--to <rfc3339>] [--type <t>]
 
 映射 `GET /v1/audit`；`--type` 是对 `action` 的大小写敏感子串过滤（审计行没有独立 type 列）；`--all` 沿 `next_cursor` 取完所有页，缺省只取一页；`--format ndjson` 每行一个对象，便于流式归档；`--out` 以 0600 写入。scope `admin:*`。导出默认脱敏，不含明文凭据（[14 §14](14-config-reference.md)）。
 
-### 15.5 `version` / `completion`
+### 15.5 `events subscriptions`
+
+```text
+acp-prod events subscriptions <list|get|create|update|delete|test|deliveries>
+                               [--id <id>] [--data <json>]
+```
+
+映射 `/v1/event-subscriptions`；写操作 `admin:*`，读 `events:read`。`create/update` 的 `secret` 是 `env:`/`file:` 引用。
+
+### 15.6 `version` / `completion`
 
 ```text
 acp-prod version [--short] [--json]

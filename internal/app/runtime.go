@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,6 +57,14 @@ type RuntimeConfig struct {
 	// (on top of AgentSpec.EnvAllow). Operators use it to pass a real agent's
 	// credentials (e.g. `OPCTEAM_*`) without copying secrets into AgentEnv.
 	AgentEnvAllow []string
+
+	// EventCallbackAllowPrivate permits private callback targets for outbound
+	// event subscriptions. Production keeps this false (HTTPS + public only);
+	// tests/local deployments may opt in explicitly.
+	EventCallbackAllowPrivate bool
+	// EventCallbackClient overrides the HTTP client used to deliver outbound
+	// event subscriptions (tests inject a TLS-trusting client).
+	EventCallbackClient *http.Client
 
 	// TurnQueueDepth bounds a session's queued turns (<=0 uses the default 32).
 	TurnQueueDepth int
@@ -155,15 +164,17 @@ type Runtime struct {
 	Channel     *channelhost.Host
 	Plugin      *pluginhost.Host
 
-	senderStop     func()
-	schedulerStop  func()
-	sentinelStop   func()
-	revokeStop     func()
-	expireStop     func()
-	usageStop      func()
-	configRec      *config.Reconciler
-	configProvider ports.ConfigProvider
-	configEnv      ports.EnvScope
+	senderStop           func()
+	schedulerStop        func()
+	sentinelStop         func()
+	revokeStop           func()
+	expireStop           func()
+	usageStop            func()
+	eventSubStop         func()
+	eventSubAllowPrivate bool
+	configRec            *config.Reconciler
+	configProvider       ports.ConfigProvider
+	configEnv            ports.EnvScope
 }
 
 // NewRuntime opens and migrates the database, restores persisted sessions, and
@@ -324,27 +335,28 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	}
 
 	rt := &Runtime{
-		DB:             database,
-		ResourceStore:  resourceStore,
-		Idempotency:    resourceStore,
-		EventLog:       eventLog,
-		EventBus:       eventBus,
-		TurnQueue:      queue,
-		Supervisor:     sup,
-		Agent:          adapter,
-		Core:           core,
-		Queue:          queue,
-		Scheduler:      sched,
-		Webhook:        webhook,
-		SecretResolver: secrets,
-		Sentinel:       sentinel,
-		Notifier:       notif,
-		Approval:       approval,
-		Sender:         senderDisp,
-		SenderAdmin:    &senderAdminAdapter{Dispatcher: senderDisp},
-		Channel:        chanHost,
-		Plugin:         pluginHost,
-		configEnv:      scopedEnv,
+		DB:                   database,
+		ResourceStore:        resourceStore,
+		Idempotency:          resourceStore,
+		EventLog:             eventLog,
+		EventBus:             eventBus,
+		TurnQueue:            queue,
+		Supervisor:           sup,
+		Agent:                adapter,
+		Core:                 core,
+		Queue:                queue,
+		Scheduler:            sched,
+		Webhook:              webhook,
+		SecretResolver:       secrets,
+		eventSubAllowPrivate: cfg.EventCallbackAllowPrivate,
+		Sentinel:             sentinel,
+		Notifier:             notif,
+		Approval:             approval,
+		Sender:               senderDisp,
+		SenderAdmin:          &senderAdminAdapter{Dispatcher: senderDisp},
+		Channel:              chanHost,
+		Plugin:               pluginHost,
+		configEnv:            scopedEnv,
 	}
 	// A2-5: file config is projected into the trigger table before the scheduler
 	// loop starts, so file/API/DB all read one row per (workspace, env, key).
@@ -397,6 +409,13 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		return nil, err
 	}
 	rt.usageStop = usageStop
+	subStop, err := startEventSubscriptions(context.Background(), rt.DB, eventLog,
+		rt.SecretResolver, cfg.EventCallbackAllowPrivate, cfg.EventCallbackClient)
+	if err != nil {
+		rt.Close()
+		return nil, err
+	}
+	rt.eventSubStop = subStop
 	return rt, nil
 }
 
@@ -686,6 +705,9 @@ func (r *Runtime) Close() {
 	}
 	if r.usageStop != nil {
 		r.usageStop()
+	}
+	if r.eventSubStop != nil {
+		r.eventSubStop()
 	}
 	if r.senderStop != nil {
 		r.senderStop()

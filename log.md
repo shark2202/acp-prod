@@ -1,5 +1,14 @@
 # 目录更新日志
 
+## 2026-12-02（P2 事件订阅投递：CRUD + HMAC + 重试/死信）
+
+* **API**：`POST/GET /v1/event-subscriptions`、`GET/PATCH/DELETE /{id}`、`POST /{id}/test`、`GET /{id}/deliveries`；写 `admin:*`、读 `events:read`。
+* **安全**：`secret` 只接受 `env:`/`file:` 引用；URL 强制 HTTPS + `netpolicy`（默认拒私网），投递客户端复用安全传输；HMAC-SHA256 带时间戳。
+* **可靠性**：fan-out 从 outbox 最后 event seq 续跑（重启不重放）；1m/5m/30m/2h/6h/24h 重试，6 次后死信并 `paused`；投递历史最近 200 条。
+* **指标**：`acp_event_subscriptions_active`、`acp_event_subscription_deliveries_total`、`acp_event_subscription_dead_total`。
+* **测试**：`TestEventSubscriptionCRUDAndDelivery`、`TestEventSubscriptionRejectsInsecureAndMissingSecret`；`-race` 30/30。
+* **契约**：OpenAPI 51 op（48 已路由）、CLI `events subscriptions` 7 子命令（共 62）；docs/03/04/07/14/16/17/18 同步。
+
 ## 2026-12-02（P5 运维残余：usage 启动回填 + turn 状态投影）
 
 * **usage 回填**：启动时按 `turn.completed` 事件重算 `usage_record`（绝对聚合），不再从 `head+1` 开始而丢掉重启前事件；重复启动不重复计数。

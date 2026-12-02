@@ -22,6 +22,17 @@ type UsageAdmin interface {
 	UsageList(ctx context.Context, env ports.EnvScope, q ports.UsageQuery) ([]map[string]any, error)
 }
 
+// EventSubscriptionAdmin is the outbound callback subscription surface (P2).
+type EventSubscriptionAdmin interface {
+	EventSubscriptionCreate(ctx context.Context, env ports.EnvScope, in map[string]any) (map[string]any, error)
+	EventSubscriptionList(ctx context.Context, env ports.EnvScope) ([]map[string]any, error)
+	EventSubscriptionGet(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+	EventSubscriptionUpdate(ctx context.Context, env ports.EnvScope, id string, in map[string]any) (map[string]any, error)
+	EventSubscriptionDelete(ctx context.Context, env ports.EnvScope, id string) error
+	EventSubscriptionTest(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+	EventSubscriptionDeliveries(ctx context.Context, env ports.EnvScope, id string) ([]map[string]any, error)
+}
+
 // statusWriter records the response status so the audit middleware can log the
 // result of a write. It only wraps writes (SSE/WS reads bypass it entirely).
 type statusWriter struct {

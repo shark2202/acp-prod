@@ -192,6 +192,7 @@ func (a *Access) depsFor(rt *Runtime) api.Deps {
 		// D3: the runtime owns audit_log/usage_record and satisfies both surfaces.
 		d.Audit = rt
 		d.Usage = rt
+		d.EventSubs = rt
 		if rt.Scheduler != nil {
 			d.Scheduler = rt.Scheduler
 			d.TriggerStore = rt.Scheduler
@@ -311,6 +312,9 @@ func (a *Access) refreshMetrics(ctx context.Context, rt *Runtime) {
 	counter("acp_turns_failed_total", `SELECT COUNT(*) FROM event WHERE type = 'turn.failed'`)
 	counter("acp_webhook_deliveries_total", `SELECT COUNT(*) FROM webhook_delivery`)
 	counter("acp_webhook_dead_total", `SELECT COUNT(*) FROM webhook_delivery WHERE status = 'matched' AND error IS NOT NULL AND error <> ''`)
+	gauge("acp_event_subscriptions_active", `SELECT COUNT(*) FROM event_subscription WHERE status = 'active'`)
+	counter("acp_event_subscription_deliveries_total", `SELECT COUNT(*) FROM outbox WHERE kind = 'event_subscription'`)
+	counter("acp_event_subscription_dead_total", `SELECT COUNT(*) FROM outbox WHERE kind = 'event_subscription' AND status = 'dead'`)
 	// "open" is the unresolved backlog: the open-like set the schema's partial
 	// index and reply path treat as live. A delivered escalation advances to
 	// awaiting_reply rather than resolved, so filtering on status='open' alone

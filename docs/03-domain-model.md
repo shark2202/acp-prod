@@ -495,7 +495,7 @@ Sentinel 内建两类**确定性**异常检测，不依赖 LLM，作为 `session
 | `id` (`sub_...`) | |
 | `url` | HTTPS 回调地址 |
 | `event_types` | 订阅的类型或前缀（如 `turn.*`） |
-| `secret` | 出站签名密钥，只写 |
+| `secret` | SecretResolver 引用（`env:`/`file:`），只写；响应只回引用，不落明文 |
 | `status` | `active / paused / disabled` |
 | `failure_count` / `last_error` | 连续失败进入死信 |
 

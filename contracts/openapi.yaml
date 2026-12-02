@@ -919,6 +919,19 @@ paths:
           $ref: '#/components/responses/Problem'
 
   /v1/event-subscriptions:
+    get:
+      tags: [Events]
+      operationId: listEventSubscriptions
+      summary: List outbound callback subscriptions
+      responses:
+        '200':
+          description: Subscriptions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubscriptionList'
+        default:
+          $ref: '#/components/responses/Problem'
     post:
       tags: [Events]
       operationId: createEventSubscription
@@ -935,6 +948,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventSubscription'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/event-subscriptions/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [Events]
+      operationId: getEventSubscription
+      responses:
+        '200':
+          description: Subscription
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubscription'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [Events]
+      operationId: updateEventSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventSubscriptionUpdate'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubscription'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [Events]
+      operationId: deleteEventSubscription
+      responses:
+        '204':
+          description: Deleted
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/event-subscriptions/{id}/test:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [Events]
+      operationId: testEventSubscription
+      responses:
+        '202':
+          description: Test delivery queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubscriptionTest'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/event-subscriptions/{id}/deliveries:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [Events]
+      operationId: listEventSubscriptionDeliveries
+      responses:
+        '200':
+          description: Delivery history (including dead letters)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventDeliveryList'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -2145,6 +2232,73 @@ components:
             type: string
         secret:
           type: string
+          description: Secret reference (env:NAME or file:/path), never plaintext.
+
+    EventSubscriptionUpdate:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        event_types:
+          type: array
+          items:
+            type: string
+        secret:
+          type: string
+          description: Secret reference (env:NAME or file:/path).
+        status:
+          type: string
+          enum: [active, paused, disabled]
+
+    EventSubscriptionList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventSubscription'
+
+    EventSubscriptionTest:
+      type: object
+      required: [delivery_id, event_id, status]
+      properties:
+        delivery_id:
+          type: string
+        event_id:
+          type: string
+        status:
+          type: string
+
+    EventDelivery:
+      type: object
+      required: [id, event_id, event_type, status, attempts]
+      properties:
+        id:
+          type: string
+        event_id:
+          type: string
+        event_type:
+          type: string
+        status:
+          type: string
+          enum: [pending, claimed, delivered, dead]
+        attempts:
+          type: integer
+        next_attempt:
+          type: integer
+        delivered_at:
+          type: string
+
+    EventDeliveryList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventDelivery'
 
     EventSubscription:
       allOf:

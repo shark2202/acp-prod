@@ -669,9 +669,11 @@ POST /v1/event-subscriptions
 {
   "url": "https://customer.example.com/acp-events",
   "event_types": ["turn.completed", "escalation.opened", "message.delivered"],
-  "secret": "whsec_customer_..."
+  "secret": "env:ACP_EVENT_SECRET"
 }
 ```
+
+`secret` 是 SecretResolver 引用（`env:NAME` 或 `file:/path`），不是明文；服务端只存引用，投递时解析。创建时校验引用可解析、URL 为 HTTPS 且（默认）解析到公网地址。
 
 我们的回调：
 
@@ -689,9 +691,10 @@ Content-Type: application/json
 规则：
 
 - 至少一次投递；客户端按 `X-ACP-Delivery` 或事件 `id` 去重。
-- 2xx 视为成功；其他状态重试：1m、5m、30m、2h、6h、24h，共 6 次；之后进入死信，可手动重放。
-- 签名算法与入站相同；时间戳用于防重放（±5 min）。
-- 回调 URL 必须 HTTPS；默认拒绝私有地址（SSRF 防护），除非工作区显式 allowlist。
+- 2xx 视为成功；其他状态重试：1m、5m、30m、2h、6h、24h，共 6 次；之后进入死信（`outbox.status=dead`）并把订阅置为 `paused`，可手动重放。
+- 签名算法与入站相同；时间戳用于防重放（±5 min）。`secret` 只接受 `env:`/`file:` 引用，不落明文。
+- 回调 URL 必须 HTTPS；默认拒绝私有地址（SSRF 防护），除非显式设置 `ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE=1`（仅本地/测试）。
+- `POST /v1/event-subscriptions/{id}/test` 直接入队一条 `subscription.test` 投递；`GET /v1/event-subscriptions/{id}/deliveries` 返回最近 200 条投递（含死信）。
 
 ## 4. SSE 细节
 

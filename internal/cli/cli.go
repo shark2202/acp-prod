@@ -299,6 +299,31 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		start := p.flags["resume-from"]
 		return c.stream(ctx, g, "/v1/sessions/"+esc(sid)+"/events", follow, limit, start, stdout, stderr)
 
+	case "events subscriptions":
+		verb := ""
+		if len(p.pos) > 2 {
+			verb = p.pos[2]
+		}
+		switch verb {
+		case "list":
+			return c.read(ctx, g, "/v1/event-subscriptions", stdout, stderr)
+		case "get":
+			return c.getByFlag(ctx, g, p, "id", "/v1/event-subscriptions/", "", stdout, stderr)
+		case "create":
+			return c.writeBody(ctx, g, p, http.MethodPost, "/v1/event-subscriptions", stdout, stderr)
+		case "update":
+			return c.writeBodyByFlag(ctx, g, p, "id", "/v1/event-subscriptions/", http.MethodPatch, stdout, stderr)
+		case "delete":
+			return c.deleteByFlag(ctx, g, p, "id", "/v1/event-subscriptions/", stdout, stderr)
+		case "test":
+			return c.postByFlag(ctx, g, p, "id", "/v1/event-subscriptions/", "/test", nil, stdout, stderr)
+		case "deliveries":
+			return c.getByFlag(ctx, g, p, "id", "/v1/event-subscriptions/", "/deliveries", stdout, stderr)
+		default:
+			_, _ = io.WriteString(stderr, "usage: events subscriptions <list|get|create|update|delete|test|deliveries> [--id <id>] [--data <json>]\n")
+			return ExitUsage, nil
+		}
+
 	// --- triggers -------------------------------------------------------------
 	case "triggers list":
 		return c.read(ctx, g, "/v1/triggers", stdout, stderr)

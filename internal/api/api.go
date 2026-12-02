@@ -89,6 +89,8 @@ type Deps struct {
 	Audit AuditAdmin
 	// Usage is the usage_record aggregate surface (D3).
 	Usage UsageAdmin
+	// EventSubs is the outbound event-subscription admin surface (P2).
+	EventSubs EventSubscriptionAdmin
 
 	// RateLimit/RateWindow configure the per-token bucket; RateLimit<=0
 	// disables limiting.
@@ -227,6 +229,13 @@ func (s *Server) routes() {
 	// Audit export + usage report (D3).
 	s.mux.HandleFunc("GET /v1/audit", s.handleListAudit)
 	s.mux.HandleFunc("GET /v1/usage", s.handleListUsage)
+	s.mux.HandleFunc("POST /v1/event-subscriptions", s.handleCreateEventSubscription)
+	s.mux.HandleFunc("GET /v1/event-subscriptions", s.handleListEventSubscriptions)
+	s.mux.HandleFunc("GET /v1/event-subscriptions/{id}", s.handleGetEventSubscription)
+	s.mux.HandleFunc("PATCH /v1/event-subscriptions/{id}", s.handlePatchEventSubscription)
+	s.mux.HandleFunc("DELETE /v1/event-subscriptions/{id}", s.handleDeleteEventSubscription)
+	s.mux.HandleFunc("POST /v1/event-subscriptions/{id}/test", s.handleTestEventSubscription)
+	s.mux.HandleFunc("GET /v1/event-subscriptions/{id}/deliveries", s.handleEventSubscriptionDeliveries)
 
 	s.routesB()
 }

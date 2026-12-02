@@ -86,6 +86,13 @@ func TestAcceptance_CLI1_CommandsMapToV1(t *testing.T) {
 		{"approvals", "decide", "--id", "x", "--data", `{}`},
 		{"usage", "show"},
 		{"audit", "export"},
+		{"events", "subscriptions", "list"},
+		{"events", "subscriptions", "get", "--id", "x"},
+		{"events", "subscriptions", "create", "--data", `{}`},
+		{"events", "subscriptions", "update", "--id", "x", "--data", `{}`},
+		{"events", "subscriptions", "delete", "--id", "x"},
+		{"events", "subscriptions", "test", "--id", "x"},
+		{"events", "subscriptions", "deliveries", "--id", "x"},
 	}
 	for _, argv := range cmds {
 		if code, _, errOut := runCLI(r, argv...); code != ExitOK {

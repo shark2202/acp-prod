@@ -68,6 +68,9 @@ func main() {
 		AgentArgv:     agentArgv,
 		AgentEnv:      agentEnv,
 		AgentEnvAllow: agentEnvAllow,
+		// Outbound event callbacks are HTTPS-only by default; local deployments
+		// may explicitly allow private targets (never in production).
+		EventCallbackAllowPrivate: os.Getenv("ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE") == "1",
 		// A3: poll parked sessions on a fixed cadence. No classifier is wired in
 		// the MVP, so only the deterministic paths (hard blocker / budget /
 		// wait_reason map) act; a missing classifier is fail-safe by design.

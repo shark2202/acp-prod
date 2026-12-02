@@ -93,10 +93,12 @@ status: stable
 - 可选 IP allowlist；可选 JSON Schema 校验（校验失败 422，仍记录 delivery）。
 - 重放只允许工作区内有 `webhooks:write` 的用户；记录审计。
 - 出站回调（EventSubscription）：
-  - 只允许 HTTPS；
-  - 默认拒绝 RFC1918/loopback/link-local 地址，除非显式 allowlist；
+  - 只允许 HTTPS；`secret` 只接受 `env:`/`file:` 引用，不落明文；
+  - 默认拒绝 RFC1918/loopback/link-local 地址，除非显式 `ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE=1`；
   - 校验 DNS 解析结果，防止 DNS rebinding；
-  - 超时、响应体上限、重定向逐跳复检（最多 10 跳，每跳重新做 SSRF 校验）；拨号层只连接已校验 IP。
+  - 超时、响应体上限、重定向逐跳复检（最多 10 跳，每跳重新做 SSRF 校验）；拨号层只连接已校验 IP；
+  - HMAC-SHA256 签名（`X-ACP-Timestamp` + `X-ACP-Signature: v1=...`）；1m/5m/30m/2h/6h/24h 重试，6 次后死信并暂停订阅；
+  - 指标：`acp_event_subscriptions_active`、`acp_event_subscription_deliveries_total`、`acp_event_subscription_dead_total`。
 
 ## 5. Sender 安全与滥用（email + outbound webhook）
 

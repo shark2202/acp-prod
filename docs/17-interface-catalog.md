@@ -41,7 +41,7 @@ status: stable
 | `W-WH` | Webhook Ingress | 外部→S | HTTPS `/hooks/{endpoint_key}` + HMAC | ✅ | [05](05-mechanisms.md) §2、[07](07-security-ops.md) §4 |
 | `W-EMAIL-OUT` | Email 出站 provider | S→外部 | SMTP / ESP API | ◐ | [05](05-mechanisms.md) §3.1–§3.7 |
 | `W-EMAIL-IN` | Email 入站回复 | 外部→S | Provider webhook / IMAP | ◐ | [05](05-mechanisms.md) §3.5 |
-| `W-CALLBACK` | EventSubscription 出站回调 | S→外部 | HTTPS + HMAC | ◐ | [05](05-mechanisms.md) §2.8、§3.6 |
+| `W-CALLBACK` | EventSubscription 出站回调 | S→外部 | HTTPS + HMAC | ✅ | [05](05-mechanisms.md) §2.8、§3.6 |
 | `W-CH-PLATFORM` | Channel 平台连接 | Plugin ↔ 平台 | webhook / WS / long-poll | ◐ | [05](05-mechanisms.md) §4 |
 | `W-CH-PROTO` | Channel 插件协议 `acp-channel/1` | Host ↔ Plugin | stdio NDJSON JSON-RPC 2.0 | ✅ | [05](05-mechanisms.md) §4.3、§4.9 |
 | `W-NOTIF-PROTO` | Notifier 插件协议 `acp-sentinel-notifier/1` | Kernel ↔ Plugin | 同 Channel 传输 | ✅ | [05](05-mechanisms.md) §5.12 |
@@ -438,7 +438,7 @@ type ApprovalService interface {
 | **WS 帧 schema** | — | 缺：帧 envelope、命令参数、close code 的 JSON Schema |
 | **插件 manifest schema** | — | 缺：`plugin.json` 与 `plugins.json` 的统一 schema |
 | **Notification/Delivery/Reply schema** | — | 只有逻辑字段表 |
-| **EventSubscription schema** | — | 只有行为描述 |
+| **EventSubscription schema** | — | 已补 OpenAPI `EventSubscriptionCreate/Update/Delivery`（P2） |
 | **WebhookDelivery 资源 schema** | — | 字段散见 03/05 |
 | **Health/Readiness** | — | 无 `/healthz` `/readyz` 定义 |
 
@@ -464,7 +464,7 @@ type ApprovalService interface {
 | 优先级 | 缺口 | 建议 |
 | --- | --- | --- |
 | P0 | `AgentAdapter` / `Supervisor` / `Scheduler` / `TurnQueue` / `SenderTransport` / `ResourceStore` / `EventLog` / `Outbox` / `SecretResolver` 无签名 | 按 §4 建议签名落 Go 接口；先补错误目录与契约测试 |
-| P0 | WS 帧 / 插件 manifest / Notification-Delivery-Reply / EventSubscription 无 schema | 补 JSON Schema，并纳入 CI |
+| P0 | WS 帧 / 插件 manifest / Notification-Delivery-Reply 无 schema | 补 JSON Schema，并纳入 CI（EventSubscription 已在 P2 补 OpenAPI schema） |
 | P1 | `MCPToolAdapter` 与 OpenAPI 生成关系未校验 | CI 做工具目录 ↔ OpenAPI 对账 |
 | P1 | `db` ConfigProvider 只有数据模型，无 schema/迁移契约 | 补 `config_resources` / `config_snapshots` schema 与迁移工具 |
 | P1 | managed 第三方 MCP 无配置入口 | v1 明确不支持；未来给 `sessions.json` 增加 `mcp_servers` |
