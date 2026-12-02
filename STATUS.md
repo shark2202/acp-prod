@@ -110,8 +110,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - **D1–D7**：D1 11/11 子测 + 同 workspace 跨 env 全 404；D2 9/9（五维真实 token-bucket、429 + `Retry-After` + `RateLimit-*` + 正确 `scope`、短路、token 不回归）；D3 9 类变更审计 + actor/resource/时间过滤 + `group_by=agent` 真 JOIN + 重启 durable；D4 12 指标 + 失败 turn 三路定位 + alerts 9 规则；D5 六演练（4 个 `TestD5_*` + `TestC3_BoundedQueueDropsOldest` + `TestW3_DedupReturnsSameDeliveryAndInjectsOnce`）；D6 14 个安全测 + `govulncheck` 无漏洞；D7 发布门 9 步 PASS + drain 双测。
 - **A0–C 无回归**：`make a0` PASS；全量包 ok/0 fail（295d03e：28 ok + 5 no test；当前 HEAD：29 ok + 5）；核心四包 `-race` ok；deps PASS；closure 37/37（C3b MCP 路由 + C21 验收矩阵 + C22 引用存在）；consistency 35/35。
 - **反向检查**：`git diff 6e42972..295d03e` 无新增 `t.Skip`、无删除/放宽断言；W4 阈值仍 `<100ms`；新地址形态在真实 forbidden 表（新树 PASS、旧树 FAIL）。
-- **残余（非阻断、已披露）**：审计为响应后 best-effort；usage recorder 重启不回填；`turn.status` 恒 `queued`（仅幂等锚点）。notifier callback SSRF、`/v1/audit` 游标、`/v1/usage` 入 openapi 已在 post-D 硬化关闭（`b44f01a`、`5878f6b`、`netpolicy` 批次）。
-- **开放项（外部复核）**：R2 `check_closure.py` 只验「openapi ⊆ docs」，对「docs 声明但实现不存在」的端点无感；本轮 MCP E2E 实证后已加 **C3b**：每个 `x-acp-tool` 的 method+path 必须在 `internal/api` 有 `HandleFunc`（closure 34→37 项，含 C21 验收矩阵与 C22 引用存在；当前 37/37），MCP 工具类不再漏；**非 MCP 的 4 个 openapi 操作仍未路由**（agents create/update/delete、event-subscriptions POST；session PATCH 仅 name/metadata、DELETE 已路由），列为下一批；R4 `docs/reports/` 应单独提交、不与功能/状态变更混提。
+- **残余（非阻断、已披露）**：审计为响应后 best-effort。notifier callback SSRF、`/v1/audit` 游标、`/v1/usage` 入 openapi、usage 重启回填、`turn` 状态投影已在 post-D/P5 关闭（`b44f01a`、`5878f6b`、`netpolicy`、`214ebf7` 批次）。
+- **开放项（外部复核）**：R2 `check_closure.py` 只验「openapi ⊆ docs」，对「docs 声明但实现不存在」的端点无感；本轮 MCP E2E 实证后已加 **C3b**：每个 `x-acp-tool` 的 method+path 必须在 `internal/api` 有 `HandleFunc`（closure 34→37 项，含 C21 验收矩阵与 C22 引用存在；当前 37/37），MCP 工具类不再漏；**非 MCP 的 3 个 openapi 操作仍未路由**（agents create/update/delete；session PATCH 仅 name/metadata、event-subscriptions 已路由），列为下一批；R4 `docs/reports/` 应单独提交、不与功能/状态变更混提。
 - 结论：**D1–D7 机制在 `295d03e` clean-room 复跑全绿；但关闭依据是自派子代理 4 轮复验，主体独立性不成立——独立 D-G3 判定「不通过（来源）」，D 未正式关闭。** 待独立验证方（非实现方派单）署名 PASS 后方可关闭。GA 全量项（多副本 HA/Postgres、3 真实 ACP agent、真实 provider、TS SDK、公开 API 站点）仍按 §3.8 诚实延后。
 
 ## 4. 时间与效率管理
