@@ -86,7 +86,7 @@ status: stable
 - 内容类型：JSON；流式 `text/event-stream`（SSE 降级）。
 - 端点全量见 04 §2；OpenAPI（`contracts/openapi.yaml`）是可校验子集，以 04 为准。
 - 认证/scope/限流/分页/幂等/ETag/错误/版本均按 04 §1。
-- 资源端点分组：Agents、Sessions、Turns、Approvals、Triggers、Webhook、Senders/Messages、Channels、Supervision/Escalations、Events/Subscriptions、Usage/Audit；补充 `/v1/config/*`、`/v1/mcp-tokens`（09 §7）。
+- 资源端点分组：Agents、Sessions、Turns、Approvals、Triggers、Webhook、Senders/Messages、Channels、Supervision/Escalations、Events/Subscriptions、Usage/Audit；补充 `/v1/config/*`、`/v1/mcp-tokens`（09 §7；`mcp-tokens` 规划中）。
 
 ### 2.1 同步 vs 异步
 

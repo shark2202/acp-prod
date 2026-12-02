@@ -550,6 +550,8 @@ flowchart LR
 | GET | `/v1/mcp-tokens` | 列表（不返回明文） |
 | DELETE | `/v1/mcp-tokens/{id}` | 撤销 |
 
+> **v1 未接线**：以上 `/v1/mcp-tokens` 三行是规划接口；当前 `mcp_token` 表无 store，`acp-mcp` 使用部署配置的 Bearer token（[18 §3.1](18-acceptance-checklist.md)）。
+
 ## 8. 验收
 
 ### 8.1 文件面（file provider）

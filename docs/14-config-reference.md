@@ -520,12 +520,11 @@ ACP Prod 不实现 ACP 认证方法：agent 凭据应经 `ACP_AGENT_ENV_JSON`（
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `ACP_PROD_MCP_TOKEN` | 注入 | 会话级 scoped token（注入到 `session/new.mcpServers` 的 `acp_prod` server） |
-| `ACP_PROD_MCP_SCOPE` | `self` | `self`/`operator`/`admin` |
-| `ACP_PROD_MCP_TRANSPORT` | `stdio` | `stdio`/`http` |
-| `ACP_PROD_MCP_HTTP_ADDR` | 无 | Streamable HTTP 监听 |
-| `ACP_PROD_MCP_TOKEN_TTL_SECONDS` | `3600` | token 有效期 |
-| `ACP_PROD_MCP_RATE_LIMIT` | `50` | 每 token 每秒调用上限 |
+| `ACP_PROD_MCP_TOKEN` | 无 | 独立 `acp-mcp` 的 Bearer；`ACP_PROD_TOKEN` 为回退；只经 env，不进 argv/stdout |
+| `ACP_PROD_OPENAPI` | 无 | `--spec` 的回退：生成工具的 OpenAPI 文档 |
+| `ACP_PROD_API_URL` | `http://127.0.0.1:8080` | `--url` 的回退：控制面 base URL |
+
+> v1 的 MCP server 是独立二进制 `acp-mcp`：`--http` 开关提供 Streamable HTTP（不读 `ACP_PROD_MCP_TRANSPORT`/`ACP_PROD_MCP_HTTP_ADDR`）；scopes 由启动时 `GET /v1/whoami` 获取，不读 `ACP_PROD_MCP_SCOPE`。会话级 `mcp_token` 签发/注入仍是规划项（[18 §3.1](18-acceptance-checklist.md)）。
 
 ### 13.6 HTTP / Ingress / WebSocket
 

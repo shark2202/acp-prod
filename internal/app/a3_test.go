@@ -228,7 +228,8 @@ func TestAppA34_ExplicitCompletion(t *testing.T) {
 	}
 }
 
-// A3-5: no MCP tool surface is wired, and the privileged verbs are reachable only
+// A3-5: no MCPToolAdapter is attached to the A3 runtime (the standalone
+// cmd/acp-mcp bridge is separate), and the privileged verbs are reachable only
 // behind a human Bearer principal.
 func TestAppA35_NoAgentSurface(t *testing.T) {
 	access, _, srv := startA3Runtime(t, filepath.Join(t.TempDir(), "a35.db"), helperArgv("resume=1"), nil)

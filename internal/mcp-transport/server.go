@@ -37,7 +37,8 @@ type Server struct {
 	Scopes []string
 }
 
-// NewServer builds a stdio server over the generated catalog.
+// NewServer builds a server over the generated catalog; stdio and
+// Streamable HTTP share it.
 func NewServer(tools []mcpadapter.Tool, caller Caller) *Server {
 	return &Server{Tools: tools, Caller: caller, Name: serverName, Version: serverVersion}
 }

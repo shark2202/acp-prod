@@ -16,7 +16,7 @@ import (
 	mcptransport "acpprod/internal/mcp-transport"
 )
 
-// TestMCPStdioTransportRealWire drives the real 24-tool catalog over the MCP
+// TestMCPStdioTransportRealWire drives the real 25-tool catalog over the MCP
 // stdio wire (newline-delimited JSON-RPC), bridges a tool call to the live /v1
 // API, and asserts the resource response. It is the end-to-end proof that the
 // transport is wired, not just the adapter.

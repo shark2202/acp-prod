@@ -14,7 +14,7 @@ status: stable
 
 CLI 是**薄客户端**（[12 §6.1](12-access-plane.md)、[08 ADR-003](08-risks-and-decisions.md)）：
 
-- 默认经 `/v1` 或 WebSocket 操作；只有 `serve`、`gateway`、`mcp serve`、`db` 在本地执行。
+- 默认经 `/v1` 或 WebSocket 操作；只有 `serve`、`gateway`、`db` 在本地执行（MCP 由独立 `acp-mcp` 提供）。
 - 不含业务逻辑，不直连 SQLite（`db` 子命令除外），不缓存真相（只读快照需 TTL + 失效）。
 - **不实现服务端没有的能力**：新增命令必须先有 API 端点与契约测试。
 - 破坏性操作（`delete` / `rollback` / `resolve` / `revoke`）需显式确认或 `--yes`，并记录审计。
@@ -128,8 +128,7 @@ acp-prod
 ├── channels    ls | get | create | update | delete | start | stop | health
 │   └── bindings     ls | get | create | update | delete
 ├── escalations ls | get | reply | resolve | reopen
-├── mcp         serve
-│   └── tokens       ls | create | revoke
+├── mcp         † 独立 `acp-mcp`；`acp-prod mcp` 子命令规划中
 ├── gateway                                  ACP 网关 stdio 前端（本地）
 ├── agents      ls | get | register | update | delete | probe   † 管理面
 ├── usage       show
@@ -140,7 +139,7 @@ acp-prod
 
 ## 5. 运行时命令（本地）
 
-以下命令不在 `/v1` 之后，直接操作本机：`serve`、`gateway`、`mcp serve`、`db`。
+以下命令不在 `/v1` 之后，直接操作本机：`serve`、`gateway`、`db`（MCP 为独立 `acp-mcp`）。
 
 ### 5.1 `serve`
 
@@ -161,7 +160,6 @@ acp-prod serve [flags]
 | `--state-dir <dir>` | `.acp-prod` | `ACP_PROD_STATE_DIR` | `applied.json`、`file_hash`、`conflicts/`、`rejected/` |
 | `--db <path>` | `.acp-prod/state.db` | `ACP_PROD_DB_PATH` | SQLite 文件 |
 | `--gateway-addr <addr>` | 无 | `ACP_PROD_GATEWAY_ADDR` | 设则开 ACP 网关 HTTP 监听（`/acp/agents/{key}`，[02 §3.7](02-architecture.md)） |
-| `--mcp-http-addr <addr>` | 无 | `ACP_PROD_MCP_HTTP_ADDR` | MCP Streamable HTTP 监听 |
 | `--log-level <level>` | `info` | `ACP_PROD_LOG_LEVEL` | `debug`/`info`/`warn`/`error` |
 | `--log-format <json\|text>` | `json` | `ACP_PROD_LOG_FORMAT` | 日志格式 |
 | `--pid-file <path>` | 无 | `ACP_PROD_PID_FILE` | 守护 PID 文件 |
@@ -187,22 +185,23 @@ acp-prod gateway --agent <key> [--api <url>] [--env <env>] [--workspace <id>] [-
 
 约束：stdout **只**承载 ACP 帧，日志与错误走 stderr；不监听端口；不做 fs/terminal/ACP 认证方法（全部 `-32601`，[10 §7](10-acp-capabilities.md)）。
 
-### 5.3 `mcp serve`
+### 5.3 `acp-mcp`（独立 MCP server）
 
-启动 MCP server（通常由 runtime 以 scoped token 注入到 `session/new.mcpServers`；手动运行仅用于开发/调试，[09](09-config-and-mcp.md)）。
+MCP server 是独立二进制 `acp-mcp`（不在 `acp-prod` 子命令内）；stdio 供本地 agent，`--http` 供远程客户端。通常由 runtime 以 scoped token 注入到 `session/new.mcpServers`（注入尚未接线，见 [09 §5.2.1](09-config-and-mcp.md)）。
 
 ```text
-acp-prod mcp serve [flags]
+acp-mcp --spec <openapi> --url <control-plane> [--http <host:port>]
 ```
 
 | 参数 | 默认 | 环境变量 | 说明 |
 | --- | --- | --- | --- |
-| `--transport <stdio\|http>` | `stdio` | `ACP_PROD_MCP_TRANSPORT` | 传输 |
-| `--addr <host:port>` | 无 | `ACP_PROD_MCP_HTTP_ADDR` | `http` 传输监听 |
-| `--scope <self\|operator\|admin>` | `self` | `ACP_PROD_MCP_SCOPE` | 工具暴露档位（[09 §6](09-config-and-mcp.md)） |
-| `--token-stdin` | 无 | `ACP_PROD_MCP_TOKEN` | scoped token；经 stdin 注入，不走 argv |
-| `--token-ttl <dur>` | `60m` | `ACP_PROD_MCP_TOKEN_TTL_SECONDS` | token 有效期 |
-| `--rate-limit <n>` | `50` | `ACP_PROD_MCP_RATE_LIMIT` | 每 token 每秒调用上限 |
+| `--spec <path>` | 无 | `ACP_PROD_OPENAPI` | 生成工具的 OpenAPI 文档（必填） |
+| `--url <base>` | `http://127.0.0.1:8080` | `ACP_PROD_API_URL` | 控制面 base URL |
+| `--http <host:port>` | 无（stdio） | — | 在 `/mcp` 提供 Streamable HTTP |
+| token | — | `ACP_PROD_MCP_TOKEN` 或 `ACP_PROD_TOKEN` | Bearer；只经 env，不进 argv/stdout |
+| scope | — | — | 启动时从 `GET /v1/whoami` 读取，按 `self → operator → admin` 过滤；不提供 `--scope` 覆盖 |
+
+`acp-prod mcp serve` / `mcp tokens` 为规划中，v1 未接线；HTTP 的限流由 `/v1` API 统一执行。
 
 ### 5.4 `db`
 
@@ -664,7 +663,7 @@ acp-prod agents probe   <agent_id> [--wait]
 
 另有 `GET /v1/agent-catalog`（内置适配器模板与可用性）供 `agents register` 参考。scope 见 [04 §2.1](04-api-contract.md)。**`agents probe` 与 `agent-catalog` 为规划中（v1 未接线）。**
 
-### 15.2 `mcp tokens`
+### 15.2 `mcp tokens`（规划中，v1 未接线）
 
 ```text
 acp-prod mcp tokens ls     [分页]
@@ -672,7 +671,7 @@ acp-prod mcp tokens create --scope <self|operator|admin> [--session <id>] [--ttl
 acp-prod mcp tokens revoke <token_id> [--yes]
 ```
 
-映射 `/v1/mcp-tokens`（[09 §7](09-config-and-mcp.md)）；列表不返回明文；`create` 只返回一次。`--session` 绑定会话级 token。通常由 runtime 自动注入，无需人工；此命令用于开发与排查。
+映射 `/v1/mcp-tokens`（[09 §7](09-config-and-mcp.md)）；列表不返回明文；`create` 只返回一次。`--session` 绑定会话级 token。**v1 未接线，`/v1/mcp-tokens` 与 `acp-prod mcp` 子命令均为规划。**
 
 ### 15.3 `usage`
 
@@ -797,10 +796,10 @@ acp-prod completion <bash|zsh|fish|powershell>
 | `messages send/get/replay`† | `POST /v1/messages`、`GET /v1/messages/{id}`、`POST /v1/messages/{id}/replay` | `messages:write` |
 | `channels ...` / `bindings ...` | `/v1/channels`、`/v1/channel-bindings` | `channels:*` |
 | `escalations ls/get/reply/resolve/reopen` | `/v1/escalations`、`/{id}/reply`、`/resolve`、`/reopen` | `supervision:*` |
-| `mcp tokens ...` | `/v1/mcp-tokens` | `admin:*` |
+| `mcp tokens ...`（规划） | 未实现 | — |
 | `usage show` | `GET /v1/usage` | `usage:read` |
 | `audit export` | `GET /v1/audit` | `admin:*` |
-| `serve` / `gateway` / `mcp serve` / `db` | 本地进程 | 本机权限 |
+| `serve` / `gateway` / `db` / 独立 `acp-mcp` | 本地进程 | 本机权限 |
 
 ## 21. 验收
 
