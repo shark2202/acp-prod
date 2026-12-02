@@ -943,6 +943,10 @@ paths:
         - {name: resource, in: query, schema: {type: string}}
         - {name: from, in: query, schema: {type: string, format: date-time}}
         - {name: to, in: query, schema: {type: string, format: date-time}}
+        - name: before
+          in: query
+          description: Opaque next_cursor from the previous page (exclusive).
+          schema: {type: string}
         - name: limit
           in: query
           schema:
@@ -2027,6 +2031,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditEntry'
+        next_cursor:
+          type: string
+          description: Pass as ?before= to fetch the next page; empty at the end.
 
     UsageBucket:
       type: object

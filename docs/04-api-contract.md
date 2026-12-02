@@ -237,7 +237,9 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | POST | `/v1/event-subscriptions/{subscription_id}/test` | 发送测试事件 |
 | GET | `/v1/event-subscriptions/{subscription_id}/deliveries` | 投递记录（含死信） |
 | GET | `/v1/usage` | 用量与配额 |
-| GET | `/v1/audit` | 审计导出 |
+| GET | `/v1/audit` | 审计导出（游标分页） |
+
+`/v1/audit` 响应含 `next_cursor`（不透明 `created_at|id`）；下一页传 `?before=<next_cursor>`，同一秒内的多行不会丢或重。非法游标返回 422 `validation_failed`（pointer `/before`）。`/v1/usage` 是有界聚合，无游标。
 
 ### 2.11 身份（Identity）
 

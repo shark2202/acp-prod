@@ -63,11 +63,13 @@ type AuditRecord struct {
 }
 
 // AuditFilter narrows an audit list query (D3). Empty/zero fields are unset.
+// Before is an opaque created_at|id cursor (exclusive), returned as next_cursor.
 type AuditFilter struct {
 	Actor    string
 	Resource string
 	From     time.Time
 	To       time.Time
+	Before   string
 	Limit    int
 }
 

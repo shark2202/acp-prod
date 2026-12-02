@@ -4,9 +4,12 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"acpprod/internal/ports"
 )
 
 // TestD3_AuditAndUsage drives real mutations through the API and checks the D3
@@ -123,4 +126,106 @@ func usageTurns(t *testing.T, srv *httptest.Server, groupBy, key string) int64 {
 		total += int64Of(m["turns"])
 	}
 	return total
+}
+
+// TestD3_AuditCursorPages walks /v1/audit with next_cursor and proves no row is
+// skipped or repeated, including rows that share one created_at second (the
+// cursor carries (created_at, id); a timestamp-only cursor loses ties). It also
+// rejects a malformed cursor as a 422 validation failure on /before.
+func TestD3_AuditCursorPages(t *testing.T) {
+	_, rt, srv := startA3Runtime(t, filepath.Join(t.TempDir(), "d3cursor.db"), helperArgv("resume=1"), nil)
+	for i := 0; i < 5; i++ {
+		createSession(t, srv)
+	}
+
+	ctx := context.Background()
+	var ws, env string
+	if err := rt.DB.QueryRowContext(ctx,
+		`SELECT workspace_id, environment_id FROM audit_log ORDER BY rowid LIMIT 1`).Scan(&ws, &env); err != nil {
+		t.Fatalf("read scope: %v", err)
+	}
+	// Three rows on the same second: a page boundary inside the tie must still
+	// deliver every row exactly once.
+	same := time.Now().UTC().Truncate(time.Second)
+	for _, id := range []string{"aud_cursor_a", "aud_cursor_b", "aud_cursor_c"} {
+		if err := rt.AuditAppend(ctx, ports.AuditRecord{
+			ID: id, WorkspaceID: ws, EnvironmentID: env, Surface: "test",
+			Actor: "tester", Action: "test.cursor", Resource: "/cursor-test",
+			Result: "200", CreatedAt: same,
+		}); err != nil {
+			t.Fatalf("append %s: %v", id, err)
+		}
+	}
+
+	all := auditIDs(t, srv)
+	if len(all) < 8 {
+		t.Fatalf("expected at least 8 audit rows, got %d", len(all))
+	}
+
+	seen := map[string]bool{}
+	ordered := make([][2]string, 0, len(all))
+	cursor := ""
+	for page := 0; page < 100; page++ {
+		u := srv.URL + "/v1/audit?limit=3"
+		if cursor != "" {
+			u += "&before=" + url.QueryEscape(cursor)
+		}
+		body := callJSON(t, authReq(t, "GET", u, nil), http.StatusOK)
+		rows, _ := body["data"].([]any)
+		for _, raw := range rows {
+			row, _ := raw.(map[string]any)
+			id, _ := row["id"].(string)
+			ts, _ := row["created_at"].(string)
+			if id == "" || ts == "" {
+				t.Fatalf("row missing id/created_at: %v", row)
+			}
+			if seen[id] {
+				t.Fatalf("duplicate row %s across pages", id)
+			}
+			seen[id] = true
+			ordered = append(ordered, [2]string{ts, id})
+		}
+		next, _ := body["next_cursor"].(string)
+		if next == "" {
+			break
+		}
+		if len(rows) == 0 {
+			t.Fatalf("next_cursor set but page is empty")
+		}
+		cursor = next
+	}
+	if len(seen) != len(all) {
+		t.Fatalf("paged %d rows, direct list has %d", len(seen), len(all))
+	}
+	for _, id := range all {
+		if !seen[id] {
+			t.Fatalf("row %s missing from the paged stream", id)
+		}
+	}
+	for i := 1; i < len(ordered); i++ {
+		prev, cur := ordered[i-1], ordered[i]
+		if cur[0] > prev[0] || (cur[0] == prev[0] && cur[1] >= prev[1]) {
+			t.Fatalf("paged order violated at %d: %v then %v", i, prev, cur)
+		}
+	}
+
+	bad := callJSON(t, authReq(t, "GET", srv.URL+"/v1/audit?before=not-a-cursor", nil), http.StatusUnprocessableEntity)
+	if bad["code"] != "validation_failed" {
+		t.Fatalf("invalid cursor code = %v, want validation_failed", bad["code"])
+	}
+}
+
+// auditIDs lists every visible audit id via the maximum page size.
+func auditIDs(t *testing.T, srv *httptest.Server) []string {
+	t.Helper()
+	body := callJSON(t, authReq(t, "GET", srv.URL+"/v1/audit?limit=1000", nil), http.StatusOK)
+	rows, _ := body["data"].([]any)
+	out := make([]string, 0, len(rows))
+	for _, raw := range rows {
+		row, _ := raw.(map[string]any)
+		if id, _ := row["id"].(string); id != "" {
+			out = append(out, id)
+		}
+	}
+	return out
 }

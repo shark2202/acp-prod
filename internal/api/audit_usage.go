@@ -82,18 +82,38 @@ func (s *Server) handleListAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
+	limit := intParam(q.Get("limit"))
 	items, err := s.deps.Audit.AuditList(r.Context(), envScope(p), ports.AuditFilter{
 		Actor:    strings.TrimSpace(q.Get("actor")),
 		Resource: strings.TrimSpace(q.Get("resource")),
 		From:     parseTime(q.Get("from")),
 		To:       parseTime(q.Get("to")),
-		Limit:    intParam(q.Get("limit")),
+		Before:   strings.TrimSpace(q.Get("before")),
+		Limit:    limit,
 	})
 	if err != nil {
 		writeProblem(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"data": items})
+	resp := map[string]any{"data": items, "next_cursor": ""}
+	if len(items) == auditLimit(limit) {
+		last := items[len(items)-1]
+		ts, _ := last["created_at"].(string)
+		id, _ := last["id"].(string)
+		if ts != "" && id != "" {
+			resp["next_cursor"] = ts + "|" + id
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// auditLimit mirrors the app-layer default/clamp so next_cursor is only
+// emitted for a full page (a partial page is the end of the stream).
+func auditLimit(v int) int {
+	if v <= 0 || v > 1000 {
+		return 200
+	}
+	return v
 }
 
 func (s *Server) handleListUsage(w http.ResponseWriter, r *http.Request) {

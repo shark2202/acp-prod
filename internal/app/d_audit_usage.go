@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"acpprod/internal/platform/db"
@@ -35,6 +37,17 @@ func (r *Runtime) AuditAppend(ctx context.Context, rec ports.AuditRecord) error 
 	return err
 }
 
+// invalidCursor rejects a malformed next_cursor; it is a validation failure
+// pointed at /before rather than a new error code.
+func invalidCursor(_ string) error {
+	return &ports.Error{
+		Code:       "validation_failed",
+		Message:    "invalid before cursor",
+		HTTPStatus: http.StatusUnprocessableEntity,
+		Pointers:   []string{"/before"},
+	}
+}
+
 // AuditList returns the caller's audit rows newest-first, scoped to env, with
 // optional actor/resource/time filters and a bounded limit (D3).
 func (r *Runtime) AuditList(ctx context.Context, env ports.EnvScope, f ports.AuditFilter) ([]map[string]any, error) {
@@ -62,7 +75,21 @@ func (r *Runtime) AuditList(ctx context.Context, env ports.EnvScope, f ports.Aud
 		q += ` AND created_at <= ?`
 		args = append(args, f.To.UTC().Format(time.RFC3339))
 	}
-	q += ` ORDER BY created_at DESC LIMIT ?`
+	if f.Before != "" {
+		// A timestamp-only cursor is ambiguous: many audit rows share a
+		// second. The cursor carries (created_at, id), and the predicate
+		// matches the same total order as ORDER BY created_at DESC, id DESC.
+		ts, id, ok := strings.Cut(f.Before, "|")
+		if !ok || ts == "" || id == "" {
+			return nil, invalidCursor(f.Before)
+		}
+		if _, err := time.Parse(time.RFC3339, ts); err != nil {
+			return nil, invalidCursor(f.Before)
+		}
+		q += ` AND (created_at < ? OR (created_at = ? AND id < ?))`
+		args = append(args, ts, ts, id)
+	}
+	q += ` ORDER BY created_at DESC, id DESC LIMIT ?`
 	args = append(args, limit)
 
 	rows, err := r.DB.QueryContext(ctx, q, args...)
