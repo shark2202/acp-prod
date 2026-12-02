@@ -1,0 +1,101 @@
+# 独立验收测试工程
+
+从**原始需求**（`docs/11-prd.md` §5）与**验收基准**（`docs/18-acceptance-checklist.md`、`architecture/traceability.md`）出发的黑盒验收工程。它不导入 `internal/` 包，只通过真实二进制、HTTP、stdio 和 CLI 验证产品。
+
+## 快速开始
+
+```bash
+# 构建并启动本地真实服务（临时 DB + fake-agent），跑全部用例
+python3 acceptance/run.py
+
+# 只跑一个用例
+python3 acceptance/run.py --case ACC-02
+
+# 对已有服务做黑盒验收（仍会构建本地 MCP/CLI 客户端）
+python3 acceptance/run.py --base-url http://127.0.0.1:8080
+
+# 列出用例与 FR 映射
+python3 acceptance/run.py --list
+
+# 演示：任何失败也必须落盘报告
+python3 acceptance/run.py --case ACC-07
+```
+
+`make acceptance` 等价于完整本地运行。
+
+## 产物
+
+每次运行**无论通过、失败、被中断还是夹具启动失败**，都会写入：
+
+```text
+acceptance/reports/acceptance-<UTC>.html   # 时间戳报告（自包含 HTML）
+acceptance/reports/acceptance-<UTC>.json   # 机器可读结果
+acceptance/reports/latest.html             # 最新 HTML 副本
+acceptance/reports/latest.json             # 最新 JSON 副本
+```
+
+HTML 包含：
+
+- 运行元数据（HEAD、目标 URL、主机、Python、耗时）
+- 用例结果与逐条证据
+- 失败详情（错误 + traceback）
+- **116 条 FR 的需求覆盖矩阵**（PASS / FAIL / GAP）
+- 按功能域分组的覆盖表
+- 服务端日志尾部（截断）
+- 复跑命令
+
+报告不写入 token、密码或任何 secret；测试 token 是固定的非敏感占位值。
+
+## 需求到用例
+
+| 用例 | 覆盖范围 | 主要 FR |
+| --- | --- | --- |
+| ACC-01 | 健康、就绪、metrics、身份/鉴权 | ACC1 ACC2 ACC6 OPS1 OPS4 |
+| ACC-02 | 建会话、真实 turn、回合列表 | S1 S3 T1 T2 T3 T6 |
+| ACC-03 | 关闭会话、缺失资源 404 | S1 S3 S6 |
+| ACC-04 | SSE 事件流 | E1 E2 E3 |
+| ACC-05 | Trigger CRUD/投影 | TR1 TR2 TR7 |
+| ACC-06 | Agent 注册生命周期 | CFG1 CFG3 |
+| ACC-07 | Config 状态面（当前产品缺口） | CFG1 CFG10 |
+| ACC-08 | Webhook endpoint 生命周期 | W1 W3 |
+| ACC-09 | Audit/usage 在一轮后可见 | OPS1 OPS2 ACC5 |
+| ACC-10 | CLI usage/audit 映射 | CLI1 CLI2 CLI4 |
+| ACC-11 | MCP stdio 25 工具 + whoami | MCP2 MCP5 MCP6 |
+| ACC-12 | MCP Streamable HTTP | MCP2 MCP6 |
+| ACC-13 | MCP 目录禁止项 | MCP2 MCP5 |
+| ACC-14 | Park → waiting/wait_reason | SEN1 SEN2 |
+| ACC-15 | Approval 请求/待办/人工拒绝 | A1 A2 A3 A4 |
+| ACC-16 | Sender/channel/message 列表面 | SND1 SND2 C1 C2 |
+
+覆盖矩阵只把**本轮映射且全部通过**的 FR 标为 PASS；有映射但失败的标 FAIL；没有本轮用例的标 GAP。GAP 不会因为仓库里存在其他单测而被算作通过。
+
+## 当前基线
+
+- 16 个黑盒用例：15 PASS，**ACC-07 FAIL**。ACC-07 是真实产品缺口：`GET /v1/config` / `/v1/config/status` 在文档中有契约，但 `cmd/server` 当前未注册这两条路由（404）；工程不把它伪装成通过。
+- FR 覆盖为**已映射子集**（约 41/116），其余 75 条明确列为 GAP。这不是 116 条 FR 的独立签署，也不替代 P6 的外部独立 VERDICT。
+- 运行使用临时 SQLite、真实 `acp-prod`/`fake-agent`/`acp-mcp`/`acp` 二进制；不修改仓库数据。
+
+## 目录
+
+```text
+acceptance/
+├── run.py            # CLI、夹具生命周期、报告落盘（finally 保证）
+├── requirements.py   # 从 PRD + traceability 解析 116 条 FR，漂移即失败
+├── harness.py        # 真实二进制、HTTP/stdio/CLI 黑盒夹具
+├── cases.py          # 16 个验收场景与 FR 映射
+├── report.py         # 自包含 HTML/JSON 报告
+└── reports/          # 每次运行的报告（latest + 时间戳）
+```
+
+## 加一个用例
+
+1. 在 `cases.py` 写 `case_xxx(ctx) -> list[str]`，只使用 `CaseContext.http` / `cli` / `mcp`；
+2. 失败用 `harness.require(condition, message)`，证据作为字符串列表返回；
+3. 在 `CASES` 中登记 `id/title/requirements/fn`；FR id 必须存在于 116 条注册表，否则 runner 在启动前失败；
+4. 运行 `python3 acceptance/run.py --case ACC-XX`，确认失败也会生成 HTML；
+5. 报告中的矩阵会自动更新，不需要手工维护覆盖率。
+
+## 边界
+
+- 这是**工程可执行证据**，不是外部独立验收方的签名；P6/D 的正式关闭仍需实现方之外的主体。
+- 需要外部环境的项（真实 provider、真实 Telegram/Slack、HA/Postgres、TS SDK）不在本套件的自动化范围；它们在矩阵中以 GAP/文档缺口呈现。

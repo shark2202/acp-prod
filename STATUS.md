@@ -596,6 +596,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-02T16:00Z **P4 MCP Streamable HTTP / scope / 审计交付**：`cmd/acp-mcp --http` 在 `/mcp` 提供 POST/GET SSE/DELETE、`Mcp-Session-Id`、Bearer；`tools/list` 按 `/v1/whoami` 的 scopes 过滤（self→operator→admin），`tools/call` 隐藏工具返回 `-32601`；bridge 带 `X-ACP-Surface: mcp`，审计行 `surface=mcp`。新增 `GET /v1/whoami` 并纳入 OpenAPI。测试 `TestMCPHTTPTransportRealWire`（真实 HTTP initialize/call）、`TestHTTPTransportAndScopeFiltering`（scope/越权/SSE/通知/401/批量 400）、`TestFetchScopes`，stdio E2E 增加审计断言；`-race` 30/30。**路由 87、OpenAPI 52/52、MCP 25/25、测试 295 internal / 298 internal+cmd**；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate` PASS。**未做**：`session/new` 注入 `acp-mcp` 与 `mcp_token` 会话级签发（§3.1）。
 
+- 2026-12-02T16:45Z **独立验收测试工程 `acceptance/` 交付**：从 `docs/11-prd.md` §5 + `architecture/traceability.md` 加载 116 条 FR；16 个黑盒场景通过真实 `acp-prod`/`fake-agent`/`acp-mcp`/`acp` 二进制走 HTTP/stdio/CLI，不导入 `internal/`。每次运行（含失败/阻塞/中断）写 `acceptance/reports/acceptance-<UTC>.html` + 时间戳 JSON + `latest.html/json`；报告含用例证据、失败 traceback、116 FR 覆盖矩阵、按域表与服务日志。基线 **15 PASS / 1 FAIL**：`ACC-07` 实测 `GET /v1/config` 404（文档有契约、路由未注册，真实产品缺口）；FR 已映射 **41/116**，75 条明确 GAP。`make acceptance` 可复跑；不替代 P6 外部独立 VERDICT。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

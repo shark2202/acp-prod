@@ -26,3 +26,7 @@ node_modules/
 
 # Python
 __pycache__/
+
+# Acceptance reports: keep latest.html/latest.json; timestamped runs stay local
+acceptance/reports/acceptance-*.html
+acceptance/reports/acceptance-*.json

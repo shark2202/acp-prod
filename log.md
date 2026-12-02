@@ -1,5 +1,14 @@
 # 目录更新日志
 
+## 2026-12-02（独立验收测试工程 `acceptance/`）
+
+* **需求注册表**：`acceptance/requirements.py` 从 `docs/11-prd.md` §5 与 `architecture/traceability.md` 解析 **116 条 FR**；源不一致或数量漂移即失败，禁止静默缩小验收面。
+* **黑盒夹具**：`acceptance/harness.py` 构建并启动真实 `acp-prod` + `fake-agent`（临时 SQLite），另构建 `acp-mcp`/`acp`；不导入 `internal/`。
+* **16 个场景**：健康/鉴权、会话/turn、关闭、SSE、trigger、agent CRUD、config、webhook、audit/usage、CLI、MCP stdio/HTTP/目录、park、approval、sender/channel/message 列表。
+* **报告**：每次运行（含失败/阻塞/中断）写 `acceptance/reports/acceptance-<UTC>.html`、JSON、`latest.html/json`；含 116 FR 覆盖矩阵、失败 traceback、证据、服务日志。
+* **基线**：15 PASS / 1 FAIL（`ACC-07`：`/v1/config`、`/v1/config/status` 404，真实产品缺口）；FR 映射 41/116，75 GAP；不替代 P6。
+* **命令**：`make acceptance` / `python3 acceptance/run.py`；`--case`、`--base-url`、`--list`、`--strict-coverage`。
+
 ## 2026-12-02（P4 MCP Streamable HTTP / scope / 审计）
 
 * **HTTP**：`cmd/acp-mcp --http <addr>` 在 `/mcp` 提供 Streamable HTTP：POST 单条 JSON-RPC（通知 202、批量 400）、GET SSE keepalive、DELETE 204；`Mcp-Session-Id`，Bearer 必填。
