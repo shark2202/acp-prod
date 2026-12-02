@@ -56,6 +56,7 @@ dispatch(callback/inbox) → 本地 inbox 队列 / 回调端点
 - 无状态：每次 `Send` 纯扇出；可并发多通道，flatten 结果。
 - 每次投递有超时上限；慢/失败通道不阻塞其他通道与 Kernel。
 - 不在 Notifier 内写资源表；只产生 escalation 时间线事件（由 Kernel 记录）。
+- `callback` 走统一 `netpolicy`：仅 https；默认拒绝环回/私网/链路本地/元数据/未指定/多播、IPv4-mapped、NAT64/6to4 嵌入私网；重定向逐跳复验。拒绝归 `callback_url_blocked`（422，终态不重试），不产生外连。
 
 ## 7. 错误处理
 
@@ -65,6 +66,7 @@ dispatch(callback/inbox) → 本地 inbox 队列 / 回调端点
 | 全通道失败 | escalation 保持 open，不误关闭 | 不变量 K2 |
 | 回复无法唤醒 | `escalation.reply_failed`，不回滚 escalation | [05 §5](../docs/05-mechanisms.md) |
 | 未知 token | 拒绝并记录 | §4 |
+| callback 命中出站策略 | `callback_url_blocked`（422），不外连、不改 escalation | [07 §6](../docs/07-security-ops.md) |
 
 全路径 **fail-safe**：任何失败只能「不动作 / 保持 open」，不能导致错误继续或错误关闭。
 

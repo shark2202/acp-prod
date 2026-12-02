@@ -42,7 +42,7 @@ func TestSendInboxDelivered(t *testing.T) {
 
 func TestSendCallbackDelivered(t *testing.T) {
 	var received map[string]any
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			t.Errorf("method=%s want POST", r.Method)
 		}
@@ -51,7 +51,7 @@ func TestSendCallbackDelivered(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	n := New(Options{CallbackURL: srv.URL, Timeout: 2 * time.Second})
+	n := New(Options{CallbackURL: srv.URL, HTTPClient: srv.Client(), AllowPrivate: true, Timeout: 2 * time.Second})
 	rc, err := n.Send(context.Background(), envelope("callback"))
 	if err != nil {
 		t.Fatalf("callback send: %v", err)
@@ -67,15 +67,17 @@ func TestSendCallbackDelivered(t *testing.T) {
 // N2: a failing channel returns an error for that channel only; a subsequent
 // (independent) channel still delivers.
 func TestSendCallbackFailureDoesNotBlockOtherChannels(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 
 	inboxCalled := false
 	n := New(Options{
-		CallbackURL: srv.URL,
-		Timeout:     2 * time.Second,
+		CallbackURL:  srv.URL,
+		HTTPClient:   srv.Client(),
+		AllowPrivate: true,
+		Timeout:      2 * time.Second,
 		Inbox: func(context.Context, ports.NotificationEnvelope) error {
 			inboxCalled = true
 			return nil
@@ -96,6 +98,44 @@ func TestSendCallbackFailureDoesNotBlockOtherChannels(t *testing.T) {
 	}
 	if rc.Status != "delivered" || !inboxCalled {
 		t.Fatalf("inbox receipt=%+v called=%v want delivered+called", rc, inboxCalled)
+	}
+}
+
+// The callback URL is operator-configured, but a misconfigured or compromised
+// value must not become an SSRF pivot: by default a loopback/private target is
+// rejected before any request leaves the process.
+func TestSendCallbackBlockedByPolicy(t *testing.T) {
+	hit := false
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hit = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	n := New(Options{CallbackURL: srv.URL, HTTPClient: srv.Client(), Timeout: 2 * time.Second})
+	_, err := n.Send(context.Background(), envelope("callback"))
+	var pe *ports.Error
+	if !errors.As(err, &pe) || pe.Code != "callback_url_blocked" || pe.HTTPStatus != http.StatusUnprocessableEntity {
+		t.Fatalf("blocked callback err=%v want callback_url_blocked/422", err)
+	}
+	if hit {
+		t.Fatal("blocked callback still reached the target")
+	}
+}
+
+// A plain-http callback is rejected even when private targets are allowed, so
+// the payload is never sent in clear text.
+func TestSendCallbackRequiresHTTPS(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	n := New(Options{CallbackURL: srv.URL, AllowPrivate: true, Timeout: 2 * time.Second})
+	_, err := n.Send(context.Background(), envelope("callback"))
+	var pe *ports.Error
+	if !errors.As(err, &pe) || pe.Code != "callback_url_blocked" {
+		t.Fatalf("http callback err=%v want callback_url_blocked", err)
 	}
 }
 

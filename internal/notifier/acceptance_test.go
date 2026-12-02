@@ -11,14 +11,16 @@ import (
 
 // N2：Send 返回逐通道回执；单通道崩溃不影响其他通道。
 func TestAcceptance_N2(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 
 	inboxCalled := false
 	n := New(Options{
-		CallbackURL: srv.URL,
+		CallbackURL:  srv.URL,
+		HTTPClient:   srv.Client(),
+		AllowPrivate: true,
 		Inbox: func(context.Context, ports.NotificationEnvelope) error {
 			inboxCalled = true
 			return nil

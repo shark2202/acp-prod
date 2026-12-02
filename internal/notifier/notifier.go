@@ -1,6 +1,8 @@
 // Package notifier implements the ACP Notifier port (detailed-design/notifier.md).
 //
-// It is stateless and policy-free: each Send dispatches exactly one channel and
+// It is stateless; channel policy is not its concern, but every outbound
+// callback goes through internal/platform/netpolicy (https-only, no private
+// targets by default). Each Send dispatches exactly one channel and
 // returns that channel's receipt. The evaluator fans an escalation across its
 // channels and aggregates receipts, so one failing channel never blocks another
 // (invariant K2). The notifier never writes resource tables and never touches a
@@ -13,10 +15,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"time"
 
+	"acpprod/internal/platform/netpolicy"
 	"acpprod/internal/ports"
 )
 
@@ -32,6 +36,10 @@ type Options struct {
 	CallbackURL string
 	// HTTPClient overrides the callback client (tests inject an httptest client).
 	HTTPClient *http.Client
+	// AllowPrivate permits loopback/private callback targets. Production keeps
+	// this false so a misconfigured callback cannot be used as an SSRF pivot;
+	// in-process tests that target 127.0.0.1 set it.
+	AllowPrivate bool
 	// Timeout bounds one callback delivery.
 	Timeout time.Duration
 	// Inbox, when set, records a local inbox delivery. The escalation row is
@@ -56,10 +64,7 @@ func New(opt Options) *Notifier {
 	if opt.Timeout <= 0 {
 		opt.Timeout = defaultTimeout
 	}
-	client := opt.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: opt.Timeout}
-	}
+	client := netpolicy.SafeClient(opt.HTTPClient, opt.Timeout, opt.AllowPrivate)
 	return &Notifier{opt: opt, client: client}
 }
 
@@ -101,6 +106,13 @@ func (n *Notifier) callback(ctx context.Context, env ports.NotificationEnvelope)
 	if n.opt.CallbackURL == "" {
 		return ports.DeliveryReceipt{ID: newID("ntf_"), Status: "skipped", At: time.Now().UTC()}, nil
 	}
+	cctx, cancel := context.WithTimeout(ctx, n.opt.Timeout)
+	defer cancel()
+	// The callback URL is operator-configured but still an outbound request: a
+	// misconfigured or compromised value must not become an SSRF pivot.
+	if err := netpolicy.CheckURL(cctx, n.opt.CallbackURL, n.opt.AllowPrivate); err != nil {
+		return ports.DeliveryReceipt{}, &ports.Error{Code: "callback_url_blocked", Message: err.Error(), HTTPStatus: http.StatusUnprocessableEntity}
+	}
 	body, err := json.Marshal(map[string]any{
 		"escalation_id": env.EscalationID,
 		"session_id":    env.SessionID,
@@ -112,8 +124,6 @@ func (n *Notifier) callback(ctx context.Context, env ports.NotificationEnvelope)
 	if err != nil {
 		return ports.DeliveryReceipt{}, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, n.opt.Timeout)
-	defer cancel()
 	req, err := http.NewRequestWithContext(cctx, http.MethodPost, n.opt.CallbackURL, bytes.NewReader(body))
 	if err != nil {
 		return ports.DeliveryReceipt{}, ports.New("callback_failed", err.Error())
@@ -121,6 +131,11 @@ func (n *Notifier) callback(ctx context.Context, env ports.NotificationEnvelope)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := n.client.Do(req)
 	if err != nil {
+		// The shared policy can also reject at redirect or dial time.
+		var npe *netpolicy.Error
+		if errors.As(err, &npe) {
+			return ports.DeliveryReceipt{}, &ports.Error{Code: "callback_url_blocked", Message: npe.Error(), HTTPStatus: http.StatusUnprocessableEntity}
+		}
 		return ports.DeliveryReceipt{}, &ports.Error{Code: "callback_failed", Message: err.Error(), HTTPStatus: 502}
 	}
 	defer resp.Body.Close()
