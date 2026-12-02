@@ -56,6 +56,7 @@ func (s *Server) routesB() {
 	s.mux.HandleFunc("GET /v1/senders/{id}", s.handleGetSender)
 	s.mux.HandleFunc("DELETE /v1/senders/{id}", s.handleDeleteSender)
 	s.mux.HandleFunc("POST /v1/senders/{id}/messages", s.handleAcceptMessage)
+	s.mux.HandleFunc("POST /v1/messages", s.handleAcceptMessage)
 	s.mux.HandleFunc("GET /v1/messages", s.handleListMessages)
 	s.mux.HandleFunc("GET /v1/messages/{id}", s.handleGetMessage)
 	s.mux.HandleFunc("POST /v1/messages/{id}/process", s.handleProcessMessage)
@@ -73,6 +74,7 @@ func (s *Server) routesB() {
 	s.mux.HandleFunc("POST /v1/channels/{id}/start", s.handleStartChannel)
 	s.mux.HandleFunc("POST /v1/channels/{id}/stop", s.handleStopChannel)
 	s.mux.HandleFunc("POST /v1/bindings", s.handleCreateBinding)
+	s.mux.HandleFunc("POST /v1/channel-bindings", s.handleCreateBinding)
 	s.mux.HandleFunc("GET /v1/bindings", s.handleListBindings)
 	s.mux.HandleFunc("DELETE /v1/bindings/{id}", s.handleDeleteBinding)
 

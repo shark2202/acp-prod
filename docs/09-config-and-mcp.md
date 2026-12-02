@@ -385,7 +385,7 @@ flowchart LR
 - **已接线**：`cmd/acp-mcp` 以 `--spec <openapi>`（或 `ACP_PROD_OPENAPI`）、`--url`（或 `ACP_PROD_API_URL`）启动；token 只从 `ACP_PROD_MCP_TOKEN`/`ACP_PROD_TOKEN` 读取，不进 argv、不进 stdout（stdout 是 JSON-RPC 线）。
 - **工具**：由 OpenAPI 的 `x-acp-tool` 生成（24 个；禁止工具不生成）；`tools/list` 返回 `name`/`description`/`inputSchema`（路径参数为 required，其余 `additionalProperties`）。
 - **调用**：`tools/call` 桥接到同一 `/v1` 操作（GET/DELETE 的剩余参数→query，其余→JSON body；Bearer token），非 2xx 映射为工具错误（problem `code`）；不复制资源语义，authz/校验/审计仍在 API。
-- **证据**：`internal/app/mcp_transport_e2e_test.go`（24 工具 + `acp_session_get` 实连 + 404 映射）；`internal/mcp-transport` 的 server/bridge 单测。
+- **证据**：`internal/app/mcp_transport_e2e_test.go`（24 工具 + `acp_session_get`/`acp_session_list` 实连 + 404 映射）；`internal/mcp-transport` 的 server/bridge 单测。
 - **未做**：Streamable HTTP；supervisor 在 `session/new` 注入 `acp-mcp`（v1 仍用运行时命令解析，注入清单见 §5.2.1）；按 scope 过滤 `tools/list`（当前由 API 鉴权拒绝）；逐调用 `surface=mcp` 审计（API 审计记录已覆盖，但未标 surface 字段）。
 
 ### 5.2 注入到 ACP 会话

@@ -62,6 +62,15 @@ type AuditRecord struct {
 	CreatedAt     time.Time
 }
 
+// SessionFilter narrows a session list query (GET /v1/sessions). Empty fields
+// are unset; After is an opaque cursor from the previous page.
+type SessionFilter struct {
+	Status  string
+	AgentID string
+	After   string
+	Limit   int
+}
+
 // AuditFilter narrows an audit list query (D3). Empty/zero fields are unset.
 // Before is an opaque created_at|id cursor (exclusive), returned as next_cursor.
 type AuditFilter struct {

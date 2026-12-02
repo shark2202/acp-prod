@@ -9,6 +9,7 @@
   C1  链接闭合：所有 .md 的相对链接指向存在的文件
   C2  端点闭合：所有文档中出现的 /v1/** 端点在 API 定义源（04 §2 + 09 §7）中有定义
   C3  OpenAPI ⊆ 文档：openapi.yaml 的每个 path 在文档中有定义
+  C3b MCP 工具操作都有实现路由：每个 x-acp-tool 的 method+path 在 internal/api 有 HandleFunc
   C4  事件闭合：文档中引用的事件名都在 event-catalog.md 中定义
   C5  schema 字段闭合：config-bundle.schema.json 的每个属性在 14-config-reference.md 中有说明
   C6  需求闭合：11-prd.md 每条 FR 都有验收要点 + 合法里程碑
@@ -237,6 +238,32 @@ def main() -> int:
     docs_text = "\n".join(contents.values())
     undocumented = [p for p in sorted(oa_paths) if p not in extract_endpoints(docs_text)]
     check("C3 OpenAPI 路径在文档中有定义", not undocumented, "; ".join(undocumented))
+
+    # C3b MCP 工具操作都有实现路由。OpenAPI 的 x-acp-tool 是 MCP 工具的唯一
+    # 生成源；若它指向的 method+path 没有 HandleFunc，工具会在 wire 上 404
+    # （R2 的实例：getSession 曾声明但未注册）。
+    routes: set[tuple[str, str]] = set()
+    for f in sorted((ROOT / "internal" / "api").glob("*.go")):
+        if f.name.endswith("_test.go"):
+            continue
+        for method, path in re.findall(r'HandleFunc\("([A-Z]+) ([^"]+)"', read(f)):
+            routes.add((method, norm_ep(path)))
+    tool_ops: list[tuple[str, str, str]] = []
+    cur_path = cur_method = ""
+    for line in oa.splitlines():
+        t = line.strip()
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 2 and t.startswith("/") and t.endswith(":"):
+            cur_path, cur_method = t[:-1], ""
+        elif indent == 4 and t.endswith(":") and t[:-1] in {
+                "get", "post", "put", "patch", "delete", "head", "options"}:
+            cur_method = t[:-1]
+        elif t.startswith("x-acp-tool:"):
+            name = t.split(":", 1)[1].strip().strip("'\"")
+            tool_ops.append((name, cur_method.upper(), norm_ep(cur_path)))
+    unrouted = [f"{n} {m} {p}" for n, m, p in tool_ops if (m, p) not in routes]
+    check("C3b MCP 工具操作都有实现路由", len(tool_ops) >= 24 and not unrouted,
+          f"tools={len(tool_ops)}; 未路由 {unrouted}")
 
     # C4 事件闭合
     known = catalog_event_types()

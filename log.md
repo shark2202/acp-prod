@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-02（MCP 24 工具全路由；closure 新增 C3b）
+
+* **路由补齐**：`GET /v1/sessions`（rowid 游标、status/agent_id 过滤、非法 after 422）、`POST /v1/messages`（复用 senders 受理，body sender_id）、`POST /v1/channel-bindings`（复用 bindings 创建）；`acp_session_list` 加入 stdio E2E。至此 **24 个 MCP 工具全部有实现路由**。
+* **门禁 C3b**：`contracts/check_closure.py` 解析 `internal/api/*.go` 的 `HandleFunc`，要求每个 `x-acp-tool` 的 method+path 都有路由；closure 34→**35/35**。这是对 R2（`getSession` 声明但未注册 → 工具 404）的机制修补。
+* **未闭环**：11 个非 MCP 的 openapi 操作仍无路由（agents CRUD、session patch/delete、turns list/get、trigger runs、event subscriptions），列为下一批。
+* **Evidence**：`make a0` PASS；`release_gate.sh` PASS（9/9、closure 35/35、consistency 35/35）；app/api/mcp-transport/mcp-adapter 全绿。
+
 ## 2026-12-02（MCP stdio 接线；补齐 GET /v1/sessions/{id}）
 
 * **MCP stdio**：新增 `internal/mcp-transport`（newline-delimited JSON-RPC 2.0：`initialize`/`ping`/`tools/list`/`tools/call`）与 `cmd/acp-mcp`。工具由 OpenAPI `x-acp-tool` 生成（24 个），调用桥接到同一 `/v1`（path/query/body 映射、Bearer、非 2xx→problem code、4 MiB/1 MiB 有界）；token 只从 env 读取。`ToolsFromSpec` 现携带 `Method`/`Path`，`tools/list` 的 `inputSchema` 把路径参数标为 required。

@@ -23,6 +23,7 @@ import (
 // SessionReader is the session resource read surface. The runtime satisfies it.
 type SessionReader interface {
 	SessionGet(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+	SessionList(ctx context.Context, env ports.EnvScope, f ports.SessionFilter) (items []map[string]any, next string, hasMore bool, err error)
 }
 
 // Deps is the port surface the access plane needs, injected by the composition
@@ -153,6 +154,7 @@ func (s *Server) Handler() http.Handler { return s.handler }
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/sessions", s.handleCreateSession)
+	s.mux.HandleFunc("GET /v1/sessions", s.handleListSessions)
 	s.mux.HandleFunc("GET /v1/sessions/{id}", s.handleGetSession)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/snapshot", s.handleSnapshot)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/turns", s.handleCreateTurn)
@@ -519,6 +521,30 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"session_id": h.SessionID, "status": h.Status})
+}
+
+func (s *Server) handleListSessions(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "sessions:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Sessions == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	q := r.URL.Query()
+	items, next, hasMore, err := s.deps.Sessions.SessionList(r.Context(), envScope(p), ports.SessionFilter{
+		Status:  strings.TrimSpace(q.Get("status")),
+		AgentID: strings.TrimSpace(q.Get("agent_id")),
+		After:   strings.TrimSpace(q.Get("after")),
+		Limit:   queryLimit(r),
+	})
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": items, "next_cursor": next, "has_more": hasMore})
 }
 
 func (s *Server) handleGetSession(w http.ResponseWriter, r *http.Request) {

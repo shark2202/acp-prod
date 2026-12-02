@@ -40,14 +40,17 @@ func TestMCPStdioTransportRealWire(t *testing.T) {
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"acp_session_get","arguments":{"session_id":"` + sid + `"}}}`,
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"acp_session_get","arguments":{"session_id":"sess_missing"}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"acp_session_list","arguments":{"limit":10}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"acp_message_send","arguments":{"kind":"webhook","sender_id":"sen_missing","target":{"payload":{}}}}}`,
+		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"acp_channel_binding_create","arguments":{"channel_id":"chn_missing","session_id":"` + sid + `","target":"x"}}}`,
 	}, "\n") + "\n"
 	var out bytes.Buffer
 	if err := server.Serve(context.Background(), strings.NewReader(in), &out); err != nil {
 		t.Fatalf("serve: %v", err)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 4 {
-		t.Fatalf("responses=%d want 4: %s", len(lines), out.String())
+	if len(lines) != 7 {
+		t.Fatalf("responses=%d want 7: %s", len(lines), out.String())
 	}
 
 	list := decodeLine(t, lines[1])
@@ -74,6 +77,31 @@ func TestMCPStdioTransportRealWire(t *testing.T) {
 	mtext, _ := mres["content"].([]any)[0].(map[string]any)["text"].(string)
 	if !strings.Contains(mtext, "not_found") {
 		t.Fatalf("missing session error=%s want not_found", mtext)
+	}
+
+	listCall := decodeLine(t, lines[4])
+	lres := listCall["result"].(map[string]any)
+	if lres["isError"] != false {
+		t.Fatalf("session list isError=true: %v", lres)
+	}
+	ltext, _ := lres["content"].([]any)[0].(map[string]any)["text"].(string)
+	if !strings.Contains(ltext, sid) {
+		t.Fatalf("session list does not contain %s: %s", sid, ltext)
+	}
+
+	// The two routes that were previously missing must be handled by the API,
+	// not by the mux's 404. A service-level not_found/validation/unsupported is
+	// fine; "http_404 Not Found" would mean the route is still absent.
+	for _, idx := range []int{5, 6} {
+		resp := decodeLine(t, lines[idx])
+		r := resp["result"].(map[string]any)
+		if r["isError"] != true {
+			t.Fatalf("call %d isError=%v want true (missing resource)", idx, r["isError"])
+		}
+		text, _ := r["content"].([]any)[0].(map[string]any)["text"].(string)
+		if strings.Contains(text, "http_404") {
+			t.Fatalf("call %d hit the mux 404, route missing: %s", idx, text)
+		}
 	}
 }
 
