@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
+	"time"
 
 	"acpprod/internal/ports"
 )
@@ -116,6 +118,42 @@ func (r *Runtime) SessionList(ctx context.Context, env ports.EnvScope, f ports.S
 		next = strconv.FormatInt(rowids[limit-1], 10)
 	}
 	return out, next, hasMore, nil
+}
+
+// SessionUpdate updates the mutable projection fields (name/metadata) and
+// returns the refreshed resource. Runtime policy changes are rejected by the
+// handler before reaching here (the supervisor caches them per session).
+func (r *Runtime) SessionUpdate(ctx context.Context, env ports.EnvScope, id string, name *string, metadata map[string]any) (map[string]any, error) {
+	if r.DB == nil {
+		return nil, ports.ErrUnsupported
+	}
+	sets := make([]string, 0, 3)
+	args := make([]any, 0, 5)
+	if name != nil {
+		sets = append(sets, "name = ?")
+		args = append(args, *name)
+	}
+	if metadata != nil {
+		raw, err := json.Marshal(metadata)
+		if err != nil {
+			return nil, err
+		}
+		sets = append(sets, "metadata = ?")
+		args = append(args, string(raw))
+	}
+	sets = append(sets, "updated_at = ?")
+	args = append(args, time.Now().UTC().Format(time.RFC3339))
+	args = append(args, id, env.WorkspaceID, env.EnvironmentID)
+	res, err := r.DB.ExecContext(ctx,
+		"UPDATE agent_session SET "+strings.Join(sets, ", ")+
+			" WHERE id = ? AND workspace_id = ? AND environment_id = ?", args...)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, ports.ErrNotFound
+	}
+	return r.SessionGet(ctx, env, id)
 }
 
 func sessionMap(id, key, agentID, name, status, mode, waitReason, workdir, perm string,

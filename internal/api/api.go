@@ -24,6 +24,10 @@ import (
 type SessionReader interface {
 	SessionGet(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
 	SessionList(ctx context.Context, env ports.EnvScope, f ports.SessionFilter) (items []map[string]any, next string, hasMore bool, err error)
+	// SessionUpdate updates the mutable projection fields (name/metadata). A nil
+	// name or metadata means "unchanged"; runtime policy changes are rejected by
+	// the handler because the supervisor caches them per session.
+	SessionUpdate(ctx context.Context, env ports.EnvScope, id string, name *string, metadata map[string]any) (map[string]any, error)
 }
 
 // ResourceReader is the read-only resource surface behind the list/get
@@ -168,6 +172,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/sessions", s.handleCreateSession)
 	s.mux.HandleFunc("GET /v1/sessions", s.handleListSessions)
 	s.mux.HandleFunc("GET /v1/sessions/{id}", s.handleGetSession)
+	s.mux.HandleFunc("DELETE /v1/sessions/{id}", s.handleDeleteSession)
+	s.mux.HandleFunc("PATCH /v1/sessions/{id}", s.handlePatchSession)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/snapshot", s.handleSnapshot)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/turns", s.handleCreateTurn)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/turns", s.handleListTurns)
@@ -581,6 +587,83 @@ func (s *Server) handleGetSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// handlePatchSession serves PATCH /v1/sessions/{id}. Only the projection fields
+// (name/metadata) are mutable at runtime: permission_policy and supervision are
+// cached by the supervisor per session, so accepting them here would silently
+// not take effect. They are rejected with a pointer instead.
+func (s *Server) handlePatchSession(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "sessions:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Sessions == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	var name *string
+	var metadata map[string]any
+	for k, v := range body {
+		switch k {
+		case "name":
+			sv, ok := v.(string)
+			if !ok {
+				writeProblem(w, r, validationFailed("name must be a string", "/name"))
+				return
+			}
+			name = &sv
+		case "metadata":
+			mv, ok := v.(map[string]any)
+			if !ok {
+				writeProblem(w, r, validationFailed("metadata must be an object", "/metadata"))
+				return
+			}
+			metadata = mv
+		default:
+			writeProblem(w, r, validationFailed("field is not mutable at runtime: "+k, "/"+k))
+			return
+		}
+	}
+	if name == nil && metadata == nil {
+		writeProblem(w, r, validationFailed("empty update", ""))
+		return
+	}
+	out, err := s.deps.Sessions.SessionUpdate(r.Context(), envScope(p), id, name, metadata)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "sessions:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervisor == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if !s.sessionInScope(r.Context(), p, id) {
+		writeProblem(w, r, ports.ErrNotFound)
+		return
+	}
+	if err := s.deps.Supervisor.Close(r.Context(), id); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {

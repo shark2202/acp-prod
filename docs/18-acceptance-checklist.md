@@ -16,19 +16,17 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 74 |
+| `/v1` 路由 | 76 |
 | OpenAPI path / op | 30 / 45 |
-| OpenAPI 已路由 | 39 / 45（缺 6） |
+| OpenAPI 已路由 | 41 / 45（缺 4） |
 | MCP 工具已路由 | 24 / 24 |
-| 测试函数 | 285（internal）/ 287（internal+cmd） |
+| 测试函数 | 287（internal）/ 289（internal+cmd） |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
 - `POST /v1/agents`（createAgent）
 - `PATCH /v1/agents/{agent_id}`（updateAgent）
 - `DELETE /v1/agents/{agent_id}`（deleteAgent）
-- `PATCH /v1/sessions/{session_id}`（updateSession）
-- `DELETE /v1/sessions/{session_id}`（deleteSession）
 - `POST /v1/event-subscriptions`（createEventSubscription）
 
 FR 域计数（供 §1 行校验）：
@@ -55,7 +53,7 @@ FR 域计数（供 §1 行校验）：
 
 | 功能域 | FR（数量） | 主要实现 | 对外面 | 验收证据 | 状态 / 缺口 |
 |---|---|---|---|---|---|
-| 会话托管与生命周期 | FR-S1–S9（9） | `supervisor`、`agent-adapter` | `/v1/sessions`、MCP `acp_session_*` | `TestSessionListCursorAndFilters`、`TestA1_1_FullLifecycle`、`TestTenantIsolation` | 机制已落；`PATCH`/`DELETE /v1/sessions/{id}` 未路由（2） |
+| 会话托管与生命周期 | FR-S1–S9（9） | `supervisor`、`agent-adapter` | `/v1/sessions`、MCP `acp_session_*` | `TestSessionListCursorAndFilters`、`TestA1_1_FullLifecycle`、`TestTenantIsolation` | 机制已落；`DELETE` 已路由（Close）；`PATCH` 仅 `name`/`metadata`，`permission_policy`/`supervision` 运行时不可改（422） |
 | 回合与 FIFO | FR-T1–T6（6） | `supervisor`、`turn-queue` | `/v1/sessions/{id}/turns`、`/v1/turns/{id}`、cancel | `TestReadSurfacesTurnsAgentsTriggerRuns`、`TestA1_1_FullLifecycle` | 机制已落；读写面已补 |
 | 触发与调度 | FR-TR1–TR7（7） | `scheduler` | `/v1/triggers`、`/v1/triggers/{id}/runs` | `TestA2_WebhookAndTriggerEndToEnd`、`TestReadSurfacesTurnsAgentsTriggerRuns` | 机制已落 |
 | Webhook 入站 | FR-W1–W8（8） | `webhook-matcher`、`sender-transport` | `/v1/webhook-endpoints`、`/hooks/{key}` | `TestW3_DedupReturnsSameDeliveryAndInjectsOnce`、`TestD6_RedirectToMetadataRejected` | 机制已落；真实第三方验签未做 |
@@ -75,7 +73,7 @@ FR 域计数（供 §1 行校验）：
 
 | 业务线 | 用户结果 | 覆盖功能域 | 主要产品面 | 验收证据 | 状态 / 缺口 |
 |---|---|---|---|---|---|
-| Agent 托管与多回合 | 建会话、多回合、取消/恢复、重启不丢 | S/T | HTTP + MCP | A1、A2-3、D7 | 机制已落；会话写端点缺 PATCH/DELETE |
+| Agent 托管与多回合 | 建会话、多回合、取消/恢复、重启不丢 | S/T | HTTP + MCP | A1、A2-3、D7 | 机制已落；会话 DELETE 已路由；PATCH 仅投影字段 |
 | 自动化触发与 Webhook | 文件/API 定义、签名入站、去重、定时 | TR/W | HTTP + 文件面 | A2、D2、SSRF | 机制已落 |
 | 出站消息与回复路由 | 发送、抑制、配额、回复唤醒 | SND | HTTP + MCP | B、D2、D6 | 机制已落；真实外呼延后 |
 | 双向通道接入 | 入站消息→回合→有序出站 | C | HTTP + in-process | B、C1–C8 | 机制已落；真实平台 E2E 延后 |
@@ -88,7 +86,7 @@ FR 域计数（供 §1 行校验）：
 
 | 产品面 | 入口 | 实现范围 | 验证 | 缺口 |
 |---|---|---|---|---|
-| HTTP `/v1` API | `cmd/server` | 74 条 `/v1` 路由；OpenAPI 45 op 中 39 已路由 | 门禁 + app/api 测试 | 剩 6：agents C/U/D、session PATCH/DELETE、event-subscriptions POST |
+| HTTP `/v1` API | `cmd/server` | 76 条 `/v1` 路由；OpenAPI 45 op 中 41 已路由 | 门禁 + app/api 测试 | 剩 4：agents C/U/D、event-subscriptions POST；session PATCH 仅 name/metadata |
 | MCP stdio | `cmd/acp-mcp` | 24/24 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（7 调用） | 无 |
 | MCP Streamable HTTP | — | **未实现** | — | 协议/鉴权/测试 |
 | CLI | `cmd/acp` | `db backup/check/migrate` | CLI 测试 | `sessions/triggers/senders` 等命令未接线 |
@@ -104,7 +102,7 @@ FR 域计数（供 §1 行校验）：
 | # | 发布级判据 | 本清单对应 | 状态 |
 |---|---|---|---|
 | 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
-| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（285 internal / 287 全仓，0 fail） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（287 internal / 289 全仓，0 fail） |
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21 + consistency | 已验（closure 36/36、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |

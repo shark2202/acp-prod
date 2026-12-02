@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-02（会话写端点：DELETE 关闭 + PATCH 投影字段）
+
+* **`DELETE /v1/sessions/{id}`**：调用 `Supervisor.Close`（取消进行中回合、杀进程、durable `closed`）；未知/跨 env id 404。回归 `TestSessionDeleteClosesResource`。
+* **`PATCH /v1/sessions/{id}`**：仅 `name`/`metadata` 可改；`permission_policy`/`supervision` 返回 422 并指到字段（supervisor 按会话缓存，静默忽略会误导）。回归 `TestSessionPatchProjectionFields`。
+* **数字**：`/v1` 路由 76；OpenAPI 41/45（缺 4：agents C/U/D、event-subscriptions POST）；测试 287 internal / 289 全仓；矩阵/生成器同步。
+* **Evidence**：门禁见 release gate；闭包 C21 仍校验矩阵数字。
+
 ## 2026-12-02（验收清单独立维护：功能点/业务线/产品面矩阵 + C21）
 
 * **独立文档**：三张矩阵从 `docs/11-prd.md` §13 迁到 `docs/18-acceptance-checklist.md`（OKF `type: Reference`），状态/缺口手工维护，数字由生成器写入 `BEGIN:auto` 块。
