@@ -94,7 +94,7 @@ bash scripts/release_gate.sh                # 期望打印 RELEASE GATE: PASS
 D 机制在 `295d03e` 全绿，但独立 VERDICT 未成立、**D 未正式关闭**。之后只做非阻断硬化，不重开 D 机制：
 - `migrate.Open`：`busy_timeout` 先于 `journal_mode=WAL` + BUSY 有界重试，修复 pre-existing 重开 flake；回归 `internal/platform/migrate/migrate_busy_test.go`。
 - `contracts/openapi.yaml`：补 `/v1/audit`、`/v1/usage`；`docs/04`/`docs/16` 命名对齐；`usage show`/`audit export` 已于 P1（`59b8da5`）接线。
-- 产品口径待定：usage 重启回填、`turn` 状态投影、选项 B（W4 时延断言门控到专用 perf 作业）。
+- 产品口径待定：选项 B（W4 时延断言门控到专用 perf 作业）；usage 回填与 turn 状态投影已由 P5 关闭。
 
 ## 4. 团队与协作设置（冷启动需重建）
 

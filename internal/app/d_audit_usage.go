@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -220,18 +221,28 @@ func recordTurnUsage(ctx context.Context, database *db.DB, ws, env, session stri
 	return err
 }
 
-// startUsageRecorder follows turn.completed and records durable usage per turn.
-func startUsageRecorder(ctx context.Context, log ports.EventLog, database *db.DB) func() {
+// startUsageRecorder backfills derived usage/turn state from the durable event
+// log, then follows turn events. Backfill runs before the live cursor so a
+// restart neither loses pre-restart completions nor double-counts them.
+func startUsageRecorder(ctx context.Context, log ports.EventLog, database *db.DB) (func(), error) {
+	if database != nil {
+		if err := backfillUsage(ctx, database); err != nil {
+			return nil, err
+		}
+		if err := backfillTurnStatus(ctx, database); err != nil {
+			return nil, err
+		}
+	}
 	subCtx, cancel := context.WithCancel(ctx)
 	head, err := log.Head(subCtx)
 	if err != nil {
 		cancel()
-		return func() {}
+		return nil, err
 	}
 	ch, err := log.Subscribe(subCtx, ports.Filter{TypePrefix: "turn."}, head+1)
 	if err != nil {
 		cancel()
-		return func() {}
+		return nil, err
 	}
 	go func() {
 		for {
@@ -242,18 +253,193 @@ func startUsageRecorder(ctx context.Context, log ports.EventLog, database *db.DB
 				if !ok {
 					return
 				}
-				if ev.Type != "turn.completed" {
-					continue
-				}
-				in := int64FromData(ev.Data["input_tokens"])
-				out := int64FromData(ev.Data["output_tokens"])
 				cctx, c := context.WithTimeout(context.Background(), 2*time.Second)
-				_ = recordTurnUsage(cctx, database, ev.WorkspaceID, ev.EnvironmentID, ev.SessionID, ev.OccurredAt, in, out)
+				projectTurnStatus(cctx, database, ev)
+				if ev.Type == "turn.completed" {
+					in := int64FromData(ev.Data["input_tokens"])
+					out := int64FromData(ev.Data["output_tokens"])
+					_ = recordTurnUsage(cctx, database, ev.WorkspaceID, ev.EnvironmentID, ev.SessionID, ev.OccurredAt, in, out)
+				}
 				c()
 			}
 		}
 	}()
-	return cancel
+	return cancel, nil
+}
+
+// backfillUsage recomputes the turn-derived columns of usage_record from the
+// durable turn.completed events. It is idempotent: the aggregate is absolute,
+// not an increment, so repeated restarts cannot double-count.
+func backfillUsage(ctx context.Context, database *db.DB) error {
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `UPDATE usage_record SET turns = 0, input_tokens = 0, output_tokens = 0`); err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `
+		SELECT workspace_id, environment_id, COALESCE(session_id,''), occurred_at, COALESCE(data,'{}')
+		  FROM event WHERE type = 'turn.completed' ORDER BY workspace_id, seq`)
+	if err != nil {
+		return err
+	}
+	type key struct{ ws, env, session, day string }
+	type agg struct{ turns, in, out int64 }
+	sums := map[key]agg{}
+	for rows.Next() {
+		var ws, env, session, at, data string
+		if err := rows.Scan(&ws, &env, &session, &at, &data); err != nil {
+			rows.Close()
+			return err
+		}
+		if session == "" {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339, at)
+		if err != nil {
+			t = time.Now().UTC()
+		}
+		var payload struct {
+			InputTokens  int64 `json:"input_tokens"`
+			OutputTokens int64 `json:"output_tokens"`
+		}
+		_ = json.Unmarshal([]byte(data), &payload)
+		k := key{ws: ws, env: env, session: session, day: t.UTC().Format("2006-01-02")}
+		a := sums[k]
+		a.turns++
+		a.in += payload.InputTokens
+		a.out += payload.OutputTokens
+		sums[k] = a
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	for k, a := range sums {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO usage_record
+			  (id, workspace_id, environment_id, session_id, day, turns,
+			   input_tokens, output_tokens, active_minutes, cost_usd,
+			   emails, webhooks, channel_messages)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0)
+			ON CONFLICT(workspace_id, environment_id, session_id, day) DO UPDATE SET
+			  turns = excluded.turns,
+			  input_tokens = excluded.input_tokens,
+			  output_tokens = excluded.output_tokens`,
+			idOrRandom("usg_"), k.ws, k.env, k.session, k.day, a.turns, a.in, a.out); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// backfillTurnStatus projects the latest terminal/started event per turn onto
+// the turn row, so a restart repairs rows left queued before the process died.
+func backfillTurnStatus(ctx context.Context, database *db.DB) error {
+	rows, err := database.QueryContext(ctx, `
+		SELECT turn_id, type, occurred_at, COALESCE(data,'{}')
+		  FROM event
+		 WHERE type IN ('turn.started','turn.completed','turn.failed','turn.cancelled')
+		 ORDER BY seq ASC`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type state struct {
+		status   string
+		at       string
+		errCode  string
+		started  bool
+		terminal bool
+	}
+	latest := map[string]state{}
+	for rows.Next() {
+		var turnID, typ, at, data string
+		if err := rows.Scan(&turnID, &typ, &at, &data); err != nil {
+			return err
+		}
+		if turnID == "" {
+			continue
+		}
+		st := latest[turnID]
+		st.at = at
+		switch typ {
+		case "turn.started":
+			st.status = "running"
+			st.started = true
+		case "turn.completed":
+			st.status = "completed"
+			st.terminal = true
+			st.errCode = ""
+		case "turn.failed":
+			st.status = "failed"
+			st.terminal = true
+			var payload map[string]any
+			_ = json.Unmarshal([]byte(data), &payload)
+			st.errCode, _ = payload["code"].(string)
+		case "turn.cancelled":
+			st.status = "cancelled"
+			st.terminal = true
+			st.errCode = ""
+		}
+		latest[turnID] = st
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	for turnID, st := range latest {
+		var started, ended, errText any
+		if st.started {
+			started = st.at
+		}
+		if st.terminal {
+			ended = st.at
+		}
+		if st.status == "failed" && st.errCode != "" {
+			errText = st.errCode
+		}
+		if _, err := database.ExecContext(ctx, `
+			UPDATE turn SET status = ?, started_at = COALESCE(?, started_at),
+			                ended_at = ?, error = ?
+			 WHERE id = ?`, st.status, started, ended, errText, turnID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// projectTurnStatus applies one live turn event to the durable turn row.
+func projectTurnStatus(ctx context.Context, database *db.DB, ev ports.Event) {
+	if database == nil || ev.TurnID == "" {
+		return
+	}
+	var status string
+	var started, ended, errText any
+	at := ev.OccurredAt.UTC().Format(time.RFC3339)
+	switch ev.Type {
+	case "turn.started":
+		status, started = "running", at
+	case "turn.completed":
+		status, ended = "completed", at
+	case "turn.failed":
+		status, ended = "failed", at
+		if code, _ := ev.Data["code"].(string); code != "" {
+			errText = code
+		}
+	case "turn.cancelled":
+		status, ended = "cancelled", at
+	default:
+		return
+	}
+	_, _ = database.ExecContext(ctx, `
+		UPDATE turn SET status = ?, started_at = COALESCE(?, started_at),
+		                ended_at = ?, error = ?
+		 WHERE id = ? AND workspace_id = ? AND environment_id = ?`,
+		status, started, ended, errText, ev.TurnID, ev.WorkspaceID, ev.EnvironmentID)
 }
 
 func int64FromData(v any) int64 {

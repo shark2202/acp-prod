@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 30 / 45 |
 | OpenAPI 已路由 | 41 / 45（缺 4） |
 | MCP 工具已路由 | 24 / 24 |
-| 测试函数 | 289（internal）/ 291（internal+cmd） |
+| 测试函数 | 290（internal）/ 292（internal+cmd） |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
@@ -67,7 +67,7 @@ FR 域计数（供 §1 行校验）：
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
 | CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp <55 子命令>`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport` | 55 个子命令全部接线（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit） |
-| 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | `TestD4_MetricsCoverageAndFailureLocatable`、`TestD7_GracefulDrainConvergesInFlight` | 机制已落；usage 重启回填、turn 状态投影残余 |
+| 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | `TestD4_MetricsCoverageAndFailureLocatable`、`TestD7_GracefulDrainConvergesInFlight`、`TestP5_TurnStatusProjectionAndUsageBackfill` | 机制已落；usage 回填与 turn 状态投影已于 P5 补齐 |
 
 ## 2. 业务线清单矩阵
 
@@ -78,7 +78,7 @@ FR 域计数（供 §1 行校验）：
 | 出站消息与回复路由 | 发送、抑制、配额、回复唤醒 | SND | HTTP + MCP | B、D2、D6 | 机制已落；真实外呼延后 |
 | 双向通道接入 | 入站消息→回合→有序出站 | C | HTTP + in-process | B、C1–C8 | 机制已落；真实平台 E2E 延后 |
 | 人机监督与审批 | park→升级→回复→续跑；审批不可自批 | SEN/A | HTTP + inbox/callback | A3、D5、K1–K6 | 机制已落 |
-| 平台治理 | 租户/环境隔离、限流、审计、用量、计费 | ACC/ENV/OPS | HTTP + metrics | D1–D4、release gate | 机制已落；审计 best-effort、usage 回填残余 |
+| 平台治理 | 租户/环境隔离、限流、审计、用量、计费 | ACC/ENV/OPS | HTTP + metrics | D1–D4、release gate | 机制已落；审计 best-effort |
 | 开发者与 Agent 界面 | 24 工具、CLI、MCP 接入 | MCP/CLI | stdio + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio 已验；CLI 55 命令全接线；MCP HTTP/注入/scope 未做 |
 | 运维与发布 | 健康、指标、告警、drain、发布门 | OPS | HTTP + scripts | D4/D7、9 步门 | 机制已落；独立 VERDICT 未成立 |
 
@@ -110,7 +110,7 @@ FR 域计数（供 §1 行校验）：
 | # | 发布级判据 | 本清单对应 | 状态 |
 |---|---|---|---|
 | 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
-| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（289 internal / 291 全仓，0 fail） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（290 internal / 292 全仓，0 fail） |
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21/C22 + consistency | 已验（closure 37/37、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
@@ -172,11 +172,12 @@ FR 域计数（供 §1 行校验）：
 - [ ] `surface=mcp` 审计字段；与 stdio 共用同一 bridge。
 - [ ] 测试：真实 HTTP 客户端 initialize/list/call/断线。
 
-### P5 运维残余 — 待做
+### P5 运维残余 — **已交付（本轮）**
 
-- [ ] usage recorder 重启回填（从 durable turn 记录重建当日桶）。
-- [ ] `turn` 记录的状态字段从恒 `queued` 改为真实状态投影（queued/running/completed/failed/cancelled）。
-- [ ] 测试：重启后 usage 不丢；状态迁移与事件一致。
+- [x] usage recorder 启动时从 durable `turn.completed` 事件**重算** `usage_record`（绝对聚合，不是增量；重启不丢不重）。
+- [x] `turn` 状态由 `turn.started/completed/failed/cancelled` 事件投影（live + 启动回填）；`started_at`/`ended_at`/`error` 同步。
+- [x] 回归：`TestP5_TurnStatusProjectionAndUsageBackfill`（实时状态 + 删除 usage 后重启回填为 1 次，非 2 次）。
+- [x] 文档：本清单、`STATUS`、`log`、`handoff` 同步。
 
 ### P6 独立 D 验收 — 待外部
 

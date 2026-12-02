@@ -389,8 +389,14 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	// Pending approvals past their deadline are denied on a fixed cadence; without
 	// this sweep a stale approval could still be decided after it expired.
 	rt.expireStop = startApprovalExpirer(context.Background(), approval, cfg.ApprovalExpireInterval)
-	// Every completed turn folds into usage_record for billing/reporting (D3).
-	rt.usageStop = startUsageRecorder(context.Background(), eventLog, rt.DB)
+	// Every completed turn folds into usage_record for billing/reporting (D3);
+	// startup backfills from the durable event log before following live turns.
+	usageStop, err := startUsageRecorder(context.Background(), eventLog, rt.DB)
+	if err != nil {
+		rt.Close()
+		return nil, err
+	}
+	rt.usageStop = usageStop
 	return rt, nil
 }
 
