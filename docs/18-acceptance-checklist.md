@@ -278,6 +278,13 @@ FR 域计数（供 §1 行校验）：
 - [x] 测试：`TestFileProviderWatchEmitsStableChange`、`TestFileProviderWatchSuppressesWriteback`、`TestRuntimeConfigWatchHotReload`；目标包/`-race` PASS。
 - 未做：`acp_prod.json` 的 `hot_reload.enabled/debounce_ms/poll_interval_seconds` 文件字段尚未解析（当前只支持 CLI/env）；ApplyConfig 的语义级失败仍可能保留既有 per-item 部分投影。
 
+### P21 Trigger concurrency/misfire 独立验收 — **已交付（本轮）**
+
+- [x] `ACC-36`：`at`/`delay` 终态调度保持稳定 `next_run_at`/`scheduled_for`，不因非重排 PATCH 重算；触发一次后 auto-complete 并 emit `trigger.completed(one_shot)`；映射 `FR-TR4`。
+- [x] `ACC-37`：`max_runs=1` 运行一次后 completed/disabled，后续 run skipped；`expires_at` 过期 skip 并 `trigger.deactivated(expires_at)`；映射 `FR-TR4`。
+- [x] `ACC-38`：真实 busy session 上 skip-policy run 被跳过；`at/delay + run_all` 与未知 concurrency 422；interval `run_all` 补跑上限 10；映射 `FR-TR3`。
+- [x] 全量 **38/38 PASS**，FR **68/116**、48 GAP；连续全量复跑无 flake；`--case` 不覆盖 latest.*。
+- 未做：MCP7 自建 trigger 默认预算/paused_budget、MCP4 高风险审批、SND3 webhook SSRF 公开面（当前实现未提供相应路径）。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -289,7 +296,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（35 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**35 PASS / 0 FAIL**；FR 已映射 66/116，其余 50 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（38 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**38 PASS / 0 FAIL**；FR 已映射 68/116，其余 48 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

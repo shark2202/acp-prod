@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-03（Trigger concurrency/misfire 验收）
+
+* **验收**：ACC-36/37/38 覆盖 at/delay 稳定调度与 one_shot completed、max_runs/expires_at 停用、busy skip 与非法 concurrency/run_all 上限；全量 38/38，FR 68/116、48 GAP。
+* **边界**：MCP7 自建 trigger 预算、MCP4 高风险审批、SND3 webhook SSRF 公开路径仍缺失，不声明通过。
+
 ## 2026-12-03（session suspend/resume）
 
 * **生命周期**：新增 `POST /v1/sessions/{id}/suspend` 与 `/resume`；suspend 回收 agent 进程、会话可恢复；resume 复用既有 ACP 会话，不新建；运行中/已关闭 409，mcp:self 仅自身会话。

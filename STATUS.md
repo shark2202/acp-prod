@@ -628,6 +628,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T08:20Z **P20：file config watch / hot reload**：FileProvider 增加 500ms poll + 500ms stable debounce 的 snapshot watcher，`Capabilities.Watch=true`，忽略 `.acp-prod/`/Writeback 回声；Runtime 初始 projection 后启动 watcher，经 `configApplyMu` 调用 ApplyConfig，`Close` 先停 watcher，非法 JSON 保留上一版 projection；新增 `--config-watch`/`--config-debounce` 及 env。测试 `TestFileProviderWatchEmitsStableChange`、`TestFileProviderWatchSuppressesWriteback`、`TestRuntimeConfigWatchHotReload`；`acp_prod.json` 的 hot_reload 字段仍未解析。
 
+- 2026-12-03T09:18Z **P21：Trigger concurrency/misfire 独立验收**：新增 ACC-36（at/delay 稳定调度+one_shot completed，TR4）、ACC-37（max_runs/expires_at 停用，TR4）、ACC-38（busy skip、非法 concurrency 422、run_all 上限 10，TR3）。全量 **38/38 PASS**，FR **68/116**、48 GAP；`make a0`/`release_gate` 维持 PASS。MCP7/MCP4/SND3 因缺少对应公开路径仍为 GAP。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

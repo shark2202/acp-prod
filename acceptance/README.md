@@ -93,7 +93,7 @@ HTML 包含：
 ## 当前基线
 
 - 38 个黑盒用例：**38 PASS / 0 FAIL**。`GET /v1/config`、`/v1/config/export`、`/v1/config/status` 与 `POST /v1/config/validate|apply|rollback` 已接线；本工程用临时 `--config-root` 启动 server，未配置 `ConfigDir` 时读取端点返回稳定的 `configured=false`。
-- FR 覆盖为**已映射子集**（68/116），其余 48 条明确列为 GAP。本轮新增 `at`/`delay` 终态调度（TR4）、`max_runs`/`expires_at` 停用（TR4）与并发 skip/misfire 校验/补跑上限（TR3）；确定性 park 原因映射（SEN17）、同签名去重（SEN3 SEN8）、Supervision 策略门控（SEN11）与多文件 Config 原子性（CFG5）继续由既有用例覆盖。S4/S5 已由 ACC-35 覆盖（manual suspend/resume），S7/S8/S9 与 CFG4/CFG6/CFG8/CFG12 仍为 GAP：公开面没有 suspend/config-option 入口，stock fake-agent 不声明 configOptions、不发起 fs/terminal/auth 请求，v1 file provider 也未暴露 watch/hot_reload/file_missing。MCP7 自触发预算、MCP4 高风险审批与 SND3 webhook URL 策略仍为 GAP：服务端未填充自建 trigger 的默认 `max_runs`/`expires_at`、没有 `trigger.paused_budget`，没有 `approval.decide` 之外的高风险审批入口，server 也未装配 webhook `SenderTransport`。未配置真实 transport，因此 reserve/suppressed/quota/verify 投递路径与 channel replace/模块路径未断言，ACC-29 不声明 FR。
+- FR 覆盖为**已映射子集**（68/116），其余 48 条明确列为 GAP。本轮新增 `at`/`delay` 终态调度（TR4）、`max_runs`/`expires_at` 停用（TR4）与并发 skip/misfire 校验/补跑上限（TR3）；确定性 park 原因映射（SEN17）、同签名去重（SEN3 SEN8）、Supervision 策略门控（SEN11）与多文件 Config 原子性（CFG5）继续由既有用例覆盖。S4/S5 已由 ACC-35 覆盖（manual suspend/resume），S7/S8/S9 与 CFG4/CFG6/CFG8/CFG12 仍为 GAP：公开面没有 config-option 入口，stock fake-agent 不声明 configOptions、不发起 fs/terminal/auth 请求，v1 file provider 也未暴露 watch/hot_reload/file_missing。MCP7 自触发预算、MCP4 高风险审批与 SND3 webhook URL 策略仍为 GAP：服务端未填充自建 trigger 的默认 `max_runs`/`expires_at`、没有 `trigger.paused_budget`，没有 `approval.decide` 之外的高风险审批入口，server 也未装配 webhook `SenderTransport`。未配置真实 transport，因此 reserve/suppressed/quota/verify 投递路径与 channel replace/模块路径未断言，ACC-29 不声明 FR。
 - 运行使用临时 SQLite、真实 `acp-prod`/`fake-agent`/`acp-mcp`/`acp` 二进制；不修改仓库数据。
 
 ## 目录
