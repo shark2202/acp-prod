@@ -61,7 +61,7 @@ FR 域计数（供 §1 行校验）：
 | 审批 | FR-A1–A5（5） | `approval-service` | `/v1/approvals` | `TestApprovalLifecycle_A3`、`TestDecideRejectsAgent_A35` | 机制已落；MCP 明确不暴露 decide |
 | 事件与订阅 | FR-E1–E5（5） | `event-bus-outbox`、`app` | `/v1/events`、`/v1/event-subscriptions` | `TestEventBusFanoutAndFilter`、`TestEventSubscriptionCRUDAndDelivery`、`TestEventSubscriptionReplayDeadDelivery` | 机制已落（P2：CRUD、HMAC、重试/死信、指标；P9：单条 dead 投递 replay） |
 | 配置与文件面 | FR-CFG1–CFG12（12） | `config-reconciler`、`app` | `/v1/config`、`/v1/agents`、`*.json` | `TestAcceptance_C2`、`TestApplyAllOrNothing`、`TestAgentCRUDAndSessionUsesRegisteredAdapter` | 机制已落；P3 多适配器注册表已落 |
-| MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio + Streamable HTTP、25 工具 | `TestMCPStdioTransportRealWire`、`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、C3b | 25/25 路由；HTTP/scope 过滤/`surface=mcp` 审计已落；`session/new` 注入与 `mcp_token` 签发未接线 |
+| MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio + Streamable HTTP、25 工具 | `TestMCPStdioTransportRealWire`、`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、C3b | 25/25 路由；HTTP/scope 过滤/`surface=mcp` 审计已落；`mcp_token` 签发/撤销与动态鉴权已接；`session/new` 自动注入未接 |
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
 | CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp（77 个 case 标签，含嵌套）`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay` | 77 个 CLI case 标签（含嵌套）；`agents probe/catalog`、`config get/export/status`、`messages replay` 已接 |
@@ -86,7 +86,7 @@ FR 域计数（供 §1 行校验）：
 |---|---|---|---|---|
 | HTTP `/v1` API | `cmd/server` | 92 条 `/v1` 路由；OpenAPI 57 op 中 57 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
-| MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new` 注入与 `mcp_token` 签发未接线 |
+| MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `mcp_token` 已接；`session/new` 自动注入未接 |
 | CLI | `cmd/acp` | 77 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read，含 agents catalog/messages replay） | CLI 测试 | `config apply` 暂无 CLI case |
 | ACP gateway | `access_mode=gateway` | 配置/契约预留 | — | 真实 ACP server/client wire 未实现 |
 | 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | bindings/supervision 投影待核 |
@@ -128,7 +128,7 @@ FR 域计数（供 §1 行校验）：
 | 6 | complete → supervision.completed；重复幂等 | 已验 | `TestAppA34_ExplicitCompletion` |
 | 7 | response_timeout / duplicate → anomaly → 动作 | **部分** | fake classifier；真实判定器未接 |
 | 8 | 并发改 trigger → 409 config_conflict | 已验 | C2/CFG 测试 |
-| 9 | dev key 访问 prod → 404；config export/apply | **部分**：跨环境 404 已验；config 读/export 已接线，apply 未接线 | D1 跨环境测试；`ACC-07` 读端点 |
+| 9 | dev key 访问 prod → 404；config export/apply | **部分**：跨环境 404 已验；config 读/export/validate/apply 已接线 | D1 跨环境测试；`ACC-07` 读端点 |
 | 10 | 杀 agent / 断 DB / 慢 WS / 队列溢出 | 已验 | D5 六演练 |
 | 11 | db backup → 还原 → resume/不重复/outbox 不丢 | **部分** | `db backup/check` 已实现；真实还原演练未做 |
 

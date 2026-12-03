@@ -201,7 +201,7 @@ acp-mcp --spec <openapi> --url <control-plane> [--http <host:port>]
 | token | — | `ACP_PROD_MCP_TOKEN` 或 `ACP_PROD_TOKEN` | Bearer；只经 env，不进 argv/stdout |
 | scope | — | — | 启动时从 `GET /v1/whoami` 读取，按 `self → operator → admin` 过滤；不提供 `--scope` 覆盖 |
 
-`acp-prod mcp serve` / `mcp tokens` 为规划中，v1 未接线；HTTP 的限流由 `/v1` API 统一执行。
+`acp-prod mcp serve` / `mcp tokens` 的 CLI 为规划中；`/v1/mcp-tokens` 后端已接线，HTTP 的限流由 `/v1` API 统一执行。
 
 ### 5.4 `db`
 
@@ -304,7 +304,7 @@ acp-prod config rollback [--to <generation>] [--yes]
 
 约束：`validate` 的本地模式只校验语法与 Schema；引用存在性、cron 合法性等需 `--via-api` 或 `apply --dry-run` 才能完整验证。`apply` 在 `file` provider 下成功后回写文件（[09 §3.1](09-config-and-mcp.md)）。
 
-> **v1 状态**：CLI 已接线 `config get/export/status`（CLI 共 77 个 case 标签，含嵌套）；API 只实现了对应三个读端点。validate/apply/resolve/rollback 仍未实现。
+> **v1 状态**：CLI 已接线 `config get/export/status`（CLI 共 77 个 case 标签，含嵌套）；API 已实现 validate/apply，CLI 的 config validate/apply 仍未接线；resolve/rollback 未实现。
 
 ## 8. 会话与回合
 
@@ -666,7 +666,7 @@ acp-prod agents probe   <agent_id>
 
 `agents catalog` 读取 `GET /v1/agent-catalog`（内置适配器模板与命令可用性），供 `agents register` 参考。`agents probe` 检查已注册 agent 的可执行文件是否存在（不启动进程，不做 ACP 握手）；scope 见 [04 §2.1](04-api-contract.md)。
 
-### 15.2 `mcp tokens`（规划中，v1 未接线）
+### 15.2 `mcp tokens`（CLI 规划中；API 已接线）
 
 ```text
 acp-prod mcp tokens ls     [分页]
@@ -674,7 +674,7 @@ acp-prod mcp tokens create --scope <self|operator|admin> [--session <id>] [--ttl
 acp-prod mcp tokens revoke <token_id> [--yes]
 ```
 
-映射 `/v1/mcp-tokens`（[09 §7](09-config-and-mcp.md)）；列表不返回明文；`create` 只返回一次。`--session` 绑定会话级 token。**v1 未接线，`/v1/mcp-tokens` 与 `acp-prod mcp` 子命令均为规划。**
+映射 `/v1/mcp-tokens`（[09 §7](09-config-and-mcp.md)）；列表不返回明文；`create` 只返回一次。`--session` 绑定会话级 token。**`/v1/mcp-tokens` 后端已接线；`acp-prod mcp tokens` CLI 仍为规划。**
 
 ### 15.3 `usage`
 

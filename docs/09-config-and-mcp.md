@@ -471,7 +471,7 @@ flowchart LR
 - **插件安装/卸载/升级、修改插件 `entrypoint`/argv**：插件是可执行代码，只允许管理员经文件/API 管理；agent 只能在已注册模块内通过 `supervision.json` 选择。
 - 原始文件读写、任意 URL 请求、shell。
 
-当前 v1 生成的工具集即上表所列 25 项（含 `acp_whoami`）。发件器 / 发件池 / 抑制名单、Webhook 投递与密钥轮换、通道查询 / 更新 / 删除 / 启停、通道绑定查询 / 更新 / 删除、升级与审批详情、配置导出 / 校验等尚无 v1 API operation，属规划能力，不由 OpenAPI 生成（详见 [mcp-tool-catalog.md §2.7](../contracts/mcp-tool-catalog.md)）。
+当前 v1 生成的工具集即上表所列 25 项（含 `acp_whoami`）。发件器 / 发件池 / 抑制名单、Webhook 投递与密钥轮换、通道查询 / 更新 / 删除 / 启停、通道绑定查询 / 更新 / 删除、升级与审批详情等尚无 v1 MCP 工具；配置导出/校验已有 REST，但未暴露为 MCP 工具（详见 [mcp-tool-catalog.md §2.7](../contracts/mcp-tool-catalog.md)）。
 
 ### 5.4 权限预设
 
