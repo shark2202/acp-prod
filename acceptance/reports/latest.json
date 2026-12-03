@@ -1,10 +1,10 @@
 {
-  "run_id": "20261203T074816Z",
-  "started_at": "2026-12-03T07:47:50Z",
-  "ended_at": "2026-12-03T07:48:16Z",
-  "duration_ms": 25904,
-  "target": "http://127.0.0.1:63040",
-  "git_head": "2b73c8a",
+  "run_id": "20261203T085551Z",
+  "started_at": "2026-12-03T08:55:22Z",
+  "ended_at": "2026-12-03T08:55:51Z",
+  "duration_ms": 29582,
+  "target": "http://127.0.0.1:62792",
+  "git_head": "b85c5ff",
   "total": 35,
   "passed": 35,
   "failed": 0,
@@ -20,7 +20,7 @@
     "独立黑盒工程：不导入 internal/ 包；用例通过 HTTP/stdio/CLI 与真实二进制交互。",
     "需求来源 docs/11-prd.md §5（116 条 FR）；模块来源 architecture/traceability.md。",
     "GAP 表示本轮没有映射用例，不是通过；未覆盖项即验收缺口。",
-    "本地真实服务端：http://127.0.0.1:63040（临时 DB，fake-agent）"
+    "本地真实服务端：http://127.0.0.1:62792（临时 DB，fake-agent）"
   ],
   "cases": [
     {
@@ -35,7 +35,7 @@
       ],
       "description": "The process is live/ready, exposes metrics, and identity/auth fail closed.",
       "status": "PASS",
-      "duration_ms": 3,
+      "duration_ms": 1,
       "evidence": [
         "healthz=200 readyz=200 metrics=200",
         "anonymous=401 bad-token=401 scopes=['admin:*']"
@@ -56,9 +56,9 @@
       ],
       "description": "Create a managed session, run a real fake-agent turn, read it back.",
       "status": "PASS",
-      "duration_ms": 1209,
+      "duration_ms": 2446,
       "evidence": [
-        "session=sess_ac528badb70faea7d135aab6 status=idle",
+        "session=sess_76c730ffc38c4471e2d05c15 status=idle",
         "turn=turn_1 status=succeeded"
       ],
       "error": "",
@@ -74,9 +74,9 @@
       ],
       "description": "DELETE closes the session; unknown ids return 404.",
       "status": "PASS",
-      "duration_ms": 8,
+      "duration_ms": 33,
       "evidence": [
-        "session=sess_be8344968ae14b8162bbd2e0 closed=closed",
+        "session=sess_2e53f9c21cce5a8313d432f5 closed=closed",
         "missing session delete=404"
       ],
       "error": "",
@@ -92,9 +92,9 @@
       ],
       "description": "SSE event stream is authenticated and carries JSON turn events.",
       "status": "PASS",
-      "duration_ms": 3507,
+      "duration_ms": 3447,
       "evidence": [
-        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_8006e9a46a37407f5ed14c5f"
+        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_c4246ded1f5c42dea473c52b"
       ],
       "error": "",
       "traceback": ""
@@ -109,10 +109,10 @@
       ],
       "description": "A session-targeted trigger is durably projected and listed.",
       "status": "PASS",
-      "duration_ms": 17,
+      "duration_ms": 39,
       "evidence": [
-        "trigger=trg_c2501fdae597b1214cf07c9c",
-        "next_run_at=2026-12-03T08:48:01Z scheduled_for=2026-12-03T08:48:01Z"
+        "trigger=trg_505683ca39b5dbe04859d182",
+        "next_run_at=2026-12-03T09:55:32Z scheduled_for=2026-12-03T09:55:32Z"
       ],
       "error": "",
       "traceback": ""
@@ -126,7 +126,7 @@
       ],
       "description": "Public agent CRUD persists a real launch configuration.",
       "status": "PASS",
-      "duration_ms": 11,
+      "duration_ms": 27,
       "evidence": [
         "agent=agt_571bed3d2202a604 key=acceptance-agent",
         "create/get/list/delete=ok"
@@ -143,7 +143,7 @@
       ],
       "description": "Config and status endpoints answer with the current generation metadata.",
       "status": "PASS",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "evidence": [
         "config=200 status=200 export=200",
         "keys=['authoritative', 'capabilities', 'configured', 'conflicts', 'file_count', 'file_missing', 'generation', 'hash']"
@@ -160,9 +160,9 @@
       ],
       "description": "Create/list/get/delete an endpoint using an env secret reference.",
       "status": "PASS",
-      "duration_ms": 3,
+      "duration_ms": 17,
       "evidence": [
-        "endpoint=whe_ae3441d93b144702110da10f key=whe_ae3441d93b144702110da10f",
+        "endpoint=whe_16c9585d17d91a61d123b968 key=whe_16c9585d17d91a61d123b968",
         "create/get/list/delete=ok"
       ],
       "error": "",
@@ -178,7 +178,7 @@
       ],
       "description": "Write-side audit rows and usage aggregation survive a real turn.",
       "status": "PASS",
-      "duration_ms": 9,
+      "duration_ms": 184,
       "evidence": [
         "audit_rows=16 surface=http",
         "usage_buckets=1"
@@ -196,7 +196,7 @@
       ],
       "description": "The shipped CLI client reads the shipped API with a real token.",
       "status": "PASS",
-      "duration_ms": 698,
+      "duration_ms": 2198,
       "evidence": [
         "usage exit=0 data=1",
         "audit/config read commands exit=0 json=ok"
@@ -214,7 +214,7 @@
       ],
       "description": "Real acp-mcp process, JSON-RPC stdio, 25 tools, whoami, no token echo.",
       "status": "PASS",
-      "duration_ms": 607,
+      "duration_ms": 1783,
       "evidence": [
         "initialize=2025-06-18",
         "tools=25 whoami=ok",
@@ -232,9 +232,9 @@
       ],
       "description": "Real /mcp server, initialize/session header, tools/list, bad-token 401.",
       "status": "PASS",
-      "duration_ms": 125,
+      "duration_ms": 105,
       "evidence": [
-        "session_id=mcp_a1a53359557d8750f3923c09adf99ff8",
+        "session_id=mcp_6e150c22a3ce4e05128911f1bedd056b",
         "tools=25",
         "bad_token=401"
       ],
@@ -250,7 +250,7 @@
       ],
       "description": "OpenAPI is the single source; approval decide and escalation reply are absent.",
       "status": "PASS",
-      "duration_ms": 1,
+      "duration_ms": 0,
       "evidence": [
         "tools=25",
         "forbidden_tools_absent=true"
@@ -267,9 +267,9 @@
       ],
       "description": "Explicit park sets waiting + wait_reason and exposes the escalation inbox.",
       "status": "PASS",
-      "duration_ms": 22,
+      "duration_ms": 62,
       "evidence": [
-        "session=sess_fb2e97d23fb741206df16880 status=waiting",
+        "session=sess_b8a53a349605f1ca8a1386db status=waiting",
         "wait_reason=ask_user"
       ],
       "error": "",
@@ -286,9 +286,9 @@
       ],
       "description": "A permission approval can be opened and denied by the human API surface.",
       "status": "PASS",
-      "duration_ms": 23,
+      "duration_ms": 59,
       "evidence": [
-        "approval=apr_5267eeeb41fed5aab6b3e04c -> denied"
+        "approval=apr_234a5e1cf73e591da290c3b2 -> denied"
       ],
       "error": "",
       "traceback": ""
@@ -304,7 +304,7 @@
       ],
       "description": "The outbound/channel control-plane collections answer with bounded lists.",
       "status": "PASS",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "evidence": [
         "senders=0 channels=0 messages=0"
       ],
@@ -320,9 +320,9 @@
       ],
       "description": "A real accepted email message can be replayed once; a second replay is a duplicate and the list is readable.",
       "status": "PASS",
-      "duration_ms": 262,
+      "duration_ms": 95,
       "evidence": [
-        "original=msg_20c6879a6137a10533ddc1da replayed=msg_823c36d713f8cb5a6947a5e4",
+        "original=msg_b9dc01f5e16ccc3eed697822 replayed=msg_a06dcc1702c31ff6cf00f84f",
         "duplicate=idempotent",
         "missing=404"
       ],
@@ -337,9 +337,9 @@
       ],
       "description": "An admin mints a session-scoped MCP token; it authenticates, cannot list tokens, and is rejected after revoke.",
       "status": "PASS",
-      "duration_ms": 20,
+      "duration_ms": 59,
       "evidence": [
-        "token=mcp_2dbc8b80 session=sess_ec2896af8e9d158a4703bec3",
+        "token=mcp_e69ec104 session=sess_3b8d5d3671894832aa14a14c",
         "dynamic whoami/own session=200",
         "revoke=401"
       ],
@@ -355,7 +355,7 @@
       ],
       "description": "A config bundle is validated, previewed without writing, then applied and listed with a new generation.",
       "status": "PASS",
-      "duration_ms": 14,
+      "duration_ms": 68,
       "evidence": [
         "validate=200 invalid=422 dry_run=no-write",
         "apply generation=1",
@@ -374,7 +374,7 @@
       ],
       "description": "Two real applies create generations; the default rollback restores the previous document and mints a new auditable generation.",
       "status": "PASS",
-      "duration_ms": 27,
+      "duration_ms": 106,
       "evidence": [
         "baseline=2 replacement=3",
         "rollback source=2 new=4",
@@ -391,9 +391,9 @@
       ],
       "description": "A dead outbox delivery is requeued via the real HTTP API; a second replay is rejected.",
       "status": "PASS",
-      "duration_ms": 5,
+      "duration_ms": 41,
       "evidence": [
-        "subscription=sub_1b0f1afc736ee807d1cfc68d",
+        "subscription=sub_cfded58927f8925175124ee1",
         "dead->pending attempts=0",
         "second=422 missing=404"
       ],
@@ -412,10 +412,10 @@
       ],
       "description": "HMAC ingress fans out to two triggers, persists a delivery lifecycle, replays without re-signing, and audits the replay.",
       "status": "PASS",
-      "duration_ms": 285,
+      "duration_ms": 758,
       "evidence": [
-        "endpoint=whk_7f9c9f1d9a0b7c4686cbced1 triggers=2",
-        "delivery=whd_9940168abbaedefc23cceb2c status=injected matched=2",
+        "endpoint=whk_3a01de22157b1c9f2a6aed27 triggers=2",
+        "delivery=whd_2deed47908edc8043e934a26 status=injected matched=2",
         "bad_signature=401 stale=401 duplicate=idempotent",
         "replay injected 2 more turns; no_match replay=202",
         "replay audit row present; missing=404",
@@ -432,9 +432,9 @@
       ],
       "description": "A real self-scoped MCP token lists only self tools, completes its own session, cannot complete another, and sees no supervision setter.",
       "status": "PASS",
-      "duration_ms": 44,
+      "duration_ms": 126,
       "evidence": [
-        "self_token=mcp_962a010d tools=13",
+        "self_token=mcp_d9b73203 tools=13",
         "operator_tools_hidden=true webhook_tools_hidden=true complete_own=ok complete_foreign=error",
         "acp_supervision_set=-32601 token_not_echoed=true"
       ],
@@ -450,9 +450,9 @@
       ],
       "description": "POST .../run executes twice with one-time payloads; each run is listed and linked to a trigger-sourced turn with a stable envelope.",
       "status": "PASS",
-      "duration_ms": 418,
+      "duration_ms": 492,
       "evidence": [
-        "trigger=trg_2e4d3482403aa88083dd468d runs=run_c037edc3d189594f0cb43cb9,run_8aaccc35405f7c383d1fa596",
+        "trigger=trg_abc041f10585a4631bd25e3c runs=run_2df9f82eb746b8aa80e63bfc,run_a7242a5bf96d4e2c11217ae7",
         "run_list succeeded session bound; envelope source/time/payload present",
         "one-time payload differs per manual run"
       ],
@@ -467,11 +467,11 @@
       ],
       "description": "Human completion records completed_by/episode, repeats idempotently, keeps the session open, and a new turn starts a new episode.",
       "status": "PASS",
-      "duration_ms": 168,
+      "duration_ms": 240,
       "evidence": [
-        "session=sess_526a6092c9f7f75b2b954e36 completed_by=human episode=epi_af33d3492b718e3ab09baa98",
+        "session=sess_e00405936ad3b4ba09d00b12 completed_by=human episode=epi_6848a63ad0d0caec7cdf06c1",
         "repeat completion idempotent (same completed_at/episode)",
-        "external turn opened new episode=epi_faee9cb00edbf1c46106cadd session_open=true"
+        "external turn opened new episode=epi_84861bff905284b519c9e838 session_open=true"
       ],
       "error": "",
       "traceback": ""
@@ -484,7 +484,7 @@
       ],
       "description": "A declared foreign environment/workspace gets a non-leaking 404 while the authenticated scope still reads normally.",
       "status": "PASS",
-      "duration_ms": 11,
+      "duration_ms": 19,
       "evidence": [
         "scope=workspace:default/environment:dev",
         "cross-env whoami/session/list=404 not_found (id not echoed)",
@@ -501,9 +501,9 @@
       ],
       "description": "A turn emitted while disconnected is replayed from Last-Event-ID, then a live turn continues strictly above the new cursor.",
       "status": "PASS",
-      "duration_ms": 182,
+      "duration_ms": 267,
       "evidence": [
-        "session=sess_eb24bfc1f4472d38ca788902 cursor1=82 cursor2=85",
+        "session=sess_18212582215c3ff914085639 cursor1=82 cursor2=85",
         "disconnected turn replayed: 3 frames queued->completed",
         "live turn: 3 frames, no duplicate ids"
       ],
@@ -519,11 +519,11 @@
       ],
       "description": "Email sender upsert keeps a stable id, kind/type mismatch is rejected at the API, and suppression entries dedupe by address with manual default reason.",
       "status": "PASS",
-      "duration_ms": 5,
+      "duration_ms": 51,
       "evidence": [
-        "sender=snd_49aaaac912b9d279f00743d4 email upsert stable id; list/get/delete=204/404",
+        "sender=snd_9872b8e6cdad5f2aae266c2e email upsert stable id; list/get/delete=204/404",
         "kind mismatch=422 validation_failed pointer=/kind",
-        "suppression=sup_aed68e76131d222a0116a9ee manual default, deduped by address, list=1, missing address=422",
+        "suppression=sup_11740661bfb0ef7643b9d0ae manual default, deduped by address, list=1, missing address=422",
         "no transport configured: reserve/suppressed/quota/verify delivery paths not exercised"
       ],
       "error": "",
@@ -535,10 +535,10 @@
       "requirements": [],
       "description": "Create/get/list/delete a channel and bindings, reject duplicate key/target and a missing session, and cascade bindings on channel delete. No FR is claimed: replacement-on-duplicate and the module/reply paths are not implemented/exercised.",
       "status": "PASS",
-      "duration_ms": 14,
+      "duration_ms": 102,
       "evidence": [
-        "channel=chn_0a9dcbebaaa7c435a85471c5 status=stopped direction=outbound_only duplicate=409",
-        "binding=cbd_2383d0e607dcc3190aef6185 active, duplicate target=409 binding_conflict, second target=201",
+        "channel=chn_c85b5b2d877e6d4021e3b4c6 status=stopped direction=outbound_only duplicate=409",
+        "binding=cbd_ac93b197d7f18da1183ef78d active, duplicate target=409 binding_conflict, second target=201",
         "missing session=404 session_not_found; binding delete=204/404",
         "channel delete=204, get=404, bindings cascade removed"
       ],
@@ -553,9 +553,9 @@
       ],
       "description": "Filter sessions by status with pagination fields, patch mutable projection fields, reject unknown/empty patches, and replay a turn by idempotency key without duplicating it.",
       "status": "PASS",
-      "duration_ms": 13,
+      "duration_ms": 87,
       "evidence": [
-        "session=sess_6733537c0871840b044276c7 status=idle filter=idle pagination fields present",
+        "session=sess_a1464beeb2bff79865be9f1b status=idle filter=idle pagination fields present",
         "PATCH name/metadata=200 unknown field=422 empty=422",
         "turn=turn_14 idempotent replay same id, different body=409 idempotency_conflict, rows=1"
       ],
@@ -571,7 +571,7 @@
       ],
       "description": "A dangling session->agent reference is rejected with a JSON Pointer and no generation write; secret_ref files are 0600, ordinary files 0644, and export keeps refs without the resolved value.",
       "status": "PASS",
-      "duration_ms": 16,
+      "duration_ms": 88,
       "evidence": [
         "dangling session->agent ref: validate=422 config_invalid pointer=/items/0/spec/agent",
         "apply of dangling bundle=422 and generation unchanged (no partial write)",
@@ -591,13 +591,13 @@
       ],
       "description": "Real Sentinel ticks map ask_user->question, permission->permission, error->blocker, leave channel_reply alone, and keep one escalation across same-signature ticks.",
       "status": "PASS",
-      "duration_ms": 8860,
+      "duration_ms": 8541,
       "evidence": [
-        "ask_user=sess_5ee63c951c32bf30c121c665 -> question/waiting_for_user",
-        "permission=sess_a4da9ffcdcc9c618112ffd45 -> permission",
-        "error=sess_232fbf778a9d55fd3a8cef40 -> blocker",
-        "channel_reply=sess_e5d26c59cfabc8bb506fbada waiting, no escalation",
-        "second tick kept escalation esc_78bc9f5eb902c67ce7e910c9 (same signature, no re-notify)"
+        "ask_user=sess_0ed14e1985a9c3cdc5c3f3d7 -> question/waiting_for_user",
+        "permission=sess_3c6e900fbf64e275918c94d7 -> permission",
+        "error=sess_7e7d495d11f0fb9cb12e0a32 -> blocker",
+        "channel_reply=sess_71ae84ab80a90154b4c8d0f8 waiting, no escalation",
+        "second tick kept escalation esc_74fa755b27f4d5bda7200112 (same signature, no re-notify)"
       ],
       "error": "",
       "traceback": ""
@@ -611,11 +611,11 @@
       ],
       "description": "enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
       "status": "PASS",
-      "duration_ms": 3522,
+      "duration_ms": 3539,
       "evidence": [
-        "disabled=sess_c0e045895b6a0b75d4bc37d4: waiting/ask_user, no escalation, no turn",
-        "suppressed=sess_ebb31e02edaa1b80343f093a: blocker action gated off, no escalation",
-        "budget=sess_7bee2c0a9dfa89cf98282016: max_nudges=0 -> heartbeat/nudge_budget_exhausted"
+        "disabled=sess_3a8b490a953329be6e463874: waiting/ask_user, no escalation, no turn",
+        "suppressed=sess_4a6499966ef253ce28469f0a: blocker action gated off, no escalation",
+        "budget=sess_31b35f993049537504cee5b1: max_nudges=0 -> heartbeat/nudge_budget_exhausted"
       ],
       "error": "",
       "traceback": ""
@@ -629,7 +629,7 @@
       ],
       "description": "Real HTTP suspend/resume keeps the session identity and accepts a new turn after resume; it never creates a replacement session.",
       "status": "PASS",
-      "duration_ms": 28,
+      "duration_ms": 189,
       "evidence": [
         "suspend=200 suspended; detail=suspended",
         "resume=200 idle; same session accepted a turn",
