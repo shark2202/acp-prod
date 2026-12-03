@@ -245,6 +245,29 @@ func TestTenantIsolation(t *testing.T) {
 		}
 	})
 
+	t.Run("Messages", func(t *testing.T) {
+		_, srv := startTenant(t)
+		snd := do(t, tokReq(t, tenantAToken, "POST", srv.URL+"/v1/senders",
+			map[string]any{"key": "mail", "type": "email", "spec": map[string]any{"from_email": "bot@acme.test"}}), http.StatusCreated)
+		senderID, _ := snd["id"].(string)
+		if senderID == "" {
+			t.Fatalf("no sender id in %v", snd)
+		}
+		acc := do(t, tokReq(t, tenantAToken, "POST", srv.URL+"/v1/senders/"+senderID+"/messages",
+			map[string]any{"to": []string{"human@acme.test"}, "subject": "s", "body": "b"}), http.StatusAccepted)
+		msgID, _ := acc["message_id"].(string)
+		if msgID == "" {
+			t.Fatalf("no message_id in %v", acc)
+		}
+		// A foreign tenant cannot replay A's message: 404, never 403.
+		do(t, tokReq(t, tenantBToken, "POST", srv.URL+"/v1/messages/"+msgID+"/replay", nil), http.StatusNotFound)
+		// The owner can, and the response links the new message to the original.
+		out := do(t, tokReq(t, tenantAToken, "POST", srv.URL+"/v1/messages/"+msgID+"/replay", nil), http.StatusAccepted)
+		if out["message_id"] == msgID || out["replayed_from"] != msgID || out["status"] != "accepted" {
+			t.Fatalf("replay=%v original=%s", out, msgID)
+		}
+	})
+
 	t.Run("Channels", func(t *testing.T) {
 		_, srv := startTenant(t)
 		ch := do(t, tokReq(t, tenantAToken, "POST", srv.URL+"/v1/channels",

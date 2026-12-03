@@ -34,6 +34,10 @@ func (a *senderAdminAdapter) ProcessMessage(ctx context.Context, messageID strin
 	return a.Dispatcher.Process(ctx, messageID)
 }
 
+func (a *senderAdminAdapter) ReplayMessage(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error) {
+	return a.Dispatcher.Replay(ctx, env, id)
+}
+
 func (a *senderAdminAdapter) RouteReply(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error) {
 	return a.Dispatcher.RouteReply(ctx, env, sender.InboundReply{
 		ConversationToken: bstr(body, "conversation_token"),

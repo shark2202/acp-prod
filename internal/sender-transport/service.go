@@ -447,6 +447,64 @@ func (d *Dispatcher) Accept(ctx context.Context, env ports.EnvScope, req SendReq
 	return map[string]any{"message_id": msgID, "status": status, "kind": kind}, nil
 }
 
+// Replay re-accepts an existing message as a new one. The idempotency key is
+// derived from the original id, so the first replay creates a new message and a
+// repeated replay returns that same message as duplicate. The original must be
+// visible in env; an id from another workspace/environment is not_found.
+//
+// A replay whose original data can no longer be replayed (sender deleted,
+// malformed target, no recipients) fails validation instead of panicking or
+// silently sending something different from the persisted target.
+func (d *Dispatcher) Replay(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error) {
+	orig, err := d.loadMessageScoped(ctx, env, id)
+	if err != nil {
+		return nil, err
+	}
+	var target messageTarget
+	if err := json.Unmarshal([]byte(orig.target), &target); err != nil || target.RequestHash == "" {
+		return nil, validation("original message target is malformed", "/message_id")
+	}
+	if orig.kind != "email" && orig.kind != "webhook" {
+		return nil, validation("original message kind is not replayable", "/message_id")
+	}
+	if orig.senderID == "" {
+		return nil, validation("original message has no sender", "/message_id")
+	}
+	if orig.kind == "email" && len(target.To) == 0 {
+		return nil, validation("original message has no recipients", "/message_id")
+	}
+	if _, err := d.loadSender(ctx, env, orig.senderID); err != nil {
+		if errors.Is(err, ports.ErrNotFound) {
+			return nil, validation("original sender no longer exists", "/message_id")
+		}
+		return nil, err
+	}
+	out, err := d.Accept(ctx, env, SendRequest{
+		Kind:           orig.kind,
+		SenderID:       orig.senderID,
+		To:             target.To,
+		Subject:        target.Subject,
+		Body:           target.Body,
+		Headers:        target.Headers,
+		SessionID:      target.SessionID,
+		IdempotencyKey: "replay:" + orig.id,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out["replayed_from"] = orig.id
+	// The first replay creates (and audits) one new message; a duplicate replay
+	// points at that same message and must not emit a second creation event.
+	if out["status"] != "duplicate" {
+		d.emit(ctx, env, "message.replayed", map[string]any{
+			"message_id":    out["message_id"],
+			"replayed_from": orig.id,
+			"kind":          orig.kind,
+		})
+	}
+	return out, nil
+}
+
 func requestHash(kind, senderID string, req SendRequest) string {
 	h := sha256.New()
 	h.Write([]byte(kind))
@@ -926,7 +984,7 @@ func (d *Dispatcher) loadMessageScoped(ctx context.Context, env ports.EnvScope, 
 		args = append(args, env.WorkspaceID, env.EnvironmentID)
 	}
 	m, err := scanMessage(d.opt.DB.QueryRowContext(ctx, q, args...))
-	if errors.Is(err, ports.ErrNotFound) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ports.ErrNotFound) {
 		return m, ports.ErrNotFound
 	}
 	return m, err

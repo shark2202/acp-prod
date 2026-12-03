@@ -20,6 +20,7 @@ type SenderAdmin interface {
 	AddSuppression(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
 	ListSuppressions(ctx context.Context, env ports.EnvScope, limit int) ([]map[string]any, error)
 	AcceptMessage(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	ReplayMessage(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
 	ProcessMessage(ctx context.Context, messageID string) error
 	GetMessage(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
 	ListMessages(ctx context.Context, env ports.EnvScope, status string, limit int) ([]map[string]any, error)
@@ -60,6 +61,7 @@ func (s *Server) routesB() {
 	s.mux.HandleFunc("GET /v1/messages", s.handleListMessages)
 	s.mux.HandleFunc("GET /v1/messages/{id}", s.handleGetMessage)
 	s.mux.HandleFunc("POST /v1/messages/{id}/process", s.handleProcessMessage)
+	s.mux.HandleFunc("POST /v1/messages/{id}/replay", s.handleReplayMessage)
 	s.mux.HandleFunc("POST /v1/messages/{id}/delivered", s.handleMarkDelivered)
 	s.mux.HandleFunc("POST /v1/messages/{id}/bounced", s.handleMarkBounced)
 	s.mux.HandleFunc("POST /v1/suppressions", s.handleAddSuppression)
@@ -280,6 +282,23 @@ func (s *Server) handleProcessMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleReplayMessage(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "messages:write", "message")
+	if !ok {
+		return
+	}
+	if s.deps.SenderAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	out, err := s.deps.SenderAdmin.ReplayMessage(r.Context(), envScope(p), r.PathValue("id"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, out)
 }
 
 func (s *Server) handleMarkDelivered(w http.ResponseWriter, r *http.Request) {

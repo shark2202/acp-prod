@@ -401,6 +401,8 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/senders/", http.MethodPost, stdout, stderr, "/messages")
 	case "messages process":
 		return c.postByFlag(ctx, g, p, "id", "/v1/messages/", "/process", nil, stdout, stderr)
+	case "messages replay":
+		return c.postByFlag(ctx, g, p, "id", "/v1/messages/", "/replay", nil, stdout, stderr)
 	case "suppressions list":
 		return c.read(ctx, g, "/v1/suppressions", stdout, stderr)
 	case "suppressions add":
