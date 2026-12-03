@@ -67,6 +67,7 @@ type FileProvider struct {
 	gen          uint64
 	quietHash    string // media hash written back by Publish/CommitBundle
 	pendingQuiet string // hash staged by WriteBundle, promoted on CommitBundle
+	knownFiles   map[string]struct{}
 }
 
 func NewFileProvider(fsys fs.FS) *FileProvider {
@@ -87,6 +88,7 @@ func NewFileProviderWithOptions(fsys fs.FS, opts FileProviderOptions) *FileProvi
 		debounce:      opts.Debounce,
 		pollInterval:  opts.PollInterval,
 		watchDisabled: opts.DisableWatch,
+		knownFiles:    make(map[string]struct{}),
 	}
 }
 
@@ -118,8 +120,35 @@ func (p *FileProvider) Load(ctx context.Context) (ports.Snapshot, error) {
 	}
 	p.mu.Lock()
 	gen := p.gen
+	for name := range files {
+		p.knownFiles[name] = struct{}{}
+	}
 	p.mu.Unlock()
 	return ports.Snapshot{Generation: gen, Hash: hashSnapshot(files), Files: files}, nil
+}
+
+// MissingFiles reports documents this provider has previously loaded but that
+// are no longer present in the media. A deleted config document is therefore
+// visible as file_missing instead of silently disappearing; the projection
+// remains the last good state until an operator resolves the deletion.
+func (p *FileProvider) MissingFiles(ctx context.Context) []string {
+	if p.fsys == nil {
+		return nil
+	}
+	current, err := readFS(ctx, p.fsys)
+	if err != nil {
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make([]string, 0)
+	for name := range p.knownFiles {
+		if _, ok := current[name]; !ok {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Watch polls the media and emits a single snapshot-level Change once a

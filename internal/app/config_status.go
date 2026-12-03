@@ -81,6 +81,14 @@ func (r *Runtime) ConfigStatus(ctx context.Context) (map[string]any, error) {
 		}
 	}
 	files, _ := inventory["files"].([]map[string]any)
+	missing := make([]any, 0)
+	if reporter, ok := r.configProvider.(interface {
+		MissingFiles(context.Context) []string
+	}); ok {
+		for _, name := range reporter.MissingFiles(ctx) {
+			missing = append(missing, name)
+		}
+	}
 	return map[string]any{
 		"provider":          inventory["provider"],
 		"configured":        inventory["configured"],
@@ -89,7 +97,7 @@ func (r *Runtime) ConfigStatus(ctx context.Context) (map[string]any, error) {
 		"file_count":        len(files),
 		"capabilities":      caps,
 		"conflicts":         []any{},
-		"file_missing":      []any{},
+		"file_missing":      missing,
 		"writeback_pending": false,
 		"last_error":        "",
 		"authoritative":     r.configProvider != nil,

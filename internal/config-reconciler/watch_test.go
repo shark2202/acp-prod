@@ -127,3 +127,30 @@ func TestFileProviderWatchSuppressesWriteback(t *testing.T) {
 	case <-time.After(150 * time.Millisecond):
 	}
 }
+
+func TestFileProviderReportsMissingFiles(t *testing.T) {
+	p := NewFileProvider(newWritableMapFS())
+	ctx := context.Background()
+	if err := p.Publish(ctx, ports.Snapshot{Files: map[string][]byte{
+		"triggers.json": []byte(`{"version":1,"items":[]}`),
+	}}); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+	if _, err := p.Load(ctx); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if got := p.MissingFiles(ctx); len(got) != 0 {
+		t.Fatalf("unexpected missing files: %v", got)
+	}
+	bundle, ok := p.fsys.(BundleFS)
+	if !ok {
+		t.Fatal("writable test FS is not a BundleFS")
+	}
+	if err := bundle.Remove("triggers.json"); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	got := p.MissingFiles(ctx)
+	if len(got) != 1 || got[0] != "triggers.json" {
+		t.Fatalf("missing files = %v, want [triggers.json]", got)
+	}
+}
