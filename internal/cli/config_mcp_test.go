@@ -369,3 +369,97 @@ func TestCLI_MCPTokens(t *testing.T) {
 	}
 	mu.Unlock()
 }
+
+// TestCLI_ConfigRollback checks the thin rollback command: optional
+// to_generation is the only body field, --yes is accepted, usage errors never
+// reach the server, and a 404/409 maps to the stable exit code.
+func TestCLI_ConfigRollback(t *testing.T) {
+	const tok = "config-rollback-token"
+	var mu sync.Mutex
+	var calls []recordedCall
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if raw, _ := io.ReadAll(r.Body); len(raw) > 0 {
+			_ = json.Unmarshal(raw, &body)
+		}
+		mu.Lock()
+		calls = append(calls, recordedCall{
+			method: r.Method, path: r.URL.Path,
+			auth: r.Header.Get("Authorization"), ctype: r.Header.Get("Content-Type"),
+			body: body,
+		})
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path != "/v1/config/rollback":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"title":"not found","status":404}`))
+		case body["to_generation"] == float64(99):
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"title":"conflict","status":409,"detail":"no previous committed config generation"}`))
+		default:
+			_, _ = w.Write([]byte(`{"applied":true,"generation":3,"source_generation":1,"changed":true}`))
+		}
+	}))
+	defer srv.Close()
+
+	r := New(srv.URL, tok)
+
+	code, out, errOut := runCLI(r, "config", "rollback", "--yes")
+	if code != ExitOK {
+		t.Fatalf("rollback exit=%d stderr=%s", code, errOut)
+	}
+	if !strings.Contains(out, `"source_generation":1`) || !strings.Contains(out, `"generation":3`) {
+		t.Fatalf("rollback output=%q", out)
+	}
+	mu.Lock()
+	last := calls[len(calls)-1]
+	mu.Unlock()
+	if last.method != http.MethodPost || last.path != "/v1/config/rollback" {
+		t.Fatalf("rollback call=%s %s", last.method, last.path)
+	}
+	if last.auth != "Bearer "+tok {
+		t.Fatalf("rollback auth=%q", last.auth)
+	}
+	if len(last.body) != 0 {
+		t.Fatalf("default rollback body=%#v want empty", last.body)
+	}
+
+	code, _, errOut = runCLI(r, "config", "rollback", "--to", "2")
+	if code != ExitOK {
+		t.Fatalf("rollback --to exit=%d stderr=%s", code, errOut)
+	}
+	mu.Lock()
+	last = calls[len(calls)-1]
+	mu.Unlock()
+	if last.body["to_generation"] != float64(2) {
+		t.Fatalf("rollback --to body=%#v", last.body)
+	}
+
+	before := len(calls)
+	for _, argv := range [][]string{
+		{"config", "rollback", "--to", "0"},
+		{"config", "rollback", "--to", "abc"},
+		{"config", "rollback", "--to"},
+	} {
+		if code, _, _ = runCLI(r, argv...); code != ExitUsage {
+			t.Fatalf("%v exit=%d want %d", argv, code, ExitUsage)
+		}
+	}
+	mu.Lock()
+	if len(calls) != before {
+		t.Fatalf("usage errors issued %d requests", len(calls)-before)
+	}
+	mu.Unlock()
+
+	code, out, errOut = runCLI(r, "config", "rollback", "--to", "99")
+	if code != ExitConflict {
+		t.Fatalf("conflict exit=%d want %d (stderr=%s)", code, ExitConflict, errOut)
+	}
+	if !strings.Contains(errOut, "no previous committed config generation") {
+		t.Fatalf("conflict problem not on stderr: %q", errOut)
+	}
+	if strings.Contains(out, tok) || strings.Contains(errOut, tok) {
+		t.Fatal("token leaked")
+	}
+}

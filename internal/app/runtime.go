@@ -405,6 +405,13 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		}
 		p := config.NewFileProvider(newConfigDirFS(cfg.ConfigDir))
 		rt.configProvider = p
+		// Restore the generation floor before the first projection so a restart
+		// never reuses a generation that durable history already recorded.
+		if err := rt.seedConfigGeneration(ctx); err != nil {
+			webhook.Close()
+			_ = database.Close()
+			return nil, err
+		}
 		// The generic reconciler only understands resource-envelope files;
 		// projection-only documents (supervision/plugins/bindings) are
 		// projected directly by ApplyConfig.
