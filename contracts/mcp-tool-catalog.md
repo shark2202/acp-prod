@@ -60,11 +60,11 @@ status: stable
 
 | 工具 | scope | 风险 | Approval | 主要参数 |
 | --- | --- | --- | --- | --- |
-| `acp_webhook_endpoint_list` | self | read | — | `limit`, `cursor` |
-| `acp_webhook_endpoint_get` | self | read | — | `endpoint_id` |
-| `acp_webhook_endpoint_create` | self | medium | — | `spec`（同 `WebhookEndpointSpec`；secret 由系统生成只返回一次） |
-| `acp_webhook_endpoint_update` | self | medium | — | `endpoint_id`, patch |
-| `acp_webhook_endpoint_delete` | self | high | 是 | `endpoint_id` |
+| `acp_webhook_endpoint_list` | operator | read | — | `limit`, `cursor` |
+| `acp_webhook_endpoint_get` | operator | read | — | `endpoint_id` |
+| `acp_webhook_endpoint_create` | operator | medium | — | `spec`（同 `WebhookEndpointSpec`；secret 由系统生成只返回一次） |
+| `acp_webhook_endpoint_update` | operator | medium | — | `endpoint_id`, patch |
+| `acp_webhook_endpoint_delete` | operator | high | 是 | `endpoint_id` |
 
 ### 2.4 发件器 / 发件池 / 消息
 
@@ -115,7 +115,7 @@ status: stable
 
 | 预设 | 适用 | 能做什么 |
 | --- | --- | --- |
-| `mcp:self` | 普通 agent 会话 | 管理**自己会话**的触发器与 Webhook；读自己的状态/升级；**声明本会话完成**；不能回复 escalation、不能修改 supervision policy、不能创建发件器/通道、不能发消息 |
+| `mcp:self` | 普通 agent 会话 | 管理**自己会话**的触发器（target.session 必须等于绑定会话）；Webhook 端点/投递无会话所有权，self 全部拒绝；读自己的状态/升级；**声明本会话完成**；不能回复 escalation、不能修改 supervision policy、不能创建发件器/通道、不能发消息 |
 | `mcp:operator` | 运维 / 自动化 agent | 管理发件器、通道、绑定、监督（`acp_supervision_set` 需 Approval）；可发消息（受配额与审批）；仍不能回复 escalation |
 | `mcp:admin` | 受信管理 agent | 全部机制；仍不能决定审批、不能管理身份、不能回复 escalation |
 

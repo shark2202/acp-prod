@@ -684,7 +684,7 @@ paths:
       tags: [Webhooks]
       operationId: listWebhookEndpoints
       x-acp-tool: acp_webhook_endpoint_list
-      x-acp-scope: self
+      x-acp-scope: operator
       x-acp-risk: read
       responses:
         '200':
@@ -699,7 +699,7 @@ paths:
       tags: [Webhooks]
       operationId: createWebhookEndpoint
       x-acp-tool: acp_webhook_endpoint_create
-      x-acp-scope: self
+      x-acp-scope: operator
       x-acp-risk: medium
       requestBody:
         required: true
@@ -724,7 +724,7 @@ paths:
       tags: [Webhooks]
       operationId: getWebhookEndpoint
       x-acp-tool: acp_webhook_endpoint_get
-      x-acp-scope: self
+      x-acp-scope: operator
       x-acp-risk: read
       responses:
         '200':
@@ -739,7 +739,7 @@ paths:
       tags: [Webhooks]
       operationId: updateWebhookEndpoint
       x-acp-tool: acp_webhook_endpoint_update
-      x-acp-scope: self
+      x-acp-scope: operator
       x-acp-risk: medium
       requestBody:
         required: true
@@ -760,7 +760,7 @@ paths:
       tags: [Webhooks]
       operationId: deleteWebhookEndpoint
       x-acp-tool: acp_webhook_endpoint_delete
-      x-acp-scope: self
+      x-acp-scope: operator
       x-acp-risk: high
       responses:
         '204':

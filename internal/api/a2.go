@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"io"
 	"net/http"
 	"strconv"
@@ -27,6 +26,10 @@ type TriggerAdmin interface {
 	// targets. It is the mcp:self ownership primitive: the access plane never
 	// infers trigger ownership from the environment-level scope set.
 	TriggerTargetSession(ctx context.Context, env ports.EnvScope, id string) (string, error)
+	// TriggerTargetSessionValue canonicalizes a submitted target object (the
+	// same representation the run loop uses). The scheduler owns parsing so the
+	// access plane never imports a JSON decoder into ports.
+	TriggerTargetSessionValue(ctx context.Context, env ports.EnvScope, target any) (string, error)
 }
 
 // WebhookAdmin is the structural webhook endpoint/delivery surface.
@@ -44,26 +47,29 @@ func envScope(p ports.Principal) ports.EnvScope {
 	return ports.EnvScope{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID}
 }
 
-// canonicalTriggerTargetSession resolves a trigger's target to the session the
-// scheduler run loop would inject into. target is the decoded JSON value (body
-// field or stored projection), so ownership and delivery always agree.
-func canonicalTriggerTargetSession(target any) string {
-	raw, err := json.Marshal(target)
+// canonicalTriggerTargetSession resolves a submitted target through the
+// scheduler's canonical parser. A malformed target or unavailable store
+// resolves to no owner, which makes a self token fail closed.
+func (s *Server) canonicalTriggerTargetSession(ctx context.Context, env ports.EnvScope, target any) string {
+	if s.deps.TriggerStore == nil {
+		return ""
+	}
+	sid, err := s.deps.TriggerStore.TriggerTargetSessionValue(ctx, env, target)
 	if err != nil {
 		return ""
 	}
-	return ports.ParseTriggerTarget(string(raw)).Session
+	return sid
 }
 
 // selfOwnsTriggerTarget reports whether an mcp:self principal may attach a
 // trigger to target. Only the token's own session is ownable: a missing,
 // malformed or ephemeral target resolves to no session and is rejected, so a
 // self token can never aim a trigger at another session.
-func selfOwnsTriggerTarget(p ports.Principal, target any) bool {
+func (s *Server) selfOwnsTriggerTarget(ctx context.Context, p ports.Principal, target any) bool {
 	if !mcpSelfScoped(p) || p.SessionID == "" {
 		return false
 	}
-	return canonicalTriggerTargetSession(target) == p.SessionID
+	return s.canonicalTriggerTargetSession(ctx, envScope(p), target) == p.SessionID
 }
 
 // triggerNotFoundErr is the single not-found shape for a trigger outside the
@@ -119,7 +125,7 @@ func (s *Server) handleCreateTrigger(w http.ResponseWriter, r *http.Request) {
 	// A session-bound (mcp:self) token may only create triggers aimed at its own
 	// session. The target is judged with the canonical scheduler representation,
 	// so a missing or ephemeral target (no session) is rejected too (docs/09 §5.4).
-	if mcpSelfScoped(p) && !selfOwnsTriggerTarget(p, body["target"]) {
+	if mcpSelfScoped(p) && !s.selfOwnsTriggerTarget(r.Context(), p, body["target"]) {
 		writeProblem(w, r, &ports.Error{
 			Code:       "insufficient_scope",
 			Message:    "mcp:self triggers must target the token's own session",
@@ -155,7 +161,7 @@ func (s *Server) handleListTriggers(w http.ResponseWriter, r *http.Request) {
 	if mcpSelfScoped(p) {
 		owned := make([]map[string]any, 0, len(items))
 		for _, it := range items {
-			if canonicalTriggerTargetSession(it["target"]) == p.SessionID {
+			if s.canonicalTriggerTargetSession(r.Context(), envScope(p), it["target"]) == p.SessionID {
 				owned = append(owned, it)
 			}
 		}
@@ -208,7 +214,7 @@ func (s *Server) handlePatchTrigger(w http.ResponseWriter, r *http.Request) {
 	}
 	// A self token may keep its trigger pointed at its own session but never
 	// retarget it at another session (that would redirect future runs).
-	if raw, ok := body["target"]; ok && mcpSelfScoped(p) && !selfOwnsTriggerTarget(p, raw) {
+	if raw, ok := body["target"]; ok && mcpSelfScoped(p) && !s.selfOwnsTriggerTarget(r.Context(), p, raw) {
 		writeProblem(w, r, &ports.Error{
 			Code:       "insufficient_scope",
 			Message:    "mcp:self triggers must target the token's own session",

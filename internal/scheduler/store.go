@@ -319,6 +319,23 @@ func (s *Scheduler) TriggerTargetSession(ctx context.Context, env ports.EnvScope
 	return parseTarget(r.Target).Session, nil
 }
 
+// TriggerTargetSessionValue canonicalizes a submitted target using the same
+// parser as the run loop. The access plane uses it for mcp:self ownership on
+// create/patch/list; malformed or non-object targets yield an empty session.
+func (s *Scheduler) TriggerTargetSessionValue(ctx context.Context, env ports.EnvScope, target any) (string, error) {
+	var raw string
+	if text, ok := target.(string); ok {
+		raw = text
+	} else {
+		b, err := json.Marshal(target)
+		if err != nil {
+			return "", err
+		}
+		raw = string(b)
+	}
+	return parseTarget(raw).Session, nil
+}
+
 // ListTriggers returns triggers in creation order for the env.
 func (s *Scheduler) ListTriggers(ctx context.Context, env ports.EnvScope, limit int) ([]map[string]any, error) {
 	if limit <= 0 {

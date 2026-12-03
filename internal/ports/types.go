@@ -1,9 +1,6 @@
 package ports
 
-import (
-	"encoding/json"
-	"time"
-)
+import "time"
 
 // This file holds the contract value types referenced by the port interfaces.
 // Types fully specified in port-contracts.md are reproduced faithfully; types
@@ -241,38 +238,6 @@ type TriggerSchedule struct {
 	OneShot         bool
 	MisfirePolicy   string // skip|run_once|run_all
 	Concurrency     string // queue|skip|replace
-}
-
-// TriggerTarget is the canonical trigger target, i.e. the `target` object of a
-// trigger definition. It is the single representation the scheduler run loop
-// and the access-plane ownership gate both decode, so a trigger's owner is
-// derived exactly the way its destination session is derived at run time.
-type TriggerTarget struct {
-	Kind             string `json:"kind"`
-	Session          string `json:"session"`
-	Agent            string `json:"agent"`
-	Workdir          string `json:"workdir"`
-	PermissionPolicy string `json:"permission_policy"`
-	SessionTTL       int    `json:"session_ttl_seconds"`
-	CloseOnComplete  bool   `json:"close_on_complete"`
-}
-
-// ParseTriggerTarget decodes a stored (or submitted) target JSON value and
-// applies the run-loop defaults: kind=session, permission_policy=deny-all.
-// Malformed input yields the defaults with an empty Session, which callers
-// treat as "no ownable session".
-func ParseTriggerTarget(raw string) TriggerTarget {
-	var t TriggerTarget
-	if raw != "" {
-		_ = json.Unmarshal([]byte(raw), &t)
-	}
-	if t.Kind == "" {
-		t.Kind = "session"
-	}
-	if t.PermissionPolicy == "" {
-		t.PermissionPolicy = "deny-all"
-	}
-	return t
 }
 
 // TriggerRun is a claimed due trigger execution.
