@@ -57,6 +57,8 @@ func TestHelperProcess(t *testing.T) {
 			}
 		case a == "crash=1":
 			srv.CrashOnPrompt = true
+		case strings.HasPrefix(a, "capture="):
+			srv.CapturePath = strings.TrimPrefix(a, "capture=")
 		}
 	}
 	if err := srv.Serve(context.Background(), os.Stdin, os.Stdout); errors.Is(err, fakeagent.ErrCrashed) {

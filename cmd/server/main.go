@@ -32,6 +32,11 @@ func main() {
 	agentKey := flag.String("agent-key", envOr("ACP_PROD_AGENT_KEY", "claude-acp"), "adapter key sessions are created under")
 	agentCmd := flag.String("agent-cmd", envOr("ACP_PROD_AGENT_CMD", ""), "agent executable (empty uses the adapter's builtin template)")
 	agentArgs := flag.String("agent-args", envOr("ACP_PROD_AGENT_ARGS", ""), "space-separated extra agent arguments")
+	// The acp_prod MCP server injected into session/new. An empty command
+	// disables injection; the URL defaults to this process's listen address.
+	mcpCommand := flag.String("mcp-command", envOr("ACP_PROD_MCP_COMMAND", "acp-mcp"), "MCP server executable injected into session/new (empty disables)")
+	mcpAPIURL := flag.String("mcp-api-url", envOr("ACP_PROD_MCP_API_URL", ""), "control-plane base URL for the injected MCP server (empty uses http://<listen>)")
+	mcpTokenTTL := flag.Duration("mcp-token-ttl", envDuration("ACP_PROD_MCP_TOKEN_TTL", 24*time.Hour), "lifetime of the session-scoped MCP token (1m..168h)")
 	flag.Parse()
 
 	// D2 layered limiting, one env var per dimension (requests/minute; 0 disables
@@ -62,6 +67,10 @@ func main() {
 		log.Fatalf("server: ACP_PROD_AGENT_ENV_JSON: %v", err)
 	}
 	agentEnvAllow := splitPatterns(os.Getenv("ACP_PROD_AGENT_ENV_ALLOW"))
+	mcpURL := strings.TrimSpace(*mcpAPIURL)
+	if mcpURL == "" {
+		mcpURL = "http://" + *listen
+	}
 	startCtx, cancelStart := context.WithTimeout(context.Background(), 30*time.Second)
 	runtime, err := app.NewRuntime(startCtx, app.RuntimeConfig{
 		DBPath:        *dbPath,
@@ -70,6 +79,11 @@ func main() {
 		AgentArgv:     agentArgv,
 		AgentEnv:      agentEnv,
 		AgentEnvAllow: agentEnvAllow,
+		// The reserved acp_prod stdio server is injected into every new session
+		// with a per-session mcp:self token (revoked on close/failure/shutdown).
+		MCPCommand:  *mcpCommand,
+		MCPAPIURL:   mcpURL,
+		MCPTokenTTL: *mcpTokenTTL,
 		// Outbound event callbacks are HTTPS-only by default; local deployments
 		// may explicitly allow private targets (never in production).
 		EventCallbackAllowPrivate: os.Getenv("ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE") == "1",
@@ -184,6 +198,17 @@ func envInt(key string, def int) int {
 	if v := os.Getenv(key); v != "" {
 		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
 			return n
+		}
+	}
+	return def
+}
+
+// envDuration reads a Go duration env var, falling back to def on absence or
+// parse error. The runtime clamps the token TTL to its documented bounds.
+func envDuration(key string, def time.Duration) time.Duration {
+	if v := os.Getenv(key); v != "" {
+		if d, err := time.ParseDuration(strings.TrimSpace(v)); err == nil {
+			return d
 		}
 	}
 	return def

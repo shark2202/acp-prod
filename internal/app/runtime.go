@@ -22,6 +22,7 @@ import (
 	channelhost "acpprod/internal/channel-host"
 	config "acpprod/internal/config-reconciler"
 	event "acpprod/internal/event-bus-outbox"
+	mcptoken "acpprod/internal/mcp-token"
 	"acpprod/internal/notifier"
 	"acpprod/internal/platform/db"
 	"acpprod/internal/platform/migrate"
@@ -73,6 +74,19 @@ type RuntimeConfig struct {
 	// Supervisor overrides lifecycle timings and the AgentSpec mapping. Tests
 	// use it to launch a fixture subprocess with a short cancel grace.
 	Supervisor supervisor.Options
+
+	// MCPCommand and MCPAPIURL enable the acp_prod MCP server injection for new
+	// sessions. When both are empty the runtime keeps the v1 empty mcpServers
+	// list; setting either one enables injection. MCPCommand defaults to
+	// "acp-mcp" and MCPAPIURL to http://127.0.0.1:8080 when only the other is set.
+	// The injected stdio server carries a per-session mcp:self token in its env;
+	// the plaintext is never persisted, emitted, or logged.
+	MCPCommand string
+	MCPAPIURL  string
+	// MCPTokenTTL bounds the minted session token's lifetime. <=0 uses 24h; it
+	// is clamped to [1m, 7d] so a misconfiguration cannot mint a long-lived
+	// credential.
+	MCPTokenTTL time.Duration
 
 	// ConfigDir, when set, is the authoritative file config root. At startup and
 	// on every ApplyConfig call its triggers.json is projected into the same
@@ -174,10 +188,13 @@ type Runtime struct {
 	usageStop            func()
 	eventSubStop         func()
 	eventSubAllowPrivate bool
-	configRec            *config.Reconciler
-	configProvider       ports.ConfigProvider
-	configEnv            ports.EnvScope
-	configApplyMu        sync.Mutex
+	// mcpRevokeAll is the shutdown sweep for minted MCP tokens; it runs after
+	// the supervisor drains and before the database closes.
+	mcpRevokeAll   func(context.Context)
+	configRec      *config.Reconciler
+	configProvider ports.ConfigProvider
+	configEnv      ports.EnvScope
+	configApplyMu  sync.Mutex
 }
 
 // NewRuntime opens and migrates the database, restores persisted sessions, and
@@ -251,6 +268,14 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 				_ = repo.save(ctx, rec)
 			}
 		}
+	}
+	// MCP injection is opt-in at the composition root (cmd/server enables it by
+	// default). The factory mints a per-session mcp:self token and the supervisor
+	// releases it on provisioning failure, close, turn failure, and shutdown.
+	var mcpRevokeAll func(context.Context)
+	if opts.MCPServers == nil &&
+		(strings.TrimSpace(cfg.MCPCommand) != "" || strings.TrimSpace(cfg.MCPAPIURL) != "") {
+		opts.MCPServers, opts.RevokeMCPToken, mcpRevokeAll = newSessionMCPFactory(database, sessions, repo, cfg)
 	}
 	core := supervisor.New(adapter, queue, sessions, opts)
 	sup := &persistingSupervisor{Supervisor: core, store: sessions, repo: repo}
@@ -368,6 +393,7 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		Channel:              chanHost,
 		Plugin:               pluginHost,
 		configEnv:            scopedEnv,
+		mcpRevokeAll:         mcpRevokeAll,
 	}
 	// A2-5: file config is projected into the trigger table before the scheduler
 	// loop starts, so file/API/DB all read one row per (workspace, env, key).
@@ -739,6 +765,14 @@ func (r *Runtime) Close() {
 	if r.Core != nil {
 		r.Core.Shutdown()
 	}
+	// Final token sweep: the supervisor already released every session it saw
+	// reach session/new; this covers a mint from an Ensure still in flight when
+	// shutdown began. Run it while the database is still open.
+	if r.mcpRevokeAll != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		r.mcpRevokeAll(ctx)
+		cancel()
+	}
 	if r.DB != nil {
 		_ = r.DB.Close()
 	}
@@ -839,6 +873,127 @@ func (p *persistingSupervisor) persist(ctx context.Context, sessionID string) {
 	if rec, ok := p.store.Get(sessionID); ok {
 		_ = p.repo.save(ctx, rec)
 	}
+}
+
+// MCP injection defaults. The command is intentionally a bare executable name:
+// agents resolve it on PATH, and operators override it for non-standard
+// deployments. The TTL is bounded so a misconfigured flag cannot mint a
+// long-lived session credential.
+const (
+	defaultMCPCommand  = "acp-mcp"
+	defaultMCPAPIURL   = "http://127.0.0.1:8080"
+	defaultMCPTokenTTL = 24 * time.Hour
+	minMCPTokenTTL     = time.Minute
+	maxMCPTokenTTL     = 7 * 24 * time.Hour
+)
+
+// mintedMCPToken is the revoke handle for one session. Only the token id and
+// its scope are kept in memory; the plaintext lives solely in the session/new
+// payload handed to the agent process.
+type mintedMCPToken struct {
+	env ports.EnvScope
+	id  string
+}
+
+// newSessionMCPFactory returns the supervisor's MCPServers seam and the matching
+// RevokeMCPToken callback. The factory mints one mcp:self token per new session,
+// stores only its hash through ports.MCPTokenStore, and returns the single
+// reserved acp_prod stdio server entry.
+func newSessionMCPFactory(database *db.DB, sessions *supervisor.Store, repo *sessionRepo, cfg RuntimeConfig) (func(context.Context, string, ports.SessionSpec) ([]map[string]any, error), func(context.Context, string), func(context.Context)) {
+	store := mcptoken.New(database)
+	command := strings.TrimSpace(cfg.MCPCommand)
+	if command == "" {
+		command = defaultMCPCommand
+	}
+	apiURL := strings.TrimSpace(cfg.MCPAPIURL)
+	if apiURL == "" {
+		apiURL = defaultMCPAPIURL
+	}
+	ttl := cfg.MCPTokenTTL
+	if ttl <= 0 {
+		ttl = defaultMCPTokenTTL
+	}
+	if ttl < minMCPTokenTTL {
+		ttl = minMCPTokenTTL
+	}
+	if ttl > maxMCPTokenTTL {
+		ttl = maxMCPTokenTTL
+	}
+
+	var mu sync.Mutex
+	minted := make(map[string]mintedMCPToken)
+
+	inject := func(ctx context.Context, sessionID string, spec ports.SessionSpec) ([]map[string]any, error) {
+		env := ports.EnvScope{WorkspaceID: spec.WorkspaceID, EnvironmentID: spec.EnvironmentID}
+		if env.WorkspaceID == "" || env.EnvironmentID == "" {
+			return nil, fmt.Errorf("session scope is empty")
+		}
+		rec, ok := sessions.Get(sessionID)
+		if !ok {
+			return nil, fmt.Errorf("session state unavailable")
+		}
+		// CreateMCPToken only mints for an active agent_session row. Persist the
+		// provisioning record first; the persisting decorator refreshes it after
+		// Ensure returns, and a provisioning failure persists status=failed.
+		if err := repo.save(ctx, rec); err != nil {
+			return nil, fmt.Errorf("persist session: %w", err)
+		}
+		expiresAt := time.Now().UTC().Add(ttl)
+		tok, plaintext, err := store.CreateMCPToken(ctx, env, sessionID, ports.MCPPresetSelf, expiresAt)
+		if err != nil {
+			return nil, fmt.Errorf("mint token: %w", err)
+		}
+		mu.Lock()
+		prev, hadPrev := minted[sessionID]
+		minted[sessionID] = mintedMCPToken{env: env, id: tok.ID}
+		mu.Unlock()
+		if hadPrev {
+			// Defensive: Ensure must not run twice for one id, but never leave an
+			// older credential usable if it does.
+			_ = store.RevokeMCPToken(ctx, prev.env, prev.id)
+		}
+		return []map[string]any{{
+			"name":    "acp_prod",
+			"command": command,
+			"args":    []string{"--url", apiURL},
+			"env": []map[string]any{{
+				"name":  "ACP_PROD_MCP_TOKEN",
+				"value": plaintext,
+			}},
+		}}, nil
+	}
+
+	revoke := func(ctx context.Context, sessionID string) {
+		mu.Lock()
+		entry, ok := minted[sessionID]
+		if ok {
+			delete(minted, sessionID)
+		}
+		mu.Unlock()
+		if !ok {
+			return
+		}
+		// RevokeMCPToken is idempotent; a closed/failed session is rejected by
+		// lookup even if this write is lost, so a failure here is not fatal.
+		_ = store.RevokeMCPToken(ctx, entry.env, entry.id)
+	}
+
+	// revokeAll is the shutdown sweep. The supervisor covers every mint it saw
+	// reach session/new; this also releases a token minted by an Ensure that was
+	// still in flight when the process began shutting down.
+	revokeAll := func(ctx context.Context) {
+		mu.Lock()
+		entries := make([]mintedMCPToken, 0, len(minted))
+		for _, entry := range minted {
+			entries = append(entries, entry)
+		}
+		minted = make(map[string]mintedMCPToken)
+		mu.Unlock()
+		for _, entry := range entries {
+			_ = store.RevokeMCPToken(ctx, entry.env, entry.id)
+		}
+	}
+	return inject, revoke, revokeAll
 }
 
 // sessionRepo persists supervisor.Session records to the agent_session table,

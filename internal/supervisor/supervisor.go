@@ -80,6 +80,22 @@ type Options struct {
 	// context and must never block on agent I/O. A nil hook is a no-op (the
 	// supervisor then persists lazily via Snapshot, as in A1).
 	OnStateChange func(ctx context.Context, sessionID string)
+
+	// MCPServers, when non-nil, builds the session/new mcpServers list for a
+	// NEW session (resume is unchanged). It runs before the agent process is
+	// launched, so a failure launches nothing; an error fails provisioning with
+	// a typed agent_handshake_failed error rather than silently sending an empty
+	// list. The returned entries may carry secrets (session-scoped MCP tokens);
+	// the supervisor only writes them to the session/new frame and never logs,
+	// emits, or snapshots them. nil keeps the v1 empty-list behavior.
+	MCPServers func(ctx context.Context, sessionID string, spec ports.SessionSpec) ([]map[string]any, error)
+
+	// RevokeMCPToken, when non-nil, releases any credential minted by MCPServers
+	// for the session. It is called on provisioning failure, on Close, when a
+	// turn leaves the session failed, and for every outstanding session during
+	// Shutdown. It must be idempotent and bounded; its error is ignored because a
+	// closed/failed session is already rejected by token lookup.
+	RevokeMCPToken func(ctx context.Context, sessionID string)
 }
 
 func (o *Options) applyDefaults() {
@@ -141,6 +157,7 @@ type Supervisor struct {
 	active   map[string]string             // sessionID -> running turnID
 	cancels  map[string]context.CancelFunc // turnID -> cancel
 	closed   bool                          // set by Shutdown; rejects new work
+	mcpMints map[string]struct{}           // sessions with a live injected MCP credential
 
 	// wg tracks per-session worker goroutines so Shutdown can drain in-flight
 	// turns before the composition root closes the database (D7).
@@ -168,6 +185,7 @@ func New(adapter ports.AgentAdapter, queue ports.TurnQueue, store *Store, opts O
 		inflight:   make(map[string]int),
 		active:     make(map[string]string),
 		cancels:    make(map[string]context.CancelFunc),
+		mcpMints:   make(map[string]struct{}),
 	}
 }
 
@@ -326,6 +344,10 @@ func (s *Supervisor) Ensure(ctx context.Context, spec ports.SessionSpec) (ports.
 	proc, acpID, err := s.provision(actx, id, spec)
 	if err != nil {
 		s.store.Update(id, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+		// Persist the failure before releasing the credential: a provisioning
+		// row created for token minting must never be left looking active.
+		s.notifyState(id)
+		s.revokeMCPToken(id)
 		s.emit(id, "", "session.failed", map[string]any{"code": codeOfError(err)})
 		return ports.SessionHandle{SessionID: id, Status: statusFailed}, err
 	}
@@ -341,8 +363,25 @@ func (s *Supervisor) Ensure(ctx context.Context, spec ports.SessionSpec) (ports.
 	return ports.SessionHandle{SessionID: id, Status: statusIdle}, nil
 }
 
-// provision launches a process, negotiates, and requests session/new.
+// provision launches a process, negotiates, and requests session/new. MCP
+// servers are resolved first: a mint failure must not launch a process at all.
 func (s *Supervisor) provision(ctx context.Context, sessionID string, spec ports.SessionSpec) (*process, string, error) {
+	mcpServers := []any{}
+	if s.opts.MCPServers != nil {
+		servers, err := s.opts.MCPServers(ctx, sessionID, spec)
+		if err != nil {
+			// A typed handshake error, never a silent empty list: a session that
+			// asked for a scoped credential must not run without one.
+			return nil, "", typedErr("agent_handshake_failed", 502, "session/new: mcp servers: "+err.Error())
+		}
+		if len(servers) > 0 {
+			mcpServers = make([]any, 0, len(servers))
+			for _, srv := range servers {
+				mcpServers = append(mcpServers, srv)
+			}
+		}
+	}
+
 	proc, err := s.launch(ctx, sessionID, s.opts.AgentSpec(spec))
 	if err != nil {
 		return nil, "", err
@@ -354,9 +393,18 @@ func (s *Supervisor) provision(ctx context.Context, sessionID string, spec ports
 	var res struct {
 		SessionID string `json:"sessionId"`
 	}
-	if err := proc.conn.Call(ctx, "session/new", map[string]any{"cwd": spec.Workdir, "mcpServers": []any{}}, &res); err != nil {
+	params := map[string]any{"cwd": spec.Workdir, "mcpServers": mcpServers}
+	if err := proc.conn.Call(ctx, "session/new", params, &res); err != nil {
 		proc.kill()
+		if len(mcpServers) > 0 {
+			// Never echo the agent's error text here: the request carried a
+			// session credential and a chatty agent could quote it back.
+			return nil, "", typedErr("agent_handshake_failed", 502, "session/new rejected the injected mcpServers")
+		}
 		return nil, "", typedErr("agent_handshake_failed", 502, "session/new: "+err.Error())
+	}
+	if len(mcpServers) > 0 {
+		s.markMCPMint(sessionID)
 	}
 	return proc, res.SessionID, nil
 }
@@ -466,6 +514,7 @@ func (s *Supervisor) runTurn(ctx context.Context, sessionID string, turn ports.T
 		default:
 			s.dropProcess(sessionID, proc)
 			s.store.Update(sessionID, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+			s.revokeMCPToken(sessionID)
 			_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{Err: toTyped(err)})
 			s.emit(sessionID, turn.ID, "turn.failed", map[string]any{"code": codeOfError(err)})
 		}
@@ -643,6 +692,7 @@ func (s *Supervisor) Resume(ctx context.Context, sessionID string) error {
 	defer cancel()
 	if _, err := s.ensureProcess(actx, sessionID); err != nil {
 		s.store.Update(sessionID, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+		s.revokeMCPToken(sessionID)
 		return err
 	}
 	s.store.Update(sessionID, func(r *Session) { r.Status = statusIdle; r.UpdatedAt = s.now() })
@@ -701,6 +751,9 @@ func (s *Supervisor) Close(ctx context.Context, sessionID string) error {
 	}
 	s.store.Close(sessionID)
 	s.emit(sessionID, "", "session.closed", nil)
+	// The session is terminal: release its scoped MCP credential. Lookup also
+	// rejects closed sessions, so this is defense in depth, not the only gate.
+	s.revokeMCPToken(sessionID)
 	return nil
 }
 
@@ -898,6 +951,53 @@ func (s *Supervisor) Shutdown() {
 	case <-time.After(s.opts.DrainTimeout):
 		s.failAbandonedTurns()
 	}
+	// The processes that could use session-scoped MCP credentials are gone.
+	// Release every outstanding token now, while the composition root's database
+	// is still open (Runtime.Close calls Shutdown before DB.Close).
+	s.revokeAllMCPTokens()
+}
+
+// markMCPMint records that sessionID carries an injected credential to release.
+func (s *Supervisor) markMCPMint(sessionID string) {
+	s.mu.Lock()
+	s.mcpMints[sessionID] = struct{}{}
+	s.mu.Unlock()
+}
+
+// revokeMCPToken releases the session's credential exactly once from the
+// supervisor's view. The callback itself must be idempotent, so an Ensure
+// failure before the mint was recorded still releases a half-created token.
+func (s *Supervisor) revokeMCPToken(sessionID string) {
+	if s.opts.RevokeMCPToken == nil {
+		return
+	}
+	s.mu.Lock()
+	delete(s.mcpMints, sessionID)
+	s.mu.Unlock()
+	// Always call through: a provisioning failure can leave a token minted
+	// before the failure was observable here, and revoke is idempotent.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	s.opts.RevokeMCPToken(ctx, sessionID)
+}
+
+// revokeAllMCPTokens releases every credential still tracked at shutdown.
+func (s *Supervisor) revokeAllMCPTokens() {
+	if s.opts.RevokeMCPToken == nil {
+		return
+	}
+	s.mu.Lock()
+	ids := make([]string, 0, len(s.mcpMints))
+	for id := range s.mcpMints {
+		ids = append(ids, id)
+	}
+	s.mcpMints = make(map[string]struct{})
+	s.mu.Unlock()
+	for _, id := range ids {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		s.opts.RevokeMCPToken(ctx, id)
+		cancel()
+	}
 }
 
 // killAllProcesses kills and forgets every resident process under the lock.
@@ -932,6 +1032,7 @@ func (s *Supervisor) failAbandonedTurns() {
 		})
 		s.emit(sid, tid, "turn.failed", map[string]any{"code": "drain_timeout"})
 		s.store.Update(sid, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+		s.revokeMCPToken(sid)
 		s.notifyState(sid)
 	}
 	// Kill anything still resident after the bound (defensive; usually empty).
