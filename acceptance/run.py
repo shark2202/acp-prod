@@ -169,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
                 requirements=requirements,
                 fixture_log=fixture_log,
                 notes=notes,
+                update_latest=not bool(args.case),
             )
         except Exception as exc:  # noqa: BLE001
             print(f"report generation failed: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -177,7 +178,8 @@ def main(argv: list[str] | None = None) -> int:
             if fixture and not args.keep_work:
                 fixture.cleanup()
         print(f"REPORT {paths['html']}")
-        print(f"LATEST {paths['latest']}")
+        if paths.get("latest"):
+            print(f"LATEST {paths['latest']}")
         print(f"JSON   {paths['json']}")
         if fixture and not args.keep_work:
             fixture.cleanup()

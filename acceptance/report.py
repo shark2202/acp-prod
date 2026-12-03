@@ -153,6 +153,7 @@ def write_report(
     requirements: list[Requirement],
     fixture_log: str = "",
     notes: list[str] | None = None,
+    update_latest: bool = True,
 ) -> dict[str, str]:
     out_dir.mkdir(parents=True, exist_ok=True)
     matrix, counts = _coverage(requirements, results)
@@ -229,7 +230,8 @@ footer{{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid v
     timestamped = out_dir / f"acceptance-{run_id}.html"
     latest = out_dir / "latest.html"
     timestamped.write_text(doc, encoding="utf-8")
-    shutil.copyfile(timestamped, latest)
+    if update_latest:
+        shutil.copyfile(timestamped, latest)
     payload = {
         "run_id": run_id,
         "started_at": started_at,
@@ -255,5 +257,11 @@ footer{{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid v
     }
     json_path = out_dir / f"acceptance-{run_id}.json"
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    shutil.copyfile(json_path, out_dir / "latest.json")
-    return {"html": str(timestamped), "latest": str(latest), "json": str(json_path), "run_id": run_id}
+    if update_latest:
+        shutil.copyfile(json_path, out_dir / "latest.json")
+    return {
+        "html": str(timestamped),
+        "latest": str(latest) if update_latest else "",
+        "json": str(json_path),
+        "run_id": run_id,
+    }

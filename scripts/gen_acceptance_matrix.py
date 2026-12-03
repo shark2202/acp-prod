@@ -89,9 +89,14 @@ def docs_count() -> int:
     return len(sorted((ROOT / "docs").glob("[0-9][0-9]-*.md")))
 
 
+def cli_case_count() -> int:
+    """Count CLI case labels (including nested verbs) from the source of truth."""
+    return len(re.findall(r'case "([^"]+)"', read(ROOT / "internal" / "cli" / "cli.go")))
+
+
 def render_block(total_fr: int, frs: dict[str, tuple[int, int, int]], v1_routes: int,
                  paths: int, ops: int, missing: list[dict[str, str]], tools: int, tools_routed: int,
-                 tests_internal: int, tests_all: int, docs: int) -> str:
+                 tests_internal: int, tests_all: int, docs: int, cli_cases: int) -> str:
     lines = [
         "| 指标 | 实测 |",
         "|---|---|",
@@ -101,6 +106,7 @@ def render_block(total_fr: int, frs: dict[str, tuple[int, int, int]], v1_routes:
         f"| OpenAPI 已路由 | {ops - len(missing)} / {ops}（缺 {len(missing)}） |",
         f"| MCP 工具已路由 | {tools_routed} / {tools} |",
         f"| 测试函数 | {tests_internal}（internal）/ {tests_all}（internal+cmd） |",
+        f"| CLI case 标签（含嵌套） | {cli_cases} |",
         f"| docs（00–{docs - 1:02d}） | {docs} |",
         "",
         "缺口（OpenAPI op 无实现路由）：",
@@ -122,7 +128,7 @@ def compute():
     paths, ops, missing, tools, tools_routed = openapi_facts(routes)
     v1_routes = sum(1 for m, p in routes if p.startswith("/v1/"))
     return render_block(total_fr, frs, v1_routes, paths, ops, missing, tools, tools_routed,
-                        *test_funcs(), docs_count()), frs
+                        *test_funcs(), docs_count(), cli_case_count()), frs
 
 
 def main() -> int:

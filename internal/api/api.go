@@ -241,6 +241,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/whoami", s.handleWhoami)
 	s.mux.HandleFunc("GET /v1/config", s.handleConfigInventory)
 	s.mux.HandleFunc("GET /v1/config/status", s.handleConfigStatus)
+	s.mux.HandleFunc("GET /v1/config/export", s.handleConfigExport)
 	s.mux.HandleFunc("POST /v1/event-subscriptions", s.handleCreateEventSubscription)
 	s.mux.HandleFunc("GET /v1/event-subscriptions", s.handleListEventSubscriptions)
 	s.mux.HandleFunc("GET /v1/event-subscriptions/{id}", s.handleGetEventSubscription)

@@ -23,4 +23,11 @@ func TestConfigStatusSurface(t *testing.T) {
 	if _, ok := status["capabilities"].(map[string]any); !ok {
 		t.Fatalf("status lacks capabilities: %v", status)
 	}
+	exported := callJSON(t, authReq(t, "GET", srv.URL+"/v1/config/export", nil), http.StatusOK)
+	if exported["configured"] != false {
+		t.Fatalf("unconfigured export=%v", exported)
+	}
+	if _, ok := exported["files"].(map[string]any); !ok {
+		t.Fatalf("export lacks files map: %v", exported)
+	}
 }

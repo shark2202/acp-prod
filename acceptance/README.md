@@ -44,7 +44,7 @@ HTML 包含：
 - 服务端日志尾部（截断）
 - 复跑命令
 
-报告不写入 token、密码或任何 secret；测试 token 是固定的非敏感占位值。
+报告不写入 token、密码或任何 secret；测试 token 是固定的非敏感占位值。使用 `--case` 跑单个用例时只写时间戳报告，**不覆盖 `latest.html/json`**，避免冒烟结果冒充全量基线。
 
 ## 需求到用例
 
@@ -56,10 +56,10 @@ HTML 包含：
 | ACC-04 | SSE 事件流 | E1 E2 E3 |
 | ACC-05 | Trigger CRUD/投影 | TR1 TR2 TR7 |
 | ACC-06 | Agent 注册、catalog、probe、软删 | CFG1 CFG3 |
-| ACC-07 | Config 状态面（已实现） | CFG1 CFG10 |
+| ACC-07 | Config inventory/export/status | CFG1 CFG10 |
 | ACC-08 | Webhook endpoint 生命周期 | W1 W3 |
 | ACC-09 | Audit/usage 在一轮后可见 | OPS1 OPS2 ACC5 |
-| ACC-10 | CLI usage/audit 映射 | CLI1 CLI2 CLI4 |
+| ACC-10 | CLI usage/audit/config read 映射 | CLI1 CLI2 CLI4 |
 | ACC-11 | MCP stdio 25 工具 + whoami | MCP2 MCP5 MCP6 |
 | ACC-12 | MCP Streamable HTTP | MCP2 MCP6 |
 | ACC-13 | MCP 目录禁止项 | MCP2 MCP5 |
@@ -71,7 +71,7 @@ HTML 包含：
 
 ## 当前基线
 
-- 16 个黑盒用例：**16 PASS / 0 FAIL**。`GET /v1/config` 与 `/v1/config/status` 已由配置面读端点实现；未配置 `ConfigDir` 时返回稳定的 `configured=false`。
+- 16 个黑盒用例：**16 PASS / 0 FAIL**。`GET /v1/config`、`/v1/config/export` 与 `/v1/config/status` 已由配置面读端点实现；未配置 `ConfigDir` 时返回稳定的 `configured=false`。
 - FR 覆盖为**已映射子集**（41/116），其余 75 条明确列为 GAP。这不是 116 条 FR 的独立签署，也不替代 P6 的外部独立 VERDICT。
 - 运行使用临时 SQLite、真实 `acp-prod`/`fake-agent`/`acp-mcp`/`acp` 二进制；不修改仓库数据。
 

@@ -304,7 +304,7 @@ acp-prod config rollback [--to <generation>] [--yes]
 
 约束：`validate` 的本地模式只校验语法与 Schema；引用存在性、cron 合法性等需 `--via-api` 或 `apply --dry-run` 才能完整验证。`apply` 在 `file` provider 下成功后回写文件（[09 §3.1](09-config-and-mcp.md)）。
 
-> **v1 状态**：CLI 当前尚未接线 `config` 子命令（67 个子命令不含 `config`）；API 只实现了 `GET /v1/config` 与 `GET /v1/config/status`。上表是规划映射；export/apply/validate/resolve/rollback 未实现。
+> **v1 状态**：CLI 已接线 `config get/export/status`（CLI 共 75 个 case 标签，含嵌套）；API 只实现了对应三个读端点。validate/apply/resolve/rollback 仍未实现。
 
 ## 8. 会话与回合
 

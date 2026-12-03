@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-03（配置导出 + CLI config read）
+
+* **API**：新增 `GET /v1/config/export`（配置文档 UTF-8 JSON，`files` 路径→文本，不解析/返回明文 secret）；`GET /v1/config`/`status` 已在前一轮接入。路由 92、OpenAPI 57/57。
+* **CLI**：`config get`、`config export`、`config status` 接线；CLI **70** 子命令。`validate/apply/resolve/rollback` 仍未实现。
+* **测试**：`TestConfigStatusSurface` 增加 export；独立验收 ACC-07 增加真实 HTTP export，ACC-10 增加 CLI config read；**16/16 PASS**。
+* **门禁**：closure 37/37、consistency 35/35、claims PASS、`make a0`、`release_gate -p=1` PASS。
+
 ## 2026-12-02（Agent catalog / probe）
 
 * **API**：`GET /v1/agent-catalog`（内置适配器模板 + 命令可用性）与 `POST /v1/agents/{id}/probe`（解析命令并检查可执行文件，不启动进程、不做 ACP 握手）；软删/租户过滤沿用注册表。

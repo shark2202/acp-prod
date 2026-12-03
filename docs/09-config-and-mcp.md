@@ -541,7 +541,7 @@ flowchart LR
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/v1/config` | provider、generation、hash 与文件路径/大小（不返回文件内容或 secret） |
-| GET | `/v1/config/export` | 规划：导出为文件格式；`include_secret_refs` 可选 |
+| GET | `/v1/config/export` | 导出配置文档为 UTF-8 JSON；不解析/返回明文 secret |
 | POST | `/v1/config/apply` | 规划：应用文件/bundle；支持 `dry_run`、`mode=merge\|replace` |
 | GET | `/v1/config/status` | capabilities、generation、冲突/`file_missing`/`writeback_pending` 的有界投影（v1 列表为空，未伪造） |
 | POST | `/v1/config/resolve` | 规划：解决冲突：`take_file` / `take_api` |
@@ -550,7 +550,7 @@ flowchart LR
 | GET | `/v1/mcp-tokens` | 列表（不返回明文） |
 | DELETE | `/v1/mcp-tokens/{id}` | 撤销 |
 
-> v1 实际已接线只有 `GET /v1/config` 与 `GET /v1/config/status`；export/apply/resolve/rollback 尚未注册路由，独立验收不会把它们算作通过。
+> v1 实际已接线 `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`；apply/resolve/rollback 尚未注册路由，独立验收不会把它们算作通过。
 
 > **v1 未接线**：以上 `/v1/mcp-tokens` 三行是规划接口；当前 `mcp_token` 表无 store，`acp-mcp` 使用部署配置的 Bearer token（[18 §3.1](18-acceptance-checklist.md)）。
 

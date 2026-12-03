@@ -255,6 +255,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/v1/config` | provider、generation、hash 与文件清单（只返回路径/字节数，不返回文件内容或 secret） |
+| GET | `/v1/config/export` | 导出配置文档为 UTF-8 JSON（`files` 路径→文本；不解析/返回明文 secret） |
 | GET | `/v1/config/status` | provider capabilities、generation、冲突/缺失/回写状态的**有界**投影；v1 的冲突/回写列表为空而不是伪造 |
 
 > 未配置 `ConfigDir` 时，两个端点仍返回 `configured=false` / `provider=none` 的稳定 200，不把「没有配置目录」误报成服务错误。

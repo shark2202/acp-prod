@@ -602,6 +602,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-02T23:52Z **Agent catalog / probe 接线**：`GET /v1/agent-catalog` 返回内置适配器模板与命令可用性；`POST /v1/agents/{id}/probe` 解析命令并检查可执行文件（不启动进程、不做 ACP 握手）；CLI `agents probe` 接线。**路由 91、OpenAPI 56/56、测试 296 internal / 299 internal+cmd**；独立验收 `ACC-06` 追加 catalog/probe，**16 PASS / 0 FAIL**，FR 映射 41/116、75 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。
 
+- 2026-12-03T00:05Z **配置导出 + CLI config read 接线**：新增 `GET /v1/config/export`（UTF-8 文档映射，不解析/返回明文 secret）；CLI `config get/export/status` 接线，**70 子命令**；`TestConfigStatusSurface`、独立 `ACC-07`/`ACC-10` 已覆盖。**路由 92、OpenAPI 57/57、测试 296 internal / 299 internal+cmd**；独立验收 **16 PASS / 0 FAIL**，FR 映射 41/116、75 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。**未做**：config apply/validate/resolve/rollback；agent-catalog CLI；MCP 注入/mcp_token。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

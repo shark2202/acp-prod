@@ -196,6 +196,28 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/config/export:
+    get:
+      tags: [Config]
+      operationId: exportConfig
+      summary: Export provider documents as UTF-8 JSON text (no secret resolution)
+      responses:
+        '200':
+          description: Config documents keyed by path
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, configured, files]
+                properties:
+                  provider: {type: string}
+                  configured: {type: boolean}
+                  files:
+                    type: object
+                    additionalProperties: {type: string}
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/config/status:
     get:
       tags: [Config]

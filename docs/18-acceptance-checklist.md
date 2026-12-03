@@ -16,11 +16,12 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 91 |
-| OpenAPI path / op | 38 / 56 |
-| OpenAPI 已路由 | 56 / 56（缺 0） |
+| `/v1` 路由 | 92 |
+| OpenAPI path / op | 39 / 57 |
+| OpenAPI 已路由 | 57 / 57（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
 | 测试函数 | 296（internal）/ 299（internal+cmd） |
+| CLI case 标签（含嵌套） | 75 |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
@@ -63,7 +64,7 @@ FR 域计数（供 §1 行校验）：
 | MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio + Streamable HTTP、25 工具 | `TestMCPStdioTransportRealWire`、`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、C3b | 25/25 路由；HTTP/scope 过滤/`surface=mcp` 审计已落；`session/new` 注入与 `mcp_token` 签发未接线 |
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
-| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp <67 子命令>`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport` | 67 个子命令接线；`agents probe` 已接，`agent-catalog` API 已接 |
+| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp（75 个 case 标签，含嵌套）`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport` | 75 个 CLI case 标签（含嵌套）；`agents probe`/`config get/export/status` 已接，`agent-catalog` API 已接 |
 | 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | `TestD4_MetricsCoverageAndFailureLocatable`、`TestD7_GracefulDrainConvergesInFlight`、`TestP5_TurnStatusProjectionAndUsageBackfill` | 机制已落；usage 回填与 turn 状态投影已于 P5 补齐 |
 
 ## 2. 业务线清单矩阵
@@ -76,17 +77,17 @@ FR 域计数（供 §1 行校验）：
 | 双向通道接入 | 入站消息→回合→有序出站 | C | HTTP + in-process | B、C1–C8 | 机制已落；真实平台 E2E 延后 |
 | 人机监督与审批 | park→升级→回复→续跑；审批不可自批 | SEN/A | HTTP + inbox/callback | A3、D5、K1–K6 | 机制已落 |
 | 平台治理 | 租户/环境隔离、限流、审计、用量、计费 | ACC/ENV/OPS | HTTP + metrics | D1–D4、release gate | 机制已落；审计 best-effort |
-| 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 67 命令全接线（probe 可用）；`session/new` 注入未做 |
+| 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 75 case 标签（probe/config read 可用）；`session/new` 注入未做 |
 | 运维与发布 | 健康、指标、告警、drain、发布门 | OPS | HTTP + scripts | D4/D7、9 步门 | 机制已落；独立 VERDICT 未成立 |
 
 ## 3. 产品面清单矩阵
 
 | 产品面 | 入口 | 实现范围 | 验证 | 缺口 |
 |---|---|---|---|---|
-| HTTP `/v1` API | `cmd/server` | 91 条 `/v1` 路由；OpenAPI 56 op 中 56 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
+| HTTP `/v1` API | `cmd/server` | 92 条 `/v1` 路由；OpenAPI 57 op 中 57 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
 | MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new` 注入与 `mcp_token` 签发未接线 |
-| CLI | `cmd/acp` | 67 个子命令（db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents） | CLI 测试 | `agent-catalog` 暂无 CLI 子命令 |
+| CLI | `cmd/acp` | 75 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read） | CLI 测试 | `agent-catalog`、`config apply` 暂无 CLI case |
 | ACP gateway | `access_mode=gateway` | 配置/契约预留 | — | 真实 ACP server/client wire 未实现 |
 | 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | bindings/supervision 投影待核 |
 | Web UI | — | **无（headless）** | — | 无 |
@@ -112,7 +113,7 @@ FR 域计数（供 §1 行校验）：
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
 | 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21/C22 | 已验（closure C11/C21/C22） |
-| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio/HTTP/scope 已验；CLI 67 子命令接线（probe 可用；catalog 仅 API）；无 SDK |
+| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio/HTTP/scope 已验；CLI 75 case 标签（probe/config read 可用；catalog/apply 仅 API）；无 SDK |
 | 8 | 回滚：迁移可回滚、旧 API 可读新数据 | `release_gate` 第 8 步 | 迁移 up/down/up 已验；数据回滚演练未做 |
 
 ### 4.2 PRD §12.2 GA 端到端验收（11 条）
@@ -127,7 +128,7 @@ FR 域计数（供 §1 行校验）：
 | 6 | complete → supervision.completed；重复幂等 | 已验 | `TestAppA34_ExplicitCompletion` |
 | 7 | response_timeout / duplicate → anomaly → 动作 | **部分** | fake classifier；真实判定器未接 |
 | 8 | 并发改 trigger → 409 config_conflict | 已验 | C2/CFG 测试 |
-| 9 | dev key 访问 prod → 404；config export/apply | **部分**：跨环境 404 已验；config export/apply 路由未接线，独立验收只覆盖 `GET /v1/config` 与 `/status` | D1 跨环境测试；`ACC-07` 读端点 |
+| 9 | dev key 访问 prod → 404；config export/apply | **部分**：跨环境 404 已验；config 读/export 已接线，apply 未接线 | D1 跨环境测试；`ACC-07` 读端点 |
 | 10 | 杀 agent / 断 DB / 慢 WS / 队列溢出 | 已验 | D5 六演练 |
 | 11 | db backup → 还原 → resume/不重复/outbox 不丢 | **部分** | `db backup/check` 已实现；真实还原演练未做 |
 
@@ -177,6 +178,15 @@ FR 域计数（供 §1 行校验）：
 - [x] `turn` 状态由 `turn.started/completed/failed/cancelled` 事件投影（live + 启动回填）；状态值为 `queued/running/succeeded/failed/cancelled`，`started_at`/`ended_at`/`error` 同步。
 - [x] 回归：`TestP5_TurnStatusProjectionAndUsageBackfill`（实时状态 + 删除 usage 后重启回填为 1 次，非 2 次）。
 - [x] 文档：本清单、`STATUS`、`log`、`handoff` 同步。
+
+### P8 配置读端点 / Agent catalog-probe / 独立验收工程 — **已交付（本轮）**
+
+- [x] `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`；未配置 ConfigDir 稳定返回 `configured=false`。
+- [x] `GET /v1/agent-catalog`、`POST /v1/agents/{id}/probe`；probe 只检查可执行文件，不启动进程、不冒充 ACP 握手。
+- [x] CLI `config get/export/status` 与 `agents probe` 接线；CLI 75 个 case 标签（含嵌套）。
+- [x] `acceptance/` 16 个黑盒场景 16/16；每次运行落盘 HTML/JSON；41/116 已映射，75 GAP。
+- [x] 测试：`TestConfigStatusSurface`、`TestAgentCRUDAndSessionUsesRegisteredAdapter`；门禁 closure 37/37、consistency 35/35、claims PASS。
+- 未做：config apply/validate/resolve/rollback；agent-catalog CLI；MCP `session/new` 注入/`mcp_token`。
 
 ### P6 独立 D 验收 — 待外部
 

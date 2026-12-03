@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"sort"
+
+	"acpprod/internal/ports"
 )
 
 // ConfigInventory returns the provider-neutral configuration inventory. It
@@ -36,6 +38,29 @@ func (r *Runtime) ConfigInventory(ctx context.Context) (map[string]any, error) {
 		"generation": snap.Generation,
 		"hash":       snap.Hash,
 		"files":      files,
+	}, nil
+}
+
+// ConfigExport returns the provider's documents as UTF-8 JSON text. It is a
+// read-only export of the config media; secret values are not resolved.
+func (r *Runtime) ConfigExport(ctx context.Context) (map[string]any, error) {
+	if r.configProvider == nil {
+		return map[string]any{
+			"provider": "none", "configured": false, "files": map[string]string{},
+		}, nil
+	}
+	bundle, err := r.configProvider.Export(ctx, ports.ExportOptions{
+		WorkspaceID: r.configEnv.WorkspaceID, EnvironmentID: r.configEnv.EnvironmentID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	files := make(map[string]string, len(bundle.Documents))
+	for name, raw := range bundle.Documents {
+		files[name] = string(raw)
+	}
+	return map[string]any{
+		"provider": r.configProvider.Name(), "configured": true, "files": files,
 	}, nil
 }
 

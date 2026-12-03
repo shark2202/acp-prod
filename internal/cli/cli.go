@@ -324,6 +324,13 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 			return ExitUsage, nil
 		}
 
+	case "config get":
+		return c.read(ctx, g, "/v1/config", stdout, stderr)
+	case "config status":
+		return c.read(ctx, g, "/v1/config/status", stdout, stderr)
+	case "config export":
+		return c.read(ctx, g, "/v1/config/export", stdout, stderr)
+
 	case "agents ls":
 		return c.read(ctx, g, "/v1/agents", stdout, stderr)
 	case "agents get":

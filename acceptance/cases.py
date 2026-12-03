@@ -249,7 +249,10 @@ def case_config_surface(ctx: CaseContext) -> list[str]:
     require(status.status == 200, f"config status endpoint={status.status} body={status.text[:300]}")
     body = status.json() or {}
     require(isinstance(body, dict), f"config status is not an object: {body}")
-    return [f"config={cfg.status} status={status.status}", f"keys={sorted(body.keys())[:8]}"]
+    exported = ctx.http.get("/v1/config/export")
+    require(exported.status == 200, f"config export status={exported.status}")
+    require(isinstance(exported.json(), dict), f"config export is not an object: {exported.text[:200]}")
+    return [f"config={cfg.status} status={status.status} export={exported.status}", f"keys={sorted(body.keys())[:8]}"]
 
 
 def case_webhook_endpoint(ctx: CaseContext) -> list[str]:
@@ -294,7 +297,11 @@ def case_cli(ctx: CaseContext) -> list[str]:
     audit = ctx.cli(["audit", "export", "--limit", "10"])
     require(audit.returncode == 0, f"cli audit exit={audit.returncode} stderr={audit.stderr[:500]}")
     json.loads(audit.stdout or "{}")
-    return [f"usage exit=0 data={len(parsed.get('data', []))}", "audit export exit=0 json=ok"]
+    for args in (["config", "get"], ["config", "status"], ["config", "export"]):
+        proc = ctx.cli(args)
+        require(proc.returncode == 0, f"cli {' '.join(args)} exit={proc.returncode} stderr={proc.stderr[:300]}")
+        require(isinstance(json.loads(proc.stdout or "{}"), dict), f"cli {' '.join(args)} not JSON")
+    return [f"usage exit=0 data={len(parsed.get('data', []))}", "audit/config read commands exit=0 json=ok"]
 
 
 def case_mcp_stdio(ctx: CaseContext) -> list[str]:
