@@ -351,6 +351,7 @@ acp-prod
 ├── turns      create | ls | get | cancel
 ├── events     tail [--follow] | history
 ├── approvals  ls | get | decide
+├── agents     ls | get | catalog | register | update | delete | probe
 ├── triggers   ls | get | create | update | delete | run | activate | deactivate
 ├── webhooks   endpoints ... | deliveries ... | replay
 ├── senders    ls | get | create | update | delete | verify | pools ...

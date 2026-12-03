@@ -202,7 +202,7 @@ status: stable
 - 薄客户端：所有命令映射到公开 `/v1` 或 WS；无本地权威状态。
 - 全局约定：`--api/--env/--workspace/--output json|table|yaml/--timeout/--idempotency-key/--dry-run`。
 - 退出码 `0/2/3/4/5/6/7/8/9`，错误 `problem+json` 到 stderr。
-- 命令族：`serve/login/config/sessions/turns/events/approvals/triggers/webhooks/senders/messages/channels/escalations/mcp/db`。
+- 命令族：`serve/login/config/sessions/turns/events/approvals/agents/triggers/webhooks/senders/messages/channels/escalations/mcp/db`。
 
 ### 2.8 Webhook Ingress（`W-WH`）
 
@@ -222,7 +222,7 @@ status: stable
 | --- | --- |
 | Email 出站 | `Sender(type=email)` → `Message(kind=email)`；`conversation_token`；`provider_message_id`；SPF/DKIM/DMARC 检查项由 `/verify` 返回 |
 | Email 入站 | Provider webhook / IMAP；`In-Reply-To` / `References` + `conversation_token`；找不到 → `unrouted` 队列，不丢弃 |
-| EventSubscription | 仅 HTTPS；HMAC；不跟随重定向；超时/响应体上限；`callback.delivered/failed/dead_letter` |
+| EventSubscription | 仅 HTTPS；HMAC；不跟随重定向；超时/响应体上限；`callback.delivered/failed/dead_letter`；dead 单条 `replay` |
 | Channel 平台 | 入站归一 `channel.inbound`；去重 `(binding_id, platform_message_id)`；出站 5 类 `message/question/error/files/idle`；单向需显式标记 |
 
 ### 2.10 Channel 插件协议（`W-CH-PROTO`）

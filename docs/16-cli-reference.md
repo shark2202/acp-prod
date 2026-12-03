@@ -304,7 +304,7 @@ acp-prod config rollback [--to <generation>] [--yes]
 
 约束：`validate` 的本地模式只校验语法与 Schema；引用存在性、cron 合法性等需 `--via-api` 或 `apply --dry-run` 才能完整验证。`apply` 在 `file` provider 下成功后回写文件（[09 §3.1](09-config-and-mcp.md)）。
 
-> **v1 状态**：CLI 已接线 `config get/export/status`（CLI 共 75 个 case 标签，含嵌套）；API 只实现了对应三个读端点。validate/apply/resolve/rollback 仍未实现。
+> **v1 状态**：CLI 已接线 `config get/export/status`（CLI 共 77 个 case 标签，含嵌套）；API 只实现了对应三个读端点。validate/apply/resolve/rollback 仍未实现。
 
 ## 8. 会话与回合
 
@@ -776,6 +776,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 | --- | --- | --- |
 | `agents ls/get` | `GET /v1/agents`、`/v1/agents/{id}` | `sessions:read` |
 | `agents register/update/delete/probe` | `POST/PATCH/DELETE /v1/agents`、`POST /probe` | `admin:*` / `agents:write` |
+| `agents catalog` | `GET /v1/agent-catalog` | `sessions:read` |
 | `keys ls/create/revoke`† | `/v1/keys`†（身份面） | `admin:*` |
 | `whoami`† | `/v1/whoami`†（身份面） | token 自省 |
 | `config get/export/status` | `GET /v1/config`、`/export`、`/status` | `admin:*` |

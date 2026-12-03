@@ -340,7 +340,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | FR-ACC4 | SQLite 是**本地持久层，不是公共接口**；仅 runtime 写；运维经 CLI 只读/备份 | P0 | M0 | 无网络暴露；单写者；迁移门控 |
 | FR-ACC5 | 跨面一致性：同一 generation、同一事件、同一审计、`surface` 标注 | P0 | M2 | 并发冲突显式 |
 | FR-ACC6 | 认证授权矩阵：面×凭据×scope×环境；最小权限 | P0 | M0 | 越权 403/跨环境 404 |
-| FR-CLI1 | `acp-prod` 是薄客户端：`serve/login/config/sessions/turns/events/approvals/triggers/webhooks/senders/messages/channels/escalations/mcp/db` | P0 | M0 | 命令↔API 一一映射 |
+| FR-CLI1 | `acp-prod` 是薄客户端：`serve/login/config/sessions/turns/events/approvals/agents/triggers/webhooks/senders/messages/channels/escalations/mcp/db` | P0 | M0 | 命令↔API 一一映射 |
 | FR-CLI2 | 全局 `--api/--env/--workspace/--output json\|table\|yaml/--timeout/--idempotency-key/--dry-run` | P0 | M0 | 非 tty 默认 json |
 | FR-CLI3 | 配置 profile（按环境）；token 存 keychain/0600；不出现在 argv/日志 | P0 | M0 | `--token-stdin`；脱敏 |
 | FR-CLI4 | 稳定退出码（0/2/3/4/5/6/7/8/9）；重试沿用幂等键 | P0 | M0 | 错误路径返回约定非零码；重试命中同一幂等键且不产生重复副作用 |
