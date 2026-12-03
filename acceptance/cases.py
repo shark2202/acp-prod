@@ -2365,6 +2365,60 @@ def case_sender_webhook_ssrf(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_mcp_high_risk_approval(ctx: CaseContext) -> list[str]:
+    """FR-MCP4: an operator MCP policy change becomes an approval, not a direct write."""
+    sid, _ = _create_session(ctx, "acceptance-mcp4")
+    token_row = _json(
+        ctx.http.post("/v1/mcp-tokens", {"session_id": sid, "scope": "operator"}),
+        201,
+        "create operator mcp token",
+    )
+    token, token_id = token_row.get("token"), token_row.get("id")
+    require(bool(token) and bool(token_id), f"operator token={token_row}")
+    policy = {
+        "enabled": False,
+        "classify_after_seconds": 0,
+        "max_nudges": 2,
+        "escalate_on_hard_blocker": True,
+    }
+    pending = ctx.http.request(
+        "PUT",
+        f"/v1/sessions/{sid}/supervision",
+        policy,
+        token=token,
+        headers={"X-ACP-Surface": "mcp"},
+    )
+    require(pending.status == 202, f"mcp supervision pending status={pending.status}: {pending.text[:300]}")
+    apr_id = pending.json().get("approval_id")
+    require(bool(apr_id), f"mcp supervision response={pending.text[:300]}")
+    approvals = _json(
+        ctx.http.get(f"/v1/approvals?status=pending&session_id={sid}&limit=20"),
+        200,
+        "list pending supervision approvals",
+    )
+    require(
+        any(a.get("id") == apr_id and a.get("kind") == "supervision_policy" for a in _items(approvals)),
+        f"supervision approval missing: {approvals}",
+    )
+    deny_agent = ctx.http.post(f"/v1/approvals/{apr_id}/decide", {"decision": "approve"}, token=token)
+    require(deny_agent.status in (401, 403), f"agent decided approval status={deny_agent.status}")
+    decided = _json(
+        ctx.http.post(f"/v1/approvals/{apr_id}/decide", {"decision": "approve"}),
+        200,
+        "human approves supervision policy",
+    )
+    require(decided.get("status") == "approved", f"approval decision={decided}")
+    applied = _json(ctx.http.get(f"/v1/sessions/{sid}/supervision"), 200, "read approved supervision")
+    require(applied.get("enabled") is False, f"approved policy not applied: {applied}")
+    require(applied.get("max_nudges") == 2, f"approved policy max_nudges={applied}")
+    ctx.http.delete(f"/v1/mcp-tokens/{token_id}")
+    return [
+        f"mcp operator PUT=202 pending approval={apr_id}",
+        "agent decide=403/401",
+        "human approve=200; policy enabled=false max_nudges=2",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2603,6 +2657,13 @@ CASES: list[Case] = [
         requirements=("FR-SND3",),
         description="Creating a webhook sender over plain HTTP is rejected; HTTPS is accepted, listed, and cleaned up.",
         fn=case_sender_webhook_ssrf,
+    ),
+    Case(
+        id="ACC-41",
+        title="MCP high-risk supervision policy requires human approval",
+        requirements=("FR-MCP4",),
+        description="An operator MCP token's supervision PUT creates a pending approval; the agent cannot decide; human approval applies the policy.",
+        fn=case_mcp_high_risk_approval,
     ),
     Case(
         id="ACC-39",
