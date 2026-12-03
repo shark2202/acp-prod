@@ -1,26 +1,26 @@
 {
-  "run_id": "20261203T013940Z",
-  "started_at": "2026-12-03T01:39:32Z",
-  "ended_at": "2026-12-03T01:39:40Z",
-  "duration_ms": 8338,
-  "target": "http://127.0.0.1:63158",
-  "git_head": "4ae8b93",
-  "total": 17,
-  "passed": 17,
+  "run_id": "20261203T024549Z",
+  "started_at": "2026-12-03T02:45:40Z",
+  "ended_at": "2026-12-03T02:45:49Z",
+  "duration_ms": 9388,
+  "target": "http://127.0.0.1:58976",
+  "git_head": "ed2d585",
+  "total": 19,
+  "passed": 19,
   "failed": 0,
   "blocked": 0,
   "coverage": {
     "requirements": 116,
-    "covered": 43,
-    "pass": 43,
+    "covered": 44,
+    "pass": 44,
     "fail": 0,
-    "gap": 73
+    "gap": 72
   },
   "notes": [
     "独立黑盒工程：不导入 internal/ 包；用例通过 HTTP/stdio/CLI 与真实二进制交互。",
     "需求来源 docs/11-prd.md §5（116 条 FR）；模块来源 architecture/traceability.md。",
     "GAP 表示本轮没有映射用例，不是通过；未覆盖项即验收缺口。",
-    "本地真实服务端：http://127.0.0.1:63158（临时 DB，fake-agent）"
+    "本地真实服务端：http://127.0.0.1:58976（临时 DB，fake-agent）"
   ],
   "cases": [
     {
@@ -56,9 +56,9 @@
       ],
       "description": "Create a managed session, run a real fake-agent turn, read it back.",
       "status": "PASS",
-      "duration_ms": 995,
+      "duration_ms": 258,
       "evidence": [
-        "session=sess_66c670ffbf991e6457c674b8 status=idle",
+        "session=sess_26c53c16db29ff10dc4c782f status=idle",
         "turn=turn_1 status=succeeded"
       ],
       "error": "",
@@ -74,9 +74,9 @@
       ],
       "description": "DELETE closes the session; unknown ids return 404.",
       "status": "PASS",
-      "duration_ms": 17,
+      "duration_ms": 5,
       "evidence": [
-        "session=sess_86b3520a0fe7f56e0eb8bdc2 closed=closed",
+        "session=sess_8e3b76d4ec12e9ea310583fc closed=closed",
         "missing session delete=404"
       ],
       "error": "",
@@ -92,9 +92,9 @@
       ],
       "description": "SSE event stream is authenticated and carries JSON turn events.",
       "status": "PASS",
-      "duration_ms": 3413,
+      "duration_ms": 3411,
       "evidence": [
-        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_9e8a4c8dc04a5e0c1a7f0f58"
+        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_be33629c2bc93cf75436af30"
       ],
       "error": "",
       "traceback": ""
@@ -109,10 +109,10 @@
       ],
       "description": "A session-targeted trigger is durably projected and listed.",
       "status": "PASS",
-      "duration_ms": 8,
+      "duration_ms": 10,
       "evidence": [
-        "trigger=trg_c43b5925d1d103f6b6533083",
-        "next_run_at=2026-12-03T02:39:39Z scheduled_for=2026-12-03T02:39:39Z"
+        "trigger=trg_c13db36b2f51ff71c9a9e317",
+        "next_run_at=2026-12-03T03:45:48Z scheduled_for=2026-12-03T03:45:48Z"
       ],
       "error": "",
       "traceback": ""
@@ -126,7 +126,7 @@
       ],
       "description": "Public agent CRUD persists a real launch configuration.",
       "status": "PASS",
-      "duration_ms": 5,
+      "duration_ms": 2,
       "evidence": [
         "agent=agt_571bed3d2202a604 key=acceptance-agent",
         "create/get/list/delete=ok"
@@ -160,9 +160,9 @@
       ],
       "description": "Create/list/get/delete an endpoint using an env secret reference.",
       "status": "PASS",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "evidence": [
-        "endpoint=whe_7207351e65208f9093837e1b key=whe_7207351e65208f9093837e1b",
+        "endpoint=whe_a0dd9eb1a31eaf2203025760 key=whe_a0dd9eb1a31eaf2203025760",
         "create/get/list/delete=ok"
       ],
       "error": "",
@@ -178,7 +178,7 @@
       ],
       "description": "Write-side audit rows and usage aggregation survive a real turn.",
       "status": "PASS",
-      "duration_ms": 7,
+      "duration_ms": 160,
       "evidence": [
         "audit_rows=16 surface=http",
         "usage_buckets=1"
@@ -196,7 +196,7 @@
       ],
       "description": "The shipped CLI client reads the shipped API with a real token.",
       "status": "PASS",
-      "duration_ms": 559,
+      "duration_ms": 211,
       "evidence": [
         "usage exit=0 data=1",
         "audit/config read commands exit=0 json=ok"
@@ -214,7 +214,7 @@
       ],
       "description": "Real acp-mcp process, JSON-RPC stdio, 25 tools, whoami, no token echo.",
       "status": "PASS",
-      "duration_ms": 559,
+      "duration_ms": 133,
       "evidence": [
         "initialize=2025-06-18",
         "tools=25 whoami=ok",
@@ -232,9 +232,9 @@
       ],
       "description": "Real /mcp server, initialize/session header, tools/list, bad-token 401.",
       "status": "PASS",
-      "duration_ms": 106,
+      "duration_ms": 107,
       "evidence": [
-        "session_id=mcp_1cdd2f6f59234dc49afa097b9972cdb6",
+        "session_id=mcp_025ca427b917ee82ad4ad7aa3d835d03",
         "tools=25",
         "bad_token=401"
       ],
@@ -269,7 +269,7 @@
       "status": "PASS",
       "duration_ms": 4,
       "evidence": [
-        "session=sess_9b1f3e91079dc7a1bf3f579b status=waiting",
+        "session=sess_874f0e3e6b882d8f2e9055e6 status=waiting",
         "wait_reason=ask_user"
       ],
       "error": "",
@@ -288,7 +288,7 @@
       "status": "PASS",
       "duration_ms": 4,
       "evidence": [
-        "approval=apr_5940750d6a549e24fc3abac3 -> denied"
+        "approval=apr_8d6ad9dbdc17b74e2f01a52e -> denied"
       ],
       "error": "",
       "traceback": ""
@@ -322,9 +322,44 @@
       "status": "PASS",
       "duration_ms": 5,
       "evidence": [
-        "original=msg_4389b5e4eb24344e4a90c658 replayed=msg_5772fd604f4d193a963efed3",
+        "original=msg_2ed3276d0982190a20d72b48 replayed=msg_9b567886e09102c6e7c31404",
         "duplicate=idempotent",
         "missing=404"
+      ],
+      "error": "",
+      "traceback": ""
+    },
+    {
+      "id": "ACC-18",
+      "title": "MCP token lifecycle and dynamic authentication",
+      "requirements": [
+        "FR-MCP1"
+      ],
+      "description": "An admin mints a session-scoped MCP token; it authenticates, cannot list tokens, and is rejected after revoke.",
+      "status": "PASS",
+      "duration_ms": 4,
+      "evidence": [
+        "token=mcp_eca42183 session=sess_b923e78b557f389e09e1f719",
+        "dynamic whoami/own session=200",
+        "revoke=401"
+      ],
+      "error": "",
+      "traceback": ""
+    },
+    {
+      "id": "ACC-19",
+      "title": "Config validate, dry-run and apply through the real server",
+      "requirements": [
+        "FR-CFG1",
+        "FR-CFG10"
+      ],
+      "description": "A config bundle is validated, previewed without writing, then applied and listed with a new generation.",
+      "status": "PASS",
+      "duration_ms": 9,
+      "evidence": [
+        "validate=200 invalid=422 dry_run=no-write",
+        "apply generation=1",
+        "supervision.json listed"
       ],
       "error": "",
       "traceback": ""
@@ -631,7 +666,8 @@
       "coverage": "PASS",
       "cases": [
         "ACC-06",
-        "ACC-07"
+        "ACC-07",
+        "ACC-19"
       ]
     },
     {
@@ -761,7 +797,8 @@
       "contract": "config.applied/rejected/conflict",
       "coverage": "PASS",
       "cases": [
-        "ACC-07"
+        "ACC-07",
+        "ACC-19"
       ]
     },
     {
@@ -796,7 +833,7 @@
       "id": "FR-CLI1",
       "group": "CLI",
       "number": 1,
-      "statement": "`acp-prod` 是薄客户端：`serve/login/config/sessions/turns/events/approvals/triggers/webhooks/senders/messages/channels/escalations/mcp/db`",
+      "statement": "`acp-prod` 是薄客户端：`serve/login/config/sessions/turns/events/approvals/agents/triggers/webhooks/senders/messages/channels/escalations/mcp/db`",
       "priority": "P0",
       "milestone": "M0",
       "acceptance": "命令↔API 一一映射",
@@ -1039,8 +1076,10 @@
       "module": "supervisor",
       "port": "Supervisor（mcpServers 注入）",
       "contract": "mcp_token",
-      "coverage": "GAP",
-      "cases": []
+      "coverage": "PASS",
+      "cases": [
+        "ACC-18"
+      ]
     },
     {
       "id": "FR-MCP2",
