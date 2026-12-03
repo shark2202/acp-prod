@@ -130,7 +130,7 @@ acp-prod
 ├── escalations ls | get | reply | resolve | reopen
 ├── mcp         † 独立 `acp-mcp`；`acp-prod mcp` 子命令规划中
 ├── gateway                                  ACP 网关 stdio 前端（本地）
-├── agents      ls | get | register | update | delete | probe   † 管理面
+├── agents      ls | get | catalog | register | update | delete | probe   † 管理面
 ├── usage       show
 ├── audit       export
 ├── db          backup | vacuum | check | migrate | shell      （本地）
@@ -574,15 +574,15 @@ acp-prod senders suppressions remove <address> [--yes]
 ```text
 acp-prod messages send --kind <email|webhook> (--sender <id>|--pool <id>) <target flags>
                        [--wait] [--idempotency-key <k>]
-acp-prod messages get  <message_id>
-acp-prod messages replay <message_id> [--yes]
+acp-prod messages get  --id <message_id>
+acp-prod messages replay --id <message_id>
 ```
 
 | 子命令 | 映射端点 | 说明 |
 | --- | --- | --- |
 | `send` | `POST /v1/messages` | `202`；`kind` 必须与 Sender 的 `type` 一致 |
-| `get` | `GET /v1/messages/{id}` | 状态、尝试记录、投递事件 |
-| `replay`† | `POST /v1/messages/{id}/replay`（[04 §2.7](04-api-contract.md)） | 以原 `message_id` 派生幂等键重发，**不伪造成功** |
+| `get` | `GET /v1/messages/{id}` | 状态、尝试记录、投递事件；用 `--id` |
+| `replay`† | `POST /v1/messages/{id}/replay`（[04 §2.7](04-api-contract.md)） | 以原 `message_id` 派生幂等键重发；用 `--id`，重复调用返回同一新消息的 duplicate，**不伪造成功** |
 
 **email target**：`--to <csv>`、`--subject <s>`、`--text <t>` / `--text-file`、`--html <h>` / `--html-file`、`--reply-to <addr>`。
 
@@ -650,7 +650,8 @@ acp-prod escalations reopen  <escalation_id> [--yes]
 
 ```text
 acp-prod agents ls      [分页]
-acp-prod agents get     <agent_id>
+acp-prod agents get     --id <agent_id>
+acp-prod agents catalog
 acp-prod agents register --name <n> --command <cmd> [--args <a> ...] [--cwd <dir>]
                          [--access-mode <csv>] [--file|--json]
 acp-prod agents update  <agent_id> [<字段>] [--if-match <etag>]
@@ -660,10 +661,10 @@ acp-prod agents probe   <agent_id>
 
 | 子命令 | 映射端点 | Scope |
 | --- | --- | --- |
-| `ls` / `get` | `GET /v1/agents`、`/{id}` | `sessions:read` |
+| `ls` / `get` / `catalog` | `GET /v1/agents`、`/{id}`、`GET /v1/agent-catalog` | `sessions:read` |
 | `register` / `update` / `delete` / `probe` | `POST` / `PATCH` / `DELETE` / `POST .../probe` | `admin:*` 或 `agents:write` |
 
-另有 `GET /v1/agent-catalog`（内置适配器模板与命令可用性）供 `agents register` 参考。`agents probe` 检查已注册 agent 的可执行文件是否存在（不启动进程，不做 ACP 握手）；scope 见 [04 §2.1](04-api-contract.md)。
+`agents catalog` 读取 `GET /v1/agent-catalog`（内置适配器模板与命令可用性），供 `agents register` 参考。`agents probe` 检查已注册 agent 的可执行文件是否存在（不启动进程，不做 ACP 握手）；scope 见 [04 §2.1](04-api-contract.md)。
 
 ### 15.2 `mcp tokens`（规划中，v1 未接线）
 

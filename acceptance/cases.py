@@ -45,7 +45,7 @@ def _items(payload: Any) -> list[Any]:
     if isinstance(payload, list):
         return payload
     if isinstance(payload, dict):
-        for key in ("data", "items", "results", "triggers", "webhooks"):
+        for key in ("data", "items", "results", "triggers", "webhooks", "senders", "channels", "messages"):
             value = payload.get(key)
             if isinstance(value, list):
                 return value
@@ -420,6 +420,54 @@ def case_sender_channel_lists(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_message_replay(ctx: CaseContext) -> list[str]:
+    sid, _ = _create_session(ctx, "acceptance-message-replay")
+    sender = _json(
+        ctx.http.post(
+            "/v1/senders",
+            {"key": "acceptance-replay", "type": "email", "spec": {"from_email": "bot@acme.test"}},
+        ),
+        201,
+        "create replay sender",
+    )
+    sender_id = sender.get("id")
+    require(bool(sender_id), f"replay sender missing id: {sender}")
+    accepted = _json(
+        ctx.http.post(
+            f"/v1/senders/{sender_id}/messages",
+            {
+                "to": ["human@acme.test"],
+                "subject": "replay source",
+                "body": "original",
+                "session_id": sid,
+                "idempotency_key": "acceptance-replay-original",
+            },
+        ),
+        202,
+        "accept original message",
+    )
+    original = accepted.get("message_id")
+    require(bool(original), f"original message missing id: {accepted}")
+    replay = _json(
+        ctx.http.post(f"/v1/messages/{original}/replay", {}), 202, "replay message"
+    )
+    replayed = replay.get("message_id")
+    require(bool(replayed) and replayed != original, f"replay response={replay}")
+    require(replay.get("replayed_from") == original, f"replay link={replay}")
+    duplicate = _json(
+        ctx.http.post(f"/v1/messages/{original}/replay", {}), 202, "replay message again"
+    )
+    require(duplicate.get("message_id") == replayed, f"replay not idempotent: {duplicate}")
+    require(duplicate.get("status") == "duplicate", f"replay status={duplicate.get('status')}")
+    listed = _json(ctx.http.get("/v1/messages?limit=20"), 200, "list messages after replay")
+    ids = [m.get("id") for m in _items(listed)]
+    require(original in ids and replayed in ids, f"message list missing replay ids: {ids}")
+    missing = ctx.http.post("/v1/messages/msg_missing/replay", {})
+    require(missing.status == 404, f"missing replay status={missing.status}")
+    return [f"original={original} replayed={replayed}", "duplicate=idempotent", "missing=404"]
+
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -532,5 +580,12 @@ CASES: list[Case] = [
         requirements=("FR-SND1", "FR-SND2", "FR-C1", "FR-C2"),
         description="The outbound/channel control-plane collections answer with bounded lists.",
         fn=case_sender_channel_lists,
+    ),
+    Case(
+        id="ACC-17",
+        title="Message replay is scoped, idempotent and linked to the original",
+        requirements=("FR-SND5", "FR-SND6"),
+        description="A real accepted email message can be replayed once; a second replay is a duplicate and the list is readable.",
+        fn=case_message_replay,
     ),
 ]

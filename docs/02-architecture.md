@@ -283,7 +283,7 @@ sequenceDiagram
 ### 4.1 两层
 
 - **EventLog（事实型信号）**：追加写，按 workspace 全局 `seq`；每会话有连续子序列；保留 30 天（可配置）。用于 WS/SSE、审计、回放、调试。
-- **Outbox（可靠外发）**：与资源状态变更同事务写入；dispatcher 至少一次投递到客户回调，失败指数退避，进入死信后可查看/重放（webhook/message 有各自 replay；event subscription 的 replay 端点尚未实现）。
+- **Outbox（可靠外发）**：与资源状态变更同事务写入；dispatcher 至少一次投递到客户回调，失败指数退避，进入死信后可查看/重放（webhook/message/event subscription 均有各自 replay）。
 
 ```mermaid
 flowchart LR

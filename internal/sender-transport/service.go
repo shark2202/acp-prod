@@ -926,8 +926,9 @@ func (d *Dispatcher) ListMessages(ctx context.Context, env ports.EnvScope, statu
 	if limit <= 0 || limit > 1000 {
 		limit = 100
 	}
-	q := `SELECT id, workspace_id, environment_id, kind, sender_id, status, target,
-	             conversation_token, provider_message_id, attempts, idempotency_key, error, created_at, updated_at
+	q := `SELECT id, workspace_id, environment_id, kind, COALESCE(sender_id,''), status, target,
+	             COALESCE(conversation_token,''), COALESCE(provider_message_id,''), COALESCE(attempts,'[]'),
+	             COALESCE(idempotency_key,''), COALESCE(error,''), created_at, updated_at
 	        FROM message WHERE workspace_id=? AND environment_id=?`
 	args := []any{env.WorkspaceID, env.EnvironmentID}
 	if status != "" {

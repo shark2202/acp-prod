@@ -16,12 +16,12 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 92 |
-| OpenAPI path / op | 39 / 57 |
-| OpenAPI 已路由 | 57 / 57（缺 0） |
+| `/v1` 路由 | 94 |
+| OpenAPI path / op | 41 / 59 |
+| OpenAPI 已路由 | 59 / 59（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 296（internal）/ 299（internal+cmd） |
-| CLI case 标签（含嵌套） | 75 |
+| 测试函数 | 303（internal）/ 306（internal+cmd） |
+| CLI case 标签（含嵌套） | 77 |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
@@ -59,12 +59,12 @@ FR 域计数（供 §1 行校验）：
 | 双向通道 | FR-C1–C8（8） | `channel-host` | `/v1/channels`、`/v1/channel-bindings` | `TestC3_BoundedQueueDropsOldest`、`TestC8_ChannelIsolation` | 机制已落；真实 Telegram/Slack E2E 延后 |
 | 监督与升级 | FR-SEN1–SEN18（18） | `sentinel-evaluator`、`notifier` | `/v1/escalations`、supervision | `TestParkEscalateReply_A31`、`TestRestartNoDuplicateNotification_A33` | 机制已落；callback 已接 `netpolicy` |
 | 审批 | FR-A1–A5（5） | `approval-service` | `/v1/approvals` | `TestApprovalLifecycle_A3`、`TestDecideRejectsAgent_A35` | 机制已落；MCP 明确不暴露 decide |
-| 事件与订阅 | FR-E1–E5（5） | `event-bus-outbox`、`app` | `/v1/events`、`/v1/event-subscriptions` | `TestEventBusFanoutAndFilter`、`TestEventSubscriptionCRUDAndDelivery` | 机制已落（P2：CRUD、HMAC、重试/死信、指标） |
+| 事件与订阅 | FR-E1–E5（5） | `event-bus-outbox`、`app` | `/v1/events`、`/v1/event-subscriptions` | `TestEventBusFanoutAndFilter`、`TestEventSubscriptionCRUDAndDelivery`、`TestEventSubscriptionReplayDeadDelivery` | 机制已落（P2：CRUD、HMAC、重试/死信、指标；P9：单条 dead 投递 replay） |
 | 配置与文件面 | FR-CFG1–CFG12（12） | `config-reconciler`、`app` | `/v1/config`、`/v1/agents`、`*.json` | `TestAcceptance_C2`、`TestApplyAllOrNothing`、`TestAgentCRUDAndSessionUsesRegisteredAdapter` | 机制已落；P3 多适配器注册表已落 |
 | MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio + Streamable HTTP、25 工具 | `TestMCPStdioTransportRealWire`、`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、C3b | 25/25 路由；HTTP/scope 过滤/`surface=mcp` 审计已落；`session/new` 注入与 `mcp_token` 签发未接线 |
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
-| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp（75 个 case 标签，含嵌套）`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport` | 75 个 CLI case 标签（含嵌套）；`agents probe`/`config get/export/status` 已接，`agent-catalog` API 已接 |
+| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp（77 个 case 标签，含嵌套）`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport` | 77 个 CLI case 标签（含嵌套）；`agents probe/catalog`、`config get/export/status`、`messages replay` 已接 |
 | 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | `TestD4_MetricsCoverageAndFailureLocatable`、`TestD7_GracefulDrainConvergesInFlight`、`TestP5_TurnStatusProjectionAndUsageBackfill` | 机制已落；usage 回填与 turn 状态投影已于 P5 补齐 |
 
 ## 2. 业务线清单矩阵
@@ -77,7 +77,7 @@ FR 域计数（供 §1 行校验）：
 | 双向通道接入 | 入站消息→回合→有序出站 | C | HTTP + in-process | B、C1–C8 | 机制已落；真实平台 E2E 延后 |
 | 人机监督与审批 | park→升级→回复→续跑；审批不可自批 | SEN/A | HTTP + inbox/callback | A3、D5、K1–K6 | 机制已落 |
 | 平台治理 | 租户/环境隔离、限流、审计、用量、计费 | ACC/ENV/OPS | HTTP + metrics | D1–D4、release gate | 机制已落；审计 best-effort |
-| 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 75 case 标签（probe/config read 可用）；`session/new` 注入未做 |
+| 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 77 case 标签（probe/catalog/config read/replay 可用）；`session/new` 注入未做 |
 | 运维与发布 | 健康、指标、告警、drain、发布门 | OPS | HTTP + scripts | D4/D7、9 步门 | 机制已落；独立 VERDICT 未成立 |
 
 ## 3. 产品面清单矩阵
@@ -87,7 +87,7 @@ FR 域计数（供 §1 行校验）：
 | HTTP `/v1` API | `cmd/server` | 92 条 `/v1` 路由；OpenAPI 57 op 中 57 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
 | MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new` 注入与 `mcp_token` 签发未接线 |
-| CLI | `cmd/acp` | 75 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read） | CLI 测试 | `agent-catalog`、`config apply` 暂无 CLI case |
+| CLI | `cmd/acp` | 77 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read，含 agents catalog/messages replay） | CLI 测试 | `config apply` 暂无 CLI case |
 | ACP gateway | `access_mode=gateway` | 配置/契约预留 | — | 真实 ACP server/client wire 未实现 |
 | 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | bindings/supervision 投影待核 |
 | Web UI | — | **无（headless）** | — | 无 |
@@ -113,7 +113,7 @@ FR 域计数（供 §1 行校验）：
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
 | 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21/C22 | 已验（closure C11/C21/C22） |
-| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio/HTTP/scope 已验；CLI 75 case 标签（probe/config read 可用；catalog/apply 仅 API）；无 SDK |
+| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio/HTTP/scope 已验；CLI 77 case 标签（probe/catalog/config read/replay 可用；apply 仅 API）；无 SDK |
 | 8 | 回滚：迁移可回滚、旧 API 可读新数据 | `release_gate` 第 8 步 | 迁移 up/down/up 已验；数据回滚演练未做 |
 
 ### 4.2 PRD §12.2 GA 端到端验收（11 条）
@@ -183,10 +183,19 @@ FR 域计数（供 §1 行校验）：
 
 - [x] `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`；未配置 ConfigDir 稳定返回 `configured=false`。
 - [x] `GET /v1/agent-catalog`、`POST /v1/agents/{id}/probe`；probe 只检查可执行文件，不启动进程、不冒充 ACP 握手。
-- [x] CLI `config get/export/status` 与 `agents probe` 接线；CLI 75 个 case 标签（含嵌套）。
-- [x] `acceptance/` 16 个黑盒场景 16/16；每次运行落盘 HTML/JSON；41/116 已映射，75 GAP。
+- [x] CLI `config get/export/status`、`agents probe` 接线；CLI 77 个 case 标签（含嵌套）。
+- [x] `acceptance/` 17 个黑盒场景 17/17；每次运行落盘 HTML/JSON；43/116 已映射，73 GAP。
 - [x] 测试：`TestConfigStatusSurface`、`TestAgentCRUDAndSessionUsesRegisteredAdapter`；门禁 closure 37/37、consistency 35/35、claims PASS。
-- 未做：config apply/validate/resolve/rollback；agent-catalog CLI；MCP `session/new` 注入/`mcp_token`。
+- 未做：config apply/validate/resolve/rollback；MCP `session/new` 注入/`mcp_token`。
+
+### P9 Message/Event replay + Agent catalog CLI — **已交付（本轮）**
+
+- [x] `POST /v1/messages/{id}/replay`：按原 target 重新 accept，`replay:<id>` 幂等键；重复调用返回同一新消息 duplicate。
+- [x] `POST /v1/event-subscriptions/{id}/replay`：只接受 dead outbox 投递，重置 pending/attempts=0，订阅恢复 active；非 dead 422、未知/跨环境 404。
+- [x] CLI `agents catalog`、`messages replay --id`；独立 `ACC-17` 真实 HTTP 验证消息重放幂等与列表可读。
+- [x] 列表读取修复：`GET /v1/messages` 对 accepted 消息的 NULL 列做 COALESCE，不再 500。
+- [x] 测试：`TestReplay_*`、`TestB5_AppMessageReplay`、`TestEventSubscriptionReplayDeadDelivery`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay`；目标包测试 PASS。
+- 未做：event replay 的独立黑盒场景（由 app 真实 SQLite/HTTP 测试覆盖）；event replay 的回调后网络投递不在 handler 内触发。
 
 ### P6 独立 D 验收 — 待外部
 
@@ -199,7 +208,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（16 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**16 PASS / 0 FAIL**；FR 已映射 41/116，其余 75 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（17 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**17 PASS / 0 FAIL**；FR 已映射 43/116，其余 73 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

@@ -856,6 +856,27 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/messages/{message_id}/replay:
+    post:
+      tags: [Messages]
+      operationId: replayMessage
+      summary: Re-accept an existing message under a derived idempotency key
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Replay accepted; a repeated replay returns the same new message as duplicate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageReplayResult'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/channels:
     get:
       tags: [Channels]
@@ -1153,6 +1174,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventSubscriptionTest'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/event-subscriptions/{id}/replay:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [Events]
+      operationId: replayEventSubscriptionDelivery
+      summary: Reset one dead callback delivery to pending so the dispatcher retries it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventSubscriptionReplayRequest'
+      responses:
+        '200':
+          description: Delivery requeued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubscriptionReplayResult'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -2020,6 +2064,21 @@ components:
           type: string
           format: date-time
 
+    MessageReplayResult:
+      type: object
+      required: [message_id, status, kind, replayed_from]
+      properties:
+        message_id:
+          type: string
+        status:
+          type: string
+          enum: [accepted, duplicate]
+        kind:
+          type: string
+          enum: [email, webhook]
+        replayed_from:
+          type: string
+
     ChannelCreate:
       type: object
       required: [kind, name]
@@ -2433,6 +2492,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EventSubscription'
+
+    EventSubscriptionReplayRequest:
+      type: object
+      required: [delivery_id]
+      properties:
+        delivery_id:
+          type: string
+
+    EventSubscriptionReplayResult:
+      type: object
+      required: [replayed, subscription_id, delivery_id, status]
+      properties:
+        replayed:
+          type: boolean
+        subscription_id:
+          type: string
+        delivery_id:
+          type: string
+        status:
+          type: string
+          enum: [pending]
 
     EventSubscriptionTest:
       type: object

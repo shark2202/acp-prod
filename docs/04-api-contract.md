@@ -235,6 +235,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | PATCH | `/v1/event-subscriptions/{subscription_id}` | 更新 |
 | DELETE | `/v1/event-subscriptions/{subscription_id}` | 删除 |
 | POST | `/v1/event-subscriptions/{subscription_id}/test` | 发送测试事件 |
+| POST | `/v1/event-subscriptions/{subscription_id}/replay` | 重放一条 dead 投递：body `delivery_id`；重置为 pending 并恢复订阅 active |
 | GET | `/v1/event-subscriptions/{subscription_id}/deliveries` | 投递记录（含死信） |
 | GET | `/v1/usage` | 用量与配额（`session_id`/`agent_id` 过滤） |
 | GET | `/v1/audit` | 审计导出（游标分页；`action` 子串过滤） |
@@ -701,10 +702,10 @@ Content-Type: application/json
 规则：
 
 - 至少一次投递；客户端按 `X-ACP-Delivery` 或事件 `id` 去重。
-- 2xx 视为成功；其他状态重试：1m、5m、30m、2h、6h、24h，共 6 次；之后进入死信（`outbox.status=dead`）并把订阅置为 `paused`。v1 暴露投递历史（`GET /v1/event-subscriptions/{id}/deliveries`），**replay 端点尚未实现**。
+- 2xx 视为成功；其他状态重试：1m、5m、30m、2h、6h、24h，共 6 次；之后进入死信（`outbox.status=dead`）并把订阅置为 `paused`。v1 暴露投递历史（`GET /v1/event-subscriptions/{id}/deliveries`）；`POST /v1/event-subscriptions/{id}/replay` 只重放 **dead** 投递，body 为 `{delivery_id}`，成功后 outbox 回到 pending、attempts=0、订阅恢复 active；非 dead 返回 `delivery_not_dead`（422），未知/跨环境 404。
 - 签名算法与入站相同；时间戳用于防重放（±5 min）。`secret` 只接受 `env:`/`file:` 引用，不落明文。
 - 回调 URL 必须 HTTPS；默认拒绝私有地址（SSRF 防护），除非显式设置 `ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE=1`（仅本地/测试）。
-- `POST /v1/event-subscriptions/{id}/test` 直接入队一条 `subscription.test` 投递；`GET /v1/event-subscriptions/{id}/deliveries` 返回最近 200 条投递（含死信）。
+- `POST /v1/event-subscriptions/{id}/test` 直接入队一条 `subscription.test` 投递；`GET /v1/event-subscriptions/{id}/deliveries` 返回最近 200 条投递（含死信）；`POST /v1/event-subscriptions/{id}/replay` 只重放一条 dead 投递。
 
 ## 4. SSE 细节
 
