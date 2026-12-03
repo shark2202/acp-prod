@@ -29,6 +29,8 @@ func main() {
 	environment := flag.String("env", envOr("ACP_PROD_ENV", "dev"), "environment scope of the server token")
 	dbPath := flag.String("db", envOr("ACP_PROD_DB", ".acp-prod/acp.db"), "SQLite database path (runtime core)")
 	configRoot := flag.String("config-root", envOr("ACP_PROD_CONFIG_ROOT", ""), "authoritative config directory (empty disables config validate/apply)")
+	configWatch := flag.Bool("config-watch", envBool("ACP_PROD_CONFIG_WATCH", true), "hot-reload the file config on change (0 disables)")
+	configDebounce := flag.Duration("config-debounce", envDuration("ACP_PROD_CONFIG_DEBOUNCE", 500*time.Millisecond), "how long a changed config file set must stay stable before it is applied")
 	agentKey := flag.String("agent-key", envOr("ACP_PROD_AGENT_KEY", "claude-acp"), "adapter key sessions are created under")
 	agentCmd := flag.String("agent-cmd", envOr("ACP_PROD_AGENT_CMD", ""), "agent executable (empty uses the adapter's builtin template)")
 	agentArgs := flag.String("agent-args", envOr("ACP_PROD_AGENT_ARGS", ""), "space-separated extra agent arguments")
@@ -79,12 +81,14 @@ func main() {
 	}
 	startCtx, cancelStart := context.WithTimeout(context.Background(), 30*time.Second)
 	runtime, err := app.NewRuntime(startCtx, app.RuntimeConfig{
-		DBPath:        *dbPath,
-		ConfigDir:     *configRoot,
-		AgentKey:      *agentKey,
-		AgentArgv:     agentArgv,
-		AgentEnv:      agentEnv,
-		AgentEnvAllow: agentEnvAllow,
+		DBPath:              *dbPath,
+		ConfigDir:           *configRoot,
+		ConfigWatch:         configWatch,
+		ConfigWatchDebounce: *configDebounce,
+		AgentKey:            *agentKey,
+		AgentArgv:           agentArgv,
+		AgentEnv:            agentEnv,
+		AgentEnvAllow:       agentEnvAllow,
 		// The reserved acp_prod stdio server is injected into every new session
 		// with a per-session mcp:self token (revoked on close/failure/shutdown).
 		MCPCommand:  *mcpCommand,
@@ -209,6 +213,17 @@ func envInt(key string, def int) int {
 	if v := os.Getenv(key); v != "" {
 		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
 			return n
+		}
+	}
+	return def
+}
+
+// envBool reads a boolean env var, falling back to def on absence or parse
+// error. Accepts the strconv.ParseBool forms (1/0, true/false, ...).
+func envBool(key string, def bool) bool {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
 		}
 	}
 	return def

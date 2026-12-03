@@ -11,9 +11,29 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"acpprod/internal/ports"
 )
+
+// Watch polling defaults. The file provider watches by re-hashing the document
+// set on a fixed cadence; a change must be stable for one debounce window
+// before it is emitted, so a multi-file write or an atomic rename cannot
+// surface a half-written snapshot (docs/09 §3.5).
+const (
+	defaultWatchDebounce = 500 * time.Millisecond
+	defaultWatchPoll     = 500 * time.Millisecond
+	watchEventBuffer     = 1
+)
+
+// FileProviderOptions tunes the polling watcher. Zero values select the
+// defaults above; DisableWatch keeps the provider explicit-apply-only even
+// when a media is present (hot_reload.enabled=false).
+type FileProviderOptions struct {
+	Debounce     time.Duration
+	PollInterval time.Duration
+	DisableWatch bool
+}
 
 // WritableFS is a config media that can also persist whole documents. The core
 // package never imports os (detailed-design §6): the assembly layer adapts an
@@ -39,22 +59,48 @@ type BundleFS interface {
 type FileProvider struct {
 	fsys fs.FS
 
-	mu  sync.Mutex
-	gen uint64
+	debounce      time.Duration
+	pollInterval  time.Duration
+	watchDisabled bool
+
+	mu           sync.Mutex
+	gen          uint64
+	quietHash    string // media hash written back by Publish/CommitBundle
+	pendingQuiet string // hash staged by WriteBundle, promoted on CommitBundle
 }
 
 func NewFileProvider(fsys fs.FS) *FileProvider {
-	return &FileProvider{fsys: fsys}
+	return NewFileProviderWithOptions(fsys, FileProviderOptions{})
+}
+
+// NewFileProviderWithOptions builds a provider with an explicit watch policy.
+// The assembly layer passes operator settings; tests use short intervals.
+func NewFileProviderWithOptions(fsys fs.FS, opts FileProviderOptions) *FileProvider {
+	if opts.Debounce <= 0 {
+		opts.Debounce = defaultWatchDebounce
+	}
+	if opts.PollInterval <= 0 {
+		opts.PollInterval = defaultWatchPoll
+	}
+	return &FileProvider{
+		fsys:          fsys,
+		debounce:      opts.Debounce,
+		pollInterval:  opts.PollInterval,
+		watchDisabled: opts.DisableWatch,
+	}
 }
 
 func (p *FileProvider) Name() string { return "file" }
 
-// Capabilities reports Writeback only when the injected FS can persist
-// documents. Watch is false in v1: the Core applies explicitly instead of on
-// filesystem events.
+// Capabilities reports Writeback when the injected FS can persist documents and
+// Watch when a media is present and the watcher is not disabled. Watch is a
+// polling hash comparison, not an OS filesystem-event subscription.
 func (p *FileProvider) Capabilities() ports.ConfigCapabilities {
 	_, writable := p.fsys.(WritableFS)
-	return ports.ConfigCapabilities{Writeback: writable}
+	return ports.ConfigCapabilities{
+		Watch:     p.fsys != nil && !p.watchDisabled,
+		Writeback: writable,
+	}
 }
 
 // Load reads every *.json document under the FS root into a provider-neutral
@@ -76,10 +122,77 @@ func (p *FileProvider) Load(ctx context.Context) (ports.Snapshot, error) {
 	return ports.Snapshot{Generation: gen, Hash: hashSnapshot(files), Files: files}, nil
 }
 
-// Watch returns nil because Capabilities().Watch is false in v1: callers must
-// apply explicitly rather than watching for filesystem events.
-func (p *FileProvider) Watch(context.Context) (<-chan ports.Change, error) {
-	return nil, nil
+// Watch polls the media and emits a single snapshot-level Change once a
+// content hash has been stable for the debounce window. Repeated polls with an
+// unchanged hash emit nothing; a writeback performed through Publish or a
+// committed WriteBundle is adopted silently so the watcher cannot echo its own
+// writes. Dot-directories (including .acp-prod/) and temporary files are
+// ignored by readFS. The channel closes when ctx is cancelled.
+func (p *FileProvider) Watch(ctx context.Context) (<-chan ports.Change, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if p.fsys == nil || p.watchDisabled {
+		return nil, nil
+	}
+	snap, err := p.Load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ch := make(chan ports.Change, watchEventBuffer)
+	go p.watchLoop(ctx, snap.Hash, ch)
+	return ch, nil
+}
+
+func (p *FileProvider) watchLoop(ctx context.Context, initial string, ch chan<- ports.Change) {
+	defer close(ch)
+	ticker := time.NewTicker(p.pollInterval)
+	defer ticker.Stop()
+
+	last := initial
+	var candidate string
+	var candidateSince time.Time
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		files, err := readFS(ctx, p.fsys)
+		if err != nil {
+			// A transient read failure (a file removed mid-walk by an atomic
+			// rename) is not a config change; wait for the next stable poll.
+			continue
+		}
+		h := hashSnapshot(files)
+		if h == last {
+			candidate = ""
+			continue
+		}
+		if h != candidate {
+			candidate = h
+			candidateSince = time.Now()
+			continue
+		}
+		if time.Since(candidateSince) < p.debounce {
+			continue
+		}
+		last = h
+		candidate = ""
+		p.mu.Lock()
+		echo := h == p.quietHash
+		p.mu.Unlock()
+		if echo {
+			continue
+		}
+		// A slow consumer already has a pending notification; it re-loads the
+		// current snapshot when it processes that one, so this change is not
+		// lost and the channel never blocks the poll loop.
+		select {
+		case ch <- ports.Change{Kind: "update"}:
+		default:
+		}
+	}
 }
 
 // Publish writes the committed snapshot back through the media. It is a no-op
@@ -102,8 +215,14 @@ func (p *FileProvider) Publish(ctx context.Context, snap ports.Snapshot) error {
 			return err
 		}
 	}
+	// Adopt the post-write media hash so the watcher does not echo an API/MCP
+	// writeback back into the apply path (docs/09 §3.5 echo suppression).
+	files, hashErr := readFS(ctx, p.fsys)
 	p.mu.Lock()
 	p.gen++
+	if hashErr == nil {
+		p.quietHash = hashSnapshot(files)
+	}
 	p.mu.Unlock()
 	return nil
 }
@@ -133,6 +252,9 @@ func (p *FileProvider) WriteBundle(ctx context.Context, files map[string][]byte)
 		return err
 	}
 	if sameFiles(prev, files) {
+		p.mu.Lock()
+		p.pendingQuiet = hashSnapshot(files)
+		p.mu.Unlock()
 		return nil
 	}
 
@@ -172,6 +294,12 @@ func (p *FileProvider) WriteBundle(ctx context.Context, files map[string][]byte)
 		}
 		removed = append(removed, name)
 	}
+	// Stage the committed media hash; CommitBundle promotes it to the quiet
+	// hash only after the caller projected the bundle successfully, so a rolled
+	// back write still leaves the watcher free to observe the restored state.
+	p.mu.Lock()
+	p.pendingQuiet = hashSnapshot(files)
+	p.mu.Unlock()
 	return nil
 }
 
@@ -181,6 +309,10 @@ func (p *FileProvider) WriteBundle(ctx context.Context, files map[string][]byte)
 func (p *FileProvider) CommitBundle() {
 	p.mu.Lock()
 	p.gen++
+	if p.pendingQuiet != "" {
+		p.quietHash = p.pendingQuiet
+		p.pendingQuiet = ""
+	}
 	p.mu.Unlock()
 }
 
