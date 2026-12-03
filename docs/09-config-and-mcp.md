@@ -390,7 +390,8 @@ flowchart LR
 - **scope**：启动时用同一 token 调 `GET /v1/whoami` 取 scopes；`tools/list` 按 `mcp:self → mcp:operator → mcp:admin` 预设过滤，`tools/call` 对隐藏工具返回 `-32601`，不泄露目录；whoami 不可用则 fail-closed 不启动。in-process `NewServer` 的 `Scopes==nil` 仅用于单测。
 - **审计**：bridge 的每次 `/v1` 调用带 `X-ACP-Surface: mcp`，API 审计行 `surface=mcp`；stdio/HTTP 共用同一 bridge。
 - **证据**：`TestMCPStdioTransportRealWire`（25 工具、真实 bridge、`surface=mcp` 审计）、`TestMCPHTTPTransportRealWire`（真实 HTTP initialize/call）、`TestHTTPTransportAndScopeFiltering`（scope 过滤/越权/SSE/通知/鉴权/批量拒绝）、`TestFetchScopes`、server/bridge 单测。
-- **未做**：supervisor 在 `session/new` 注入 `acp-mcp`（v1 仍用运行时命令解析，注入清单见 §5.2.1）；`mcp_token` 会话级签发/吊销仍未接线，HTTP 使用部署配置的 Bearer token。
+- **已接线（P10）**：`mcp_token` 的 hash/prefix 存储、create/list/revoke API 与动态 Bearer 鉴权；明文只在 create 返回一次，撤销/过期立即 401。
+- **未做**：supervisor 在 `session/new` 注入 `acp-mcp`（v1 仍用运行时命令解析，注入清单见 §5.2.1）；HTTP 仍可使用部署配置的 Bearer token，动态 token 已可用于 API。
 
 ### 5.2 注入到 ACP 会话
 
@@ -542,17 +543,18 @@ flowchart LR
 | --- | --- | --- |
 | GET | `/v1/config` | provider、generation、hash 与文件路径/大小（不返回文件内容或 secret） |
 | GET | `/v1/config/export` | 导出配置文档为 UTF-8 JSON；不解析/返回明文 secret |
-| POST | `/v1/config/apply` | 规划：应用文件/bundle；支持 `dry_run`、`mode=merge\|replace` |
+| POST | `/v1/config/validate` | 校验候选 files/bundle，不写盘 |
+| POST | `/v1/config/apply` | 应用 files/bundle；支持 `dry_run`、`mode=merge\|replace`；未配置 ConfigDir 返回 501 |
 | GET | `/v1/config/status` | capabilities、generation、冲突/`file_missing`/`writeback_pending` 的有界投影（v1 列表为空，未伪造） |
 | POST | `/v1/config/resolve` | 规划：解决冲突：`take_file` / `take_api` |
 | POST | `/v1/config/rollback` | 规划：回滚到上一个 generation |
 | POST | `/v1/mcp-tokens` | 创建 MCP token（scope、绑定 session、过期） |
 | GET | `/v1/mcp-tokens` | 列表（不返回明文） |
-| DELETE | `/v1/mcp-tokens/{id}` | 撤销 |
+| DELETE | `/v1/mcp-tokens/{id}` | 撤销；立即失效 |
 
-> v1 实际已接线 `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`；apply/resolve/rollback 尚未注册路由，独立验收不会把它们算作通过。
+> v1 实际已接线 `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`、`POST /v1/config/validate`、`POST /v1/config/apply`；resolve/rollback 尚未注册路由，独立验收不会把它们算作通过。
 
-> **v1 未接线**：以上 `/v1/mcp-tokens` 三行是规划接口；当前 `mcp_token` 表无 store，`acp-mcp` 使用部署配置的 Bearer token（[18 §3.1](18-acceptance-checklist.md)）。
+> **v1 已接线**：`/v1/mcp-tokens` create/list/revoke 与动态 Bearer 鉴权；`session/new` 注入与 supervisor 侧自动签发仍未接线（[18 §3.1](18-acceptance-checklist.md)）。
 
 ## 8. 验收
 

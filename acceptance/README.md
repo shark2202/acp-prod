@@ -67,13 +67,15 @@ HTML 包含：
 | ACC-15 | Approval 请求/待办/人工拒绝 | A1 A2 A3 A4 |
 | ACC-16 | Sender/channel/message 列表面 | SND1 SND2 C1 C2 |
 | ACC-17 | Message replay 幂等、原消息关联、列表可读 | SND5 SND6 |
+| ACC-18 | MCP token 生命周期 + 动态鉴权 | MCP1 |
+| ACC-19 | Config validate/dry-run/apply | CFG1 CFG10 |
 
 覆盖矩阵只把**本轮映射且全部通过**的 FR 标为 PASS；有映射但失败的标 FAIL；没有本轮用例的标 GAP。GAP 不会因为仓库里存在其他单测而被算作通过。
 
 ## 当前基线
 
-- 17 个黑盒用例：**17 PASS / 0 FAIL**。`GET /v1/config`、`/v1/config/export` 与 `/v1/config/status` 已由配置面读端点实现；未配置 `ConfigDir` 时返回稳定的 `configured=false`。
-- FR 覆盖为**已映射子集**（43/116），其余 73 条明确列为 GAP。这不是 116 条 FR 的独立签署，也不替代 P6 的外部独立 VERDICT。
+- 19 个黑盒用例：**19 PASS / 0 FAIL**。`GET /v1/config`、`/v1/config/export`、`/v1/config/status` 与 `POST /v1/config/validate|apply` 已接线；本工程用临时 `--config-root` 启动 server，未配置 `ConfigDir` 时读取端点返回稳定的 `configured=false`。
+- FR 覆盖为**已映射子集**（44/116），其余 72 条明确列为 GAP。这不是 116 条 FR 的独立签署，也不替代 P6 的外部独立 VERDICT。
 - 运行使用临时 SQLite、真实 `acp-prod`/`fake-agent`/`acp-mcp`/`acp` 二进制；不修改仓库数据。
 
 ## 目录
@@ -83,7 +85,7 @@ acceptance/
 ├── run.py            # CLI、夹具生命周期、报告落盘（finally 保证）
 ├── requirements.py   # 从 PRD + traceability 解析 116 条 FR，漂移即失败
 ├── harness.py        # 真实二进制、HTTP/stdio/CLI 黑盒夹具
-├── cases.py          # 17 个验收场景与 FR 映射
+├── cases.py          # 19 个验收场景与 FR 映射
 ├── report.py         # 自包含 HTML/JSON 报告
 └── reports/          # 每次运行的报告（latest + 时间戳）
 ```

@@ -135,6 +135,7 @@ class ServerFixture:
         self.work_root = Path(work_root) if work_root else Path(tempfile.mkdtemp(prefix="acp-acceptance-"))
         self.bin_dir = self.work_root / "bin"
         self.data_dir = self.work_root / "data"
+        self.config_dir = self.work_root / "config"
         self.log_path = self.work_root / "server.log"
         self.proc: subprocess.Popen[bytes] | None = None
         self.port = 0
@@ -145,6 +146,7 @@ class ServerFixture:
     def build(self) -> None:
         self.bin_dir.mkdir(parents=True, exist_ok=True)
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.config_dir.mkdir(parents=True, exist_ok=True)
         targets = {
             "acp-prod": "./cmd/server",
             "fake-agent": "./cmd/fake-agent",
@@ -192,6 +194,7 @@ class ServerFixture:
                 "--listen", f"127.0.0.1:{self.port}",
                 "--db", str(self.data_dir / "acp.db"),
                 "--object-root", str(self.data_dir / "objects"),
+                "--config-root", str(self.config_dir),
                 "--agent-key", "fake",
                 "--agent-cmd", str(self.bin_dir / "fake-agent"),
             ],

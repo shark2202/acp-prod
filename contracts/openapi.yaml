@@ -32,6 +32,7 @@ tags:
   - name: Usage
   - name: Identity
   - name: Config
+  - name: MCPTokens
 
 paths:
   /v1/agents:
@@ -1086,6 +1087,95 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/config/validate:
+    post:
+      tags: [Config]
+      operationId: validateConfig
+      summary: Validate a raw config bundle without writing it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigBundle'
+      responses:
+        '200':
+          description: Bundle is valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigValidationResult'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/config/apply:
+    post:
+      tags: [Config]
+      operationId: applyConfig
+      summary: Validate and optionally apply a complete config bundle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigBundleApply'
+      responses:
+        '200':
+          description: Applied, dry-run preview, or idempotent no-op
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigApplyResult'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/mcp-tokens:
+    get:
+      tags: [MCPTokens]
+      operationId: listMCPTokens
+      summary: List session-scoped MCP tokens without secret values
+      responses:
+        '200':
+          description: Token metadata list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPTokenList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [MCPTokens]
+      operationId: createMCPToken
+      summary: Mint a session-scoped MCP token; the plaintext is returned once
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MCPTokenCreate'
+      responses:
+        '201':
+          description: Token created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPTokenCreated'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/mcp-tokens/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    delete:
+      tags: [MCPTokens]
+      operationId: revokeMCPToken
+      summary: Revoke an MCP token immediately
+      responses:
+        '204':
+          description: Revoked
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/event-subscriptions:
     get:
       tags: [Events]
@@ -2063,6 +2153,95 @@ components:
         created_at:
           type: string
           format: date-time
+
+    ConfigBundle:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: object
+          additionalProperties: {type: string}
+        mode:
+          type: string
+          enum: [merge, replace]
+          default: merge
+
+    ConfigBundleApply:
+      allOf:
+        - $ref: '#/components/schemas/ConfigBundle'
+        - type: object
+          properties:
+            dry_run: {type: boolean, default: false}
+
+    ConfigValidationResult:
+      type: object
+      required: [valid, mode, files, generation, would_change, changes]
+      properties:
+        valid: {type: boolean}
+        mode: {type: string}
+        files:
+          type: array
+          items: {type: string}
+        generation: {type: integer, format: int64}
+        would_change: {type: boolean}
+        changes: {type: object, additionalProperties: true}
+
+    ConfigApplyResult:
+      allOf:
+        - $ref: '#/components/schemas/ConfigValidationResult'
+        - type: object
+          required: [applied, dry_run]
+          properties:
+            applied: {type: boolean}
+            dry_run: {type: boolean}
+            generation: {type: integer, format: int64}
+            hash: {type: string}
+            changed: {type: boolean}
+
+    MCPTokenCreate:
+      type: object
+      required: [session_id]
+      properties:
+        session_id: {type: string}
+        scope:
+          type: string
+          enum: [self, operator, admin, "mcp:self", "mcp:operator", "mcp:admin"]
+        expires_at: {type: string, format: date-time}
+
+    MCPToken:
+      type: object
+      required: [id, session_id, scope, scopes, prefix, expires_at, created_at]
+      properties:
+        id: {type: string}
+        session_id: {type: string}
+        scope: {type: string}
+        scopes:
+          type: array
+          items: {type: string}
+        prefix: {type: string}
+        expires_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    MCPTokenCreated:
+      allOf:
+        - $ref: '#/components/schemas/MCPToken'
+        - type: object
+          required: [token]
+          properties:
+            token: {type: string}
+
+    MCPTokenList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MCPToken'
 
     MessageReplayResult:
       type: object

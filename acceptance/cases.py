@@ -468,6 +468,54 @@ def case_message_replay(ctx: CaseContext) -> list[str]:
 
 
 
+def case_mcp_token_lifecycle(ctx: CaseContext) -> list[str]:
+    sid, _ = _create_session(ctx, "acceptance-mcp-token")
+    created = _json(
+        ctx.http.post(
+            "/v1/mcp-tokens", {"session_id": sid, "scope": "self"}
+        ),
+        201,
+        "create mcp token",
+    )
+    token = created.get("token")
+    token_id = created.get("id")
+    require(bool(token) and bool(token_id), f"mcp token create response={created}")
+    dynamic = HTTP(ctx.http.base_url, token=token)
+    who = dynamic.get("/v1/whoami")
+    require(who.status == 200, f"dynamic whoami status={who.status} body={who.text[:300]}")
+    own = dynamic.get(f"/v1/sessions/{sid}")
+    require(own.status == 200, f"dynamic own session status={own.status}")
+    denied = dynamic.get("/v1/mcp-tokens")
+    require(denied.status == 403, f"dynamic token list status={denied.status} want 403")
+    ctx.http.delete(f"/v1/mcp-tokens/{token_id}")
+    revoked = dynamic.get("/v1/whoami")
+    require(revoked.status == 401, f"revoked token whoami status={revoked.status} want 401")
+    return [f"token={created.get('prefix')} session={sid}", "dynamic whoami/own session=200", "revoke=401"]
+
+
+
+def case_config_apply(ctx: CaseContext) -> list[str]:
+    doc = json.dumps({"version": 1, "defaults": {}, "sessions": {}})
+    bundle = {"files": {"supervision.json": doc}}
+    valid = _json(ctx.http.post("/v1/config/validate", bundle), 200, "validate config")
+    require(valid.get("valid") is True, f"config validate={valid}")
+    bad = ctx.http.post("/v1/config/validate", {"files": {"supervision.json": "{"}})
+    require(bad.status == 422, f"invalid config validate status={bad.status}")
+    dry = _json(
+        ctx.http.post("/v1/config/apply", {**bundle, "dry_run": True}), 200, "dry-run config apply"
+    )
+    require(dry.get("applied") is False, f"dry-run response={dry}")
+    applied = _json(ctx.http.post("/v1/config/apply", bundle), 200, "apply config")
+    require(applied.get("applied") is True, f"apply response={applied}")
+    generation = applied.get("generation")
+    require(isinstance(generation, int) and generation >= 1, f"generation={generation}")
+    inventory = _json(ctx.http.get("/v1/config"), 200, "config inventory after apply")
+    paths = [f.get("path") for f in inventory.get("files", []) if isinstance(f, dict)]
+    require("supervision.json" in paths, f"applied config not listed: {paths}")
+    return [f"validate=200 invalid=422 dry_run=no-write", f"apply generation={generation}", "supervision.json listed"]
+
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -587,5 +635,19 @@ CASES: list[Case] = [
         requirements=("FR-SND5", "FR-SND6"),
         description="A real accepted email message can be replayed once; a second replay is a duplicate and the list is readable.",
         fn=case_message_replay,
+    ),
+    Case(
+        id="ACC-18",
+        title="MCP token lifecycle and dynamic authentication",
+        requirements=("FR-MCP1",),
+        description="An admin mints a session-scoped MCP token; it authenticates, cannot list tokens, and is rejected after revoke.",
+        fn=case_mcp_token_lifecycle,
+    ),
+    Case(
+        id="ACC-19",
+        title="Config validate, dry-run and apply through the real server",
+        requirements=("FR-CFG1", "FR-CFG10"),
+        description="A config bundle is validated, previewed without writing, then applied and listed with a new generation.",
+        fn=case_config_apply,
     ),
 ]

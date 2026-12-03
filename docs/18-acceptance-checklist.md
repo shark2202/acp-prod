@@ -16,11 +16,11 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 94 |
-| OpenAPI path / op | 41 / 59 |
-| OpenAPI 已路由 | 59 / 59（缺 0） |
+| `/v1` 路由 | 99 |
+| OpenAPI path / op | 45 / 64 |
+| OpenAPI 已路由 | 64 / 64（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 303（internal）/ 306（internal+cmd） |
+| 测试函数 | 323（internal）/ 326（internal+cmd） |
 | CLI case 标签（含嵌套） | 77 |
 | docs（00–18） | 19 |
 
@@ -98,8 +98,8 @@ FR 域计数（供 §1 行校验）：
 | 操作 | 现状 | 为什么不做「只补路由」 |
 |---|---|---|
 | `PATCH /v1/sessions/{id}` | 已路由（部分） | 仅 `name`/`metadata`；`permission_policy`/`supervision` 被 supervisor 按会话缓存，需更新语义后才能接受，故显式 422 而非静默忽略。 |
-| `session/new` 注入 `acp-mcp` | 未接线 | 需要会话级 `mcp_token` 签发/吊销与 supervisor 注入清单；当前 `mcp_token` 表无 store，HTTP 使用部署配置的 Bearer token。 |
-| `mcp_token` 会话级签发 | 未接线 | 静态 Bearer authenticator 不支持动态签发；只加 endpoint 会绕过撤销/过期语义，故不宣称已交付。 |
+| `session/new` 注入 `acp-mcp` | 未接线 | `mcp_token` 已可签发/撤销，但 supervisor 的注入清单与自动签发尚未接线；HTTP 仍可用部署配置的 Bearer token。 |
+| `mcp_token` 会话级签发 | **已接线（P10）** | DB 只存 SHA-256 hash + prefix；create 明文只返回一次；list/delete 与动态 Bearer 鉴权已验；`session/new` 自动签发/注入仍未接。 |
 
 ## 4. 与发布级 DoD / GA E2E 的覆盖关系
 
@@ -108,12 +108,12 @@ FR 域计数（供 §1 行校验）：
 | # | 发布级判据 | 本清单对应 | 状态 |
 |---|---|---|---|
 | 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
-| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（296 internal / 299 internal+cmd，0 fail） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（323 internal / 326 internal+cmd，0 fail） |
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21/C22 + consistency | 已验（closure 37/37、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
 | 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21/C22 | 已验（closure C11/C21/C22） |
-| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio/HTTP/scope 已验；CLI 77 case 标签（probe/catalog/config read/replay 可用；apply 仅 API）；无 SDK |
+| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio/HTTP/scope 已验；CLI 77 case 标签（probe/catalog/config read/replay 可用；config apply 仅 API）；无 SDK |
 | 8 | 回滚：迁移可回滚、旧 API 可读新数据 | `release_gate` 第 8 步 | 迁移 up/down/up 已验；数据回滚演练未做 |
 
 ### 4.2 PRD §12.2 GA 端到端验收（11 条）
@@ -184,9 +184,9 @@ FR 域计数（供 §1 行校验）：
 - [x] `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`；未配置 ConfigDir 稳定返回 `configured=false`。
 - [x] `GET /v1/agent-catalog`、`POST /v1/agents/{id}/probe`；probe 只检查可执行文件，不启动进程、不冒充 ACP 握手。
 - [x] CLI `config get/export/status`、`agents probe` 接线；CLI 77 个 case 标签（含嵌套）。
-- [x] `acceptance/` 17 个黑盒场景 17/17；每次运行落盘 HTML/JSON；43/116 已映射，73 GAP。
+- [x] 当时 `acceptance/` 17 个黑盒场景 17/17；当前基线已扩展到 19/44（见 §7）。
 - [x] 测试：`TestConfigStatusSurface`、`TestAgentCRUDAndSessionUsesRegisteredAdapter`；门禁 closure 37/37、consistency 35/35、claims PASS。
-- 未做：config apply/validate/resolve/rollback；MCP `session/new` 注入/`mcp_token`。
+- 未做：config resolve/rollback；MCP `session/new` 自动注入。
 
 ### P9 Message/Event replay + Agent catalog CLI — **已交付（本轮）**
 
@@ -194,8 +194,17 @@ FR 域计数（供 §1 行校验）：
 - [x] `POST /v1/event-subscriptions/{id}/replay`：只接受 dead outbox 投递，重置 pending/attempts=0，订阅恢复 active；非 dead 422、未知/跨环境 404。
 - [x] CLI `agents catalog`、`messages replay --id`；独立 `ACC-17` 真实 HTTP 验证消息重放幂等与列表可读。
 - [x] 列表读取修复：`GET /v1/messages` 对 accepted 消息的 NULL 列做 COALESCE，不再 500。
-- [x] 测试：`TestReplay_*`、`TestB5_AppMessageReplay`、`TestEventSubscriptionReplayDeadDelivery`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay`；目标包测试 PASS。
+- [x] 测试：`TestReplay_CreatesOnceAndPreservesTarget`、`TestB5_AppMessageReplay`、`TestEventSubscriptionReplayDeadDelivery`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay`；目标包测试 PASS。
 - 未做：event replay 的独立黑盒场景（由 app 真实 SQLite/HTTP 测试覆盖）；event replay 的回调后网络投递不在 handler 内触发。
+
+### P10 Config validate/apply + MCP token lifecycle — **已交付（本轮）**
+
+- [x] `POST /v1/config/validate` 与 `POST /v1/config/apply`：`merge|replace`、`dry_run`、原子文件写入、失败恢复；未配置 `ConfigDir` 返回 501。
+- [x] `GET/POST/DELETE /v1/mcp-tokens`：会话绑定、`self|operator|admin` 预设、SHA-256 hash + prefix、明文只返回一次、撤销/过期立即 401。
+- [x] 动态 Bearer authenticator：静态 API key 不受影响；`mcp:self` 绑定自身会话，不能枚举 token、不能修改 supervision policy。
+- [x] 独立验收：`ACC-18` 真实 server 验证 token 生命周期；`ACC-19` 真实 server + `--config-root` 验证 validate/dry-run/apply 与文件落盘；全套 **19/19**，FR **44/116**、72 GAP。
+- [x] 测试：`TestMCPTokenLifecycleAndDynamicAuth`、`TestMCPTokenExpiryValidationAndCrossEnv`、`TestConfigValidateAndApply`、`TestConfigApplyMergeAndReplace`、`TestConfigApplyRestoresOnProjectionFailure`、`TestMCPTokenSecretMigration`；目标包 PASS。
+- 未做：`session/new` 自动签发/注入；config `resolve`/`rollback`；CLI `config apply` 与 `mcp tokens`；config apply 的跨子系统 projection 不是单事务（文件会恢复，已提交 resource-store 行不自动回滚）。
 
 ### P6 独立 D 验收 — 待外部
 
@@ -208,7 +217,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（17 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**17 PASS / 0 FAIL**；FR 已映射 43/116，其余 73 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（19 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**19 PASS / 0 FAIL**；FR 已映射 44/116，其余 72 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

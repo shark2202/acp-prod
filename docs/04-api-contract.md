@@ -250,6 +250,9 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | GET | `/v1/keys` | 列出 API Key（不返回明文 secret；`admin:*`） |
 | POST | `/v1/keys` | 创建 API Key，返回一次性明文 secret 并绑定 `(workspace, environment)`；`admin:*` |
 | DELETE | `/v1/keys/{key_id}` | 吊销 API Key；`admin:*` |
+| POST | `/v1/mcp-tokens` | 创建会话级 MCP token；返回**一次性**明文，DB 只存 hash；`admin:*` |
+| GET | `/v1/mcp-tokens` | 列表；只返回 id/prefix/scope/scopes/过期/撤销，不返回明文或 hash |
+| DELETE | `/v1/mcp-tokens/{id}` | 撤销；立即失效 |
 
 ### 2.12 配置面（Config）
 
@@ -258,8 +261,10 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | GET | `/v1/config` | provider、generation、hash 与文件清单（只返回路径/字节数，不返回文件内容或 secret） |
 | GET | `/v1/config/export` | 导出配置文档为 UTF-8 JSON（`files` 路径→文本；不解析/返回明文 secret） |
 | GET | `/v1/config/status` | provider capabilities、generation、冲突/缺失/回写状态的**有界**投影；v1 的冲突/回写列表为空而不是伪造 |
+| POST | `/v1/config/validate` | 校验候选 bundle（`files` + `mode`），不写盘；成功返回 `valid/files/generation/would_change/changes` |
+| POST | `/v1/config/apply` | 校验并应用 bundle；`dry_run=true` 只预览；`mode=merge\|replace`；成功生成新 generation；需 `config:write` |
 
-> 未配置 `ConfigDir` 时，两个端点仍返回 `configured=false` / `provider=none` 的稳定 200，不把「没有配置目录」误报成服务错误。
+> 未配置 `ConfigDir` 时，读取端点仍返回 `configured=false` / `provider=none` 的稳定 200；`validate/apply` 返回稳定 501，不伪造成功。配置文档从不解析或返回明文 secret。
 
 ## 3. 关键请求/响应示例
 
