@@ -65,6 +65,13 @@ func (s *Server) handlePutSupervision(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
+	// An mcp:self token may declare its own session complete, but it must never
+	// change supervision policy (docs/09 §5.4). The coarse REST scope set grants
+	// supervision:write for completion only, so this is the policy gate.
+	if mcpSelfScoped(p) {
+		writeProblem(w, r, insufficientScope("supervision:policy"))
+		return
+	}
 	if s.deps.Supervision == nil {
 		writeProblem(w, r, ports.ErrUnsupported)
 		return
@@ -165,7 +172,13 @@ func (s *Server) handleCompleteSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	out, err := s.deps.Supervision.Complete(r.Context(), envScope(p), sid, req.Summary, "human")
+	// Static API keys act for a human operator; a dynamic MCP token is the
+	// session's own agent declaring completion, and the audit actor must say so.
+	actor := "human"
+	if p.Kind == "mcp_token" {
+		actor = "agent"
+	}
+	out, err := s.deps.Supervision.Complete(r.Context(), envScope(p), sid, req.Summary, actor)
 	if err != nil {
 		writeProblem(w, r, err)
 		return
@@ -197,6 +210,13 @@ func (s *Server) handleReplyEscalation(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := s.authorize(r, "supervision:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "escalation", Key: id}); err != nil {
 		writeProblem(w, r, err)
+		return
+	}
+	// Escalation replies are human-only. A dynamic MCP token is an agent
+	// credential even at mcp:admin, so it is refused explicitly rather than
+	// relying on the shared supervision:write scope.
+	if p.Kind == "mcp_token" {
+		writeProblem(w, r, &ports.Error{Code: "forbidden", Message: "escalation replies are human-only", HTTPStatus: http.StatusForbidden})
 		return
 	}
 	if s.deps.Supervision == nil {

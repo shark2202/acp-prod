@@ -35,6 +35,14 @@ func eventRequest(r *http.Request, p ports.Principal) (Request, error) {
 	if sessionID == "" {
 		sessionID = r.URL.Query().Get("session_id")
 	}
+	// An mcp:self token is bound to one session: it may tail only its own
+	// events, and naming another session is not found (docs/07 §3).
+	if mcpSelfScoped(p) {
+		if sessionID != "" && sessionID != p.SessionID {
+			return Request{}, ports.ErrNotFound
+		}
+		sessionID = p.SessionID
+	}
 	debug := r.URL.Query().Get("debug") == "1"
 	if debug && !hasAdmin(p.Scopes) {
 		return Request{}, insufficientScope("admin:*")

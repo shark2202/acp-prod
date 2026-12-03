@@ -11,6 +11,7 @@ import (
 	"acpprod/internal/api"
 	"acpprod/internal/authn-authz"
 	"acpprod/internal/cli"
+	mcptoken "acpprod/internal/mcp-token"
 	"acpprod/internal/object-store"
 	"acpprod/internal/observer"
 	"acpprod/internal/platform/db"
@@ -74,6 +75,11 @@ type Access struct {
 	// runtime, when attached, supplies the runtime-core ports (supervisor,
 	// event log/bus) that the access plane delegates to.
 	runtime *Runtime
+	// authenticator is the concrete bearer verifier; the dynamic MCP token
+	// lookup is attached to it once the runtime database is open. mcpTokens is
+	// the same store exposed to the /v1/mcp-tokens handlers.
+	authenticator *authn.BearerAuthenticator
+	mcpTokens     ports.MCPTokenStore
 	// checksOnce adds the runtime db/migration/plugin readiness probes exactly
 	// once, the first time a handler is built with an attached runtime (OB4).
 	checksOnce sync.Once
@@ -142,14 +148,16 @@ func NewAccess(cfg AccessConfig) (*Access, error) {
 		})
 	}
 
+	authnVerifier := authn.NewBearerAuthenticator(keys)
 	return &Access{
 		ObjectStore:   store,
 		Observer:      observer.New(observer.Options{LogWriter: cfg.LogWriter}),
 		Health:        health,
 		CLI:           client,
-		Authenticator: authn.NewBearerAuthenticator(keys),
+		Authenticator: authnVerifier,
 		Authorizer:    authn.NewScopeAuthorizer(),
 		RateLimiter:   authn.NewTokenBucketLimiter(),
+		authenticator: authnVerifier,
 		rateLimit:     cfg.RateLimit,
 		rateWindow:    cfg.RateWindow,
 		workspaceRate: cfg.WorkspaceRate,
@@ -160,23 +168,44 @@ func NewAccess(cfg AccessConfig) (*Access, error) {
 
 // AttachRuntime merges the runtime-core ports into the access plane. It must be
 // called before Handler() so /v1 stops degrading to 501.
-func (a *Access) AttachRuntime(rt *Runtime) { a.runtime = rt }
+func (a *Access) AttachRuntime(rt *Runtime) {
+	a.runtime = rt
+	a.ensureMCPTokenStore(rt)
+}
+
+// ensureMCPTokenStore wires the database-backed MCP token store into both the
+// lifecycle handlers and the bearer authenticator. It is idempotent and only
+// runs once the runtime handle exists; before that, dynamic tokens fail closed
+// while static API keys keep working.
+func (a *Access) ensureMCPTokenStore(rt *Runtime) {
+	if rt == nil || rt.DB == nil || a.authenticator == nil || a.mcpTokens != nil {
+		return
+	}
+	store := mcptoken.New(rt.DB)
+	a.authenticator.SetMCPTokenLookup(store)
+	a.mcpTokens = store
+}
 
 // Deps projects the wired components onto the access plane's port surface.
 func (a *Access) Deps() api.Deps { return a.depsFor(a.runtime) }
 
-// DepsWith is Deps with rt merged in, without mutating a. The composition root
-// uses it when it holds the runtime explicitly instead of calling
-// AttachRuntime.
-func (a *Access) DepsWith(rt *Runtime) api.Deps { return a.depsFor(rt) }
+// DepsWith is Deps with rt merged in, without replacing a.runtime. It wires the
+// MCP token store the same way AttachRuntime does, so a composition root that
+// only calls HandlerWith(rt) still gets dynamic token authentication.
+func (a *Access) DepsWith(rt *Runtime) api.Deps {
+	a.ensureMCPTokenStore(rt)
+	return a.depsFor(rt)
+}
 
 func (a *Access) depsFor(rt *Runtime) api.Deps {
+	a.ensureMCPTokenStore(rt)
 	d := api.Deps{
 		Authenticator: a.Authenticator,
 		Authorizer:    a.Authorizer,
 		RateLimiter:   a.RateLimiter,
 		Observer:      a.Observer,
 		Ready:         a.Health.Ready,
+		MCPTokens:     a.mcpTokens,
 		RateLimit:     a.rateLimit,
 		RateWindow:    a.rateWindow,
 		WorkspaceRate: a.workspaceRate,

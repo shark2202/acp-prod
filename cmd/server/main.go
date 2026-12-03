@@ -28,6 +28,7 @@ func main() {
 	workspace := flag.String("workspace", envOr("ACP_PROD_WORKSPACE", "default"), "workspace scope of the server token")
 	environment := flag.String("env", envOr("ACP_PROD_ENV", "dev"), "environment scope of the server token")
 	dbPath := flag.String("db", envOr("ACP_PROD_DB", ".acp-prod/acp.db"), "SQLite database path (runtime core)")
+	configRoot := flag.String("config-root", envOr("ACP_PROD_CONFIG_ROOT", ""), "authoritative config directory (empty disables config validate/apply)")
 	agentKey := flag.String("agent-key", envOr("ACP_PROD_AGENT_KEY", "claude-acp"), "adapter key sessions are created under")
 	agentCmd := flag.String("agent-cmd", envOr("ACP_PROD_AGENT_CMD", ""), "agent executable (empty uses the adapter's builtin template)")
 	agentArgs := flag.String("agent-args", envOr("ACP_PROD_AGENT_ARGS", ""), "space-separated extra agent arguments")
@@ -64,6 +65,7 @@ func main() {
 	startCtx, cancelStart := context.WithTimeout(context.Background(), 30*time.Second)
 	runtime, err := app.NewRuntime(startCtx, app.RuntimeConfig{
 		DBPath:        *dbPath,
+		ConfigDir:     *configRoot,
 		AgentKey:      *agentKey,
 		AgentArgv:     agentArgv,
 		AgentEnv:      agentEnv,

@@ -98,6 +98,10 @@ type Deps struct {
 	// Agents is the agent registry write surface (P3).
 	Agents AgentAdmin
 
+	// MCPTokens is the session-scoped MCP token lifecycle (create/list/revoke).
+	// The runtime DB-backed store satisfies it; nil degrades closed.
+	MCPTokens ports.MCPTokenStore
+
 	// RateLimit/RateWindow configure the per-token bucket; RateLimit<=0
 	// disables limiting.
 	RateLimit  int
@@ -246,6 +250,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/config/export", s.handleConfigExport)
 	s.mux.HandleFunc("POST /v1/config/validate", s.handleConfigValidate)
 	s.mux.HandleFunc("POST /v1/config/apply", s.handleConfigApply)
+	s.mux.HandleFunc("POST /v1/mcp-tokens", s.handleCreateMCPToken)
+	s.mux.HandleFunc("GET /v1/mcp-tokens", s.handleListMCPTokens)
+	s.mux.HandleFunc("DELETE /v1/mcp-tokens/{id}", s.handleRevokeMCPToken)
 	s.mux.HandleFunc("POST /v1/event-subscriptions", s.handleCreateEventSubscription)
 	s.mux.HandleFunc("GET /v1/event-subscriptions", s.handleListEventSubscriptions)
 	s.mux.HandleFunc("GET /v1/event-subscriptions/{id}", s.handleGetEventSubscription)
@@ -581,6 +588,21 @@ func (s *Server) handleListSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.deps.Sessions == nil {
 		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	// An mcp:self token is bound to its own session; never enumerate the
+	// environment's other sessions (docs/09 §5.4).
+	if mcpSelfScoped(p) {
+		out, err := s.deps.Sessions.SessionGet(r.Context(), envScope(p), p.SessionID)
+		if err != nil {
+			if errors.Is(err, ports.ErrNotFound) {
+				writeJSON(w, http.StatusOK, map[string]any{"data": []map[string]any{}, "next_cursor": "", "has_more": false})
+				return
+			}
+			writeProblem(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"data": []map[string]any{out}, "next_cursor": "", "has_more": false})
 		return
 	}
 	q := r.URL.Query()
