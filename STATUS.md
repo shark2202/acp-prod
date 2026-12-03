@@ -618,6 +618,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T07:05Z **P15：worker idle wakeup race + 验收映射**：修复 supervisor worker 在 `no_turn` 的 idle/exit 窗口——删除 `workers[sessionID]` 后重查队列并补 `kick`，避免 enqueue 看到旧 worker=true 后丢失唤醒（ACC-23 偶发 queued 的根因）。ACC-21 增加 `FR-W5`/`FR-W8`（扇出、secret 轮换双读），ACC-27 增加 `FR-CFG9`。全量验收连续 3 次 **27/27**，FR **55/116**、**61 GAP**；`make a0`/`release_gate -p=1` PASS；测试 **354/357**。
 
+- 2026-12-03T07:22Z **P16：独立验收广度扩展**：`lane/acceptance-breadth` 新增 ACC-28（Sender/suppression，SND1/SND9）、ACC-29（channel/binding 生命周期，不声明 FR）、ACC-30（session list filter/PATCH/turn 幂等，T5）、ACC-31（config 悬空引用指针/导出保密，CFG2/CFG11）。全量 **31/31 PASS**，FR **59/116**、57 GAP；`make a0`/`release_gate -p=1` 维持 PASS；无产品代码变更。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

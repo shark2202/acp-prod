@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-03（独立验收广度扩展）
+
+* **验收**：新增 ACC-28 sender/suppression、ACC-29 channel/binding 生命周期、ACC-30 session filter/PATCH/turn 幂等、ACC-31 config 悬空引用/导出保密；全量 31/31，FR 59/116、57 GAP。
+* **边界**：未配置真实 transport，不声明 reserve/suppressed/quota/verify 投递路径；ACC-29 不声明 FR；无产品代码变更。
+
 ## 2026-12-03（worker wakeup race + 验收扩展）
 
 * **修复**：supervisor worker 在 `no_turn` idle 退出时，删 workers 后重查队列并补 kick，关闭 enqueue/kick 丢失唤醒窗口；ACC-23 的偶发 queued turn 不再出现。
