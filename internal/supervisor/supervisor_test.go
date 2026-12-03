@@ -40,6 +40,10 @@ func TestHelperProcess(t *testing.T) {
 			if len(srv.Script) > 0 {
 				srv.Script[0].PermissionKind = strings.TrimPrefix(a, "perm=")
 			}
+		case strings.HasPrefix(a, "capture="):
+			srv.CapturePath = strings.TrimPrefix(a, "capture=")
+		case a == "crash=1":
+			srv.CrashOnPrompt = true
 		}
 	}
 	_ = srv.Serve(context.Background(), os.Stdin, os.Stdout)

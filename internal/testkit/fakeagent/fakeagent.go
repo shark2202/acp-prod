@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -71,6 +72,11 @@ type Server struct {
 	// supervisor can exercise cancel/timeout/kill paths deterministically.
 	PromptDelay time.Duration
 
+	// CapturePath, when set, appends every session/new params object as one JSON
+	// line. Tests use it to assert the injected mcpServers payload (including
+	// credentials the fake agent must never echo anywhere else).
+	CapturePath string
+
 	// CrashOnPrompt makes Serve return ErrCrashed (without writing a response)
 	// when a prompt's text contains the crashMarker. Only prompts carrying the
 	// marker crash, so a resumed process can still serve later turns.
@@ -122,6 +128,22 @@ func (s *Server) newSessionID() string {
 	defer s.mu.Unlock()
 	s.sessionNo++
 	return "sess_fake_" + strconv.Itoa(s.sessionNo)
+}
+
+// captureNewSession appends the raw session/new params for test assertions.
+// Capture is best-effort: a missing path or write error never changes the
+// protocol response.
+func (s *Server) captureNewSession(params json.RawMessage) {
+	if s.CapturePath == "" {
+		return
+	}
+	f, err := os.OpenFile(s.CapturePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	line := append(append([]byte(nil), params...), '\n')
+	_, _ = f.Write(line)
 }
 
 // Serve reads requests until EOF or ctx cancellation, writing responses.
@@ -185,6 +207,7 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 		if !hasArrayField(msg.Params, "mcpServers") {
 			return errResp(id, ErrInvalidParams), nil
 		}
+		s.captureNewSession(msg.Params)
 		return okResp(id, map[string]any{"sessionId": s.newSessionID()}), nil
 
 	case msg.Method == "session/resume":
