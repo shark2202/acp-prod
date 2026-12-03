@@ -556,6 +556,8 @@ stdio 传输无监听地址：由 TUI/IDE 作为 agent 条目拉起 `acp-prod ga
 | `ACP_PROD_MAX_LIFETIME` | `12h` | 最长存活 |
 | `ACP_PROD_MAX_RESIDENT_SESSIONS` | `0` | 常驻上限（`--max-resident-sessions`；0 禁用）；超出后仅淘汰 idle，活跃会话为软上限 |
 | `ACP_PROD_RECLAIM_INTERVAL` | `30s` | 空闲/常驻回收扫描周期（`--reclaim-interval`） |
+| `ACP_PROD_CONFIG_WATCH` | `true` | 文件配置热 reload（`--config-watch`；0 禁用）；仅 CLI/env，不读 `acp_prod.json` 的 hot_reload 字段 |
+| `ACP_PROD_CONFIG_DEBOUNCE` | `500ms` | 文件配置稳定防抖（`--config-debounce`） |
 | `ACP_PROD_MAX_QUEUE_DEPTH` | `32` | 会话队列上限 |
 | `ACP_PROD_TURN_TIMEOUT` | `30m` | 单回合上限 |
 | `ACP_PROD_CANCEL_GRACE` | `5s` | cancel 宽限 |

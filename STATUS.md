@@ -626,6 +626,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T07:50Z **P19：自动 idle reclaim / resident cap**：supervisor janitor 支持 `IdleTTL`、`MaxResidentSessions`、`ReclaimInterval`；生产 `--idle-ttl` 默认 15m，max resident 默认 0；只回收 idle 且无 running/queued/in-flight 的会话，复用 Suspend/Resume，活跃会话为软上限；服务停止流程先停 janitor。测试覆盖 TTL 回收/恢复、活跃与 waiting 保护、LRU、Store.List 副本及真实 runtime fake-agent；`make a0`/`release_gate` 本轮收口重跑。
 
+- 2026-12-03T08:20Z **P20：file config watch / hot reload**：FileProvider 增加 500ms poll + 500ms stable debounce 的 snapshot watcher，`Capabilities.Watch=true`，忽略 `.acp-prod/`/Writeback 回声；Runtime 初始 projection 后启动 watcher，经 `configApplyMu` 调用 ApplyConfig，`Close` 先停 watcher，非法 JSON 保留上一版 projection；新增 `--config-watch`/`--config-debounce` 及 env。测试 `TestFileProviderWatchEmitsStableChange`、`TestFileProviderWatchSuppressesWriteback`、`TestRuntimeConfigWatchHotReload`；`acp_prod.json` 的 hot_reload 字段仍未解析。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

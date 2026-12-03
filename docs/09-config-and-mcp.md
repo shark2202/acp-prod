@@ -354,7 +354,7 @@ flowchart LR
 - **重启对账**：启动时由 provider 重算快照 hash 并与已提交 generation 对账（file 额外与 `applied.json`）；离线期间的变更在服务前应用；冲突时失败安全。
 - **可观测**：`config.applied` / `config.rejected` / `config.conflict` 事件 + `GET /v1/config/status` 暴露 provider、capabilities、generation、冲突、`file_missing`、`writeback_pending`。
 
-可调参数（`acp_prod.json` 的 `hot_reload`）：`enabled`（默认 true）、`debounce_ms`（默认 500）、`poll_interval_seconds`（规模化下的收敛兜底，默认 30）、`writeback`（`atomic` 默认）。
+可调参数（`acp_prod.json` 的 `hot_reload`）：`enabled`（默认 true）、`debounce_ms`（默认 500）、`poll_interval_seconds`（规模化下的收敛兜底，默认 30）、`writeback`（`atomic` 默认）。v1 file provider 已实现轮询 watch + ApplyConfig，但 `acp_prod.json` 的 `hot_reload` 字段尚未解析；实际开关/防抖由 `--config-watch`/`--config-debounce` 及对应 env 提供。
 
 热更新的逐步控制流与配置数据流图见 [13-cfg-dfg.md §10](13-cfg-dfg.md)；CLI / API / WS / 文件如何全部落到同一个 reconciler 与 generation（五面同源），见 [12-access-plane.md](12-access-plane.md)。
 

@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 48 / 67 |
 | OpenAPI 已路由 | 67 / 67（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 363（internal）/ 366（internal+cmd） |
+| 测试函数 | 367（internal）/ 370（internal+cmd） |
 | CLI case 标签（含嵌套） | 84 |
 | docs（00–18） | 19 |
 
@@ -108,7 +108,7 @@ FR 域计数（供 §1 行校验）：
 | # | 发布级判据 | 本清单对应 | 状态 |
 |---|---|---|---|
 | 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
-| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（348 internal / 351 internal+cmd，0 fail） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（测试函数见 `BEGIN:auto` 块，0 fail） |
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21/C22 + consistency | 已验（closure 37/37、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
@@ -243,7 +243,7 @@ FR 域计数（供 §1 行校验）：
 
 - [x] 修复 supervisor worker 在 `no_turn` 的 idle/exit 窗口：删除 `workers[sessionID]` 后重查队列并补 `kick`，避免外部 enqueue 观察到旧 worker=true 后丢失唤醒（ACC-23 偶发 queued 的根因）。
 - [x] ACC-21 映射 `FR-W5`（单 endpoint 多 trigger 扇出）与 `FR-W8`（secret 轮换旧/新双读）；ACC-27 映射 `FR-CFG9`；独立验收仍 **27 个用例**。
-- [x] 全量验收连续 3 次 **27/27 PASS**；FR **55/116**、61 GAP；`make a0`/`release_gate -p=1` PASS。
+- [x] 全量验收连续 3 次 **27/27 PASS**；FR **55/116**、61 GAP；`make a0`/`release_gate` PASS。
 ### P16 独立验收广度扩展 — **已交付（本轮）**
 
 - [x] 新增 `ACC-28` Sender/suppression 控制面（`FR-SND1/FR-SND9`）、`ACC-29` channel/binding 生命周期（不声明 FR）、`ACC-30` session list filter/PATCH/turn 幂等（`FR-T5`）、`ACC-31` config 悬空引用指针与导出保密（`FR-CFG2/FR-CFG11`）。
@@ -261,7 +261,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `POST /v1/sessions/{id}/suspend`：回收 agent 进程、会话保持可恢复；运行中回合/已关闭 409；mcp:self 只能操作自身会话。
 - [x] `POST /v1/sessions/{id}/resume`：复用既有 ACP 会话，不新建；持久化 `persistingSupervisor` 状态；MCP 注入路径由 fake-agent 的 resume MCP 能力覆盖。
 - [x] OpenAPI 48 paths / 67 ops；docs/04 session 表补齐 suspend；独立 `ACC-35` 真实 HTTP 验证 suspend→suspended、resume→idle、同会话继续 turn。
-- [x] 全量验收 **35/35 PASS**，FR **66/116**、50 GAP；`make a0`/`release_gate -p=1` PASS。
+- [x] 全量验收 **35/35 PASS**，FR **66/116**、50 GAP；`make a0`/`release_gate` PASS。
 ### P19 Automatic idle reclaim / resident cap — **已交付（本轮）**
 
 - [x] supervisor janitor：`IdleTTL`（`--idle-ttl` / `ACP_PROD_IDLE_TTL`，生产默认 15m）、`MaxResidentSessions`（默认 0）、`ReclaimInterval`（默认 30s）；只回收 `status=idle` 且无 running/queued/in-flight 的会话，复用 `Suspend`，记录保留可 `resume`。
@@ -269,6 +269,14 @@ FR 域计数（供 §1 行校验）：
 - [x] 服务停止流程先停 janitor 再 drain；`Store.List` 返回副本；`Prompt` 更新活动时间。
 - [x] 测试：`TestFR_S4_IdleTTLReclaimsAndResumes`、`TestFR_S4_ActiveTurnNotReclaimed`、`TestFR_S4_QueuedTurnNotReclaimed`、`TestFR_S4_MaxResidentEvictsLRUIdle`、`TestFR_S4_WaitingNotReclaimed`、`TestFR_S4_DisabledDoesNothing`、`TestFR_S4_ShutdownStopsJanitor`、`TestStoreListReturnsCopies`、`TestFR_S4_RuntimeIdleReclaim`；`go test -race` 目标包 PASS。
 - 未做：idle 回收的独立验收黑盒用例（需要带短 TTL 启动参数的独立 server）；max resident 在持续 busy 下为软上限。
+
+### P20 File config watch / hot reload — **已交付（本轮，CLI/env 路径）**
+
+- [x] FileProvider 增加轮询 watcher（默认 500ms poll + 500ms stable debounce），`Capabilities.Watch=true`；忽略 `.acp-prod/` 和 Writeback 回声；ctx 取消关闭 channel。
+- [x] Runtime 在初始 ApplyConfig 后启动 watcher；变更经 `configApplyMu` 调用 ApplyConfig，API apply/rollback 不会与 watcher 并发；`Close` 先 stop watcher；非法 JSON 保留上一版 projection，不崩服务。
+- [x] `--config-watch` / `ACP_PROD_CONFIG_WATCH`（默认 true）、`--config-debounce` / `ACP_PROD_CONFIG_DEBOUNCE`（默认 500ms）。
+- [x] 测试：`TestFileProviderWatchEmitsStableChange`、`TestFileProviderWatchSuppressesWriteback`、`TestRuntimeConfigWatchHotReload`；目标包/`-race` PASS。
+- 未做：`acp_prod.json` 的 `hot_reload.enabled/debounce_ms/poll_interval_seconds` 文件字段尚未解析（当前只支持 CLI/env）；ApplyConfig 的语义级失败仍可能保留既有 per-item 部分投影。
 
 ### P6 独立 D 验收 — 待外部
 

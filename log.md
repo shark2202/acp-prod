@@ -6,6 +6,12 @@
 * **契约/验收**：OpenAPI 48/67；docs/04 表补齐；ACC-35 真实 HTTP suspend→suspended→resume→idle→同会话 turn；35/35，FR 66/116、50 GAP。
 * **工具**：standalone fake-agent 启用 resume/load MCP 能力，覆盖真实 MCP 注入路径；`make a0`/`release_gate` PASS。
 
+## 2026-12-03（file config watch / hot reload）
+
+* **FileProvider**：轮询 watcher（500ms poll + 500ms stable debounce），Capabilities.Watch=true；忽略 `.acp-prod/` 与 Writeback 回声；ctx 取消关闭 channel。
+* **Runtime**：初始 ApplyConfig 后启动 watcher，变更经 configApplyMu 调用 ApplyConfig；Close 先停 watcher；非法 JSON 保留上一版 projection；新增 `--config-watch`/`--config-debounce` 及 env。
+* **边界**：`acp_prod.json` 的 hot_reload 字段尚未解析；语义级失败仍可能有既有 per-item 部分投影。
+
 ## 2026-12-03（自动 idle reclaim）
 
 * **Supervisor**：新增 `IdleTTL`/`MaxResidentSessions`/`ReclaimInterval` janitor；只回收 idle 且无 running/queued/in-flight 的会话；max resident 为软上限；服务停止流程先停 janitor。
