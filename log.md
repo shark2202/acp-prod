@@ -3,7 +3,7 @@
 ## 2026-12-03（配置导出 + CLI config read）
 
 * **API**：新增 `GET /v1/config/export`（配置文档 UTF-8 JSON，`files` 路径→文本，不解析/返回明文 secret）；`GET /v1/config`/`status` 已在前一轮接入。路由 92、OpenAPI 57/57。
-* **CLI**：`config get`、`config export`、`config status` 接线；CLI **70** 子命令。`validate/apply/resolve/rollback` 仍未实现。
+* **CLI**：`config get`、`config export`、`config status` 接线；CLI **75 个 case 标签（含嵌套）**（自动块计数，不再手维护 67/70）。`validate/apply/resolve/rollback` 仍未实现。
 * **测试**：`TestConfigStatusSurface` 增加 export；独立验收 ACC-07 增加真实 HTTP export，ACC-10 增加 CLI config read；**16/16 PASS**。
 * **门禁**：closure 37/37、consistency 35/35、claims PASS、`make a0`、`release_gate -p=1` PASS。
 
