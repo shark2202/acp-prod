@@ -116,13 +116,17 @@ nested = {"create", "delete", "get", "list", "test", "update", "deliveries"}
 top = {c for c in cases if c not in nested}
 claimed = {int(n) for n in re.findall(r"acp <(\d+) 子命令>|(\d+) 个子命令接线|(\d+) 命令全接线|(\d+) 子命令接线", text)[0] if n} if re.search(r"子命令|命令接线", text) else set()
 claimed = {int(x) for tup in re.findall(r"(?:acp <(\d+) 子命令>|(\d+) 个子命令接线|(\d+) 命令全接线|(\d+) 子命令接线)", text) for x in tup if x}
+auto_cli = re.search(r"CLI case 标签（含嵌套） \| (\d+)", block)
+case_occurrences = len(re.findall(r'case "', src))  # 标签出现次数（含嵌套 dispatch 中的重复标签）
 if claimed:
     if claimed <= {len(cases), len(top)}:
         ok(f"CLI 子命令计数可复现 {sorted(claimed)} ∈ {{{len(cases)} cases, {len(top)} 顶层}}")
     else:
         bad(f"CLI 子命令计数不可复现：清单 {sorted(claimed)}，实测 {len(cases)} cases / {len(top)} 顶层")
-else:
-    ok("清单未声明 CLI 子命令总数")
+if auto_cli:
+    eq("CLI case 标签（含嵌套，按出现次数）", auto_cli.group(1), case_occurrences)
+elif not claimed:
+    bad("清单既未声明 CLI 子命令总数，也不在 auto 块里 —— 该数字无人守")
 
 # 8) §7 的验收工程基线必须与 latest.json 一致（指针产物不能说谎）
 m = re.search(r"当前基线：\*\*(\d+) PASS / (\d+) FAIL\*\*；FR 已映射 (\d+)/(\d+)", text)
@@ -139,6 +143,37 @@ else:
 # 9) 被验清单不得在验证期间变更（同一 SHA 下内容必须与 git 一致）
 r = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", DOC], capture_output=True)
 (ok if r.returncode == 0 else bad)(f"{DOC} 与 HEAD {'一致' if r.returncode==0 else '不一致（验证期间被改动）'}")
+
+
+# 10) latest.* 只能被全量运行更新（否则指针产物被冒烟运行污染）
+run_src = open("acceptance/run.py", encoding="utf-8").read() if os.path.exists("acceptance/run.py") else ""
+if run_src:
+    (ok if "update_latest=not bool(args.case)" in run_src else bad)("run.py: 仅全量运行更新 latest.*")
+else:
+    ok("无 acceptance/run.py，跳过")
+
+# 11) 历史数字声明（「当时 N 个 case」）必须能在 git 历史中复现
+hist = re.findall(r"当时为 (\d+) 个 case", text)
+if hist:
+    okc = False
+    for h in subprocess.run(["git", "log", "--format=%h", "-25"], capture_output=True, text=True).stdout.split():
+        src = subprocess.run(["git", "show", f"{h}:internal/cli/cli.go"], capture_output=True, text=True).stdout
+        if src and len(re.findall(r'case "', src)) == int(hist[0]):
+            okc = True; break
+    (ok if okc else bad)(f"历史声明「当时 {hist[0]} 个 case」在近 25 个提交中{'可复现' if okc else '不可复现'}")
+else:
+    ok("清单未声明历史 case 计数")
+
+# 12) 安全声明「token 只存 hash+prefix、明文只返回一次」必须有代码证据
+if "SHA-256 hash" in text or "只存 SHA-256" in text:
+    store = open("internal/mcp-token/store.go", encoding="utf-8").read()
+    authn = open("internal/authn-authz/authn.go", encoding="utf-8").read()
+    api_src = open("internal/api/mcp_tokens.go", encoding="utf-8").read()
+    good = ("token_hash" in store and "sha256.Sum256" in authn
+            and "plaintext" in api_src)
+    (ok if good else bad)("MCP token 只存 hash（store.token_hash + authn sha256 + api 明文一次性）")
+else:
+    ok("清单未声明 token 哈希存储")
 
 print()
 print("ACCEPTANCE-CLAIMS: PASS" if not fails else f"ACCEPTANCE-CLAIMS: FAIL ({len(fails)} 条)")
