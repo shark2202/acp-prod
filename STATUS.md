@@ -8,13 +8,13 @@
 
 | 指标 | 实测 |
 |---|---|
-| HEAD | `6dd39bd` |
+| HEAD | `84094b8` |
 | 独立验收 | **39/39 PASS**，FR **69/116**，47 GAP |
 | 测试函数 | **367 internal / 370 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P22 正在收口：MCP self trigger 默认预算与 `trigger.paused_budget` 已实现；每会话自触发速率限制、MCP4 审批、SND3 SSRF 仍为 GAP。
+P22 已交付：MCP self trigger 默认预算与 `trigger.paused_budget` 已实现；每会话自触发速率限制、MCP4 审批、SND3 SSRF 仍为 GAP。
 
 ## 1. 目标
 
