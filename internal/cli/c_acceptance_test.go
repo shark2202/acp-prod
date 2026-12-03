@@ -95,6 +95,7 @@ func TestAcceptance_CLI1_CommandsMapToV1(t *testing.T) {
 		{"events", "subscriptions", "deliveries", "--id", "x"},
 		{"agents", "ls"},
 		{"agents", "get", "--id", "x"},
+		{"agents", "catalog"},
 		{"agents", "register", "--name", "n", "--command", "/bin/true"},
 		{"agents", "update", "--id", "x", "--data", `{}`},
 		{"agents", "delete", "--id", "x"},
