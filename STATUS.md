@@ -8,9 +8,9 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `87c1158` |
-| 独立验收 | **42/42 PASS**，FR **73/116**，43 GAP |
-| 测试函数 | **368 internal / 371 internal+cmd** |
+| 代码/证据 HEAD | `7839af3` |
+| 独立验收 | **43/43 PASS**，FR **74/116**，42 GAP |
+| 测试函数 | **369 internal / 372 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
@@ -651,6 +651,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-03T13:30Z **P25：MCP high-risk supervision approval**：MCP operator 的 supervision PUT 创建 `supervision_policy` Approval（202 pending），human decide 后经 approval service `OnDecide` 应用；agent 不能 decide。ACC-41 真实 operator token 覆盖。全量 **41/41 PASS**，FR **71/116**、45 GAP。未做：config resolve、P6/P7。
 
 - 2026-12-03T13:49Z **P26：file hot-reload 独立验收**：ACC-42 直接修改 config dir 的 triggers.json，运行中 server watcher 自动投影；非法 JSON 保留上一版；覆盖 CFG4/CFG6。全量 **42/42 PASS**，FR **73/116**、43 GAP。
+
+- 2026-12-03T14:11Z **P27：config file_missing 可见性**：`FileProvider` 记录已加载文档，删除后 `/v1/config/status.file_missing` 报告路径；投影保留上一版。测试 `TestFileProviderReportsMissingFiles`、ACC-43。全量 **43/43 PASS**，FR **74/116**、42 GAP。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

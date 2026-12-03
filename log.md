@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-03（config file_missing 可见性）
+
+* **CFG8（部分）**：FileProvider 记录已加载文档；删除后 `/v1/config/status.file_missing` 报告路径，不再固定空数组；投影保留上一版。
+* **验收**：测试 `TestFileProviderReportsMissingFiles`、ACC-43；全量 43/43，FR 74/116、42 GAP。
+
 ## 2026-12-03（file hot-reload 验收）
 
 * **验收**：ACC-42 直接写 triggers.json，运行中 server 自动投影；非法 JSON 保留上一版；覆盖 CFG4/CFG6。全量 42/42，FR 73/116、43 GAP。
