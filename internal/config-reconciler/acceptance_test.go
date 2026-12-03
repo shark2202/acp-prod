@@ -34,6 +34,11 @@ func (m writableMapFS) WriteFileAtomic(name string, data []byte) error {
 	return nil
 }
 
+func (m writableMapFS) Remove(name string) error {
+	delete(m.MapFS, name)
+	return nil
+}
+
 func TestAcceptance_C2(t *testing.T) {
 	const criterion = "C2（FR-CFG2）：引用缺失 → 整份 apply 失败并返回 JSON Pointer（如 `/items/0/spec/session`），不落任何部分变更。"
 	if !a1Implemented {

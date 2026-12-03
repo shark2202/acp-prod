@@ -2,7 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+	"path"
+	"strings"
 
 	"acpprod/internal/ports"
 )
@@ -13,6 +18,14 @@ type ConfigReader interface {
 	ConfigInventory(ctx context.Context) (map[string]any, error)
 	ConfigStatus(ctx context.Context) (map[string]any, error)
 	ConfigExport(ctx context.Context) (map[string]any, error)
+}
+
+// ConfigWriter is the config validate/apply surface. Documents are raw config
+// text (never resolved secrets); the runtime validates them with the same
+// schema/reconciler path the file provider uses. nil degrades closed with 501.
+type ConfigWriter interface {
+	ConfigValidate(ctx context.Context, files map[string][]byte, mode string) (map[string]any, error)
+	ConfigApply(ctx context.Context, files map[string][]byte, mode string, dryRun bool) (map[string]any, error)
 }
 
 func (s *Server) handleConfigInventory(w http.ResponseWriter, r *http.Request) {
@@ -67,4 +80,141 @@ func (s *Server) handleConfigExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleConfigValidate(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "config:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "config"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ConfigWriter == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	req, err := decodeConfigBundle(r, false)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	out, err := s.deps.ConfigWriter.ConfigValidate(r.Context(), req.files, req.mode)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleConfigApply(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	// Applying a bundle mutates the authoritative config media; reads use
+	// config:read, so the write path requires config:write (admin:* covers both).
+	if err := s.authorize(r, "config:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "config"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ConfigWriter == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	req, err := decodeConfigBundle(r, true)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	out, err := s.deps.ConfigWriter.ConfigApply(r.Context(), req.files, req.mode, req.dryRun)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+type configBundleRequest struct {
+	files  map[string][]byte
+	mode   string
+	dryRun bool
+}
+
+// decodeConfigBundle parses {files, mode?, dry_run?} strictly enough to reject
+// a malformed bundle before it reaches the runtime. Documents are strings of
+// raw config text; secret values are never accepted or resolved here.
+func decodeConfigBundle(r *http.Request, allowDryRun bool) (configBundleRequest, error) {
+	var body struct {
+		Files  json.RawMessage `json:"files"`
+		Mode   json.RawMessage `json:"mode"`
+		DryRun json.RawMessage `json:"dry_run"`
+	}
+	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
+	if err := dec.Decode(&body); err != nil {
+		return configBundleRequest{}, invalidRequest("invalid JSON body")
+	}
+	if body.Files == nil {
+		return configBundleRequest{}, validationFailed("files is required", "/files")
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(body.Files, &raw); err != nil {
+		return configBundleRequest{}, validationFailed("files must be an object", "/files")
+	}
+	if len(raw) == 0 {
+		return configBundleRequest{}, validationFailed("files must be a non-empty object", "/files")
+	}
+	out := configBundleRequest{files: make(map[string][]byte, len(raw))}
+	for name, val := range raw {
+		if err := validateConfigDocumentPath(name); err != nil {
+			return configBundleRequest{}, validationFailed(err.Error(), "/files/"+escapeJSONPointer(name))
+		}
+		var text string
+		if err := json.Unmarshal(val, &text); err != nil {
+			return configBundleRequest{}, validationFailed("file value must be a string", "/files/"+escapeJSONPointer(name))
+		}
+		out.files[name] = []byte(text)
+	}
+	if body.Mode != nil {
+		var mode string
+		if err := json.Unmarshal(body.Mode, &mode); err != nil {
+			return configBundleRequest{}, validationFailed("mode must be a string", "/mode")
+		}
+		out.mode = mode
+	}
+	if allowDryRun && body.DryRun != nil {
+		var dryRun bool
+		if err := json.Unmarshal(body.DryRun, &dryRun); err != nil {
+			return configBundleRequest{}, validationFailed("dry_run must be a boolean", "/dry_run")
+		}
+		out.dryRun = dryRun
+	}
+	return out, nil
+}
+
+// validateConfigDocumentPath requires a relative slash-separated *.json path
+// with no empty, dot, traversal or hidden segments. Anything else is rejected
+// with a JSON Pointer rather than being silently ignored by the file provider.
+func validateConfigDocumentPath(name string) error {
+	if name == "" {
+		return errors.New("file path must be non-empty")
+	}
+	if strings.HasPrefix(name, "/") {
+		return errors.New("file path must be relative")
+	}
+	if strings.Contains(name, "\\") {
+		return errors.New("file path must not contain backslashes")
+	}
+	if path.Clean(name) != name {
+		return errors.New("file path must not contain empty, . or .. segments")
+	}
+	if !strings.HasSuffix(name, ".json") {
+		return errors.New("file path must be a .json document")
+	}
+	for _, seg := range strings.Split(name, "/") {
+		if seg == "" || seg == "." || seg == ".." || strings.HasPrefix(seg, ".") {
+			return errors.New("file path must not contain empty, . or .. segments")
+		}
+	}
+	return nil
+}
+
+func escapeJSONPointer(s string) string {
+	s = strings.ReplaceAll(s, "~", "~0")
+	return strings.ReplaceAll(s, "/", "~1")
 }

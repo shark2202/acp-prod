@@ -1,10 +1,13 @@
 package config
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io/fs"
+	"path"
 	"sort"
 	"strings"
 	"sync"
@@ -20,6 +23,14 @@ type WritableFS interface {
 	// WriteFileAtomic replaces the document at the slash-separated name without
 	// ever exposing a half-written file (tmp -> fsync -> rename).
 	WriteFileAtomic(name string, data []byte) error
+}
+
+// BundleFS is a WritableFS that can also remove documents. Whole-bundle replace
+// semantics (the supplied set is the snapshot) require removal, and error
+// compensation needs it to undo a newly created document.
+type BundleFS interface {
+	WritableFS
+	Remove(name string) error
 }
 
 // FileProvider is the v1 authoritative config source: a tree of JSON documents
@@ -95,6 +106,141 @@ func (p *FileProvider) Publish(ctx context.Context, snap ports.Snapshot) error {
 	p.gen++
 	p.mu.Unlock()
 	return nil
+}
+
+// WriteBundle commits a whole candidate document set to the media. Every write
+// goes through WritableFS.WriteFileAtomic, so no reader ever observes a
+// half-written document. Replace semantics are exact: documents present on the
+// media but absent from files are removed. If any write or removal fails, the
+// documents already touched are restored to their prior bytes before the error
+// is returned. Generation advances only via CommitBundle after the caller has
+// projected the bundle successfully.
+func (p *FileProvider) WriteBundle(ctx context.Context, files map[string][]byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	w, ok := p.fsys.(BundleFS)
+	if !ok {
+		return ports.ErrUnsupported
+	}
+	for name := range files {
+		if !validDocumentPath(name) {
+			return &ports.Error{Code: "config_invalid", Message: "invalid config document path " + name, HTTPStatus: 422}
+		}
+	}
+	prev, err := readFS(ctx, p.fsys)
+	if err != nil {
+		return err
+	}
+	if sameFiles(prev, files) {
+		return nil
+	}
+
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	removals := make([]string, 0)
+	for name := range prev {
+		if _, keep := files[name]; !keep {
+			removals = append(removals, name)
+		}
+	}
+	sort.Strings(removals)
+
+	written := make([]string, 0, len(names))
+	for _, name := range names {
+		if err := ctx.Err(); err != nil {
+			return p.failBundle(w, err, prev, written, nil)
+		}
+		if old, existed := prev[name]; existed && bytes.Equal(old, files[name]) {
+			continue
+		}
+		if err := w.WriteFileAtomic(name, files[name]); err != nil {
+			return p.failBundle(w, err, prev, written, nil)
+		}
+		written = append(written, name)
+	}
+	removed := make([]string, 0, len(removals))
+	for _, name := range removals {
+		if err := ctx.Err(); err != nil {
+			return p.failBundle(w, err, prev, written, removed)
+		}
+		if err := w.Remove(name); err != nil {
+			return p.failBundle(w, err, prev, written, removed)
+		}
+		removed = append(removed, name)
+	}
+	return nil
+}
+
+// CommitBundle advances the generation once a written bundle has been projected
+// successfully. Keeping it separate from WriteBundle means a failed projection
+// can restore the media without minting a generation.
+func (p *FileProvider) CommitBundle() {
+	p.mu.Lock()
+	p.gen++
+	p.mu.Unlock()
+}
+
+// failBundle restores every document touched by the failed commit and returns a
+// stable error. Restore is best effort: if it also fails, the returned error
+// says so instead of hiding the partial state.
+func (p *FileProvider) failBundle(w BundleFS, cause error, prev map[string][]byte, written, removed []string) error {
+	var restoreErrs []error
+	for _, name := range written {
+		if old, existed := prev[name]; existed {
+			if err := w.WriteFileAtomic(name, old); err != nil {
+				restoreErrs = append(restoreErrs, err)
+			}
+			continue
+		}
+		if err := w.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			restoreErrs = append(restoreErrs, err)
+		}
+	}
+	for _, name := range removed {
+		if err := w.WriteFileAtomic(name, prev[name]); err != nil {
+			restoreErrs = append(restoreErrs, err)
+		}
+	}
+	msg := "config media write failed; previous documents restored"
+	if len(restoreErrs) > 0 {
+		msg = "config media write failed; restore incomplete"
+	}
+	return &ports.Error{Code: "config_apply_failed", Message: msg + ": " + cause.Error(), HTTPStatus: 500}
+}
+
+func sameFiles(a, b map[string][]byte) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for name, want := range b {
+		got, ok := a[name]
+		if !ok || !bytes.Equal(got, want) {
+			return false
+		}
+	}
+	return true
+}
+
+// validDocumentPath accepts a slash-separated relative *.json path with no
+// empty, dot, traversal or hidden segments. The provider only reads such
+// documents, so a write outside this set would be a silent no-op.
+func validDocumentPath(name string) bool {
+	if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, "\\") {
+		return false
+	}
+	if path.Clean(name) != name || !strings.HasSuffix(name, ".json") {
+		return false
+	}
+	for _, seg := range strings.Split(name, "/") {
+		if seg == "" || seg == "." || seg == ".." || strings.HasPrefix(seg, ".") {
+			return false
+		}
+	}
+	return true
 }
 
 func (p *FileProvider) Export(ctx context.Context, _ ports.ExportOptions) (ports.Bundle, error) {
