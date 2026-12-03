@@ -610,6 +610,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T03:35Z **并行 lane：session/new MCP 注入 + CLI 管理面**：`session/new.mcpServers` 注入保留名 `acp_prod`，按会话 `mcp:self` token 写入 `ACP_PROD_MCP_TOKEN`，Close/failed/Shutdown 撤销；mint/注入失败不启动进程。CLI 新增 `config validate/apply` 与 `mcp tokens ls/create/revoke`。**路由 99、OpenAPI 45 paths / 64 ops（64/64）、CLI 83 case、测试 332 internal / 335 internal+cmd**；独立验收 **19/19 PASS**，FR **44/116**、72 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。**未做**：`resume` 重新注入；config resolve/rollback；`mcp:self` 的 trigger/webhook 集合端点仍按环境授权；config projection 非跨子系统单事务。
 
+- 2026-12-03T03:57Z **P12：resume MCP 注入 + session PATCH 策略**：`session/resume`/`load` 携带 `mcpServers`，resume 前撤销旧 token、失败撤销新 token、adapter 不支持时 fail closed；`PATCH /v1/sessions/{id}` 支持 `permission_policy`/`supervision.enabled`，supervisor 内存、agent_session、supervisor_policy 同请求更新并补偿失败。**路由 99、OpenAPI 45/64、CLI 83 case、测试 348 internal / 351 internal+cmd**；独立验收 **20/20**，FR **44/116**、72 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。外部 v3（锚点 `fe6b0d4`）**27 通过 / 0 失败**，只针对清单声明；P6/D 仍未关闭。未做：resume 第三方 gateway server 合并、permission policy 对运行中进程的热重载仅影响后续决策。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

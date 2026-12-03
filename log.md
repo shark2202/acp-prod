@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-03（resume MCP + session PATCH）
+
+* **resume**：`session/resume`/`session/load` 携带 `mcpServers`；旧 token 先撤销、新 token 失败/关闭撤销；adapter 不支持 fail closed。
+* **session PATCH**：支持 `permission_policy` 与 `supervision.enabled`，同步 supervisor 内存、`agent_session`、`supervisor_policy`，失败补偿；`mcp:self` 不能改 supervision。
+* **外部复核**：v3 锚点 `fe6b0d4`，27 通过 / 0 失败；仅覆盖清单声明，D 未关闭。
+* **验收**：20/20，FR 44/116、72 GAP；测试 348/351；`make a0`/`release_gate` PASS。
+
 ## 2026-12-03（session/new MCP 注入 + CLI 管理面）
 
 * **MCP 注入**：supervisor `session/new` 注入 `acp_prod`；`cmd/server` 新增 `--mcp-command`/`--mcp-api-url`/`--mcp-token-ttl`；会话 token 只经 env，Close/failed/Shutdown 撤销，失败 fail closed。
