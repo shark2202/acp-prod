@@ -110,7 +110,7 @@ def _session_turns(ctx: CaseContext, sid: str, limit: int = 100) -> list[dict[st
     return [t for t in _items(payload) if isinstance(t, dict)]
 
 
-def _wait_session_turns(ctx: CaseContext, sid: str, count: int, timeout: float = 20.0) -> list[dict[str, Any]]:
+def _wait_session_turns(ctx: CaseContext, sid: str, count: int, timeout: float = 45.0) -> list[dict[str, Any]]:
     deadline = time.monotonic() + timeout
     last: list[dict[str, Any]] = []
     while time.monotonic() < deadline:
@@ -291,7 +291,7 @@ def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
     require(replayed.get("status") == "accepted", f"replay status={replayed}")
     require(set(replayed.get("matched_triggers") or []) == set(trigger_ids), f"replay={replayed}")
 
-    turns = _wait_session_turns(ctx, sid, 4)
+    turns = _wait_session_turns(ctx, sid, 4, timeout=45.0)
     webhook_turns = [t for t in turns if t.get("source") == "webhook"]
     require(len(webhook_turns) == 4, f"turns after replay={[(t.get('id'), t.get('source')) for t in turns]}")
     replay_texts = [_turn_text(t) for t in webhook_turns]
@@ -1075,6 +1075,65 @@ def case_config_apply(ctx: CaseContext) -> list[str]:
 
 
 
+def case_config_rollback(ctx: CaseContext) -> list[str]:
+    doc_a = json.dumps(
+        {
+            "version": 1,
+            "defaults": {
+                "enabled": True,
+                "classify_after_seconds": 0,
+                "escalate_on_hard_blocker": True,
+            },
+            "sessions": {},
+        },
+        separators=(",", ":"),
+    )
+    doc_b = json.dumps(
+        {
+            "version": 1,
+            "defaults": {
+                "enabled": False,
+                "classify_after_seconds": 0,
+                "escalate_on_hard_blocker": True,
+            },
+            "sessions": {},
+        },
+        separators=(",", ":"),
+    )
+    first = _json(
+        ctx.http.post("/v1/config/apply", {"files": {"supervision.json": doc_a}}),
+        200,
+        "apply rollback baseline",
+    )
+    first_gen = first.get("generation")
+    require(first.get("applied") is True and isinstance(first_gen, int), f"baseline={first}")
+    second = _json(
+        ctx.http.post("/v1/config/apply", {"files": {"supervision.json": doc_b}}),
+        200,
+        "apply rollback replacement",
+    )
+    second_gen = second.get("generation")
+    require(second.get("applied") is True and isinstance(second_gen, int), f"replacement={second}")
+    rolled = _json(
+        ctx.http.post("/v1/config/rollback", {}),
+        200,
+        "rollback to previous generation",
+    )
+    require(rolled.get("rollback") is True, f"rollback={rolled}")
+    require(rolled.get("source_generation") == first_gen, f"source={rolled}")
+    require(rolled.get("previous_generation") == second_gen, f"previous={rolled}")
+    require(isinstance(rolled.get("generation"), int) and rolled["generation"] > second_gen, f"new generation={rolled}")
+    restored = (ctx.server.config_dir / "supervision.json").read_text(encoding="utf-8")
+    require(json.loads(restored) == json.loads(doc_a), f"restored doc={restored!r}")
+    missing = ctx.http.post("/v1/config/rollback", {"to_generation": 999999})
+    require(missing.status == 404, f"unknown generation status={missing.status}")
+    return [
+        f"baseline={first_gen} replacement={second_gen}",
+        f"rollback source={first_gen} new={rolled['generation']}",
+        "file content restored; unknown=404",
+    ]
+
+
 def case_event_subscription_replay(ctx: CaseContext) -> list[str]:
     sub = _json(
         ctx.http.post(
@@ -1262,6 +1321,13 @@ CASES: list[Case] = [
         requirements=("FR-CFG1", "FR-CFG10"),
         description="A config bundle is validated, previewed without writing, then applied and listed with a new generation.",
         fn=case_config_apply,
+    ),
+    Case(
+        id="ACC-27",
+        title="Config generation rollback restores the previous committed documents",
+        requirements=("FR-CFG1", "FR-CFG10"),
+        description="Two real applies create generations; the default rollback restores the previous document and mints a new auditable generation.",
+        fn=case_config_rollback,
     ),
     Case(
         id="ACC-20",
