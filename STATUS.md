@@ -624,6 +624,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T07:38Z **P18：session suspend/resume 公共生命周期**：新增 `POST /v1/sessions/{id}/suspend` 与 `/resume`，suspend 回收进程但保留可恢复会话，resume 复用既有 ACP 会话；运行中/已关闭 409，mcp:self 只能操作自身会话；`persistingSupervisor` 持久化状态。OpenAPI 48 paths/67 ops；fake-agent standalone 支持 resume/load MCP 以测试真实注入路径；ACC-35 真实 HTTP 验证 suspend→suspended、resume→idle、同会话继续 turn。全量 **35/35 PASS**，FR **66/116**、50 GAP；`make a0`/`release_gate -p=1` PASS。
 
+- 2026-12-03T07:50Z **P19：自动 idle reclaim / resident cap**：supervisor janitor 支持 `IdleTTL`、`MaxResidentSessions`、`ReclaimInterval`；生产 `--idle-ttl` 默认 15m，max resident 默认 0；只回收 idle 且无 running/queued/in-flight 的会话，复用 Suspend/Resume，活跃会话为软上限；服务停止流程先停 janitor。测试覆盖 TTL 回收/恢复、活跃与 waiting 保护、LRU、Store.List 副本及真实 runtime fake-agent；`make a0`/`release_gate` 本轮收口重跑。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

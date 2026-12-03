@@ -6,6 +6,12 @@
 * **契约/验收**：OpenAPI 48/67；docs/04 表补齐；ACC-35 真实 HTTP suspend→suspended→resume→idle→同会话 turn；35/35，FR 66/116、50 GAP。
 * **工具**：standalone fake-agent 启用 resume/load MCP 能力，覆盖真实 MCP 注入路径；`make a0`/`release_gate` PASS。
 
+## 2026-12-03（自动 idle reclaim）
+
+* **Supervisor**：新增 `IdleTTL`/`MaxResidentSessions`/`ReclaimInterval` janitor；只回收 idle 且无 running/queued/in-flight 的会话；max resident 为软上限；服务停止流程先停 janitor。
+* **入口**：`--idle-ttl`（默认 15m）、`--max-resident-sessions`（默认 0）、`--reclaim-interval`（30s）及对应 env；`Store.List` 副本；Prompt 刷新活动时间。
+* **测试**：TTL 回收+resume、活跃/waiting 保护、LRU、Store.List；真实 runtime fake-agent。
+
 ## 2026-12-03（Supervision/config 验收扩展）
 
 * **验收**：新增 ACC-32 确定性 park 原因映射（SEN17/SEN3/SEN8）、ACC-33 Supervision 策略门控（SEN11/SEN3）、ACC-34 多文件 config 全有或全无（CFG5）；全量 34/34，FR 64/116、52 GAP。
