@@ -169,6 +169,7 @@ def write_report(
     req_rows = _requirement_rows(requirements, matrix)
     sections = _group_sections(requirements, matrix)
     notes_html = "".join(f"<li>{_esc(n)}</li>" for n in (notes or []))
+    latest_note = "（本次全量已更新）" if update_latest else "（本次 --case 未更新）"
     fixture_html = f"<details><summary>服务端日志尾部</summary><pre>{_esc(fixture_log[-12000:])}</pre></details>" if fixture_log else ""
 
     doc = f"""<!doctype html>
@@ -210,8 +211,9 @@ footer{{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid v
 </tbody></table></div>
 <div><h2>报告文件</h2><table><tbody>
 <tr><th>HTML（本文件）</th><td><code>acceptance/reports/acceptance-{_esc(run_id)}.html</code></td></tr>
-<tr><th>最新 HTML</th><td><code>acceptance/reports/latest.html</code></td></tr>
+<tr><th>最新 HTML {_esc(latest_note)}</th><td><code>acceptance/reports/latest.html</code></td></tr>
 <tr><th>机器可读 JSON</th><td><code>acceptance/reports/acceptance-{_esc(run_id)}.json</code></td></tr>
+<tr><th>最新 JSON {_esc(latest_note)}</th><td><code>acceptance/reports/latest.json</code></td></tr>
 </tbody></table></div>
 </div>
 {f'<h2>运行说明</h2><ul>{notes_html}</ul>' if notes_html else ''}
@@ -224,7 +226,7 @@ footer{{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid v
 <h2>按功能域</h2>{sections}
 {fixture_html}
 <h2>复跑</h2><pre>python3 acceptance/run.py --repo .</pre>
-<footer>ACP Prod 独立验收工程 · 每次运行写入时间戳 HTML + latest.html + JSON；报告不包含 token/secret。D 正式关闭仍需外部独立 VERDICT。</footer>
+<footer>ACP Prod 独立验收工程 · 每次运行写入时间戳 HTML + JSON；全量运行更新 latest。报告不包含 token/secret。D 正式关闭仍需外部独立 VERDICT。</footer>
 </main></body></html>
 """
     timestamped = out_dir / f"acceptance-{run_id}.html"

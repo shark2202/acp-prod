@@ -2,8 +2,8 @@
 """Generate or check docs/18-acceptance-checklist.md (acceptance matrices).
 
 The numeric block between BEGIN:auto / END:auto is derived from the repo:
-PRD FRs, internal/api routes, contracts/openapi.yaml, test functions and the
-docs set. The three matrices' status/gap text stays hand-maintained; --check
+PRD FRs, internal/api routes, contracts/openapi.yaml, test functions, CLI case
+labels and the docs set. The three matrices' status/gap text stays hand-maintained; --check
 also verifies each FR domain row carries the correct FR range/count.
 
 Stdlib only:

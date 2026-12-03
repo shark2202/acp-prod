@@ -25,13 +25,13 @@ python3 acceptance/run.py --case ACC-07
 
 ## 产物
 
-每次运行**无论通过、失败、被中断还是夹具启动失败**，都会写入：
+每次运行**无论通过、失败、被中断还是夹具启动失败**，都会写入时间戳 HTML/JSON；**全量运行**还会更新 `latest.html`/`latest.json`：
 
 ```text
-acceptance/reports/acceptance-<UTC>.html   # 时间戳报告（自包含 HTML）
-acceptance/reports/acceptance-<UTC>.json   # 机器可读结果
-acceptance/reports/latest.html             # 最新 HTML 副本
-acceptance/reports/latest.json             # 最新 JSON 副本
+acceptance/reports/acceptance-<UTC>.html   # 时间戳报告（自包含 HTML，始终写入）
+acceptance/reports/acceptance-<UTC>.json   # 机器可读结果（始终写入）
+acceptance/reports/latest.html             # 最新全量 HTML 副本
+acceptance/reports/latest.json             # 最新全量 JSON 副本
 ```
 
 HTML 包含：

@@ -199,7 +199,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（16 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html`、时间戳 JSON 与 `latest.html`，失败/阻塞也落盘。当前基线：**16 PASS / 0 FAIL**；FR 已映射 41/116，其余 75 明确为 GAP。它不替代 P6 外部独立 VERDICT。
-- 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
+- **独立黑盒验收工程**：`acceptance/`（16 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**16 PASS / 0 FAIL**；FR 已映射 41/116，其余 75 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
