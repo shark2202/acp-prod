@@ -1220,6 +1220,314 @@ def case_event_subscription_replay(ctx: CaseContext) -> list[str]:
 
 
 
+def case_sender_suppression_surface(ctx: CaseContext) -> list[str]:
+    """Sender resource + suppression control plane, no configured transport.
+
+    The local server starts without an SMTP/webhook transport, so the
+    reserve/suppressed/quota/verify delivery paths are intentionally not
+    asserted here: only the HTTP surfaces that do not need a provider are.
+    """
+    body = {
+        "key": "acceptance-snd-surface",
+        "type": "email",
+        "name": "Acceptance sender",
+        "spec": {"from_email": "bot@acme.test"},
+        "daily_limit": 5,
+    }
+    created = _json(ctx.http.post("/v1/senders", body), 201, "create sender")
+    sid = created.get("id")
+    require(bool(sid) and created.get("type") == "email", f"sender create={created}")
+    require(created.get("used_today") == 0, f"sender used_today={created.get('used_today')}")
+    require(created.get("daily_limit") == 5, f"sender daily_limit={created.get('daily_limit')}")
+    require((created.get("spec") or {}).get("from_email") == "bot@acme.test", f"sender spec={created}")
+
+    updated = _json(
+        ctx.http.post(
+            "/v1/senders",
+            {**body, "name": "Acceptance sender v2", "spec": {"from_email": "bot2@acme.test"}},
+        ),
+        201,
+        "upsert sender by key",
+    )
+    require(updated.get("id") == sid, f"upsert changed id: {updated}")
+    require((updated.get("spec") or {}).get("from_email") == "bot2@acme.test", f"upsert spec={updated}")
+    got = _json(ctx.http.get(f"/v1/senders/{sid}"), 200, "get sender")
+    require(got.get("id") == sid, f"get sender={got}")
+    listed = _json(ctx.http.get("/v1/senders?limit=100"), 200, "list senders")
+    require(sid in [s.get("id") for s in _items(listed)], f"sender missing from list: {listed}")
+
+    # SND1: kind must match sender.type at the API boundary.
+    mismatched = ctx.http.post(
+        f"/v1/senders/{sid}/messages",
+        {"to": ["human@acme.test"], "subject": "x", "body": "y", "kind": "webhook"},
+    )
+    require(mismatched.status == 422, f"kind mismatch status={mismatched.status} body={mismatched.text[:300]}")
+    problem = mismatched.json()
+    require(problem.get("code") == "validation_failed", f"kind mismatch problem={problem}")
+    require(any(e.get("field") == "/kind" for e in problem.get("errors") or []), f"kind pointer={problem}")
+
+    # SND9: suppression entries are deduped by address and default to manual.
+    first = _json(
+        ctx.http.post("/v1/suppressions", {"address": "blocked@acme.test"}),
+        201,
+        "add suppression",
+    )
+    sup_id = first.get("id")
+    require(bool(sup_id) and first.get("reason") == "manual", f"suppression create={first}")
+    refreshed = _json(
+        ctx.http.post(
+            "/v1/suppressions",
+            {"address": "blocked@acme.test", "reason": "bounce", "source": "smtp"},
+        ),
+        201,
+        "refresh suppression",
+    )
+    require(refreshed.get("id") == sup_id, f"suppression not deduped by address: {refreshed}")
+    require(refreshed.get("reason") == "bounce", f"suppression reason={refreshed}")
+    suppressions = _json(ctx.http.get("/v1/suppressions?limit=100"), 200, "list suppressions")
+    rows = [s for s in _items(suppressions) if s.get("address") == "blocked@acme.test"]
+    require(len(rows) == 1, f"suppression rows={rows}")
+    require(rows[0].get("reason") == "bounce", f"suppression row={rows[0]}")
+    invalid = ctx.http.post("/v1/suppressions", {"reason": "manual"})
+    require(invalid.status == 422, f"suppression without address status={invalid.status}")
+    require(invalid.json().get("code") == "validation_failed", f"suppression problem={invalid.text[:300]}")
+
+    deleted = ctx.http.delete(f"/v1/senders/{sid}")
+    require(deleted.status == 204, f"delete sender status={deleted.status}")
+    require(ctx.http.get(f"/v1/senders/{sid}").status == 404, "deleted sender still readable")
+    return [
+        f"sender={sid} email upsert stable id; list/get/delete=204/404",
+        "kind mismatch=422 validation_failed pointer=/kind",
+        f"suppression={sup_id} manual default, deduped by address, list=1, missing address=422",
+        "no transport configured: reserve/suppressed/quota/verify delivery paths not exercised",
+    ]
+
+
+def case_channel_binding_lifecycle(ctx: CaseContext) -> list[str]:
+    sid_a, _ = _create_session(ctx, "acceptance-channel-a")
+    sid_b, _ = _create_session(ctx, "acceptance-channel-b")
+    channel = _json(
+        ctx.http.post(
+            "/v1/channels",
+            {
+                "key": "acceptance-room",
+                "kind": "chat",
+                "name": "Acceptance room",
+                "plugin": "acceptance-local",
+                "direction": "outbound_only",
+                "config": {"room": "acceptance"},
+            },
+        ),
+        201,
+        "create channel",
+    )
+    channel_id = channel.get("id")
+    require(bool(channel_id), f"channel create={channel}")
+    require(channel.get("status") == "stopped", f"new channel status={channel.get('status')}")
+    require(channel.get("direction") == "outbound_only", f"channel direction={channel}")
+
+    duplicate_channel = ctx.http.post(
+        "/v1/channels", {"key": "acceptance-room", "kind": "chat"}
+    )
+    require(duplicate_channel.status == 409, f"duplicate channel status={duplicate_channel.status}")
+    require(duplicate_channel.json().get("code") == "channel_conflict", f"duplicate channel={duplicate_channel.text[:300]}")
+
+    got = _json(ctx.http.get(f"/v1/channels/{channel_id}"), 200, "get channel")
+    require(got.get("id") == channel_id, f"get channel={got}")
+    channels = _json(ctx.http.get("/v1/channels?limit=100"), 200, "list channels")
+    require(channel_id in [c.get("id") for c in _items(channels)], "created channel not listed")
+
+    binding = _json(
+        ctx.http.post(
+            "/v1/channel-bindings",
+            {"channel": channel_id, "session": sid_a, "target": {"chat": "room-1"}},
+        ),
+        201,
+        "create binding",
+    )
+    binding_id = binding.get("id")
+    require(bool(binding_id), f"binding create={binding}")
+    require(binding.get("channel_id") == channel_id and binding.get("session_id") == sid_a, f"binding={binding}")
+    require((binding.get("target") or {}).get("chat") == "room-1", f"binding target={binding}")
+    require(binding.get("status") == "active", f"binding status={binding}")
+
+    # C4 core: one platform target cannot be bound to a second session. The
+    # product rejects the duplicate with 409; replacement/audit is not claimed.
+    duplicate_binding = ctx.http.post(
+        "/v1/channel-bindings",
+        {"channel": channel_id, "session": sid_b, "target": {"chat": "room-1"}},
+    )
+    require(duplicate_binding.status == 409, f"duplicate binding status={duplicate_binding.status}")
+    require(
+        duplicate_binding.json().get("code") == "binding_conflict",
+        f"duplicate binding={duplicate_binding.text[:300]}",
+    )
+    second = _json(
+        ctx.http.post(
+            "/v1/channel-bindings",
+            {"channel": channel_id, "session": sid_b, "target": {"chat": "room-2"}},
+        ),
+        201,
+        "create second binding",
+    )
+    require(second.get("id") != binding_id, f"second binding={second}")
+    bindings = _json(ctx.http.get("/v1/bindings?limit=100"), 200, "list bindings")
+    ids = [b.get("id") for b in _items(bindings)]
+    require(binding_id in ids and second.get("id") in ids, f"bindings list={ids}")
+    missing = ctx.http.post(
+        "/v1/channel-bindings",
+        {"channel": channel_id, "session": "sess_missing", "target": {"chat": "room-3"}},
+    )
+    require(missing.status == 404, f"binding missing session status={missing.status}")
+    require(missing.json().get("code") == "session_not_found", f"missing session problem={missing.text[:300]}")
+
+    require(ctx.http.delete(f"/v1/bindings/{binding_id}").status == 204, "delete binding failed")
+    require(ctx.http.delete(f"/v1/bindings/{binding_id}").status == 404, "deleted binding still readable")
+    require(ctx.http.delete(f"/v1/channels/{channel_id}").status == 204, "delete channel failed")
+    require(ctx.http.get(f"/v1/channels/{channel_id}").status == 404, "deleted channel still readable")
+    remaining = _json(ctx.http.get("/v1/bindings?limit=100"), 200, "bindings after channel delete")
+    require(
+        channel_id not in [b.get("channel_id") for b in _items(remaining)],
+        f"channel delete left bindings: {remaining}",
+    )
+    return [
+        f"channel={channel_id} status=stopped direction=outbound_only duplicate=409",
+        f"binding={binding_id} active, duplicate target=409 binding_conflict, second target=201",
+        "missing session=404 session_not_found; binding delete=204/404",
+        "channel delete=204, get=404, bindings cascade removed",
+    ]
+
+
+def case_session_list_patch_idempotency(ctx: CaseContext) -> list[str]:
+    sid, _ = _create_session(ctx, "acceptance-session-patch")
+    idle = wait_until(
+        lambda: _json(ctx.http.get(f"/v1/sessions/{sid}"), 200, "session status").get("status") == "idle",
+        timeout=20,
+    )
+    require(idle, f"session {sid} never became idle")
+    listing = _json(ctx.http.get("/v1/sessions?status=idle&limit=1000"), 200, "list idle sessions")
+    require(isinstance(listing.get("data"), list), f"session list shapes={listing}")
+    rows = listing["data"]
+    require(all(r.get("status") == "idle" for r in rows), "status filter returned non-idle rows")
+    require(sid in [r.get("id") for r in rows], f"session {sid} missing from status=idle list")
+    require("next_cursor" in listing and "has_more" in listing, f"list pagination fields={sorted(listing)}")
+
+    patched = _json(
+        ctx.http.patch(
+            f"/v1/sessions/{sid}",
+            {"name": "acceptance renamed", "metadata": {"suite": "independent-acceptance", "patched": True}},
+        ),
+        200,
+        "patch session",
+    )
+    require(patched.get("name") == "acceptance renamed", f"patched name={patched.get('name')}")
+    require((patched.get("metadata") or {}).get("patched") is True, f"patched metadata={patched.get('metadata')}")
+    unknown = ctx.http.patch(f"/v1/sessions/{sid}", {"not_mutable": True})
+    require(unknown.status == 422, f"unknown patch field status={unknown.status}")
+    require(any(e.get("field") == "/not_mutable" for e in unknown.json().get("errors") or []), f"patch pointer={unknown.text[:300]}")
+    empty = ctx.http.patch(f"/v1/sessions/{sid}", {})
+    require(empty.status == 422, f"empty patch status={empty.status}")
+
+    # T5: (session, idempotency_key) is unique; same body replays the turn id,
+    # a different body under the same key is a conflict, and only one turn lands.
+    key = "acceptance-turn-idem-1"
+    first = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/turns", {"text": "idem body", "idempotency_key": key}),
+        202,
+        "idempotent turn first",
+    )
+    tid = first.get("turn_id")
+    require(bool(tid), f"first turn={first}")
+    replay = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/turns", {"text": "idem body", "idempotency_key": key}),
+        202,
+        "idempotent turn replay",
+    )
+    require(replay.get("turn_id") == tid, f"replay turn={replay} want {tid}")
+    conflict = ctx.http.post(
+        f"/v1/sessions/{sid}/turns", {"text": "different body", "idempotency_key": key}
+    )
+    require(conflict.status == 409, f"idempotency conflict status={conflict.status}")
+    require(conflict.json().get("code") == "idempotency_conflict", f"conflict problem={conflict.text[:300]}")
+    _wait_turn(ctx, str(tid))
+    turns = _session_turns(ctx, sid)
+    same_key = [t for t in turns if t.get("idempotency_key") == key]
+    require(len(same_key) == 1, f"idempotent turn rows={[(t.get('id'), t.get('idempotency_key')) for t in turns]}")
+    require(same_key[0].get("id") == tid, f"turn id={same_key[0].get('id')} want {tid}")
+    return [
+        f"session={sid} status=idle filter=idle pagination fields present",
+        "PATCH name/metadata=200 unknown field=422 empty=422",
+        f"turn={tid} idempotent replay same id, different body=409 idempotency_conflict, rows=1",
+    ]
+
+
+def case_config_file_surface(ctx: CaseContext) -> list[str]:
+    invalid_sessions = json.dumps(
+        {
+            "version": 1,
+            "items": [{"key": "acceptance-cfg-dangling", "spec": {"agent": "missing-agent"}}],
+        },
+        separators=(",", ":"),
+    )
+    before = _json(ctx.http.get("/v1/config/status"), 200, "config status before")
+    invalid = ctx.http.post("/v1/config/validate", {"files": {"sessions.json": invalid_sessions}})
+    require(invalid.status == 422, f"dangling ref validate status={invalid.status} body={invalid.text[:300]}")
+    problem = invalid.json()
+    require(problem.get("code") == "config_invalid", f"dangling ref problem={problem}")
+    fields = [e.get("field") for e in problem.get("errors") or []]
+    require("/items/0/spec/agent" in fields, f"dangling ref pointers={fields}")
+    rejected = ctx.http.post("/v1/config/apply", {"files": {"sessions.json": invalid_sessions}})
+    require(rejected.status == 422, f"dangling ref apply status={rejected.status}")
+    after = _json(ctx.http.get("/v1/config/status"), 200, "config status after")
+    require(after.get("generation") == before.get("generation"), f"rejected apply advanced generation: {before} -> {after}")
+
+    secret_value = "acceptance-webhook-secret"
+    senders = json.dumps(
+        {
+            "version": 1,
+            "items": [
+                {
+                    "key": "acceptance-cfg-sender",
+                    "name": "Config sender",
+                    "spec": {
+                        "type": "email",
+                        "from_email": "bot@acme.test",
+                        "secret_ref": "env:ACCEPTANCE_WEBHOOK_SECRET",
+                    },
+                }
+            ],
+        },
+        separators=(",", ":"),
+    )
+    supervision = json.dumps({"version": 1, "defaults": {}, "sessions": {}}, separators=(",", ":"))
+    applied = _json(
+        ctx.http.post(
+            "/v1/config/apply",
+            {"files": {"senders.json": senders, "supervision.json": supervision}},
+        ),
+        200,
+        "apply config files",
+    )
+    require(applied.get("applied") is True, f"apply={applied}")
+    secret_mode = (ctx.server.config_dir / "senders.json").stat().st_mode & 0o777
+    plain_mode = (ctx.server.config_dir / "supervision.json").stat().st_mode & 0o777
+    require(secret_mode == 0o600, f"secret_ref file mode={oct(secret_mode)} want 0o600")
+    require(plain_mode == 0o644, f"ordinary file mode={oct(plain_mode)} want 0o644")
+    exported = ctx.http.get("/v1/config/export")
+    require(exported.status == 200, f"export status={exported.status}")
+    require("secret_ref" in exported.text, "export lost the secret_ref key")
+    require(secret_value not in exported.text, "export leaked the resolved secret value")
+    inventory = _json(ctx.http.get("/v1/config"), 200, "config inventory")
+    paths = [f.get("path") for f in inventory.get("files", []) if isinstance(f, dict)]
+    require("senders.json" in paths and "supervision.json" in paths, f"inventory paths={paths}")
+    return [
+        "dangling session->agent ref: validate=422 config_invalid pointer=/items/0/spec/agent",
+        "apply of dangling bundle=422 and generation unchanged (no partial write)",
+        f"file modes: senders.json secret_ref=0o600 supervision.json=0o644",
+        "export keeps secret_ref and does not leak the resolved secret value",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -1409,5 +1717,33 @@ CASES: list[Case] = [
         requirements=("FR-E3",),
         description="A turn emitted while disconnected is replayed from Last-Event-ID, then a live turn continues strictly above the new cursor.",
         fn=case_sse_resume,
+    ),
+    Case(
+        id="ACC-28",
+        title="Sender resource and suppression control plane",
+        requirements=("FR-SND1", "FR-SND9"),
+        description="Email sender upsert keeps a stable id, kind/type mismatch is rejected at the API, and suppression entries dedupe by address with manual default reason.",
+        fn=case_sender_suppression_surface,
+    ),
+    Case(
+        id="ACC-29",
+        title="Channel and binding lifecycle on the real HTTP surface",
+        requirements=(),
+        description="Create/get/list/delete a channel and bindings, reject duplicate key/target and a missing session, and cascade bindings on channel delete. No FR is claimed: replacement-on-duplicate and the module/reply paths are not implemented/exercised.",
+        fn=case_channel_binding_lifecycle,
+    ),
+    Case(
+        id="ACC-30",
+        title="Session list filter, PATCH projection and turn idempotency",
+        requirements=("FR-T5",),
+        description="Filter sessions by status with pagination fields, patch mutable projection fields, reject unknown/empty patches, and replay a turn by idempotency key without duplicating it.",
+        fn=case_session_list_patch_idempotency,
+    ),
+    Case(
+        id="ACC-31",
+        title="Config bundle dangling reference and file/export secrecy",
+        requirements=("FR-CFG2", "FR-CFG11"),
+        description="A dangling session->agent reference is rejected with a JSON Pointer and no generation write; secret_ref files are 0600, ordinary files 0644, and export keeps refs without the resolved value.",
+        fn=case_config_file_surface,
     ),
 ]

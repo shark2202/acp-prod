@@ -76,13 +76,17 @@ HTML 包含：
 | ACC-24 | 会话完成幂等、外部回合重开 episode | SEN18 |
 | ACC-25 | 跨环境/跨工作区读取 404 隔离 | ENV1 |
 | ACC-26 | SSE Last-Event-ID 续传不重不漏 | E3 |
+| ACC-28 | Sender 资源与 suppression 控制面 | SND1 SND9 |
+| ACC-29 | Channel/binding 生命周期（无 FR 声明：replace/模块路径未实现） | — |
+| ACC-30 | 会话列表过滤、PATCH 投影与回合幂等 | T5 |
+| ACC-31 | Config 悬空引用与文件/导出保密 | CFG2 CFG11 |
 
 覆盖矩阵只把**本轮映射且全部通过**的 FR 标为 PASS；有映射但失败的标 FAIL；没有本轮用例的标 GAP。GAP 不会因为仓库里存在其他单测而被算作通过。
 
 ## 当前基线
 
-- 27 个黑盒用例：**27 PASS / 0 FAIL**。`GET /v1/config`、`/v1/config/export`、`/v1/config/status` 与 `POST /v1/config/validate|apply|rollback` 已接线；本工程用临时 `--config-root` 启动 server，未配置 `ConfigDir` 时读取端点返回稳定的 `configured=false`。
-- FR 覆盖为**已映射子集**（55/116），其余 61 条明确列为 GAP。本轮新增 Webhook 签名/投递/重放（W2 W5 W6 W7 W8）、MCP self 工具边界（MCP3）、Trigger 手动 run（TR5 TR6）、会话完成 episode（SEN18）、跨环境 404（ENV1）、config generation rollback（CFG9），并加强 SSE 续传（E3）。这不是 116 条 FR 的独立签署，也不替代 P6 的外部独立 VERDICT。
+- 31 个黑盒用例：**31 PASS / 0 FAIL**。`GET /v1/config`、`/v1/config/export`、`/v1/config/status` 与 `POST /v1/config/validate|apply|rollback` 已接线；本工程用临时 `--config-root` 启动 server，未配置 `ConfigDir` 时读取端点返回稳定的 `configured=false`。
+- FR 覆盖为**已映射子集**（59/116），其余 57 条明确列为 GAP。本轮新增 Sender suppression（SND9）、回合幂等（T5）、Config 悬空引用与文件保密（CFG2 CFG11），并加强 Sender 类型一致（SND1）；未配置真实 transport，因此 reserve/suppressed/quota/verify 投递路径与 channel replace/模块路径未断言，ACC-29 不声明 FR。
 - 运行使用临时 SQLite、真实 `acp-prod`/`fake-agent`/`acp-mcp`/`acp` 二进制；不修改仓库数据。
 
 ## 目录
@@ -92,7 +96,7 @@ acceptance/
 ├── run.py            # CLI、夹具生命周期、报告落盘（finally 保证）
 ├── requirements.py   # 从 PRD + traceability 解析 116 条 FR，漂移即失败
 ├── harness.py        # 真实二进制、HTTP/stdio/CLI 黑盒夹具
-├── cases.py          # 26 个验收场景与 FR 映射
+├── cases.py          # 31 个验收场景与 FR 映射
 ├── report.py         # 自包含 HTML/JSON 报告
 └── reports/          # 每次运行的报告（latest + 时间戳）
 ```
