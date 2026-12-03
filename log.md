@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-03（并行 lane：config apply + MCP token）
+
+* **配置写面**：`POST /v1/config/validate`、`POST /v1/config/apply`；支持 `dry_run`、`mode=merge|replace`、原子文件写入、失败恢复与路径穿越拒绝；server 新增 `--config-root` / `ACP_PROD_CONFIG_ROOT`，未配置稳定 501。
+* **MCP token**：`GET/POST/DELETE /v1/mcp-tokens`；migration 0005 增加 SHA-256 hash + prefix；明文只返回一次，动态 Bearer 鉴权，撤销/过期立即 401；`mcp:self` 绑定自身会话。
+* **契约/验收**：OpenAPI **45 paths / 64 ops（64/64）**、路由 **99**；独立 `ACC-18`（token 生命周期）与 `ACC-19`（真实 server config root 的 validate/dry-run/apply）；完整验收 **19/19**，FR **44/116**、72 GAP。
+* **门禁**：测试 **323 internal / 326 internal+cmd**，closure 37/37、consistency 35/35、claims PASS、`make a0`、`release_gate -p=1` PASS。
+
 ## 2026-12-03（并行 lane：消息/事件重放 + catalog CLI）
 
 * **消息重放**：`POST /v1/messages/{id}/replay` 按原 target 重新 accept，幂等键 `replay:<id>`；重复调用返回同一新消息的 `duplicate`，跨环境 404；修复 `GET /v1/messages` 的 NULL 扫描 500。

@@ -606,6 +606,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T01:40Z **并行 lane 合并（消息/事件重放 + catalog CLI）**：`POST /v1/messages/{id}/replay` 以 `replay:<id>` 重投并保持原 target（重复调用返回同一新消息 duplicate）；`POST /v1/event-subscriptions/{id}/replay` 只重放 dead outbox 投递（重置 pending/attempts=0，订阅恢复 active；非 dead 422）；CLI `messages replay --id`、`agents catalog` 接线。顺带修复 `GET /v1/messages` 对 accepted 消息 NULL 列的 500。**路由 94、OpenAPI 41 paths / 59 ops（59/59）、CLI 77 case、测试 303 internal / 306 internal+cmd**；独立验收 **17 PASS / 0 FAIL**，FR 映射 **43/116**、73 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。**未做**：event replay 独立黑盒、config apply、MCP 注入/mcp_token。
 
+- 2026-12-03T02:50Z **并行 lane：config validate/apply + MCP token lifecycle**：`POST /v1/config/validate`、`POST /v1/config/apply`（`merge|replace`、`dry_run`、原子写入与失败恢复）；`--config-root` 已接入 server，未配置返回 501。`GET/POST/DELETE /v1/mcp-tokens` 已接线：DB 只存 SHA-256 hash + prefix，明文只返回一次，动态 Bearer 鉴权、过期/撤销立即 401，`mcp:self` 绑定自身会话。**路由 99、OpenAPI 45 paths / 64 ops（64/64）、测试 323 internal / 326 internal+cmd**；独立验收 **19/19 PASS**，FR **44/116**、72 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。**未做**：`session/new` 自动注入、config resolve/rollback、CLI config apply/mcp tokens；config projection 失败只恢复文件，已提交的 resource-store 行不自动回滚。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0
