@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 45 / 64 |
 | OpenAPI 已路由 | 64 / 64（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 332（internal）/ 335（internal+cmd） |
+| 测试函数 | 348（internal）/ 351（internal+cmd） |
 | CLI case 标签（含嵌套） | 83 |
 | docs（00–18） | 19 |
 
@@ -51,7 +51,7 @@ FR 域计数（供 §1 行校验）：
 
 | 功能域 | FR（数量） | 主要实现 | 对外面 | 验收证据 | 状态 / 缺口 |
 |---|---|---|---|---|---|
-| 会话托管与生命周期 | FR-S1–S9（9） | `supervisor`、`agent-adapter` | `/v1/sessions`、MCP `acp_session_*` | `TestSessionListCursorAndFilters`、`TestA1_1_FullLifecycle`、`TestTenantIsolation` | 机制已落；`DELETE` 已路由（Close）；`PATCH` 仅 `name`/`metadata`，`permission_policy`/`supervision` 运行时不可改（422） |
+| 会话托管与生命周期 | FR-S1–S9（9） | `supervisor`、`agent-adapter` | `/v1/sessions`、MCP `acp_session_*` | `TestSessionListCursorAndFilters`、`TestA1_1_FullLifecycle`、`TestTenantIsolation` | 机制已落；`DELETE` 已路由（Close）；`PATCH` 支持 `name`/`metadata`/`permission_policy`/`supervision.enabled`（P12） |
 | 回合与 FIFO | FR-T1–T6（6） | `supervisor`、`turn-queue` | `/v1/sessions/{id}/turns`、`/v1/turns/{id}`、cancel | `TestReadSurfacesTurnsAgentsTriggerRuns`、`TestA1_1_FullLifecycle` | 机制已落；读写面已补 |
 | 触发与调度 | FR-TR1–TR7（7） | `scheduler` | `/v1/triggers`、`/v1/triggers/{id}/runs` | `TestA2_WebhookAndTriggerEndToEnd`、`TestReadSurfacesTurnsAgentsTriggerRuns` | 机制已落 |
 | Webhook 入站 | FR-W1–W8（8） | `webhook-matcher`、`sender-transport` | `/v1/webhook-endpoints`、`/hooks/{key}` | `TestW3_DedupReturnsSameDeliveryAndInjectsOnce`、`TestD6_RedirectToMetadataRejected` | 机制已落；真实第三方验签未做 |
@@ -61,7 +61,7 @@ FR 域计数（供 §1 行校验）：
 | 审批 | FR-A1–A5（5） | `approval-service` | `/v1/approvals` | `TestApprovalLifecycle_A3`、`TestDecideRejectsAgent_A35` | 机制已落；MCP 明确不暴露 decide |
 | 事件与订阅 | FR-E1–E5（5） | `event-bus-outbox`、`app` | `/v1/events`、`/v1/event-subscriptions` | `TestEventBusFanoutAndFilter`、`TestEventSubscriptionCRUDAndDelivery`、`TestEventSubscriptionReplayDeadDelivery` | 机制已落（P2：CRUD、HMAC、重试/死信、指标；P9：单条 dead 投递 replay） |
 | 配置与文件面 | FR-CFG1–CFG12（12） | `config-reconciler`、`app` | `/v1/config`、`/v1/agents`、`*.json` | `TestAcceptance_C2`、`TestApplyAllOrNothing`、`TestAgentCRUDAndSessionUsesRegisteredAdapter` | 机制已落；P3 多适配器注册表已落 |
-| MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio + Streamable HTTP、25 工具 | `TestMCPStdioTransportRealWire`、`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、C3b | 25/25 路由；HTTP/scope 过滤/`surface=mcp` 审计已落；`mcp_token` 签发/撤销与动态鉴权已接；`session/new` 注入已接（resume 未接） |
+| MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio + Streamable HTTP、25 工具 | `TestMCPStdioTransportRealWire`、`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、C3b | 25/25 路由；HTTP/scope 过滤/`surface=mcp` 审计已落；`mcp_token` 签发/撤销与动态鉴权已接；`session/new`/`resume` 注入已接（P12） |
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
 | CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp（83 个 case 标签，含嵌套）`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay`、`TestCLI_ConfigValidateApply`、`TestCLI_MCPTokens` | 83 个 CLI case 标签（含嵌套）；`agents probe/catalog`、`config get/export/status/validate/apply`、`messages replay`、`mcp tokens` 已接 |
@@ -77,16 +77,16 @@ FR 域计数（供 §1 行校验）：
 | 双向通道接入 | 入站消息→回合→有序出站 | C | HTTP + in-process | B、C1–C8 | 机制已落；真实平台 E2E 延后 |
 | 人机监督与审批 | park→升级→回复→续跑；审批不可自批 | SEN/A | HTTP + inbox/callback | A3、D5、K1–K6 | 机制已落 |
 | 平台治理 | 租户/环境隔离、限流、审计、用量、计费 | ACC/ENV/OPS | HTTP + metrics | D1–D4、release gate | 机制已落；审计 best-effort |
-| 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 83 case 标签（probe/catalog/config read/write/replay、mcp tokens 可用）；`session/new` 注入已接（resume 未接） |
+| 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 83 case 标签（probe/catalog/config read/write/replay、mcp tokens 可用）；`session/new`/`resume` 注入已接（P12） |
 | 运维与发布 | 健康、指标、告警、drain、发布门 | OPS | HTTP + scripts | D4/D7、9 步门 | 机制已落；独立 VERDICT 未成立 |
 
 ## 3. 产品面清单矩阵
 
 | 产品面 | 入口 | 实现范围 | 验证 | 缺口 |
 |---|---|---|---|---|
-| HTTP `/v1` API | `cmd/server` | 99 条 `/v1` 路由；OpenAPI 64 op 中 64 已路由 | 门禁 + app/api 测试 | session PATCH 仅 name/metadata；agent DELETE 为软删（保留历史会话） |
+| HTTP `/v1` API | `cmd/server` | 99 条 `/v1` 路由；OpenAPI 64 op 中 64 已路由 | 门禁 + app/api 测试 | session PATCH 支持 policy/supervision；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
-| MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new` 注入已接；resume 未接 |
+| MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new`/`resume`/`load` 注入已接 |
 | CLI | `cmd/acp` | 83 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read/write、mcp tokens，含 agents catalog/messages replay） | CLI 测试 | config resolve/rollback 暂无 CLI case |
 | ACP gateway | `access_mode=gateway` | 配置/契约预留 | — | 真实 ACP server/client wire 未实现 |
 | 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | bindings/supervision 投影待核 |
@@ -97,9 +97,9 @@ FR 域计数（供 §1 行校验）：
 
 | 操作 | 现状 | 为什么不做「只补路由」 |
 |---|---|---|
-| `PATCH /v1/sessions/{id}` | 已路由（部分） | 仅 `name`/`metadata`；`permission_policy`/`supervision` 被 supervisor 按会话缓存，需更新语义后才能接受，故显式 422 而非静默忽略。 |
-| `session/new` 注入 `acp-mcp` | **已接线（P11）** | supervisor 注入保留名 `acp_prod`，自动 mint `mcp:self` token 并写入 `ACP_PROD_MCP_TOKEN`；Close/failed/Shutdown 撤销。`resume` 重新注入未接。 |
-| `mcp_token` 会话级签发 | **已接线（P10）** | DB 只存 SHA-256 hash + prefix；create 明文只返回一次；list/delete 与动态 Bearer 鉴权已验；`session/new` 自动签发/注入已接（P11），`resume` 重新注入仍未接。 |
+| `PATCH /v1/sessions/{id}` | **已接线（P12）** | `name`/`metadata`/`permission_policy`/`supervision.enabled`；supervisor 内存记录与 durable row 同请求更新，supervision 同时重写 evaluator policy；`mcp:self` 不能改 supervision。 |
+| `session/new` 注入 `acp-mcp` | **已接线（P11/P12）** | supervisor 在 `session/new` 与 `resume`/`load` 注入保留名 `acp_prod`，自动 mint `mcp:self` token；Close/failed/Shutdown 撤销；`resume` 使用新 token。 |
+| `mcp_token` 会话级签发 | **已接线（P10）** | DB 只存 SHA-256 hash + prefix；create 明文只返回一次；list/delete 与动态 Bearer 鉴权已验；`session/new` 自动签发/注入已接（P11），`resume`/`load` 重新注入已接（P12）。 |
 
 ## 4. 与发布级 DoD / GA E2E 的覆盖关系
 
@@ -108,7 +108,7 @@ FR 域计数（供 §1 行校验）：
 | # | 发布级判据 | 本清单对应 | 状态 |
 |---|---|---|---|
 | 1 | 构建：CGO=0 多平台、无未批准依赖 | 产品面 HTTP/MCP 行；`release_gate` 跨平台构建 | 已验（门禁第 1 步） |
-| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（332 internal / 335 internal+cmd，0 fail） |
+| 2 | 测试：单元/契约/集成/E2E 全绿 | 功能点矩阵「验收证据」列 | 已验（348 internal / 351 internal+cmd，0 fail） |
 | 3 | 契约：OpenAPI/事件/错误/MCP 一致 | C3b/C21/C22 + consistency | 已验（closure 37/37、consistency 35/35） |
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
@@ -213,7 +213,15 @@ FR 域计数（供 §1 行校验）：
 - [x] Close、turn failed、provisioning failure、Shutdown 撤销 token；mint/注入失败 fail closed，不启动进程。
 - [x] CLI `config validate --file`、`config apply --file`（`--dry-run`/`--mode`/`--yes`）；`mcp tokens ls/create/revoke`。
 - [x] 真实 app/supervisor 测试捕获 `session/new.mcpServers`，验证 token 可鉴权、关闭后撤销、无明文事件；CLI 全套 83 case；独立验收 **20/20**，FR 44/116、72 GAP。
-- 未做：`session/resume` 重新注入；`mcp tokens` 的 TTL 上限/分页；CLI `config resolve/rollback`。
+- 未做：resume 的第三方 gateway server 合并；`mcp tokens` 的 TTL 上限/分页；CLI `config resolve/rollback`。
+
+### P12 resume MCP 注入 + session PATCH 策略 — **已交付（本轮）**
+
+- [x] `session/resume`/`session/load` 携带 `mcpServers`，resume 前撤销旧 token、失败撤销新 token；adapter 不支持时 fail closed。
+- [x] `PATCH /v1/sessions/{id}` 支持 `permission_policy` 与 `supervision.enabled`；supervisor 内存、agent_session、supervisor_policy 同步，失败补偿。
+- [x] `mcp:self` 不得修改 supervision；现有 authz/scope 保持。
+- [x] 测试：`TestMCPInjectionResumeMintsFreshToken`、`TestMCPInjectionResumeLoadFallbackCarriesServers`、`TestSessionPatchPermissionPolicyChangesDecision`、`TestSessionPatchSupervisionTogglesEvaluatorPolicy`、`TestSessionPatchRollsBackOnStorageFailure`。
+- 未做：`resume` 的第三方 gateway MCP server 合并；session PATCH 对已运行进程的权限策略热重载仅影响后续决策。
 
 ### P6 独立 D 验收 — 待外部
 

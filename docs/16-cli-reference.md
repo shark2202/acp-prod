@@ -187,7 +187,7 @@ acp-prod gateway --agent <key> [--api <url>] [--env <env>] [--workspace <id>] [-
 
 ### 5.3 `acp-mcp`（独立 MCP server）
 
-MCP server 是独立二进制 `acp-mcp`（不在 `acp-prod` 子命令内）；stdio 供本地 agent，`--http` 供远程客户端。runtime 会在新会话的 `session/new.mcpServers` 注入保留名 `acp_prod` 和会话级 scoped token；`resume` 重新注入尚未接线（见 [09 §5.2.1](09-config-and-mcp.md)）。
+MCP server 是独立二进制 `acp-mcp`（不在 `acp-prod` 子命令内）；stdio 供本地 agent，`--http` 供远程客户端。runtime 会在新会话的 `session/new.mcpServers` 注入保留名 `acp_prod` 和会话级 scoped token；`resume`/`load` 重新注入已接线（见 [09 §5.2.1](09-config-and-mcp.md)）。
 
 ```text
 acp-mcp --spec <openapi> --url <control-plane> [--http <host:port>]

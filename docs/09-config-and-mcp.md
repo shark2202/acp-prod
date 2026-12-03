@@ -391,7 +391,7 @@ flowchart LR
 - **审计**：bridge 的每次 `/v1` 调用带 `X-ACP-Surface: mcp`，API 审计行 `surface=mcp`；stdio/HTTP 共用同一 bridge。
 - **证据**：`TestMCPStdioTransportRealWire`（25 工具、真实 bridge、`surface=mcp` 审计）、`TestMCPHTTPTransportRealWire`（真实 HTTP initialize/call）、`TestHTTPTransportAndScopeFiltering`（scope 过滤/越权/SSE/通知/鉴权/批量拒绝）、`TestFetchScopes`、server/bridge 单测。
 - **已接线（P10）**：`mcp_token` 的 hash/prefix 存储、create/list/revoke API 与动态 Bearer 鉴权；明文只在 create 返回一次，撤销/过期立即 401。
-- **已接线（P11）**：supervisor 在 `session/new` 注入保留名 `acp_prod`；`cmd/server` 默认 `--mcp-command acp-mcp`、`--url <API>`，以 `ACP_PROD_MCP_TOKEN` 注入会话级 `mcp:self` token；关闭/失败/Shutdown 撤销。`resume` 重新注入尚未实现（重启后需重建会话才能获得 MCP server）。
+- **已接线（P11）**：supervisor 在 `session/new` 注入保留名 `acp_prod`；`cmd/server` 默认 `--mcp-command acp-mcp`、`--url <API>`，以 `ACP_PROD_MCP_TOKEN` 注入会话级 `mcp:self` token；关闭/失败/Shutdown 撤销。`resume`/`load` 重新注入已实现，resume 前撤销旧 token、使用新 token。
 
 ### 5.2 注入到 ACP 会话
 
@@ -429,7 +429,7 @@ flowchart LR
 | args | `mcp --workspace <ws> --env <env>` | 原样；受数量 / 长度上限 |
 | env | `ACP_PROD_MCP_TOKEN=<session-scoped token>` | 原样；凭据值不落日志 / 事件 / 配置 |
 | scope | token 绑定 workspace + env + session + scopes | 不适用（由外部 client 自己的凭据负责） |
-| 生命周期 | `session/new` 注入并 mint token；Close/failed/Shutdown 撤销；`resume` 重新注入**尚未实现** | 同左；不隐式恢复旧列表 |
+| 生命周期 | `session/new` 注入并 mint token；`resume`/`load` 重新注入新 token；Close/failed/Shutdown 撤销 | 同左；不隐式恢复旧列表 |
 | 合并 | 始终存在；**不可被同名覆盖** | 与 `acp_prod` 合并；重名 → 422 `mcp_server_name_conflict` |
 | 第三方 | v1 managed / API **不支持**额外 MCP server | 允许；受部署 allowlist 与上限约束 |
 
@@ -554,7 +554,7 @@ flowchart LR
 
 > v1 实际已接线 `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`、`POST /v1/config/validate`、`POST /v1/config/apply`；resolve/rollback 尚未注册路由，独立验收不会把它们算作通过。
 
-> **v1 已接线**：`/v1/mcp-tokens` create/list/revoke、动态 Bearer 鉴权，以及 `session/new` 的 `acp_prod` 注入与自动签发/撤销；`resume` 重新注入仍未接线（[18 §3.1](18-acceptance-checklist.md)）。
+> **v1 已接线**：`/v1/mcp-tokens` create/list/revoke、动态 Bearer 鉴权，以及 `session/new`/`resume`/`load` 的 `acp_prod` 注入与自动签发/撤销（[18 §3.1](18-acceptance-checklist.md)）。
 
 ## 8. 验收
 

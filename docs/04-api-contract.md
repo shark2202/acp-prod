@@ -116,7 +116,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | POST | `/v1/sessions` | 创建常驻会话 |
 | GET | `/v1/sessions` | 列表，支持 `status`、`agent_id` |
 | GET | `/v1/sessions/{session_id}` | 详情 |
-| PATCH | `/v1/sessions/{session_id}` | 改名、metadata（`permission_policy`/`supervision` 仅创建时生效；PATCH 返回 422） |
+| PATCH | `/v1/sessions/{session_id}` | 改名、metadata、`permission_policy`、`supervision.enabled`；`supervision` 需 `supervision:write`，`mcp:self` 不可 |
 | DELETE | `/v1/sessions/{session_id}` | 关闭并回收进程 |
 | POST | `/v1/sessions/{session_id}/resume` | 显式恢复被回收/失败的会话 |
 | GET | `/v1/sessions/{session_id}/snapshot` | 客户端首屏快照：状态、最近回合、待审批、usage |
