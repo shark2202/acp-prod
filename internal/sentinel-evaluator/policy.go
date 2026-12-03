@@ -62,6 +62,23 @@ func (e *Evaluator) UpsertPolicy(ctx context.Context, env ports.EnvScope, sessio
 	return err
 }
 
+// DeletePolicy removes the per-session supervision policy. It is the rollback
+// companion to UpsertPolicy: a runtime policy change that fails after writing
+// here must not leave a row behind when none existed before.
+func (e *Evaluator) DeletePolicy(ctx context.Context, env ports.EnvScope, sessionID string) error {
+	ws, eid, ok, err := e.sessionScope(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	if !ok || !scopeMatches(env, ws, eid) {
+		return ports.ErrNotFound
+	}
+	_, err = e.db.ExecContext(ctx,
+		`DELETE FROM supervision_policy WHERE session_id = ? AND workspace_id = ? AND environment_id = ?`,
+		sessionID, env.WorkspaceID, env.EnvironmentID)
+	return err
+}
+
 // GetPolicy reads a per-session policy; ok=false when none is configured.
 func (e *Evaluator) GetPolicy(ctx context.Context, env ports.EnvScope, sessionID string) (PolicySpec, bool, error) {
 	var (

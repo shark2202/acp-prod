@@ -24,10 +24,11 @@ import (
 type SessionReader interface {
 	SessionGet(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
 	SessionList(ctx context.Context, env ports.EnvScope, f ports.SessionFilter) (items []map[string]any, next string, hasMore bool, err error)
-	// SessionUpdate updates the mutable projection fields (name/metadata). A nil
-	// name or metadata means "unchanged"; runtime policy changes are rejected by
-	// the handler because the supervisor caches them per session.
-	SessionUpdate(ctx context.Context, env ports.EnvScope, id string, name *string, metadata map[string]any) (map[string]any, error)
+	// SessionUpdate applies a partial update to the session. Nil fields are
+	// unchanged. Policy fields are applied to the supervisor's in-memory record
+	// (subsequent decisions see them) and to durable storage atomically per
+	// request; supervision changes also rewrite the evaluator policy.
+	SessionUpdate(ctx context.Context, env ports.EnvScope, id string, patch ports.SessionPatch) (map[string]any, error)
 }
 
 // ResourceReader is the read-only resource surface behind the list/get
@@ -638,10 +639,15 @@ func (s *Server) handleGetSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// handlePatchSession serves PATCH /v1/sessions/{id}. Only the projection fields
-// (name/metadata) are mutable at runtime: permission_policy and supervision are
-// cached by the supervisor per session, so accepting them here would silently
-// not take effect. They are rejected with a pointer instead.
+// handlePatchSession serves PATCH /v1/sessions/{id}. name/metadata are the
+// projection fields; permission_policy and supervision are applied at runtime
+// too: the handler updates the supervisor's in-memory record (so the next
+// permission decision and turn-end park use the new value) and the durable
+// session/policy rows through SessionUpdate, which compensates on failure.
+//
+// permission_policy requires sessions:write (the same scope as any session
+// mutation); supervision additionally requires supervision:write and is never
+// writable by an mcp:self token, matching PUT /v1/sessions/{id}/supervision.
 func (s *Server) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r)
 	id := r.PathValue("id")
@@ -658,8 +664,10 @@ func (s *Server) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, invalidRequest("invalid JSON body"))
 		return
 	}
-	var name *string
-	var metadata map[string]any
+	var (
+		patch          ports.SessionPatch
+		supervisionSet bool
+	)
 	for k, v := range body {
 		switch k {
 		case "name":
@@ -668,24 +676,79 @@ func (s *Server) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 				writeProblem(w, r, validationFailed("name must be a string", "/name"))
 				return
 			}
-			name = &sv
+			patch.Name = &sv
 		case "metadata":
 			mv, ok := v.(map[string]any)
 			if !ok {
 				writeProblem(w, r, validationFailed("metadata must be an object", "/metadata"))
 				return
 			}
-			metadata = mv
+			patch.Metadata = mv
+		case "permission_policy":
+			sv, ok := v.(string)
+			if !ok {
+				writeProblem(w, r, validationFailed("permission_policy must be a string", "/permission_policy"))
+				return
+			}
+			patch.PermissionPolicy = &sv
+		case "supervision":
+			obj, ok := v.(map[string]any)
+			if !ok {
+				writeProblem(w, r, validationFailed("supervision must be an object", "/supervision"))
+				return
+			}
+			enabled, ok := obj["enabled"].(bool)
+			if !ok {
+				writeProblem(w, r, validationFailed("supervision.enabled must be a boolean", "/supervision/enabled"))
+				return
+			}
+			for sk := range obj {
+				if sk != "enabled" {
+					writeProblem(w, r, validationFailed("field is not mutable at runtime: supervision."+sk, "/supervision/"+sk))
+					return
+				}
+			}
+			if supervisionSet {
+				writeProblem(w, r, validationFailed("supervision and supervision_enabled are mutually exclusive", "/supervision"))
+				return
+			}
+			supervisionSet = true
+			patch.SupervisionEnabled = &enabled
+		case "supervision_enabled":
+			bv, ok := v.(bool)
+			if !ok {
+				writeProblem(w, r, validationFailed("supervision_enabled must be a boolean", "/supervision_enabled"))
+				return
+			}
+			if supervisionSet {
+				writeProblem(w, r, validationFailed("supervision and supervision_enabled are mutually exclusive", "/supervision"))
+				return
+			}
+			supervisionSet = true
+			patch.SupervisionEnabled = &bv
 		default:
 			writeProblem(w, r, validationFailed("field is not mutable at runtime: "+k, "/"+k))
 			return
 		}
 	}
-	if name == nil && metadata == nil {
+	if patch.Name == nil && patch.Metadata == nil && patch.PermissionPolicy == nil && patch.SupervisionEnabled == nil {
 		writeProblem(w, r, validationFailed("empty update", ""))
 		return
 	}
-	out, err := s.deps.Sessions.SessionUpdate(r.Context(), envScope(p), id, name, metadata)
+	// Supervision policy is a privilege boundary separate from ordinary session
+	// writes (docs/09 §5.4): a self token may complete its session but must
+	// never relax or tighten its own supervision.
+	if patch.SupervisionEnabled != nil {
+		if mcpSelfScoped(p) {
+			writeProblem(w, r, insufficientScope("supervision:policy"))
+			return
+		}
+		if err := s.authorize(r, "supervision:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: id}); err != nil {
+			writeProblem(w, r, err)
+			return
+		}
+	}
+	out, err := s.deps.Sessions.SessionUpdate(r.Context(), envScope(p), id, patch)
 	if err != nil {
 		writeProblem(w, r, err)
 		return

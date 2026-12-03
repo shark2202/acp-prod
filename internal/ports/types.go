@@ -161,6 +161,22 @@ type SessionSpec struct {
 	Metadata           map[string]any
 }
 
+// SessionPatch is the runtime-mutable session projection. Nil pointer fields
+// are unchanged; metadata replaces the whole object (PATCH semantics).
+//
+// PermissionPolicy and SupervisionEnabled are runtime policy fields: the
+// runtime applies them to the in-memory supervisor record (so subsequent
+// decisions use the new value) and to the durable agent_session row in the same
+// request. SupervisionEnabled additionally rewrites the evaluator's
+// per-session supervision policy, because Sentinel reads that table rather than
+// the agent_session flag.
+type SessionPatch struct {
+	Name               *string
+	Metadata           map[string]any
+	PermissionPolicy   *string
+	SupervisionEnabled *bool
+}
+
 // SessionHandle is returned by Supervisor.Ensure.
 type SessionHandle struct {
 	SessionID string

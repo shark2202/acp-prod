@@ -55,6 +55,13 @@ func TestHelperProcess(t *testing.T) {
 			if len(srv.Script) > 0 {
 				srv.Script[0].PermissionKind = strings.TrimPrefix(a, "perm=")
 			}
+		case strings.HasPrefix(a, "perm2="):
+			// Append a second scripted prompt that also asks for permission, so
+			// a test can compare decisions before/after a runtime policy PATCH.
+			srv.Script = append(srv.Script, fakeagent.PromptResult{
+				StopReason: "end_turn", OutputText: "fake reply 2", InputTokens: 1, OutputTokens: 2,
+				PermissionKind: strings.TrimPrefix(a, "perm2="),
+			})
 		case strings.HasPrefix(a, "stop="):
 			if len(srv.Script) > 0 {
 				srv.Script[0].StopReason = strings.TrimPrefix(a, "stop=")
