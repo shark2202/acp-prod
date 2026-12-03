@@ -1528,6 +1528,252 @@ def case_config_file_surface(ctx: CaseContext) -> list[str]:
     ]
 
 
+def _set_supervision_policy(ctx: CaseContext, sid: str, **overrides: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "enabled": True,
+        "classify_after_seconds": 0,
+        "max_nudges": 5,
+        "escalate_on_hard_blocker": True,
+    }
+    body.update(overrides)
+    return _json(
+        ctx.http.request("PUT", f"/v1/sessions/{sid}/supervision", body),
+        200,
+        f"set supervision policy {sid}",
+    )
+
+
+def _park(ctx: CaseContext, sid: str, reason: str) -> dict[str, Any]:
+    resp = ctx.http.post(f"/v1/sessions/{sid}/park", {"wait_reason": reason})
+    require(resp.status == 200, f"park {reason}: status={resp.status} body={resp.text[:300]}")
+    body = resp.json()
+    require(body.get("status") == "waiting", f"park {reason}: response={body}")
+    require(body.get("wait_reason") == reason, f"park {reason}: response={body}")
+    return body
+
+
+def _escalations_for(ctx: CaseContext, sid: str) -> list[dict[str, Any]]:
+    payload = _json(
+        ctx.http.get(f"/v1/escalations?session_id={sid}&limit=100"),
+        200,
+        f"escalations for {sid}",
+    )
+    return [e for e in _items(payload) if isinstance(e, dict) and e.get("session_id") == sid]
+
+
+def _wait_escalation_kind(ctx: CaseContext, sid: str, kind: str, timeout: float = 15.0) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    last: list[dict[str, Any]] = []
+    while time.monotonic() < deadline:
+        last = _escalations_for(ctx, sid)
+        for esc in last:
+            if esc.get("kind") == kind:
+                return esc
+        time.sleep(0.2)
+    raise AcceptanceFailure(f"session {sid} produced no {kind} escalation: {last}")
+
+
+def case_supervision_wait_reason_map(ctx: CaseContext) -> list[str]:
+    """FR-SEN17/FR-SEN3/FR-SEN8: observable park reasons select the action.
+
+    Four real sessions are parked through the public API with the four
+    deterministic park reasons.  The server's 5s Sentinel tick must map
+    ask_user->question, permission->permission, error->blocker, and must leave a
+    channel_reply park alone.  A second tick must not replace the open
+    escalation (same-report-signature window).
+    """
+    plans = [
+        ("ask_user", "question"),
+        ("permission", "permission"),
+        ("channel_reply", None),
+        ("error", "blocker"),
+    ]
+    sessions: dict[str, str] = {}
+    for reason, _kind in plans:
+        sid, _ = _create_session(ctx, f"acceptance-sen17-{reason}")
+        _set_supervision_policy(ctx, sid)
+        sessions[reason] = sid
+    for reason, _kind in plans:
+        _park(ctx, sessions[reason], reason)
+
+    escalations: dict[str, dict[str, Any]] = {}
+    for reason, kind in plans:
+        if kind is None:
+            continue
+        esc = _wait_escalation_kind(ctx, sessions[reason], kind)
+        require(
+            esc.get("reason") == ("waiting_for_user" if reason == "ask_user"
+                                  else "waiting_for_permission" if reason == "permission"
+                                  else "hard_blocker"),
+            f"{reason} escalation reason={esc}",
+        )
+        escalations[reason] = esc
+
+    channel = _escalations_for(ctx, sessions["channel_reply"])
+    require(not channel, f"channel_reply park produced an escalation: {channel}")
+    channel_session = _json(
+        ctx.http.get(f"/v1/sessions/{sessions['channel_reply']}"), 200, "channel parked session"
+    )
+    require(channel_session.get("status") == "waiting", f"channel session={channel_session.get('status')}")
+    require(channel_session.get("wait_reason") == "channel_reply", f"channel wait_reason={channel_session.get('wait_reason')}")
+
+    first = escalations["ask_user"]
+    first_id = first.get("id")
+    require(bool(first_id), f"ask_user escalation missing id: {first}")
+    # Let at least one more Sentinel tick run; the same park signature must not
+    # supersede/re-open the escalation and notify again.
+    time.sleep(6.5)
+    again = _escalations_for(ctx, sessions["ask_user"])
+    require(len(again) == 1, f"same-signature tick created {len(again)} escalations: {again}")
+    require(again[0].get("id") == first_id, f"escalation replaced across ticks: {first_id} -> {again[0].get('id')}")
+    require(again[0].get("status") in ("open", "notifying", "awaiting_reply", "nudged"), f"escalation status={again[0]}")
+
+    return [
+        f"ask_user={sessions['ask_user']} -> question/{first.get('reason')}",
+        f"permission={sessions['permission']} -> permission",
+        f"error={sessions['error']} -> blocker",
+        f"channel_reply={sessions['channel_reply']} waiting, no escalation",
+        f"second tick kept escalation {first_id} (same signature, no re-notify)",
+    ]
+
+
+def case_supervision_policy_gate(ctx: CaseContext) -> list[str]:
+    """FR-SEN11/FR-SEN3: policy switches and budget gate the deterministic path.
+
+    enabled=false leaves a park untouched; escalate_on_hard_blocker=false
+    suppresses only the hard-blocker action; max_nudges=0 escalates heartbeat
+    before the wait_reason map is consulted.
+    """
+    disabled, _ = _create_session(ctx, "acceptance-sen11-disabled")
+    _set_supervision_policy(ctx, disabled, enabled=False)
+    _park(ctx, disabled, "ask_user")
+
+    suppressed, _ = _create_session(ctx, "acceptance-sen11-suppressed")
+    _set_supervision_policy(ctx, suppressed, escalate_on_hard_blocker=False)
+    _park(ctx, suppressed, "blocker")
+
+    budget, _ = _create_session(ctx, "acceptance-sen11-budget")
+    _set_supervision_policy(ctx, budget, max_nudges=0)
+    _park(ctx, budget, "ask_user")
+
+    heartbeat = _wait_escalation_kind(ctx, budget, "heartbeat")
+    require(heartbeat.get("reason") == "nudge_budget_exhausted", f"heartbeat escalation={heartbeat}")
+
+    for label, sid, reason in (
+        ("disabled", disabled, "ask_user"),
+        ("suppressed", suppressed, "blocker"),
+    ):
+        rows = _escalations_for(ctx, sid)
+        require(not rows, f"{label} policy still escalated: {rows}")
+        current = _json(ctx.http.get(f"/v1/sessions/{sid}"), 200, f"{label} session")
+        require(current.get("status") == "waiting", f"{label} session left waiting: {current.get('status')}")
+        require(current.get("wait_reason") == reason, f"{label} wait_reason={current.get('wait_reason')}")
+
+    turns = _session_turns(ctx, disabled)
+    require(not turns, f"disabled policy injected a turn: {[(t.get('id'), t.get('source')) for t in turns]}")
+
+    return [
+        f"disabled={disabled}: waiting/ask_user, no escalation, no turn",
+        f"suppressed={suppressed}: blocker action gated off, no escalation",
+        f"budget={budget}: max_nudges=0 -> heartbeat/{heartbeat.get('reason')}",
+    ]
+
+
+def case_config_multi_file_atomicity(ctx: CaseContext) -> list[str]:
+    """FR-CFG5: a multi-file candidate is all-or-nothing.
+
+    Apply a valid sender document, then submit a two-file bundle whose first
+    file would overwrite it and whose second file has a dangling session->agent
+    reference.  The rejected bundle must leave generation, inventory hash, and
+    both documents exactly as before.
+    """
+    before = _json(ctx.http.get("/v1/config/status"), 200, "config status before")
+    gen0 = before.get("generation")
+
+    sender_a = json.dumps(
+        {
+            "version": 1,
+            "items": [
+                {
+                    "key": "acceptance-cfg5-sender",
+                    "name": "CFG5 sender A",
+                    "spec": {"type": "email", "from_email": "cfg5-a@acme.test"},
+                }
+            ],
+        },
+        separators=(",", ":"),
+    )
+    applied = _json(
+        ctx.http.post("/v1/config/apply", {"files": {"senders.json": sender_a}}),
+        200,
+        "apply cfg5 baseline",
+    )
+    require(applied.get("applied") is True, f"baseline apply={applied}")
+    gen1 = applied.get("generation")
+    require(isinstance(gen1, int) and gen1 > gen0, f"generation did not advance: {gen0} -> {gen1}")
+    baseline = _json(ctx.http.get("/v1/config"), 200, "config inventory baseline")
+    baseline_hash = baseline.get("hash")
+    require(
+        (ctx.server.config_dir / "senders.json").read_text(encoding="utf-8") == sender_a,
+        "baseline sender document was not written verbatim",
+    )
+
+    sender_b = json.dumps(
+        {
+            "version": 1,
+            "items": [
+                {
+                    "key": "acceptance-cfg5-sender",
+                    "name": "CFG5 sender B",
+                    "spec": {"type": "email", "from_email": "cfg5-b@acme.test"},
+                }
+            ],
+        },
+        separators=(",", ":"),
+    )
+    dangling = json.dumps(
+        {
+            "version": 1,
+            "items": [{"key": "acceptance-cfg5-session", "spec": {"agent": "missing-agent"}}],
+        },
+        separators=(",", ":"),
+    )
+    bundle = {"files": {"senders.json": sender_b, "sessions.json": dangling}}
+    invalid = ctx.http.post("/v1/config/validate", bundle)
+    require(invalid.status == 422, f"multi-file validate status={invalid.status} body={invalid.text[:300]}")
+    problem = invalid.json()
+    require(problem.get("code") == "config_invalid", f"multi-file problem={problem}")
+    fields = [e.get("field") for e in problem.get("errors") or []]
+    require("/items/0/spec/agent" in fields, f"multi-file pointers={fields}")
+
+    rejected = ctx.http.post("/v1/config/apply", bundle)
+    require(rejected.status == 422, f"multi-file apply status={rejected.status} body={rejected.text[:300]}")
+
+    after = _json(ctx.http.get("/v1/config/status"), 200, "config status after")
+    require(after.get("generation") == gen1, f"failed multi-file apply advanced generation: {gen1} -> {after.get('generation')}")
+    inventory = _json(ctx.http.get("/v1/config"), 200, "config inventory after")
+    require(inventory.get("hash") == baseline_hash, "failed multi-file apply changed the config hash")
+    require(
+        (ctx.server.config_dir / "senders.json").read_text(encoding="utf-8") == sender_a,
+        "failed multi-file apply partially overwrote senders.json",
+    )
+    require(not (ctx.server.config_dir / "sessions.json").exists(), "failed multi-file apply wrote sessions.json")
+    senders = _json(ctx.http.get("/v1/senders?limit=100"), 200, "senders after rejected bundle")
+    projected = [
+        (s.get("spec") or {}).get("from_email")
+        for s in _items(senders)
+        if s.get("key") == "acceptance-cfg5-sender"
+    ]
+    require(projected == ["cfg5-a@acme.test"], f"rejected bundle projected sender B: {projected}")
+
+    return [
+        f"baseline generation={gen1} hash={str(baseline_hash)[:12]} senders.json=A",
+        "two-file validate=422 pointer=/items/0/spec/agent, apply=422",
+        "generation/hash/documents unchanged; senders.json still A; sessions.json absent",
+        "projection skipped sender B (no partial resource write)",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -1745,5 +1991,26 @@ CASES: list[Case] = [
         requirements=("FR-CFG2", "FR-CFG11"),
         description="A dangling session->agent reference is rejected with a JSON Pointer and no generation write; secret_ref files are 0600, ordinary files 0644, and export keeps refs without the resolved value.",
         fn=case_config_file_surface,
+    ),
+    Case(
+        id="ACC-32",
+        title="Deterministic park reasons map to distinct escalation kinds",
+        requirements=("FR-SEN17", "FR-SEN3", "FR-SEN8"),
+        description="Real Sentinel ticks map ask_user->question, permission->permission, error->blocker, leave channel_reply alone, and keep one escalation across same-signature ticks.",
+        fn=case_supervision_wait_reason_map,
+    ),
+    Case(
+        id="ACC-33",
+        title="Supervision policy gates disable actions and budget escalates first",
+        requirements=("FR-SEN11", "FR-SEN3"),
+        description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
+        fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-34",
+        title="Multi-file config candidate is all-or-nothing",
+        requirements=("FR-CFG5",),
+        description="A two-file bundle whose valid first file would overwrite a committed document and whose second file has a dangling reference is rejected with no generation, hash, file, or projection change.",
+        fn=case_config_multi_file_atomicity,
     ),
 ]
