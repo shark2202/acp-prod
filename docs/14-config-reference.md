@@ -239,7 +239,7 @@ Agent 是注册项，不是进程；文件用统一 `ItemsFile` 信封，`Item.k
 
 > **一次性调度（`at` / `delay`）**：`at` 存 UTC 时间点到秒，创建/更新时必须是未来；`delay` 在 apply 提交时物化为 `state.scheduled_for = state.next_run_at = now(UTC) + delay`，截到秒，**不因重启或重复 apply 重算**。启动对账遇到已过去的 `at` 按 `misfire_policy` 处理，不回滚配置。两者执行一次后 `enabled=false`、`state.completed=true`；已完成的 one-shot 是终态，要再次执行就新建 trigger 或提前 `PATCH` 重新定时。
 
-> **自建触发器预算**：通过 MCP/API 由 agent 创建的 trigger 由服务端填充 `max_runs` / `expires_at` 默认值；连续自触发达到预算后自动停用并发 `trigger.paused_budget`，需 operator 重新启用。`acp_trigger_run` 受每会话自触发速率限制（[09 §5.4](09-config-and-mcp.md)、[08 R31](08-risks-and-decisions.md)）。
+> **自建触发器预算**：通过 MCP/API 由 agent 创建的 trigger 由服务端填充 `max_runs` / `expires_at` 默认值；连续自触发达到预算后自动停用并发 `trigger.paused_budget`，需 operator 重新启用。`acp_trigger_run` 受每会话自触发速率限制（默认 30 次/分钟，超限 429 `rate_limited`；[09 §5.4](09-config-and-mcp.md)、[08 R31](08-risks-and-decisions.md)）。
 
 ## 7. `webhooks.json`（`WebhookEndpointSpec`）
 

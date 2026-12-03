@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 48 / 67 |
 | OpenAPI 已路由 | 67 / 67（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 367（internal）/ 370（internal+cmd） |
+| 测试函数 | 368（internal）/ 371（internal+cmd） |
 | CLI case 标签（含嵌套） | 84 |
 | docs（00–18） | 19 |
 
@@ -297,6 +297,11 @@ FR 域计数（供 §1 行校验）：
 - [x] `ACC-40` 真实 API：`http://127.0.0.1` webhook sender 被拒；`https://example.com` 创建/列出/删除；映射 `FR-SND3`。
 - [x] 全量 **40/40 PASS**，FR **70/116**、46 GAP；`make a0`/`release_gate` PASS。
 - 未做：每会话自触发速率限制、MCP4 高风险审批；config `resolve`、P6/D VERDICT、P7 GA 仍未闭环。
+### P24 MCP self trigger-run rate limit — **已交付（本轮）**
+
+- [x] `handleRunTrigger` 对 `mcp:self` 增加独立每会话窗口限流（默认 30 次/分钟）；超限返回 429 `rate_limited` + `Retry-After: 1`，不受可选全局 limiter 是否启用影响。
+- [x] 测试 `TestSelfTriggerRunBudget`：窗口内 30 次允许、第 31 次拒绝、其他会话独立、非 self 不受影响、窗口后恢复。
+- 未做：MCP4 高风险审批、config `resolve`、P6/D 外部 VERDICT、P7 GA。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。

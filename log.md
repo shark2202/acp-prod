@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-03（MCP self trigger-run rate limit）
+
+* **MCP7**：`mcp:self` 每会话 trigger-run 默认 30 次/分钟，超限 429 `rate_limited` + `Retry-After: 1`；独立于可选全局 limiter，测试 `TestSelfTriggerRunBudget`。
+* **验收**：40/40、FR 70/116、46 GAP；MCP4/config resolve/P6/P7 仍为 GAP。
+
 ## 2026-12-03（webhook Sender SSRF/HTTPS）
 
 * **SND3**：Runtime 默认装配 outbound webhook transport；Sender 创建前 `Verify`，HTTP/私网 URL 4xx 拒绝；真实 API 通过 HTTPS sender 创建/列出/删除。

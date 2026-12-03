@@ -475,6 +475,8 @@ flowchart LR
 
 ### 5.4 权限预设
 
+> `acp_trigger_run` 对 `mcp:self` 额外受每会话自触发速率限制（默认 30 次/分钟，超限 429 `rate_limited`），独立于可选全局 HTTP limiter。
+
 | 预设 | 适用 | 能做什么 |
 | --- | --- | --- |
 | `mcp:self` | 普通 agent 会话 | 管理**自己会话**的触发器（target.session 必须等于绑定会话）；Webhook 端点/投递是环境级、无会话所有者，self **全部拒绝**（403）；读取自己的状态/升级；声明本会话完成；**不能**回复 escalation、**不能**修改 supervision policy、不能创建发件器/通道、不能发消息（email/webhook） |
