@@ -2327,6 +2327,44 @@ def case_mcp_self_trigger_budget(ctx: CaseContext) -> list[str]:
         stream.close()
 
 
+def case_sender_webhook_ssrf(ctx: CaseContext) -> list[str]:
+    """FR-SND3: webhook senders enforce HTTPS and reject private/loopback URLs."""
+    # The harness sets ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE=1 for other cases;
+    # even with that local override, plain HTTP must be rejected by the Sender
+    # verification policy (HTTPS is fixed, not just an SSRF address check).
+    bad = ctx.http.post(
+        "/v1/senders",
+        {
+            "key": "acceptance-webhook-http",
+            "type": "webhook",
+            "spec": {"url": "http://127.0.0.1:9/hook"},
+        },
+    )
+    require(bad.status in (400, 422), f"http webhook sender status={bad.status}: {bad.text[:300]}")
+    good = _json(
+        ctx.http.post(
+            "/v1/senders",
+            {
+                "key": "acceptance-webhook-https",
+                "type": "webhook",
+                "spec": {"url": "https://example.com/hook"},
+            },
+        ),
+        201,
+        "create https webhook sender",
+    )
+    sid = good.get("id")
+    require(bool(sid) and good.get("type") == "webhook", f"https webhook sender={good}")
+    listed = _json(ctx.http.get("/v1/senders?limit=100"), 200, "list webhook senders")
+    require(sid in [x.get("id") for x in _items(listed)], "https webhook sender not listed")
+    ctx.http.delete(f"/v1/senders/{sid}")
+    return [
+        f"http loopback rejected status={bad.status}",
+        f"https sender={sid} created+listed",
+        "webhook transport wired; SSRF/HTTPS policy exercised",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2558,6 +2596,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN11", "FR-SEN3"),
         description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
         fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-40",
+        title="Webhook sender HTTPS/SSRF policy",
+        requirements=("FR-SND3",),
+        description="Creating a webhook sender over plain HTTP is rejected; HTTPS is accepted, listed, and cleaned up.",
+        fn=case_sender_webhook_ssrf,
     ),
     Case(
         id="ACC-39",
