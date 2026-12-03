@@ -8,13 +8,13 @@
 
 | 指标 | 实测 |
 |---|---|
-| HEAD | `84094b8` |
-| 独立验收 | **39/39 PASS**，FR **69/116**，47 GAP |
+| HEAD | `9692870` |
+| 独立验收 | **40/40 PASS**，FR **70/116**，46 GAP |
 | 测试函数 | **367 internal / 370 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P22 已交付：MCP self trigger 默认预算与 `trigger.paused_budget` 已实现；每会话自触发速率限制、MCP4 审批、SND3 SSRF 仍为 GAP。
+P22/P23 已交付：MCP self trigger 默认预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS；每会话自触发速率限制、MCP4 审批仍为 GAP。
 
 ## 1. 目标
 
@@ -643,6 +643,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-03T09:18Z **P21：Trigger concurrency/misfire 独立验收**：新增 ACC-36（at/delay 稳定调度+one_shot completed，TR4）、ACC-37（max_runs/expires_at 停用，TR4）、ACC-38（busy skip、非法 concurrency 422、run_all 上限 10，TR3）。全量 **38/38 PASS**，FR **68/116**、48 GAP；`make a0`/`release_gate` 维持 PASS。MCP7/MCP4/SND3 因缺少对应公开路径仍为 GAP。
 
 - 2026-12-03T11:35Z **P22：MCP self trigger 预算默认值**：`mcp:self` create 时服务端填充 `max_runs=1000` / `expires_at=now+30d`，显式 limits 保留；达到 max_runs 自动停用并 emit `trigger.paused_budget`；ACC-39 真实 self token 覆盖默认预算、一次运行、二次 skipped、paused 事件。全量 **39/39 PASS**，FR **69/116**、47 GAP。未做：每会话自触发速率限制、MCP4 高风险审批、SND3 webhook SSRF。
+
+- 2026-12-03T11:45Z **P23：webhook Sender SSRF/HTTPS**：Runtime 默认装配 outbound webhook transport；`UpsertSender` 持久化前调用 `Verify`，HTTP/私网策略错误返回 4xx；ACC-40 真实 API 验证 http loopback 被拒、https 创建/列出/删除。全量 **40/40 PASS**，FR **70/116**、46 GAP。未做：每会话自触发速率限制、MCP4 审批、config resolve、P6/P7。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

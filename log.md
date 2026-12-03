@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-03（webhook Sender SSRF/HTTPS）
+
+* **SND3**：Runtime 默认装配 outbound webhook transport；Sender 创建前 `Verify`，HTTP/私网 URL 4xx 拒绝；真实 API 通过 HTTPS sender 创建/列出/删除。
+* **验收**：全量 40/40，FR 70/116、46 GAP；每会话自触发速率限制、MCP4 审批、config resolve、P6/P7 仍未闭环。
+
 ## 2026-12-03（MCP self trigger 预算）
 
 * **MCP7**：`mcp:self` 创建 trigger 时填充默认 `max_runs=1000` / `expires_at=now+30d`；达到预算自动停用并 emit `trigger.paused_budget`；ACC-39 真实 self token 验证。
