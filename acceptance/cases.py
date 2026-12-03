@@ -2419,6 +2419,54 @@ def case_mcp_high_risk_approval(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_config_file_hot_reload(ctx: CaseContext) -> list[str]:
+    """FR-CFG4/CFG6: a real file edit is watched, projected, and bad JSON retains state."""
+    sid, _ = _create_session(ctx, "acceptance-config-watch")
+    path = ctx.server.config_dir / "triggers.json"
+    doc = {
+        "version": 1,
+        "items": [
+            {
+                "key": "acceptance-watch-trigger",
+                "name": "acceptance-watch-trigger",
+                "spec": {
+                    "type": "manual",
+                    "target": {"kind": "session", "session": sid},
+                    "prompt_template": "config-watch",
+                },
+            }
+        ],
+    }
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+    deadline = time.monotonic() + 8
+    found: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        listed = _json(ctx.http.get("/v1/triggers?limit=100"), 200, "list hot reload triggers")
+        for row in _items(listed):
+            if isinstance(row, dict) and row.get("key") == "acceptance-watch-trigger":
+                found = row
+                break
+        if found:
+            break
+        time.sleep(0.25)
+    require(bool(found), "config watcher did not project triggers.json")
+    trigger_id = found.get("id")
+    require(bool(trigger_id), f"hot reload trigger={found}")
+
+    path.write_text("{not-json", encoding="utf-8")
+    time.sleep(1.5)
+    still = _json(ctx.http.get(f"/v1/triggers/{trigger_id}"), 200, "read trigger after bad file")
+    require(still.get("id") == trigger_id, f"bad config removed trigger: {still}")
+    path.unlink(missing_ok=True)
+    ctx.http.delete(f"/v1/triggers/{trigger_id}")
+    return [
+        "file triggers.json projected without API apply",
+        f"trigger={trigger_id} visible after watcher debounce",
+        "malformed replacement retained previous projection; cleanup done",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2650,6 +2698,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN11", "FR-SEN3"),
         description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
         fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-42",
+        title="File config hot reload projects triggers and retains on bad JSON",
+        requirements=("FR-CFG4", "FR-CFG6"),
+        description="A direct triggers.json edit is picked up by the running server; malformed replacement does not remove the last good trigger.",
+        fn=case_config_file_hot_reload,
     ),
     Case(
         id="ACC-40",

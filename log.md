@@ -1,5 +1,9 @@
 # 目录更新日志
 
+## 2026-12-03（file hot-reload 验收）
+
+* **验收**：ACC-42 直接写 triggers.json，运行中 server 自动投影；非法 JSON 保留上一版；覆盖 CFG4/CFG6。全量 42/42，FR 73/116、43 GAP。
+
 ## 2026-12-03（MCP high-risk supervision approval）
 
 * **MCP4**：MCP operator 的 supervision PUT 创建 `supervision_policy` Approval（202 pending）；human 决定后 runtime `OnDecide` 应用；agent 无 decide 路径。
