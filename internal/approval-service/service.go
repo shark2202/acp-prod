@@ -29,6 +29,11 @@ type Options struct {
 	Now func() time.Time
 	// DefaultTTL applies when a request omits expires_at.
 	DefaultTTL time.Duration
+	// OnDecide, when set, runs after an approval is approved. It lets the
+	// composition root apply the action an MCP high-risk tool requested. The
+	// decision is already committed if the callback fails; the caller sees the
+	// error and the audit trail remains.
+	OnDecide func(ctx context.Context, a ports.Approval) error
 }
 
 // Service implements ports.ApprovalService and the access-plane admin surface.
@@ -48,6 +53,12 @@ func New(database *db.DB, opt Options) *Service {
 		opt.DefaultTTL = defaultTTL
 	}
 	return &Service{db: database, opt: opt}
+}
+
+// SetOnDecide installs the approved-action callback after the service is built
+// (the callback needs runtime components that are constructed later).
+func (s *Service) SetOnDecide(fn func(ctx context.Context, a ports.Approval) error) {
+	s.opt.OnDecide = fn
 }
 
 // Request opens a pending approval. The session must exist; its dual scope is
@@ -130,6 +141,11 @@ func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.Appro
 		Type: "approval.decided",
 		Data: map[string]any{"approval_id": string(id), "decision": status, "by": d.By},
 	}})
+	if d.Approved && s.opt.OnDecide != nil {
+		if err := s.opt.OnDecide(ctx, appr.projection()); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

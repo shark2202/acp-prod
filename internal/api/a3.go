@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"acpprod/internal/ports"
 )
@@ -83,6 +84,29 @@ func (s *Server) handlePutSupervision(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
 	if err := decodeJSON(r, &body); err != nil {
 		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	// A high-risk MCP action must enter Approval (FR-MCP4). The operator MCP
+	// token can request the policy change, but only a human decision applies it;
+	// the runtime installs the OnDecide callback. Direct human API calls keep the
+	// existing immediate-write behavior.
+	if p.Kind == "mcp_token" && strings.EqualFold(r.Header.Get("X-ACP-Surface"), "mcp") {
+		if s.deps.ApprovalAdmin == nil {
+			writeProblem(w, r, ports.ErrUnsupported)
+			return
+		}
+		apr, aerr := s.deps.ApprovalAdmin.RequestAPI(r.Context(), envScope(p), map[string]any{
+			"session_id": sid,
+			"kind":       "supervision_policy",
+			"request":    map[string]any{"policy": body},
+		})
+		if aerr != nil {
+			writeProblem(w, r, aerr)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{
+			"status": "pending_approval", "approval_id": apr["id"], "session_id": sid,
+		})
 		return
 	}
 	out, err := s.deps.Supervision.PutSupervisionPolicy(r.Context(), envScope(p), sid, body)

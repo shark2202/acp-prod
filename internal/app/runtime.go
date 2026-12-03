@@ -371,6 +371,21 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	}
 	scopedEnv := ports.EnvScope{WorkspaceID: ws, EnvironmentID: env}
 
+	// FR-MCP4: a high-risk MCP supervision-policy change is applied only after
+	// a human approves the stored request. The approval service owns the
+	// decision state; this callback is the action side.
+	approval.SetOnDecide(func(ctx context.Context, a ports.Approval) error {
+		if a.Kind != "supervision_policy" {
+			return nil
+		}
+		policy, _ := a.Request["policy"].(map[string]any)
+		if policy == nil {
+			return &ports.Error{Code: "validation_failed", Message: "approval request has no policy", HTTPStatus: 422}
+		}
+		_, err := sentinel.PutSupervisionPolicy(ctx, scopedEnv, a.SessionID, policy)
+		return err
+	})
+
 	// B: outbound senders, bidirectional channels, plugin host. All are
 	// constructed here (the composition root) and only the ports surface leaves
 	// this package.
