@@ -353,6 +353,11 @@ def case_mcp_self_scope(ctx: CaseContext) -> list[str]:
         "acp_channel_create",
         "acp_channel_binding_create",
         "acp_supervision_set",
+        "acp_webhook_endpoint_list",
+        "acp_webhook_endpoint_create",
+        "acp_webhook_endpoint_get",
+        "acp_webhook_endpoint_update",
+        "acp_webhook_endpoint_delete",
     }
     spec = str(ctx.repo_root / "contracts" / "openapi.yaml")
     requests = [
@@ -380,7 +385,7 @@ def case_mcp_self_scope(ctx: CaseContext) -> list[str]:
     by_id = {r.get("id"): r for r in responses}
     tools = by_id.get(2, {}).get("result", {}).get("tools", [])
     names = {t.get("name") for t in tools}
-    require(len(tools) == 18, f"self tools/list count={len(tools)} want 18: {sorted(names)}")
+    require(len(tools) == 13, f"self tools/list count={len(tools)} want 13: {sorted(names)}")
     require(not (names & operator_only), f"self token saw operator tools: {sorted(names & operator_only)}")
     require("acp_session_complete" in names and "acp_session_get" in names, f"self tools={sorted(names)}")
 
@@ -401,7 +406,7 @@ def case_mcp_self_scope(ctx: CaseContext) -> list[str]:
     ctx.http.delete(f"/v1/mcp-tokens/{token_id}")
     return [
         f"self_token={created.get('prefix')} tools={len(tools)}",
-        "operator_tools_hidden=true complete_own=ok complete_foreign=error",
+        "operator_tools_hidden=true webhook_tools_hidden=true complete_own=ok complete_foreign=error",
         "acp_supervision_set=-32601 token_not_echoed=true",
     ]
 
