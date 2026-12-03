@@ -780,7 +780,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 | `keys ls/create/revoke`† | `/v1/keys`†（身份面） | `admin:*` |
 | `whoami`† | `/v1/whoami`†（身份面） | token 自省 |
 | `config get/export/status` | `GET /v1/config`、`/export`、`/status` | `admin:*` |
-| `config validate/apply` | `POST /v1/config/apply` | `admin:*` |
+| `config validate/apply` | `POST /v1/config/validate`、`POST /v1/config/apply` | `admin:*` |
 | `config resolve/rollback` | `POST /v1/config/resolve`、`/rollback` | `admin:*` |
 | `sessions ls/get/snapshot` | `GET /v1/sessions`、`/{id}`、`/snapshot` | `sessions:read` |
 | `sessions create/delete/resume` | `POST/DELETE /v1/sessions`、`POST /resume` | `sessions:write` |
@@ -800,7 +800,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 | `messages send/get/replay`† | `POST /v1/messages`、`GET /v1/messages/{id}`、`POST /v1/messages/{id}/replay` | `messages:write` |
 | `channels ...` / `bindings ...` | `/v1/channels`、`/v1/channel-bindings` | `channels:*` |
 | `escalations ls/get/reply/resolve/reopen` | `/v1/escalations`、`/{id}/reply`、`/resolve`、`/reopen` | `supervision:*` |
-| `mcp tokens ...`（规划） | 未实现 | — |
+| `mcp tokens ...`（CLI 规划） | `/v1/mcp-tokens`（API 已接，CLI 未接） | — |
 | `usage show` | `GET /v1/usage` | `usage:read` |
 | `audit export` | `GET /v1/audit` | `admin:*` |
 | `serve` / `gateway` / `db` / 独立 `acp-mcp` | 本地进程 | 本机权限 |
