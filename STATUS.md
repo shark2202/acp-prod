@@ -9,7 +9,7 @@
 | 指标 | 实测 |
 |---|---|
 | 代码/证据 HEAD | `7839af3` |
-| 独立验收 | **43/43 PASS**，FR **74/116**，42 GAP |
+| 独立验收 | **44/44 PASS**，FR **75/116**，41 GAP |
 | 测试函数 | **369 internal / 372 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
@@ -653,6 +653,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-03T13:49Z **P26：file hot-reload 独立验收**：ACC-42 直接修改 config dir 的 triggers.json，运行中 server watcher 自动投影；非法 JSON 保留上一版；覆盖 CFG4/CFG6。全量 **42/42 PASS**，FR **73/116**、43 GAP。
 
 - 2026-12-03T14:11Z **P27：config file_missing 可见性**：`FileProvider` 记录已加载文档，删除后 `/v1/config/status.file_missing` 报告路径；投影保留上一版。测试 `TestFileProviderReportsMissingFiles`、ACC-43。全量 **43/43 PASS**，FR **74/116**、42 GAP。
+
+- 2026-12-03T15:03Z **P28：CLI 备份/DB 完整性验收**：ACC-44 真实 `acp db backup` + `acp db check`；全量 **44/44 PASS**，FR **75/116**、41 GAP。ACC-38 验收等待调至 45s，产品 10-run 上限不变。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

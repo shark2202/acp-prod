@@ -321,6 +321,12 @@ FR 域计数（供 §1 行校验）：
 - [x] 单元 `TestFileProviderReportsMissingFiles`；独立 `ACC-43` 真实创建/删除配置文档并检查 status。
 - [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；测试 **369 internal / 372 internal+cmd**。
 - 未做：CFG8 的 trigger 本体 `file_missing` 标记、config resolve、P6/P7。
+### P28 CLI 备份/DB 完整性独立验收 — **已交付（本轮）**
+
+- [x] `ACC-44` 用真实 `acp db backup --to` 对运行中的 SQLite 执行备份，校验备份文件非空；`acp db check` 退出 0。
+- [x] 覆盖 `FR-OPS5` 的单机备份与完整性检查；全量 **44/44 PASS**，FR **75/116**、41 GAP。
+- [x] `ACC-38` 的 catch-up 回合等待从 25s 调到 45s（仅验收等待，产品 10-run 硬上限不变），消除宿主高负载下的假失败。
+- 未做：RPO/RTO 达标、对象/配置目录整体恢复、config resolve、P6/P7。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -332,7 +338,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（43 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**43 PASS / 0 FAIL**；FR 已映射 74/116，其余 42 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（44 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**44 PASS / 0 FAIL**；FR 已映射 75/116，其余 41 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

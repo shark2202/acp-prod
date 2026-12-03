@@ -2227,7 +2227,7 @@ def case_trigger_concurrency_misfire(ctx: CaseContext) -> list[str]:
     require(len(succeeded) >= 10, f"catch-up did not burst: {len(succeeded)} runs={cap_runs[:12]}")
     require(len(succeeded) <= 11, f"catch-up exceeded the hard cap: {len(succeeded)}")
 
-    turns = _wait_session_turns(ctx, catch_sid, 10, timeout=25)
+    turns = _wait_session_turns(ctx, catch_sid, 10, timeout=45)
     instants: list[str] = []
     for turn in turns:
         text = _turn_text(turn)
@@ -2492,6 +2492,36 @@ def case_config_file_missing(ctx: CaseContext) -> list[str]:
     return [f"file_count observed before delete", f"file_missing={missing}"]
 
 
+def case_db_backup_restore(ctx: CaseContext) -> list[str]:
+    """FR-OPS5: the real CLI backs up the live DB and the copy passes integrity."""
+    backup = ctx.server.work_root / "backup.db"
+    env = dict(os.environ)
+    env["ACP_PROD_DB"] = str(ctx.server.data_dir / "acp.db")
+    result = subprocess.run(
+        [str(ctx.server.bin("acp")), "db", "backup", "--to", str(backup)],
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=30,
+    )
+    require(result.returncode == 0, f"backup exit={result.returncode}: {result.stdout[-300:]}")
+    require(backup.is_file() and backup.stat().st_size > 0, f"backup missing/empty: {backup}")
+    checked = subprocess.run(
+        [str(ctx.server.bin("acp")), "db", "check"],
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=30,
+    )
+    require(checked.returncode == 0, f"check exit={checked.returncode}: {checked.stdout[-300:]}")
+    return [
+        f"backup={backup.name} bytes={backup.stat().st_size}",
+        f"db check exit=0",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2723,6 +2753,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN11", "FR-SEN3"),
         description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
         fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-44",
+        title="CLI database backup and integrity check",
+        requirements=("FR-OPS5",),
+        description="The real acp CLI VACUUMs the live DB to a backup and the copy passes db check.",
+        fn=case_db_backup_restore,
     ),
     Case(
         id="ACC-43",

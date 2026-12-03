@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-03（CLI 备份/DB 完整性验收）
+
+* **OPS5（部分）**：ACC-44 真实 CLI 备份运行中 SQLite，备份非空；`acp db check` 退出 0。
+* **验收**：全量 44/44，FR 75/116、41 GAP；ACC-38 等待 25s→45s（仅验收，产品硬上限不变）。
+
 ## 2026-12-03（config file_missing 可见性）
 
 * **CFG8（部分）**：FileProvider 记录已加载文档；删除后 `/v1/config/status.file_missing` 报告路径，不再固定空数组；投影保留上一版。
