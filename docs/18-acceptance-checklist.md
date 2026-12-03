@@ -302,6 +302,13 @@ FR 域计数（供 §1 行校验）：
 - [x] `handleRunTrigger` 对 `mcp:self` 增加独立每会话窗口限流（默认 30 次/分钟）；超限返回 429 `rate_limited` + `Retry-After: 1`，不受可选全局 limiter 是否启用影响。
 - [x] 测试 `TestSelfTriggerRunBudget`：窗口内 30 次允许、第 31 次拒绝、其他会话独立、非 self 不受影响、窗口后恢复。
 - 未做：MCP4 高风险审批、config `resolve`、P6/D 外部 VERDICT、P7 GA。
+### P25 MCP high-risk supervision approval — **已交付（本轮）**
+
+- [x] MCP operator 的 `PUT /v1/sessions/{id}/supervision`（`X-ACP-Surface: mcp`）不再直接写策略，而是创建 `supervision_policy` Approval 并返回 202 `pending_approval`；human 决策后由 runtime `OnDecide` 回调应用策略。
+- [x] `mcp:self` 仍在更早的 scope gate 403；MCP operator 自己也不能 decide（无工具/无 decide 授权）。
+- [x] 独立 `ACC-41` 真实 operator token 验证 202、pending approval、agent decide 被拒、human approve 后策略生效。
+- [x] 全量 **41/41 PASS**，FR **71/116**、45 GAP；`make a0`/`release_gate` PASS。
+- 未做：config `resolve`、P6/D 外部 VERDICT、P7 GA；直接 human API 仍可即时写策略（安全边界保持）。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -313,7 +320,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（40 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**40 PASS / 0 FAIL**；FR 已映射 70/116，其余 46 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（41 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**41 PASS / 0 FAIL**；FR 已映射 71/116，其余 45 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

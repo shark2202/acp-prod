@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-03（MCP high-risk supervision approval）
+
+* **MCP4**：MCP operator 的 supervision PUT 创建 `supervision_policy` Approval（202 pending）；human 决定后 runtime `OnDecide` 应用；agent 无 decide 路径。
+* **验收**：ACC-41 真实 operator token；全量 41/41，FR 71/116、45 GAP；config resolve/P6/P7 仍为 GAP。
+
 ## 2026-12-03（MCP self trigger-run rate limit）
 
 * **MCP7**：`mcp:self` 每会话 trigger-run 默认 30 次/分钟，超限 429 `rate_limited` + `Retry-After: 1`；独立于可选全局 limiter，测试 `TestSelfTriggerRunBudget`。

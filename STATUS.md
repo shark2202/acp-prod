@@ -8,13 +8,13 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `955437d` |
-| 独立验收 | **40/40 PASS**，FR **70/116**，46 GAP |
+| 代码/证据 HEAD | `0989e50` |
+| 独立验收 | **41/41 PASS**，FR **71/116**，45 GAP |
 | 测试函数 | **368 internal / 371 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P22/P23 已交付：MCP self trigger 默认预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS；每会话自触发速率限制、MCP4 审批仍为 GAP。
+P22–P25 已交付：MCP self trigger 默认预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制、MCP high-risk supervision approval；config resolve、P6/P7 仍为 GAP。
 
 ## 1. 目标
 
@@ -647,6 +647,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-03T11:45Z **P23：webhook Sender SSRF/HTTPS**：Runtime 默认装配 outbound webhook transport；`UpsertSender` 持久化前调用 `Verify`，HTTP/私网策略错误返回 4xx；ACC-40 真实 API 验证 http loopback 被拒、https 创建/列出/删除。全量 **40/40 PASS**，FR **70/116**、46 GAP。未做：每会话自触发速率限制、MCP4 审批、config resolve、P6/P7。
 
 - 2026-12-03T12:05Z **P24：MCP self trigger-run rate limit**：`mcp:self` 每会话默认 30 次/分钟，超限 429 `rate_limited` + `Retry-After: 1`；独立于可选全局 limiter。测试 `TestSelfTriggerRunBudget`。全量验收仍 **40/40**、FR 70/116、46 GAP；MCP4、config resolve、P6/P7 未闭环。
+
+- 2026-12-03T13:30Z **P25：MCP high-risk supervision approval**：MCP operator 的 supervision PUT 创建 `supervision_policy` Approval（202 pending），human decide 后经 approval service `OnDecide` 应用；agent 不能 decide。ACC-41 真实 operator token 覆盖。全量 **41/41 PASS**，FR **71/116**、45 GAP。未做：config resolve、P6/P7。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```
