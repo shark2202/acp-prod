@@ -388,6 +388,54 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/sessions/{session_id}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [Sessions]
+      operationId: suspendSession
+      summary: Reclaim the agent process while keeping the session resumable
+      x-acp-risk: medium
+      responses:
+        '200':
+          description: Suspended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionLifecycleResult'
+        '409':
+          description: Session has a running turn or is closed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/sessions/{session_id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [Sessions]
+      operationId: resumeSession
+      summary: Resume a suspended or failed session without creating a new one
+      x-acp-risk: medium
+      responses:
+        '200':
+          description: Resumed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionLifecycleResult'
+        '409':
+          description: Session is closed or not resumable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/sessions/{session_id}/turns:
     parameters:
       - $ref: '#/components/parameters/SessionId'
@@ -1718,6 +1766,13 @@ components:
           type: object
           description: Mutable at runtime; PATCH replaces the whole object.
           additionalProperties: true
+
+    SessionLifecycleResult:
+      type: object
+      required: [session_id, status]
+      properties:
+        session_id: {type: string}
+        status: {type: string, enum: [idle, suspended]}
 
     SessionParkRequest:
       type: object

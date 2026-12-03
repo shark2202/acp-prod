@@ -39,6 +39,9 @@ type Supervisor interface {
 	Prompt(ctx context.Context, sessionID string, in TurnInput) (TurnID, error)
 	Cancel(ctx context.Context, turnID string) error
 	Resume(ctx context.Context, sessionID string) error
+	// Suspend reclaims the agent process while keeping the session resumable
+	// (idle reclaim). It refuses while a turn is active.
+	Suspend(ctx context.Context, sessionID string) error
 	Close(ctx context.Context, sessionID string) error
 	Snapshot(ctx context.Context, sessionID string) (SessionSnapshot, error)
 	Complete(ctx context.Context, sessionID string, decl CompletionDecl) error

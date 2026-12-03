@@ -187,6 +187,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/sessions/{id}", s.handleGetSession)
 	s.mux.HandleFunc("DELETE /v1/sessions/{id}", s.handleDeleteSession)
 	s.mux.HandleFunc("PATCH /v1/sessions/{id}", s.handlePatchSession)
+	s.mux.HandleFunc("POST /v1/sessions/{id}/suspend", s.handleSuspendSession)
+	s.mux.HandleFunc("POST /v1/sessions/{id}/resume", s.handleResumeSession)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/snapshot", s.handleSnapshot)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/turns", s.handleCreateTurn)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/turns", s.handleListTurns)
@@ -766,6 +768,54 @@ func (s *Server) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// handleSuspendSession reclaims the agent process while preserving the
+// session (idle reclaim). The session stays resumable; a running turn is 409.
+func (s *Server) handleSuspendSession(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "sessions:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervisor == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if !s.sessionInScope(r.Context(), p, id) || (mcpSelfScoped(p) && p.SessionID != id) {
+		writeProblem(w, r, ports.ErrNotFound)
+		return
+	}
+	if err := s.deps.Supervisor.Suspend(r.Context(), id); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"session_id": id, "status": "suspended"})
+}
+
+// handleResumeSession explicitly resumes a suspended/failed session through the
+// same supervisor path used by idle reclaim; it never creates a new ACP session.
+func (s *Server) handleResumeSession(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "sessions:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervisor == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if !s.sessionInScope(r.Context(), p, id) || (mcpSelfScoped(p) && p.SessionID != id) {
+		writeProblem(w, r, ports.ErrNotFound)
+		return
+	}
+	if err := s.deps.Supervisor.Resume(r.Context(), id); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"session_id": id, "status": "idle"})
 }
 
 func (s *Server) handleDeleteSession(w http.ResponseWriter, r *http.Request) {

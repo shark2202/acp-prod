@@ -118,7 +118,8 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | GET | `/v1/sessions/{session_id}` | 详情 |
 | PATCH | `/v1/sessions/{session_id}` | 改名、metadata、`permission_policy`、`supervision.enabled`；`supervision` 需 `supervision:write`，`mcp:self` 不可 |
 | DELETE | `/v1/sessions/{session_id}` | 关闭并回收进程 |
-| POST | `/v1/sessions/{session_id}/resume` | 显式恢复被回收/失败的会话 |
+| POST | `/v1/sessions/{session_id}/suspend` | 回收 agent 进程，会话保持可恢复；运行中回合 409 |
+| POST | `/v1/sessions/{session_id}/resume` | 显式恢复被回收/失败的会话；不创建新 ACP 会话 |
 | GET | `/v1/sessions/{session_id}/snapshot` | 客户端首屏快照：状态、最近回合、待审批、usage |
 | GET | `/v1/sessions/{session_id}/events` | SSE 实时事件 |
 | GET | `/v1/sessions/{session_id}/events/history` | 历史事件（分页） |

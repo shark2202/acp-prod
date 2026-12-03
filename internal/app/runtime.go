@@ -858,6 +858,14 @@ func (p *persistingSupervisor) Resume(ctx context.Context, sessionID string) err
 	return nil
 }
 
+func (p *persistingSupervisor) Suspend(ctx context.Context, sessionID string) error {
+	if err := p.Supervisor.Suspend(ctx, sessionID); err != nil {
+		return err
+	}
+	p.persist(ctx, sessionID)
+	return nil
+}
+
 func (p *persistingSupervisor) Close(ctx context.Context, sessionID string) error {
 	if err := p.Supervisor.Close(ctx, sessionID); err != nil {
 		return err
