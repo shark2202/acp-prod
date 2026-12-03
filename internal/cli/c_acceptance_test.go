@@ -31,6 +31,11 @@ func TestAcceptance_CLI1_CommandsMapToV1(t *testing.T) {
 	defer srv.Close()
 	r := New(srv.URL, "tok")
 
+	cfgFile := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(cfgFile, []byte(`{}`), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
 	cmds := [][]string{
 		{"sessions", "create", "--agent", "a"},
 		{"sessions", "snapshot", "--id", "s"},
@@ -100,6 +105,12 @@ func TestAcceptance_CLI1_CommandsMapToV1(t *testing.T) {
 		{"agents", "register", "--name", "n", "--command", "/bin/true"},
 		{"agents", "update", "--id", "x", "--data", `{}`},
 		{"agents", "delete", "--id", "x"},
+		{"agents", "probe", "--id", "x"},
+		{"config", "validate", "--file", cfgFile},
+		{"config", "apply", "--file", cfgFile, "--dry-run"},
+		{"mcp", "tokens", "ls"},
+		{"mcp", "tokens", "create", "--session", "s"},
+		{"mcp", "tokens", "revoke", "--id", "t1"},
 	}
 	for _, argv := range cmds {
 		if code, _, errOut := runCLI(r, argv...); code != ExitOK {

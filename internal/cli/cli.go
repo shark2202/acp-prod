@@ -121,7 +121,8 @@ func parseArgs(argv []string) (*parsed, error) {
 		switch {
 		case strings.HasPrefix(a, "--"):
 			name := a[2:]
-			if name == "follow" || name == "token-stdin" || name == "all" {
+			if name == "follow" || name == "token-stdin" || name == "all" ||
+				name == "dry-run" || name == "yes" || name == "via-api" {
 				p.flags[name] = "true"
 				continue
 			}
@@ -330,6 +331,29 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		return c.read(ctx, g, "/v1/config/status", stdout, stderr)
 	case "config export":
 		return c.read(ctx, g, "/v1/config/export", stdout, stderr)
+	case "config validate":
+		return c.configBundle(ctx, g, p, "/v1/config/validate",
+			"usage: config validate --file <path> [--mode merge|replace] [--via-api]", false, stdout, stderr)
+	case "config apply":
+		return c.configBundle(ctx, g, p, "/v1/config/apply",
+			"usage: config apply --file <path> [--dry-run] [--mode merge|replace] [--yes]", true, stdout, stderr)
+
+	// --- mcp tokens -----------------------------------------------------------
+	case "mcp tokens":
+		verb := ""
+		if len(p.pos) > 2 {
+			verb = p.pos[2]
+		}
+		switch verb {
+		case "ls":
+			return c.mcpTokensList(ctx, g, p, stdout, stderr)
+		case "create":
+			return c.mcpTokensCreate(ctx, g, p, stdout, stderr)
+		case "revoke":
+			return c.mcpTokensRevoke(ctx, g, p, stdout, stderr)
+		default:
+			return usageErr(stderr, "usage: mcp tokens <ls|create|revoke> [--session <id>] [--scope self|operator|admin] [--ttl <dur>] [--id <id>] [--yes]")
+		}
 
 	case "agents ls":
 		return c.read(ctx, g, "/v1/agents", stdout, stderr)
@@ -717,6 +741,126 @@ func (c *Runner) auditExport(ctx context.Context, g globalOpts, p *parsed, stdou
 	}
 	_, _ = stdout.Write(buf.Bytes())
 	return ExitOK, nil
+}
+
+// configBundle sends one raw config document to the validate/apply endpoint.
+// The bundle key is the file's basename and the value its raw UTF-8 text; the
+// server adds the schema/reconciler semantics. --via-api is accepted for
+// compatibility but has no local counterpart: this CLI is a thin client, so
+// validation is always performed by the server.
+func (c *Runner) configBundle(ctx context.Context, g globalOpts, p *parsed, path, usage string, apply bool, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	file := p.flags["file"]
+	if file == "" && len(p.pos) > 2 {
+		file = p.pos[2]
+	}
+	if file == "" {
+		return usageErr(stderr, usage)
+	}
+	mode := p.flags["mode"]
+	if mode != "" && mode != "merge" && mode != "replace" {
+		return usageErr(stderr, "usage: --mode must be merge|replace")
+	}
+	read := c.readFile
+	if read == nil {
+		read = os.ReadFile
+	}
+	data, err := read(file)
+	if err != nil {
+		return usageErr(stderr, "read config file "+file+": "+err.Error())
+	}
+	body := map[string]any{"files": map[string]string{filepath.Base(file): string(data)}}
+	if mode != "" {
+		body["mode"] = mode
+	}
+	if apply {
+		body["dry_run"] = p.flags["dry-run"] == "true"
+	}
+	return c.write(ctx, g, p, http.MethodPost, path, body, stdout, stderr)
+}
+
+// mcpTokensList reads GET /v1/mcp-tokens. The endpoint has no session filter,
+// so --session filters the returned rows client-side without inventing a
+// server query.
+func (c *Runner) mcpTokensList(ctx context.Context, g globalOpts, p *parsed, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	want := p.flags["session"]
+	if want == "" {
+		return c.read(ctx, g, "/v1/mcp-tokens", stdout, stderr)
+	}
+	token, err := c.resolveToken(g)
+	if err != nil {
+		_, _ = io.WriteString(stderr, err.Error()+"\n")
+		return ExitAuth, nil
+	}
+	status, data, err := c.doWithRetry(ctx, token, g, http.MethodGet, "/v1/mcp-tokens", nil, "")
+	if err != nil {
+		_, _ = io.WriteString(stderr, "request failed: "+err.Error()+"\n")
+		return ExitNetwork, nil
+	}
+	if status < http.StatusOK || status >= http.StatusMultipleChoices {
+		_, _ = stderr.Write(data)
+		if len(data) > 0 && data[len(data)-1] != '\n' {
+			_, _ = io.WriteString(stderr, "\n")
+		}
+		return exitForStatus(status), nil
+	}
+	var resp struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(data, &resp); err != nil {
+		_, _ = io.WriteString(stderr, "invalid mcp tokens response: "+err.Error()+"\n")
+		return ExitError, nil
+	}
+	filtered := make([]json.RawMessage, 0, len(resp.Data))
+	for _, raw := range resp.Data {
+		var row struct {
+			SessionID string `json:"session_id"`
+		}
+		if json.Unmarshal(raw, &row) == nil && row.SessionID == want {
+			filtered = append(filtered, raw)
+		}
+	}
+	out, _ := json.Marshal(map[string]any{"data": filtered})
+	c.render(g, out, stdout)
+	return ExitOK, nil
+}
+
+// mcpTokensCreate mints a session-bound dynamic MCP token. The plaintext token
+// appears only in the create response; it is never put in argv, an error, or a
+// log line by this CLI.
+func (c *Runner) mcpTokensCreate(ctx context.Context, g globalOpts, p *parsed, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	sid := p.flags["session"]
+	if sid == "" {
+		return usageErr(stderr, "usage: mcp tokens create --session <id> [--scope self|operator|admin] [--ttl <dur>]")
+	}
+	scope := p.flags["scope"]
+	if scope != "" && scope != "self" && scope != "operator" && scope != "admin" {
+		return usageErr(stderr, "usage: --scope must be self|operator|admin")
+	}
+	body := map[string]any{"session_id": sid}
+	if scope != "" {
+		body["scope"] = scope
+	}
+	if ttl := p.flags["ttl"]; ttl != "" {
+		d, err := time.ParseDuration(ttl)
+		if err != nil || d <= 0 {
+			return usageErr(stderr, "usage: --ttl must be a positive duration (for example 24h)")
+		}
+		body["expires_at"] = time.Now().Add(d).UTC().Format(time.RFC3339)
+	}
+	return c.write(ctx, g, p, http.MethodPost, "/v1/mcp-tokens", body, stdout, stderr)
+}
+
+// mcpTokensRevoke deletes one token. A 2xx (including 204 No Content) is
+// success; the server's problem JSON is forwarded to stderr otherwise.
+func (c *Runner) mcpTokensRevoke(ctx context.Context, g globalOpts, p *parsed, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	id := p.flags["id"]
+	if id == "" && len(p.pos) > 3 {
+		id = p.pos[3]
+	}
+	if id == "" {
+		return usageErr(stderr, "usage: mcp tokens revoke <id> [--yes]")
+	}
+	return c.write(ctx, g, p, http.MethodDelete, "/v1/mcp-tokens/"+esc(id), nil, stdout, stderr)
 }
 
 func cloneValues(v url.Values) url.Values {
