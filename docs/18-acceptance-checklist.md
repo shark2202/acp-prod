@@ -249,6 +249,13 @@ FR 域计数（供 §1 行校验）：
 - [x] 新增 `ACC-28` Sender/suppression 控制面（`FR-SND1/FR-SND9`）、`ACC-29` channel/binding 生命周期（不声明 FR）、`ACC-30` session list filter/PATCH/turn 幂等（`FR-T5`）、`ACC-31` config 悬空引用指针与导出保密（`FR-CFG2/FR-CFG11`）。
 - [x] 全量验收 **31/31 PASS**；FR **59/116**、57 GAP；连续复跑无 flake。
 - 未做：未配置真实 transport，reserve/suppressed/quota/verify 投递路径与 channel replace/启动/停止未断言；ACC-29 不声明 FR。
+### P17 Supervision/config 独立验收扩展 — **已交付（本轮）**
+
+- [x] `ACC-32` 确定性 park 原因映射（ask_user→question、permission→permission、error→blocker、channel_reply 不升级、同签名 tick 不重复）；映射 `FR-SEN17/SEN3/SEN8`。
+- [x] `ACC-33` Supervision 策略门控（enabled=false 不动作、escalate_on_hard_blocker=false、max_nudges=0→heartbeat）；映射 `FR-SEN11/SEN3`。
+- [x] `ACC-34` 多文件 config 全有或全无（合法 senders + 悬空 sessions 整体 422，generation/hash/files/projection 不变）；映射 `FR-CFG5`。
+- [x] 全量 **34/34 PASS**，FR **64/116**、52 GAP；连续两次全量复跑无 flake；`--case` 不覆盖 latest.*。
+- 未做：S4/S5 无公开 suspend/resume 入口；S7/S8/S9 需要能协商不同 ACP 版本/声明 configOptions/发起 fs/terminal/auth 的 fixture；CFG4/6/8/12 v1 file provider 未暴露 watch/hot_reload/file_missing 公共面。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -260,7 +267,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（31 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**31 PASS / 0 FAIL**；FR 已映射 59/116，其余 57 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（34 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**34 PASS / 0 FAIL**；FR 已映射 64/116，其余 52 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
