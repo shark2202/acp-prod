@@ -16,9 +16,9 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 100 |
-| OpenAPI path / op | 46 / 65 |
-| OpenAPI 已路由 | 65 / 65（缺 0） |
+| `/v1` 路由 | 102 |
+| OpenAPI path / op | 48 / 67 |
+| OpenAPI 已路由 | 67 / 67（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
 | 测试函数 | 354（internal）/ 357（internal+cmd） |
 | CLI case 标签（含嵌套） | 84 |
@@ -84,7 +84,7 @@ FR 域计数（供 §1 行校验）：
 
 | 产品面 | 入口 | 实现范围 | 验证 | 缺口 |
 |---|---|---|---|---|
-| HTTP `/v1` API | `cmd/server` | 99 条 `/v1` 路由；OpenAPI 64 op 中 64 已路由 | 门禁 + app/api 测试 | session PATCH 支持 policy/supervision；agent DELETE 为软删（保留历史会话） |
+| HTTP `/v1` API | `cmd/server` | 102 条 `/v1` 路由；OpenAPI 67 op 中 67 已路由 | 门禁 + app/api 测试 | session PATCH 支持 policy/supervision；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
 | MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new`/`resume`/`load` 注入已接 |
 | CLI | `cmd/acp` | 84 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read/write、mcp tokens，含 agents catalog/messages replay/config rollback） | CLI 测试 | config resolve 暂无 CLI case |
@@ -256,6 +256,12 @@ FR 域计数（供 §1 行校验）：
 - [x] `ACC-34` 多文件 config 全有或全无（合法 senders + 悬空 sessions 整体 422，generation/hash/files/projection 不变）；映射 `FR-CFG5`。
 - [x] 全量 **34/34 PASS**，FR **64/116**、52 GAP；连续两次全量复跑无 flake；`--case` 不覆盖 latest.*。
 - 未做：S4/S5 无公开 suspend/resume 入口；S7/S8/S9 需要能协商不同 ACP 版本/声明 configOptions/发起 fs/terminal/auth 的 fixture；CFG4/6/8/12 v1 file provider 未暴露 watch/hot_reload/file_missing 公共面。
+### P18 Session suspend/resume public lifecycle — **已交付（本轮）**
+
+- [x] `POST /v1/sessions/{id}/suspend`：回收 agent 进程、会话保持可恢复；运行中回合/已关闭 409；mcp:self 只能操作自身会话。
+- [x] `POST /v1/sessions/{id}/resume`：复用既有 ACP 会话，不新建；持久化 `persistingSupervisor` 状态；MCP 注入路径由 fake-agent 的 resume MCP 能力覆盖。
+- [x] OpenAPI 48 paths / 67 ops；docs/04 session 表补齐 suspend；独立 `ACC-35` 真实 HTTP 验证 suspend→suspended、resume→idle、同会话继续 turn。
+- [x] 全量验收 **35/35 PASS**，FR **66/116**、50 GAP；`make a0`/`release_gate -p=1` PASS。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -267,7 +273,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（34 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**34 PASS / 0 FAIL**；FR 已映射 64/116，其余 52 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（35 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**35 PASS / 0 FAIL**；FR 已映射 66/116，其余 50 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
