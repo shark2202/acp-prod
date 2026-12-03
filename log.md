@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-03（Supervision/config 验收扩展）
+
+* **验收**：新增 ACC-32 确定性 park 原因映射（SEN17/SEN3/SEN8）、ACC-33 Supervision 策略门控（SEN11/SEN3）、ACC-34 多文件 config 全有或全无（CFG5）；全量 34/34，FR 64/116、52 GAP。
+* **边界**：S4/S5 无公开 suspend/resume；S7/S8/S9 缺多版本/能力 fixture；CFG4/6/8/12 无 public watch/hot_reload 面。
+
 ## 2026-12-03（独立验收广度扩展）
 
 * **验收**：新增 ACC-28 sender/suppression、ACC-29 channel/binding 生命周期、ACC-30 session filter/PATCH/turn 幂等、ACC-31 config 悬空引用/导出保密；全量 31/31，FR 59/116、57 GAP。
