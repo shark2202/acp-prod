@@ -383,6 +383,15 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			transports[k] = v
 		}
 	}
+	// SND3: outbound webhook senders must always have a real transport. The
+	// transport enforces HTTPS/SSRF/redirect policy; private targets are only
+	// allowed when the operator explicitly enabled them for local/test use.
+	if _, ok := transports["webhook"]; !ok {
+		transports["webhook"] = sender.NewWebhookTransport(sender.WebhookOptions{
+			AllowPrivate: cfg.EventCallbackAllowPrivate,
+			Resolver:     secrets,
+		})
+	}
 	var senderLimiter ports.RateLimiter
 	if cfg.SenderRate.Limit > 0 {
 		senderLimiter = authn.NewTokenBucketLimiter()

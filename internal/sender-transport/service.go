@@ -112,6 +112,17 @@ func (d *Dispatcher) UpsertSender(ctx context.Context, env ports.EnvScope, body 
 		// characters so it cannot smuggle additional headers (SND4).
 		return nil, validation("from_email contains control characters", "/spec/from_email")
 	}
+	if typ == "webhook" {
+		// SND3: validate the fixed outbound URL policy before persisting a
+		// sender. The transport re-validates at send time and on every redirect;
+		// this early check makes an invalid URL a 4xx create error, not a
+		// silently broken sender.
+		if tr := d.opt.Transports[typ]; tr != nil {
+			if verr := tr.Verify(ctx, ports.Sender{Type: typ, Spec: spec}); verr != nil {
+				return nil, verr
+			}
+		}
+	}
 	specRaw, err := json.Marshal(spec)
 	if err != nil {
 		return nil, validation("spec is not serializable", "/spec")
