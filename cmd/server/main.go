@@ -37,6 +37,12 @@ func main() {
 	mcpCommand := flag.String("mcp-command", envOr("ACP_PROD_MCP_COMMAND", "acp-mcp"), "MCP server executable injected into session/new (empty disables)")
 	mcpAPIURL := flag.String("mcp-api-url", envOr("ACP_PROD_MCP_API_URL", ""), "control-plane base URL for the injected MCP server (empty uses http://<listen>)")
 	mcpTokenTTL := flag.Duration("mcp-token-ttl", envDuration("ACP_PROD_MCP_TOKEN_TTL", 24*time.Hour), "lifetime of the session-scoped MCP token (1m..168h)")
+	// FR-S4 automatic reclaim: suspend an idle session's agent process after the
+	// TTL, and/or cap resident processes with LRU eviction. Both default to 0
+	// (disabled), preserving prior behavior.
+	idleTTL := flag.Duration("idle-ttl", envDuration("ACP_PROD_IDLE_TTL", 0), "suspend an idle session's agent process after this duration (0 disables)")
+	maxResident := flag.Int("max-resident-sessions", envInt("ACP_PROD_MAX_RESIDENT_SESSIONS", 0), "max resident agent processes; least-recently-used idle sessions are suspended (0 disables)")
+	reclaimInterval := flag.Duration("reclaim-interval", envDuration("ACP_PROD_RECLAIM_INTERVAL", 30*time.Second), "idle/max-resident reclaim scan cadence")
 	flag.Parse()
 
 	// D2 layered limiting, one env var per dimension (requests/minute; 0 disables
@@ -84,6 +90,11 @@ func main() {
 		MCPCommand:  *mcpCommand,
 		MCPAPIURL:   mcpURL,
 		MCPTokenTTL: *mcpTokenTTL,
+		// FR-S4: automatic idle reclaim. Disabled by default; an operator opts
+		// in with --idle-ttl / --max-resident-sessions.
+		IdleTTL:             *idleTTL,
+		MaxResidentSessions: *maxResident,
+		ReclaimInterval:     *reclaimInterval,
 		// Outbound event callbacks are HTTPS-only by default; local deployments
 		// may explicitly allow private targets (never in production).
 		EventCallbackAllowPrivate: os.Getenv("ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE") == "1",

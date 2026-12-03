@@ -75,6 +75,16 @@ type RuntimeConfig struct {
 	// use it to launch a fixture subprocess with a short cancel grace.
 	Supervisor supervisor.Options
 
+	// IdleTTL, MaxResidentSessions and ReclaimInterval enable automatic idle
+	// reclaim in the core supervisor (FR-S4). Zero values keep it disabled.
+	// See supervisor.Options for the exact eviction semantics: only idle
+	// sessions with no running/queued turn are suspended, and reclaimed
+	// sessions stay resumable. These explicit fields win over the same fields
+	// on Supervisor when nonzero, so tests may inject either.
+	IdleTTL             time.Duration
+	MaxResidentSessions int
+	ReclaimInterval     time.Duration
+
 	// MCPCommand and MCPAPIURL enable the acp_prod MCP server injection for new
 	// sessions. When both are empty the runtime keeps the v1 empty mcpServers
 	// list; setting either one enables injection. MCPCommand defaults to
@@ -245,6 +255,17 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	opts := cfg.Supervisor
 	opts.AgentSpec = agents.specFor
 	opts.AdapterFor = agents.adapterFor
+	// Automatic idle reclaim (FR-S4): disabled unless configured. Reclaim goes
+	// through the same Suspend/Resume paths the API uses.
+	if cfg.IdleTTL > 0 {
+		opts.IdleTTL = cfg.IdleTTL
+	}
+	if cfg.MaxResidentSessions > 0 {
+		opts.MaxResidentSessions = cfg.MaxResidentSessions
+	}
+	if cfg.ReclaimInterval > 0 {
+		opts.ReclaimInterval = cfg.ReclaimInterval
+	}
 	// The supervisor emits session.*/turn.* lifecycle events into the shared
 	// log, so the realtime bindings see them without a second emitter.
 	opts.EventLog = eventLog
