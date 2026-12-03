@@ -59,6 +59,7 @@ func TestAcceptance_CLI1_CommandsMapToV1(t *testing.T) {
 		{"messages", "get", "--id", "x"},
 		{"messages", "send", "--id", "x", "--data", `{}`},
 		{"messages", "process", "--id", "x"},
+		{"messages", "replay", "--id", "x"},
 		{"suppressions", "list"},
 		{"suppressions", "add", "--data", `{}`},
 		{"channels", "list"},

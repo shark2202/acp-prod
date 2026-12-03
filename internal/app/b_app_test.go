@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -246,6 +247,112 @@ func TestB2_AppChannelInbound(t *testing.T) {
 	if n := countEvents(t, rt, sid, "turn.completed"); n != 1 {
 		t.Fatalf("duplicate inbound re-executed: turn.completed=%d want 1", n)
 	}
+}
+
+// --- B-5: manual message replay ---------------------------------------------
+
+func TestB5_AppMessageReplay(t *testing.T) {
+	rt, srv, _, _ := startB(t)
+
+	snd := callJSON(t, authReq(t, "POST", srv.URL+"/v1/senders", map[string]any{
+		"key": "mail", "type": "email", "spec": map[string]any{"from_email": "bot@acme.test"},
+	}), http.StatusCreated)
+	senderID, _ := snd["id"].(string)
+	if senderID == "" {
+		t.Fatalf("no sender id in %v", snd)
+	}
+	orig := callJSON(t, authReq(t, "POST", srv.URL+"/v1/senders/"+senderID+"/messages", map[string]any{
+		"to": []string{"human@acme.test"}, "subject": "status", "body": "build green",
+		"headers": map[string]any{"X-Trace": "t1"}, "session_id": "sess_1",
+		"idempotency_key": "orig-1",
+	}), http.StatusAccepted)
+	origID, _ := orig["message_id"].(string)
+	if origID == "" {
+		t.Fatalf("no message_id in %v", orig)
+	}
+
+	replay := callJSON(t, authReq(t, "POST", srv.URL+"/v1/messages/"+origID+"/replay", nil), http.StatusAccepted)
+	newID, _ := replay["message_id"].(string)
+	if newID == "" || newID == origID {
+		t.Fatalf("replay id=%q original=%q want a new message", newID, origID)
+	}
+	if replay["status"] != "accepted" || replay["kind"] != "email" || replay["replayed_from"] != origID {
+		t.Fatalf("replay result=%v", replay)
+	}
+
+	origMsg := callJSON(t, authReq(t, "GET", srv.URL+"/v1/messages/"+origID, nil), http.StatusOK)
+	newMsg := callJSON(t, authReq(t, "GET", srv.URL+"/v1/messages/"+newID, nil), http.StatusOK)
+	if newMsg["sender_id"] != origMsg["sender_id"] || newMsg["kind"] != origMsg["kind"] {
+		t.Fatalf("replay sender/kind=%v/%v want %v/%v", newMsg["sender_id"], newMsg["kind"], origMsg["sender_id"], origMsg["kind"])
+	}
+	ot, _ := origMsg["target"].(map[string]any)
+	nt, _ := newMsg["target"].(map[string]any)
+	for _, key := range []string{"subject", "body", "session_id"} {
+		if nt[key] != ot[key] {
+			t.Fatalf("replay target[%s]=%v want %v", key, nt[key], ot[key])
+		}
+	}
+	if !reflect.DeepEqual(nt["to"], ot["to"]) || !reflect.DeepEqual(nt["headers"], ot["headers"]) {
+		t.Fatalf("replay target=%v want original target=%v", nt, ot)
+	}
+
+	// A repeated replay points at the same new message and does not insert.
+	dup := callJSON(t, authReq(t, "POST", srv.URL+"/v1/messages/"+origID+"/replay", nil), http.StatusAccepted)
+	if dup["status"] != "duplicate" || dup["message_id"] != newID || dup["replayed_from"] != origID {
+		t.Fatalf("duplicate replay=%v want duplicate id=%s", dup, newID)
+	}
+	var rows int
+	if err := rt.DB.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM message`).Scan(&rows); err != nil {
+		t.Fatalf("count messages: %v", err)
+	}
+	if rows != 2 {
+		t.Fatalf("message rows=%d want 2 (original + one replay)", rows)
+	}
+
+	// Unknown ids are 404, never a replay of an arbitrary message.
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/messages/msg_missing/replay", nil), http.StatusNotFound)
+
+	// The replay is audited once, linked back to the original.
+	evs, _, err := rt.EventLog.Read(context.Background(), 0, 1000, ports.Filter{TypePrefix: "message.replayed"})
+	if err != nil {
+		t.Fatalf("read events: %v", err)
+	}
+	if len(evs) != 1 {
+		t.Fatalf("message.replayed events=%d want 1", len(evs))
+	}
+	if evs[0].Data["message_id"] != newID || evs[0].Data["replayed_from"] != origID {
+		t.Fatalf("message.replayed data=%v", evs[0].Data)
+	}
+
+	// A malformed persisted target is a validation error, not a panic.
+	orig2 := callJSON(t, authReq(t, "POST", srv.URL+"/v1/senders/"+senderID+"/messages", map[string]any{
+		"to": []string{"human@acme.test"}, "subject": "s", "body": "b", "idempotency_key": "orig-2",
+	}), http.StatusAccepted)
+	orig2ID, _ := orig2["message_id"].(string)
+	if _, err := rt.DB.ExecContext(context.Background(), `UPDATE message SET target='{not json' WHERE id=?`, orig2ID); err != nil {
+		t.Fatalf("corrupt target: %v", err)
+	}
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/messages/"+orig2ID+"/replay", nil), http.StatusUnprocessableEntity)
+
+	// A persisted email target with no recipients is also rejected.
+	if _, err := rt.DB.ExecContext(context.Background(),
+		`UPDATE message SET target='{"subject":"s","body":"b","request_hash":"h"}' WHERE id=?`, orig2ID); err != nil {
+		t.Fatalf("clear recipients: %v", err)
+	}
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/messages/"+orig2ID+"/replay", nil), http.StatusUnprocessableEntity)
+
+	// A legacy message row can outlive its sender (the sender delete is blocked
+	// by FK while messages exist); replay must fail validation, not panic.
+	if _, err := rt.DB.ExecContext(context.Background(), `PRAGMA foreign_keys=OFF`); err != nil {
+		t.Fatalf("disable fk: %v", err)
+	}
+	if _, err := rt.DB.ExecContext(context.Background(), `DELETE FROM sender WHERE id=?`, senderID); err != nil {
+		t.Fatalf("delete sender: %v", err)
+	}
+	if _, err := rt.DB.ExecContext(context.Background(), `PRAGMA foreign_keys=ON`); err != nil {
+		t.Fatalf("restore fk: %v", err)
+	}
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/messages/"+origID+"/replay", nil), http.StatusUnprocessableEntity)
 }
 
 // --- B-4: plugin admin endpoints are wired ----------------------------------
