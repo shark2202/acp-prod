@@ -291,6 +291,80 @@ func (r *Runtime) EventSubscriptionTest(ctx context.Context, env ports.EnvScope,
 	return map[string]any{"delivery_id": d.ID, "event_id": ev.ID, "status": "queued"}, nil
 }
 
+// EventSubscriptionReplay resets exactly one dead outbox delivery for this
+// subscription back to pending so the dispatcher retries it. It never performs
+// delivery I/O itself, and refuses deliveries that are not dead (including a
+// second replay of a row that is already pending).
+func (r *Runtime) EventSubscriptionReplay(ctx context.Context, env ports.EnvScope, id string, in map[string]any) (map[string]any, error) {
+	deliveryID, _ := in["delivery_id"].(string)
+	deliveryID = strings.TrimSpace(deliveryID)
+	if deliveryID == "" {
+		return nil, subValidation("delivery_id is required", "/delivery_id")
+	}
+	if _, err := r.loadEventSubscription(ctx, env, id); err != nil {
+		return nil, err
+	}
+	now := time.Now().Unix()
+	err := r.DB.Do(ctx, func(tx *sql.Tx) error {
+		var status string
+		err := tx.QueryRowContext(ctx, `
+			SELECT status FROM outbox
+			 WHERE id = ? AND subscription_id = ? AND workspace_id = ? AND environment_id = ?
+			   AND kind = 'event_subscription'`,
+			deliveryID, id, env.WorkspaceID, env.EnvironmentID).Scan(&status)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ports.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if status != "dead" {
+			return deliveryNotDead()
+		}
+		res, err := tx.ExecContext(ctx, `
+			UPDATE outbox
+			   SET status = 'pending', attempts = 0, next_attempt = ?,
+			       lease_owner = NULL, lease_expires_at = NULL, delivered_at = NULL
+			 WHERE id = ? AND subscription_id = ? AND workspace_id = ? AND environment_id = ?
+			   AND kind = 'event_subscription' AND status = 'dead'`,
+			now, deliveryID, id, env.WorkspaceID, env.EnvironmentID)
+		if err != nil {
+			return err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 {
+			// The row changed between the check and the update; it is no longer
+			// a dead delivery this handler may replay.
+			return deliveryNotDead()
+		}
+		_, err = tx.ExecContext(ctx, `
+			UPDATE event_subscription
+			   SET status = 'active', failure_count = 0, last_error = NULL
+			 WHERE id = ? AND workspace_id = ? AND environment_id = ?`,
+			id, env.WorkspaceID, env.EnvironmentID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"replayed":        true,
+		"subscription_id": id,
+		"delivery_id":     deliveryID,
+		"status":          "pending",
+	}, nil
+}
+
+func deliveryNotDead() *ports.Error {
+	return &ports.Error{
+		Code:       "delivery_not_dead",
+		Message:    "only dead deliveries can be replayed",
+		HTTPStatus: http.StatusUnprocessableEntity,
+		Pointers:   []string{"/delivery_id"},
+	}
+}
+
 // EventSubscriptionDeliveries returns recent outbox rows for this subscription.
 func (r *Runtime) EventSubscriptionDeliveries(ctx context.Context, env ports.EnvScope, id string) ([]map[string]any, error) {
 	if _, err := r.loadEventSubscription(ctx, env, id); err != nil {

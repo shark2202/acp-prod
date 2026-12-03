@@ -248,6 +248,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("PATCH /v1/event-subscriptions/{id}", s.handlePatchEventSubscription)
 	s.mux.HandleFunc("DELETE /v1/event-subscriptions/{id}", s.handleDeleteEventSubscription)
 	s.mux.HandleFunc("POST /v1/event-subscriptions/{id}/test", s.handleTestEventSubscription)
+	s.mux.HandleFunc("POST /v1/event-subscriptions/{id}/replay", s.handleReplayEventSubscription)
 	s.mux.HandleFunc("GET /v1/event-subscriptions/{id}/deliveries", s.handleEventSubscriptionDeliveries)
 
 	s.routesB()
