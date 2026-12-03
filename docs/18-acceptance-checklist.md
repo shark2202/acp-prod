@@ -183,7 +183,7 @@ FR 域计数（供 §1 行校验）：
 
 - [x] `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`；未配置 ConfigDir 稳定返回 `configured=false`。
 - [x] `GET /v1/agent-catalog`、`POST /v1/agents/{id}/probe`；probe 只检查可执行文件，不启动进程、不冒充 ACP 握手。
-- [x] CLI `config get/export/status`、`agents probe` 接线；CLI 当时为 77 个 case。
+- [x] CLI `config get/export/status`、`agents probe` 接线；当时 case 计数见对应提交，当前为 84（§7）。
 - [x] 当时 `acceptance/` 17 个黑盒场景 17/17；当前基线已扩展到 19/44（见 §7）。
 - [x] 测试：`TestConfigStatusSurface`、`TestAgentCRUDAndSessionUsesRegisteredAdapter`；门禁 closure 37/37、consistency 35/35、claims PASS。
 - 未做：config resolve；MCP `session/new` 自动注入（后续 P11 已补）。
