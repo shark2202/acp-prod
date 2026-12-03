@@ -266,6 +266,15 @@ func (s *Scheduler) UpsertTrigger(ctx context.Context, env ports.EnvScope, body 
 	return s.GetTrigger(ctx, env, id)
 }
 
+// ValidateTrigger parses a trigger definition under the same rules
+// UpsertTrigger applies, without writing. Config apply uses it to reject an
+// invalid bundle (e.g. a bad schedule) before touching the authoritative media
+// or projecting any earlier item in the bundle.
+func (s *Scheduler) ValidateTrigger(body map[string]any) error {
+	_, err := parseTriggerInput(body, s.opt.Now().UTC(), false)
+	return err
+}
+
 // loadTriggerByKeyConn reads the trigger with the given natural key inside an
 // open transaction. found=false (nil error) means it does not exist yet.
 func loadTriggerByKeyConn(ctx context.Context, conn *sql.Conn, env ports.EnvScope, key string) (triggerRow, bool, error) {

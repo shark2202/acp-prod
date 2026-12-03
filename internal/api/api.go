@@ -50,7 +50,9 @@ type Deps struct {
 	// Reads is the read-only turn/trigger-run/agent surface.
 	Reads ResourceReader
 	// Config is the bounded config inventory/status surface.
-	Config        ConfigReader
+	Config ConfigReader
+	// ConfigWriter is the config validate/apply surface (nil degrades closed).
+	ConfigWriter  ConfigWriter
 	TurnQueue     ports.TurnQueue
 	EventLog      ports.EventLog
 	EventBus      ports.EventBus
@@ -242,6 +244,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/config", s.handleConfigInventory)
 	s.mux.HandleFunc("GET /v1/config/status", s.handleConfigStatus)
 	s.mux.HandleFunc("GET /v1/config/export", s.handleConfigExport)
+	s.mux.HandleFunc("POST /v1/config/validate", s.handleConfigValidate)
+	s.mux.HandleFunc("POST /v1/config/apply", s.handleConfigApply)
 	s.mux.HandleFunc("POST /v1/event-subscriptions", s.handleCreateEventSubscription)
 	s.mux.HandleFunc("GET /v1/event-subscriptions", s.handleListEventSubscriptions)
 	s.mux.HandleFunc("GET /v1/event-subscriptions/{id}", s.handleGetEventSubscription)

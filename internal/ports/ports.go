@@ -135,6 +135,16 @@ type ConfigProvider interface {
 	Export(ctx context.Context, opts ExportOptions) (Bundle, error)
 }
 
+// ConfigBundleWriter is the optional whole-bundle write capability of a
+// ConfigProvider whose media can persist documents. WriteBundle commits the
+// supplied set as the media snapshot; CommitBundle advances the generation only
+// after the caller has projected the bundle successfully, so a failed
+// projection can restore the previous media without minting a generation.
+type ConfigBundleWriter interface {
+	WriteBundle(ctx context.Context, files map[string][]byte) error
+	CommitBundle()
+}
+
 // 3.11 SchemaRegistry validates and resolves refs for config/API/MCP docs.
 type SchemaRegistry interface {
 	Validate(ctx context.Context, kind string, raw []byte) (Document, error)

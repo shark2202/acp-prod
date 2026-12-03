@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	agent "acpprod/internal/agent-adapter"
@@ -176,6 +177,7 @@ type Runtime struct {
 	configRec            *config.Reconciler
 	configProvider       ports.ConfigProvider
 	configEnv            ports.EnvScope
+	configApplyMu        sync.Mutex
 }
 
 // NewRuntime opens and migrates the database, restores persisted sessions, and
@@ -375,18 +377,12 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			_ = database.Close()
 			return nil, fmt.Errorf("app: config dir: %w", err)
 		}
-		p := config.NewFileProvider(os.DirFS(cfg.ConfigDir))
+		p := config.NewFileProvider(newConfigDirFS(cfg.ConfigDir))
 		rt.configProvider = p
 		// The generic reconciler only understands resource-envelope files;
-		// supervision.json is a policy document projected directly by ApplyConfig.
-		filtered := hideFilesProvider{ConfigProvider: p, hide: map[string]bool{
-			"supervision.json": true,
-			"plugins.json":     true, // {version,plugins} envelope, projected by ApplyConfig
-			// bindings.json references operational sessions (agent_session ids),
-			// not config session resources; the generic reconciler would reject
-			// the dangling spec.session ref, so it is projected operationally.
-			"bindings.json": true,
-		}}
+		// projection-only documents (supervision/plugins/bindings) are
+		// projected directly by ApplyConfig.
+		filtered := hideFilesProvider{ConfigProvider: p, hide: configProjectionOnlyFiles}
 		rt.configRec = config.NewReconciler(filtered, config.NewSchemaRegistry(),
 			envScopedStore{ResourceStore: resourceStore, env: rt.configEnv})
 		if err := rt.ApplyConfig(ctx); err != nil {
@@ -658,6 +654,16 @@ func (r *Runtime) applySupervisionFile(ctx context.Context, raw []byte) error {
 		}
 	}
 	return nil
+}
+
+// configProjectionOnlyFiles are valid config documents that are not generic
+// resource envelopes: they are projected directly by ApplyConfig and must be
+// hidden from the generic reconciler (bindings.json references operational
+// agent_session ids, not config session resources).
+var configProjectionOnlyFiles = map[string]bool{
+	"supervision.json": true,
+	"plugins.json":     true,
+	"bindings.json":    true,
 }
 
 // hideFilesProvider wraps a ConfigProvider and removes files that are not

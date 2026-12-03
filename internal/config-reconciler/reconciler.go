@@ -39,34 +39,9 @@ func (r *Reconciler) Apply(ctx context.Context) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	paths := make([]string, 0, len(snap.Files))
-	for p := range snap.Files {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-
-	var items []loadedDoc
-	for i, p := range paths {
-		docs, derr := r.expandFile(ctx, p, i, snap.Files[p])
-		if derr != nil {
-			return 0, derr
-		}
-		items = append(items, docs...)
-	}
-
-	present := make(map[string]bool, len(items))
-	for _, it := range items {
-		id := it.doc.Kind + "\x00" + keyOf(it.doc)
-		if present[id] {
-			return 0, prefixPointer(configInvalid("duplicate "+it.doc.Kind+" key "+keyOf(it.doc), "/key"), it.pointerBase)
-		}
-		present[id] = true
-	}
-
-	for _, it := range items {
-		if rerr := checkRefs(it.doc, present); rerr != nil {
-			return 0, prefixPointer(rerr, it.pointerBase)
-		}
+	items, err := r.validateSnapshot(ctx, snap.Files)
+	if err != nil {
+		return 0, err
 	}
 
 	err = r.store.Tx(ctx, func(tx ports.Tx) error {
@@ -87,6 +62,52 @@ func (r *Reconciler) Apply(ctx context.Context) (uint64, error) {
 		return 0, applyError(err)
 	}
 	return snap.Generation + 1, nil
+}
+
+// ValidateSnapshot validates a candidate document set with the same expansion,
+// duplicate-key and cross-file reference rules Apply uses, without writing
+// anything. The apply surface uses it to reject an in-memory bundle before the
+// provider media is touched (all-or-nothing at bundle level, docs/09 §3.2).
+func (r *Reconciler) ValidateSnapshot(ctx context.Context, files map[string][]byte) error {
+	_, err := r.validateSnapshot(ctx, files)
+	return err
+}
+
+// validateSnapshot expands every file in sorted path order, rejects duplicate
+// resource keys, then checks cross-file references over the whole candidate
+// set. Pointer bases are the sorted file index for legacy documents and the
+// in-file item index for ItemsFile entries, independent of map iteration order.
+func (r *Reconciler) validateSnapshot(ctx context.Context, files map[string][]byte) ([]loadedDoc, error) {
+	paths := make([]string, 0, len(files))
+	for p := range files {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+
+	var items []loadedDoc
+	for i, p := range paths {
+		docs, derr := r.expandFile(ctx, p, i, files[p])
+		if derr != nil {
+			return nil, derr
+		}
+		items = append(items, docs...)
+	}
+
+	present := make(map[string]bool, len(items))
+	for _, it := range items {
+		id := it.doc.Kind + "\x00" + keyOf(it.doc)
+		if present[id] {
+			return nil, prefixPointer(configInvalid("duplicate "+it.doc.Kind+" key "+keyOf(it.doc), "/key"), it.pointerBase)
+		}
+		present[id] = true
+	}
+
+	for _, it := range items {
+		if rerr := checkRefs(it.doc, present); rerr != nil {
+			return nil, prefixPointer(rerr, it.pointerBase)
+		}
+	}
+	return items, nil
 }
 
 // expandFile turns one config file into zero or more documents. ItemsFile
