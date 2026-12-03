@@ -552,9 +552,10 @@ stdio 传输无监听地址：由 TUI/IDE 作为 agent 条目拉起 `acp-prod ga
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `ACP_PROD_IDLE_TTL` | `15m` | 空闲回收 |
+| `ACP_PROD_IDLE_TTL` | `15m` | 空闲回收（`--idle-ttl`；0 禁用） |
 | `ACP_PROD_MAX_LIFETIME` | `12h` | 最长存活 |
-| `ACP_PROD_MAX_RESIDENT_SESSIONS` | 节点配置 | 常驻上限，超出 LRU |
+| `ACP_PROD_MAX_RESIDENT_SESSIONS` | `0` | 常驻上限（`--max-resident-sessions`；0 禁用）；超出后仅淘汰 idle，活跃会话为软上限 |
+| `ACP_PROD_RECLAIM_INTERVAL` | `30s` | 空闲/常驻回收扫描周期（`--reclaim-interval`） |
 | `ACP_PROD_MAX_QUEUE_DEPTH` | `32` | 会话队列上限 |
 | `ACP_PROD_TURN_TIMEOUT` | `30m` | 单回合上限 |
 | `ACP_PROD_CANCEL_GRACE` | `5s` | cancel 宽限 |

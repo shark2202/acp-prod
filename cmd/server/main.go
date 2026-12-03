@@ -40,7 +40,7 @@ func main() {
 	// FR-S4 automatic reclaim: suspend an idle session's agent process after the
 	// TTL, and/or cap resident processes with LRU eviction. Both default to 0
 	// (disabled), preserving prior behavior.
-	idleTTL := flag.Duration("idle-ttl", envDuration("ACP_PROD_IDLE_TTL", 0), "suspend an idle session's agent process after this duration (0 disables)")
+	idleTTL := flag.Duration("idle-ttl", envDuration("ACP_PROD_IDLE_TTL", 15*time.Minute), "suspend an idle session's agent process after this duration (0 disables)")
 	maxResident := flag.Int("max-resident-sessions", envInt("ACP_PROD_MAX_RESIDENT_SESSIONS", 0), "max resident agent processes; least-recently-used idle sessions are suspended (0 disables)")
 	reclaimInterval := flag.Duration("reclaim-interval", envDuration("ACP_PROD_RECLAIM_INTERVAL", 30*time.Second), "idle/max-resident reclaim scan cadence")
 	flag.Parse()

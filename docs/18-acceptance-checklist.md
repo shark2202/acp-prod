@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 48 / 67 |
 | OpenAPI 已路由 | 67 / 67（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 354（internal）/ 357（internal+cmd） |
+| 测试函数 | 363（internal）/ 366（internal+cmd） |
 | CLI case 标签（含嵌套） | 84 |
 | docs（00–18） | 19 |
 
@@ -262,6 +262,14 @@ FR 域计数（供 §1 行校验）：
 - [x] `POST /v1/sessions/{id}/resume`：复用既有 ACP 会话，不新建；持久化 `persistingSupervisor` 状态；MCP 注入路径由 fake-agent 的 resume MCP 能力覆盖。
 - [x] OpenAPI 48 paths / 67 ops；docs/04 session 表补齐 suspend；独立 `ACC-35` 真实 HTTP 验证 suspend→suspended、resume→idle、同会话继续 turn。
 - [x] 全量验收 **35/35 PASS**，FR **66/116**、50 GAP；`make a0`/`release_gate -p=1` PASS。
+### P19 Automatic idle reclaim / resident cap — **已交付（本轮）**
+
+- [x] supervisor janitor：`IdleTTL`（`--idle-ttl` / `ACP_PROD_IDLE_TTL`，生产默认 15m）、`MaxResidentSessions`（默认 0）、`ReclaimInterval`（默认 30s）；只回收 `status=idle` 且无 running/queued/in-flight 的会话，复用 `Suspend`，记录保留可 `resume`。
+- [x] max resident 是软上限：只淘汰 idle；running/waiting/queued 不回收，活跃数可暂时超过上限。
+- [x] 服务停止流程先停 janitor 再 drain；`Store.List` 返回副本；`Prompt` 更新活动时间。
+- [x] 测试：`TestFR_S4_IdleTTLReclaimsAndResumes`、`TestFR_S4_ActiveTurnNotReclaimed`、`TestFR_S4_QueuedTurnNotReclaimed`、`TestFR_S4_MaxResidentEvictsLRUIdle`、`TestFR_S4_WaitingNotReclaimed`、`TestFR_S4_DisabledDoesNothing`、`TestFR_S4_ShutdownStopsJanitor`、`TestStoreListReturnsCopies`、`TestFR_S4_RuntimeIdleReclaim`；`go test -race` 目标包 PASS。
+- 未做：idle 回收的独立验收黑盒用例（需要带短 TTL 启动参数的独立 server）；max resident 在持续 busy 下为软上限。
+
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
