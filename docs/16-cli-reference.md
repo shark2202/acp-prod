@@ -128,7 +128,7 @@ acp-prod
 ├── channels    ls | get | create | update | delete | start | stop | health
 │   └── bindings     ls | get | create | update | delete
 ├── escalations ls | get | reply | resolve | reopen
-├── mcp         † 独立 `acp-mcp`；`acp-prod mcp` 子命令规划中
+├── mcp         tokens ls | create | revoke   † 独立 `acp-mcp`；`mcp serve` 规划中
 ├── gateway                                  ACP 网关 stdio 前端（本地）
 ├── agents      ls | get | catalog | register | update | delete | probe   † 管理面
 ├── usage       show
@@ -151,7 +151,7 @@ acp-prod serve [flags]
 
 | 参数 | 默认 | 环境变量 | 说明 |
 | --- | --- | --- | --- |
-| `--config-root <dir>` | `$PWD` | `ACP_PROD_CONFIG_ROOT` | 配置目录（`*.json` 与 `.acp-prod/`） |
+| `--config-root <dir>` | 空（未配置） | `ACP_PROD_CONFIG_ROOT` | 配置目录（`*.json` 与 `.acp-prod/`）；空时配置读取 `configured=false`，validate/apply 返回 501 |
 | `--listen <addr>` | `127.0.0.1:8080` | `ACP_PROD_LISTEN` | API / WS 监听（单机默认只回环） |
 | `--environment <env>` | 取配置 | `ACP_PROD_ENV` | `dev`/`test`/`uat`/`prod` |
 | `--workspace <id>` | 取配置 | `ACP_PROD_WORKSPACE` | 工作区 |
@@ -187,7 +187,7 @@ acp-prod gateway --agent <key> [--api <url>] [--env <env>] [--workspace <id>] [-
 
 ### 5.3 `acp-mcp`（独立 MCP server）
 
-MCP server 是独立二进制 `acp-mcp`（不在 `acp-prod` 子命令内）；stdio 供本地 agent，`--http` 供远程客户端。通常由 runtime 以 scoped token 注入到 `session/new.mcpServers`（注入尚未接线，见 [09 §5.2.1](09-config-and-mcp.md)）。
+MCP server 是独立二进制 `acp-mcp`（不在 `acp-prod` 子命令内）；stdio 供本地 agent，`--http` 供远程客户端。runtime 会在新会话的 `session/new.mcpServers` 注入保留名 `acp_prod` 和会话级 scoped token；`resume` 重新注入尚未接线（见 [09 §5.2.1](09-config-and-mcp.md)）。
 
 ```text
 acp-mcp --spec <openapi> --url <control-plane> [--http <host:port>]

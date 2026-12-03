@@ -99,7 +99,7 @@ FR 域计数（供 §1 行校验）：
 |---|---|---|
 | `PATCH /v1/sessions/{id}` | 已路由（部分） | 仅 `name`/`metadata`；`permission_policy`/`supervision` 被 supervisor 按会话缓存，需更新语义后才能接受，故显式 422 而非静默忽略。 |
 | `session/new` 注入 `acp-mcp` | **已接线（P11）** | supervisor 注入保留名 `acp_prod`，自动 mint `mcp:self` token 并写入 `ACP_PROD_MCP_TOKEN`；Close/failed/Shutdown 撤销。`resume` 重新注入未接。 |
-| `mcp_token` 会话级签发 | **已接线（P10）** | DB 只存 SHA-256 hash + prefix；create 明文只返回一次；list/delete 与动态 Bearer 鉴权已验；`session/new` 自动签发/注入仍未接。 |
+| `mcp_token` 会话级签发 | **已接线（P10）** | DB 只存 SHA-256 hash + prefix；create 明文只返回一次；list/delete 与动态 Bearer 鉴权已验；`session/new` 自动签发/注入已接（P11），`resume` 重新注入仍未接。 |
 
 ## 4. 与发布级 DoD / GA E2E 的覆盖关系
 

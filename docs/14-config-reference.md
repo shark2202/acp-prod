@@ -460,7 +460,7 @@ apply 时做**引用完整性校验**：悬空引用整份拒绝（进 `.rejecte
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `ACP_PROD_CONFIG_ROOT` | `$PWD` | 配置文件目录（含 `*.json` 与 `.acp-prod/`） |
+| `ACP_PROD_CONFIG_ROOT` | 空（未配置；v1 `cmd/server`） | 配置文件目录（含 `*.json` 与 `.acp-prod/`）；空时读取 `configured=false`，validate/apply 返回 501 |
 | `ACP_PROD_ENV` | 取自 `acp_prod.json.environment` | `dev`/`test`/`uat`/`prod`，必须与 token 绑定一致 |
 | `ACP_PROD_WORKSPACE` | 取自配置 | 工作区 |
 | `ACP_PROD_AUTHORITY` | `file_authoritative` | 覆盖 ConfigProvider 预设（谨慎） |
