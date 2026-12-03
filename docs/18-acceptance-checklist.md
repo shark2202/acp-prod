@@ -195,7 +195,7 @@ FR 域计数（供 §1 行校验）：
 - [x] CLI `agents catalog`、`messages replay --id`；独立 `ACC-17` 真实 HTTP 验证消息重放幂等与列表可读。
 - [x] 列表读取修复：`GET /v1/messages` 对 accepted 消息的 NULL 列做 COALESCE，不再 500。
 - [x] 测试：`TestReplay_CreatesOnceAndPreservesTarget`、`TestB5_AppMessageReplay`、`TestEventSubscriptionReplayDeadDelivery`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay`；目标包测试 PASS。
-- 未做：event replay 的独立黑盒场景（由 app 真实 SQLite/HTTP 测试覆盖）；event replay 的回调后网络投递不在 handler 内触发。
+- [x] 独立验收 `ACC-20`：真实 HTTP replay 后 outbox `dead→pending/attempts=0`；第二次 422、未知 delivery 404。event replay 的回调后网络投递不在 handler 内触发。
 
 ### P10 Config validate/apply + MCP token lifecycle — **已交付（本轮）**
 
@@ -212,7 +212,7 @@ FR 域计数（供 §1 行校验）：
 - [x] supervisor `MCPServers`/`RevokeMCPToken` seam；`session/new.mcpServers` 注入 `acp_prod`，`--mcp-command`/`--mcp-api-url` 可用，token 只经 env。
 - [x] Close、turn failed、provisioning failure、Shutdown 撤销 token；mint/注入失败 fail closed，不启动进程。
 - [x] CLI `config validate --file`、`config apply --file`（`--dry-run`/`--mode`/`--yes`）；`mcp tokens ls/create/revoke`。
-- [x] 真实 app/supervisor 测试捕获 `session/new.mcpServers`，验证 token 可鉴权、关闭后撤销、无明文事件；CLI 全套 83 case。
+- [x] 真实 app/supervisor 测试捕获 `session/new.mcpServers`，验证 token 可鉴权、关闭后撤销、无明文事件；CLI 全套 83 case；独立验收 **20/20**，FR 44/116、72 GAP。
 - 未做：`session/resume` 重新注入；`mcp tokens` 的 TTL 上限/分页；CLI `config resolve/rollback`。
 
 ### P6 独立 D 验收 — 待外部
@@ -226,7 +226,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（19 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**19 PASS / 0 FAIL**；FR 已映射 44/116，其余 72 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（20 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**20 PASS / 0 FAIL**；FR 已映射 44/116，其余 72 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

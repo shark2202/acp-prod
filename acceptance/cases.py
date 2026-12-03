@@ -10,6 +10,7 @@ from __future__ import annotations
 import http.client
 import json
 import queue
+import sqlite3
 import re
 import threading
 import time
@@ -516,6 +517,60 @@ def case_config_apply(ctx: CaseContext) -> list[str]:
 
 
 
+def case_event_subscription_replay(ctx: CaseContext) -> list[str]:
+    sub = _json(
+        ctx.http.post(
+            "/v1/event-subscriptions",
+            {
+                "url": "https://127.0.0.1:9/callback",
+                "event_types": ["turn.completed"],
+                "secret": "env:ACCEPTANCE_WEBHOOK_SECRET",
+            },
+        ),
+        201,
+        "create replay subscription",
+    )
+    sub_id = sub.get("id")
+    require(bool(sub_id), f"subscription missing id: {sub}")
+    now = "2026-12-03T00:00:00Z"
+    db_path = ctx.server.data_dir / "acp.db"
+    with sqlite3.connect(db_path) as db:
+        db.execute(
+            """INSERT INTO outbox
+               (id, workspace_id, environment_id, kind, subscription_id, event_id,
+                attempts, status, next_attempt, created_at)
+               VALUES (?, 'default', 'dev', 'event_subscription', ?, 'evt_acceptance_missing',
+                       6, 'dead', 0, ?)""",
+            ("dlv_accept_dead", sub_id, now),
+        )
+        db.execute(
+            "UPDATE event_subscription SET status='paused', failure_count=6, last_error='seed' WHERE id=?",
+            (sub_id,),
+        )
+        db.commit()
+    replayed = _json(
+        ctx.http.post(f"/v1/event-subscriptions/{sub_id}/replay", {"delivery_id": "dlv_accept_dead"}),
+        200,
+        "replay dead delivery",
+    )
+    require(replayed.get("replayed") is True and replayed.get("status") == "pending", f"replay={replayed}")
+    with sqlite3.connect(db_path) as db:
+        row = db.execute(
+            "SELECT status, attempts FROM outbox WHERE id='dlv_accept_dead'"
+        ).fetchone()
+    require(row == ("pending", 0), f"outbox row={row}")
+    again = ctx.http.post(
+        f"/v1/event-subscriptions/{sub_id}/replay", {"delivery_id": "dlv_accept_dead"}
+    )
+    require(again.status == 422, f"second replay status={again.status}")
+    missing = ctx.http.post(
+        f"/v1/event-subscriptions/{sub_id}/replay", {"delivery_id": "dlv_missing"}
+    )
+    require(missing.status == 404, f"missing replay status={missing.status}")
+    return [f"subscription={sub_id}", "dead->pending attempts=0", "second=422 missing=404"]
+
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -649,5 +704,12 @@ CASES: list[Case] = [
         requirements=("FR-CFG1", "FR-CFG10"),
         description="A config bundle is validated, previewed without writing, then applied and listed with a new generation.",
         fn=case_config_apply,
+    ),
+    Case(
+        id="ACC-20",
+        title="Event-subscription dead-delivery replay",
+        requirements=("FR-E1",),
+        description="A dead outbox delivery is requeued via the real HTTP API; a second replay is rejected.",
+        fn=case_event_subscription_replay,
     ),
 ]
