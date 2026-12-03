@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -102,6 +103,16 @@ type RuntimeConfig struct {
 	// on every ApplyConfig call its triggers.json is projected into the same
 	// trigger table the API reads (A2-5 file/API/DB convergence).
 	ConfigDir string
+	// ConfigWatch enables the file provider's polling hot-reload watcher. Nil
+	// means enabled (docs/14 hot_reload.enabled defaults true); an explicit
+	// false disables it and keeps ApplyConfig explicit-only. It only takes
+	// effect when ConfigDir is set.
+	ConfigWatch *bool
+	// ConfigWatchDebounce is how long a changed snapshot hash must stay stable
+	// before it is applied (<=0 uses 500ms). ConfigWatchPoll is the scan
+	// cadence (<=0 uses the provider default); tests use short intervals.
+	ConfigWatchDebounce time.Duration
+	ConfigWatchPoll     time.Duration
 	// WorkspaceID/EnvironmentID scope config-projected triggers. Default
 	// "default"/"dev".
 	WorkspaceID   string
@@ -205,6 +216,13 @@ type Runtime struct {
 	configProvider ports.ConfigProvider
 	configEnv      ports.EnvScope
 	configApplyMu  sync.Mutex
+	// configAppliedHash is the snapshot hash of the last successful projection.
+	// The watcher compares against it so an API writeback that already applied
+	// is not applied a second time (and two watcher polls cannot duplicate).
+	configHashMu      sync.Mutex
+	configAppliedHash string
+	configWatchStop   func()
+	configWatchDone   chan struct{}
 }
 
 // NewRuntime opens and migrates the database, restores persisted sessions, and
@@ -424,7 +442,11 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			_ = database.Close()
 			return nil, fmt.Errorf("app: config dir: %w", err)
 		}
-		p := config.NewFileProvider(newConfigDirFS(cfg.ConfigDir))
+		p := config.NewFileProviderWithOptions(newConfigDirFS(cfg.ConfigDir), config.FileProviderOptions{
+			Debounce:     cfg.ConfigWatchDebounce,
+			PollInterval: cfg.ConfigWatchPoll,
+			DisableWatch: !cfg.configWatchEnabled(),
+		})
 		rt.configProvider = p
 		// Restore the generation floor before the first projection so a restart
 		// never reuses a generation that durable history already recorded.
@@ -443,6 +465,12 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			webhook.Close()
 			_ = database.Close()
 			return nil, err
+		}
+		// Hot reload: the watcher projects a stable file change through the same
+		// ApplyConfig path. It is started only after the initial projection so
+		// the first apply is deterministic.
+		if cfg.configWatchEnabled() {
+			rt.startConfigWatch()
 		}
 	}
 	if cfg.SenderProcessInterval > 0 {
@@ -600,10 +628,11 @@ func (r *Runtime) PluginsReady(ctx context.Context) error {
 }
 
 // ApplyConfig re-reads the authoritative file config and projects its trigger
-// definitions into the canonical trigger table. It is the explicit "apply" the
-// v1 file provider requires (no filesystem watch); calling it twice with
-// unchanged files is idempotent. The MCP face is a C-scope concern and is not
-// wired here (mcp-adapter is not attached to the runtime yet).
+// definitions into the canonical trigger table. It remains the explicit
+// "apply" entry point for API callers; the watcher also calls it after a
+// stable file change. Calling it twice with unchanged files is idempotent. The
+// MCP face is a C-scope concern and is not wired here (mcp-adapter is not
+// attached to the runtime yet).
 func (r *Runtime) ApplyConfig(ctx context.Context) error {
 	if r.configRec == nil || r.configProvider == nil {
 		return nil
@@ -643,7 +672,89 @@ func (r *Runtime) ApplyConfig(ctx context.Context) error {
 			}
 		}
 	}
+	r.setAppliedConfigHash(snap.Hash)
 	return nil
+}
+
+// configWatchEnabled reports the hot-reload switch: unset means enabled, matching
+// docs/14 (hot_reload.enabled default true).
+func (c RuntimeConfig) configWatchEnabled() bool {
+	return c.ConfigWatch == nil || *c.ConfigWatch
+}
+
+func (r *Runtime) setAppliedConfigHash(hash string) {
+	r.configHashMu.Lock()
+	r.configAppliedHash = hash
+	r.configHashMu.Unlock()
+}
+
+func (r *Runtime) appliedConfigHash() string {
+	r.configHashMu.Lock()
+	defer r.configHashMu.Unlock()
+	return r.configAppliedHash
+}
+
+// startConfigWatch consumes the provider watcher until Close cancels it. A
+// change is applied under configApplyMu so it can never interleave with the
+// API apply/rollback path, and a hash already projected (for example by the
+// API's own writeback) is skipped instead of applied twice. A malformed file
+// leaves the previous projection in place: ApplyConfig returns the error before
+// updating configAppliedHash, and the watcher stays alive for the next edit.
+func (r *Runtime) startConfigWatch() {
+	if r.configProvider == nil || r.configWatchStop != nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ch, err := r.configProvider.Watch(ctx)
+	if err != nil || ch == nil {
+		cancel()
+		return
+	}
+	done := make(chan struct{})
+	r.configWatchDone = done
+	r.configWatchStop = func() {
+		cancel()
+		<-done
+	}
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case _, ok := <-ch:
+				if !ok {
+					return
+				}
+				wctx, wcancel := context.WithTimeout(context.Background(), 10*time.Second)
+				r.applyConfigFromWatch(wctx)
+				wcancel()
+			}
+		}
+	}()
+	// Close the startup race: a file edited after the initial ApplyConfig but
+	// before the watcher's first snapshot would otherwise be adopted silently.
+	wctx, wcancel := context.WithTimeout(context.Background(), 10*time.Second)
+	r.applyConfigFromWatch(wctx)
+	wcancel()
+}
+
+func (r *Runtime) applyConfigFromWatch(ctx context.Context) {
+	r.configApplyMu.Lock()
+	defer r.configApplyMu.Unlock()
+	if r.configProvider == nil || r.configRec == nil {
+		return
+	}
+	snap, err := r.configProvider.Load(ctx)
+	if err != nil {
+		return
+	}
+	if snap.Hash == r.appliedConfigHash() {
+		return
+	}
+	if err := r.ApplyConfig(ctx); err != nil {
+		log.Printf("app: config watch: apply failed; previous projection retained: %v", err)
+	}
 }
 
 // applyTriggersFile projects an ItemsFile of triggers into the canonical trigger
@@ -757,9 +868,14 @@ func (h hideFilesProvider) Export(ctx context.Context, opts ports.ExportOptions)
 	return b, nil
 }
 
-// Close stops the scheduler loop, kills every resident agent process and closes
-// the database.
+// Close stops the config watcher first (so no new projection can start), then
+// the scheduler loop, kills every resident agent process and closes the
+// database.
 func (r *Runtime) Close() {
+	if r.configWatchStop != nil {
+		r.configWatchStop()
+		r.configWatchStop = nil
+	}
 	if r.schedulerStop != nil {
 		r.schedulerStop()
 	}

@@ -107,15 +107,37 @@ func TestFileProviderRoundtrip(t *testing.T) {
 	}
 }
 
-// The provider advertises Watch=false in v1 and returns a nil channel.
-func TestFileProviderWatchDisabled(t *testing.T) {
+// The provider advertises Watch when a media is present and returns a live
+// channel that closes on context cancellation.
+func TestFileProviderWatchEnabled(t *testing.T) {
 	p := NewFileProvider(mapFS(nil))
+	if caps := p.Capabilities(); !caps.Watch {
+		t.Fatalf("provider with a media must advertise Watch: %+v", caps)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ch, err := p.Watch(ctx)
+	if err != nil || ch == nil {
+		t.Fatalf("Watch must return a live channel; got %v,%v", ch, err)
+	}
+	cancel()
+	if _, ok := <-ch; ok {
+		t.Fatal("watcher channel must close on context cancellation")
+	}
+}
+
+// DisableWatch keeps explicit-apply-only semantics even with a media present.
+func TestFileProviderWatchDisabled(t *testing.T) {
+	p := NewFileProviderWithOptions(mapFS(nil), FileProviderOptions{DisableWatch: true})
 	if caps := p.Capabilities(); caps.Watch {
-		t.Fatalf("v1 must not advertise Watch: %+v", caps)
+		t.Fatalf("disabled watcher must not advertise Watch: %+v", caps)
 	}
 	ch, err := p.Watch(context.Background())
 	if err != nil || ch != nil {
 		t.Fatalf("Watch must be nil,nil when disabled; got %v,%v", ch, err)
+	}
+	// No media is never watchable either.
+	if caps := NewFileProvider(nil).Capabilities(); caps.Watch {
+		t.Fatalf("provider without media advertised Watch: %+v", caps)
 	}
 }
 
