@@ -622,6 +622,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T07:30Z **P17：Supervision/config 独立验收扩展**：新增 ACC-32（确定性 park 原因映射，SEN17/SEN3/SEN8）、ACC-33（Supervision 策略门控，SEN11/SEN3）、ACC-34（多文件 config 全有或全无，CFG5）。全量 **34/34 PASS**，FR **64/116**、52 GAP；连续两次全量复跑；`make a0`/`release_gate -p=1` 维持 PASS。未做：S4/S5 无公开 suspend/resume；S7/S8/S9 缺多版本/能力 fixture；CFG4/6/8/12 无 public watch/hot_reload 面。
 
+- 2026-12-03T07:38Z **P18：session suspend/resume 公共生命周期**：新增 `POST /v1/sessions/{id}/suspend` 与 `/resume`，suspend 回收进程但保留可恢复会话，resume 复用既有 ACP 会话；运行中/已关闭 409，mcp:self 只能操作自身会话；`persistingSupervisor` 持久化状态。OpenAPI 48 paths/67 ops；fake-agent standalone 支持 resume/load MCP 以测试真实注入路径；ACC-35 真实 HTTP 验证 suspend→suspended、resume→idle、同会话继续 turn。全量 **35/35 PASS**，FR **66/116**、50 GAP；`make a0`/`release_gate -p=1` PASS。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

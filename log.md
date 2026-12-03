@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-03（session suspend/resume）
+
+* **生命周期**：新增 `POST /v1/sessions/{id}/suspend` 与 `/resume`；suspend 回收 agent 进程、会话可恢复；resume 复用既有 ACP 会话，不新建；运行中/已关闭 409，mcp:self 仅自身会话。
+* **契约/验收**：OpenAPI 48/67；docs/04 表补齐；ACC-35 真实 HTTP suspend→suspended→resume→idle→同会话 turn；35/35，FR 66/116、50 GAP。
+* **工具**：standalone fake-agent 启用 resume/load MCP 能力，覆盖真实 MCP 注入路径；`make a0`/`release_gate` PASS。
+
 ## 2026-12-03（Supervision/config 验收扩展）
 
 * **验收**：新增 ACC-32 确定性 park 原因映射（SEN17/SEN3/SEN8）、ACC-33 Supervision 策略门控（SEN11/SEN3）、ACC-34 多文件 config 全有或全无（CFG5）；全量 34/34，FR 64/116、52 GAP。
