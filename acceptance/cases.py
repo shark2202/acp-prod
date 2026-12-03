@@ -1774,6 +1774,35 @@ def case_config_multi_file_atomicity(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_session_suspend_resume(ctx: CaseContext) -> list[str]:
+    sid, _ = _create_session(ctx, "acceptance-suspend")
+    suspended = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/suspend", {}),
+        200,
+        "suspend session",
+    )
+    require(suspended.get("status") == "suspended", f"suspend={suspended}")
+    detail = _json(ctx.http.get(f"/v1/sessions/{sid}"), 200, "get suspended session")
+    require(detail.get("status") == "suspended", f"suspended detail={detail}")
+    resumed = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/resume", {}),
+        200,
+        "resume session",
+    )
+    require(resumed.get("status") == "idle", f"resume={resumed}")
+    created = ctx.http.post(f"/v1/sessions/{sid}/turns", {"text": "after resume"})
+    require(created.status == 202, f"turn after resume status={created.status}: {created.text[:300]}")
+    turn_id = created.json().get("turn_id") or created.json().get("id")
+    require(bool(turn_id), f"turn after resume={created.text[:300]}")
+    done = _wait_turn(ctx, turn_id)
+    require(done.get("status") == "succeeded", f"turn after resume={done}")
+    return [
+        "suspend=200 suspended; detail=suspended",
+        "resume=200 idle; same session accepted a turn",
+        f"turn={turn_id} succeeded",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2005,6 +2034,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN11", "FR-SEN3"),
         description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
         fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-35",
+        title="Session suspend reclaims and resume reuses the same session",
+        requirements=("FR-S4", "FR-S5"),
+        description="Real HTTP suspend/resume keeps the session identity and accepts a new turn after resume; it never creates a replacement session.",
+        fn=case_session_suspend_resume,
     ),
     Case(
         id="ACC-34",
