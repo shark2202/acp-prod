@@ -1,10 +1,10 @@
 {
-  "run_id": "20261203T062814Z",
-  "started_at": "2026-12-03T06:28:05Z",
-  "ended_at": "2026-12-03T06:28:14Z",
-  "duration_ms": 9347,
-  "target": "http://127.0.0.1:59452",
-  "git_head": "19d6524",
+  "run_id": "20261203T064243Z",
+  "started_at": "2026-12-03T06:42:34Z",
+  "ended_at": "2026-12-03T06:42:43Z",
+  "duration_ms": 8363,
+  "target": "http://127.0.0.1:62720",
+  "git_head": "370b795",
   "total": 27,
   "passed": 27,
   "failed": 0,
@@ -20,7 +20,7 @@
     "独立黑盒工程：不导入 internal/ 包；用例通过 HTTP/stdio/CLI 与真实二进制交互。",
     "需求来源 docs/11-prd.md §5（116 条 FR）；模块来源 architecture/traceability.md。",
     "GAP 表示本轮没有映射用例，不是通过；未覆盖项即验收缺口。",
-    "本地真实服务端：http://127.0.0.1:59452（临时 DB，fake-agent）"
+    "本地真实服务端：http://127.0.0.1:62720（临时 DB，fake-agent）"
   ],
   "cases": [
     {
@@ -56,9 +56,9 @@
       ],
       "description": "Create a managed session, run a real fake-agent turn, read it back.",
       "status": "PASS",
-      "duration_ms": 623,
+      "duration_ms": 562,
       "evidence": [
-        "session=sess_722e6b355e6d645e52730db4 status=idle",
+        "session=sess_d580d6b1f6c1011433fdd879 status=idle",
         "turn=turn_1 status=succeeded"
       ],
       "error": "",
@@ -74,9 +74,9 @@
       ],
       "description": "DELETE closes the session; unknown ids return 404.",
       "status": "PASS",
-      "duration_ms": 5,
+      "duration_ms": 6,
       "evidence": [
-        "session=sess_ed5b5f4db5dc17005d2878b5 closed=closed",
+        "session=sess_f0922cb955720574536e7dbe closed=closed",
         "missing session delete=404"
       ],
       "error": "",
@@ -92,9 +92,9 @@
       ],
       "description": "SSE event stream is authenticated and carries JSON turn events.",
       "status": "PASS",
-      "duration_ms": 3411,
+      "duration_ms": 3412,
       "evidence": [
-        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_2394640bd7fcaee5b434b1bb"
+        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_54145a477d2eec8e477125f9"
       ],
       "error": "",
       "traceback": ""
@@ -109,10 +109,10 @@
       ],
       "description": "A session-targeted trigger is durably projected and listed.",
       "status": "PASS",
-      "duration_ms": 5,
+      "duration_ms": 6,
       "evidence": [
-        "trigger=trg_c565af8318caa3192789fab8",
-        "next_run_at=2026-12-03T07:28:12Z scheduled_for=2026-12-03T07:28:12Z"
+        "trigger=trg_235080a0b4b4f4d5e934b5f6",
+        "next_run_at=2026-12-03T07:42:40Z scheduled_for=2026-12-03T07:42:40Z"
       ],
       "error": "",
       "traceback": ""
@@ -126,7 +126,7 @@
       ],
       "description": "Public agent CRUD persists a real launch configuration.",
       "status": "PASS",
-      "duration_ms": 2,
+      "duration_ms": 4,
       "evidence": [
         "agent=agt_571bed3d2202a604 key=acceptance-agent",
         "create/get/list/delete=ok"
@@ -162,7 +162,7 @@
       "status": "PASS",
       "duration_ms": 1,
       "evidence": [
-        "endpoint=whe_73478a154974e6a1acd598a4 key=whe_73478a154974e6a1acd598a4",
+        "endpoint=whe_d5a9d20a15db89b6259a3326 key=whe_d5a9d20a15db89b6259a3326",
         "create/get/list/delete=ok"
       ],
       "error": "",
@@ -178,7 +178,7 @@
       ],
       "description": "Write-side audit rows and usage aggregation survive a real turn.",
       "status": "PASS",
-      "duration_ms": 160,
+      "duration_ms": 163,
       "evidence": [
         "audit_rows=16 surface=http",
         "usage_buckets=1"
@@ -196,7 +196,7 @@
       ],
       "description": "The shipped CLI client reads the shipped API with a real token.",
       "status": "PASS",
-      "duration_ms": 502,
+      "duration_ms": 511,
       "evidence": [
         "usage exit=0 data=1",
         "audit/config read commands exit=0 json=ok"
@@ -214,7 +214,7 @@
       ],
       "description": "Real acp-mcp process, JSON-RPC stdio, 25 tools, whoami, no token echo.",
       "status": "PASS",
-      "duration_ms": 587,
+      "duration_ms": 451,
       "evidence": [
         "initialize=2025-06-18",
         "tools=25 whoami=ok",
@@ -232,9 +232,9 @@
       ],
       "description": "Real /mcp server, initialize/session header, tools/list, bad-token 401.",
       "status": "PASS",
-      "duration_ms": 109,
+      "duration_ms": 105,
       "evidence": [
-        "session_id=mcp_40ca49bc472641ed954c3ff824fd8b49",
+        "session_id=mcp_cb506378083727fcd55b0f54e177a7cc",
         "tools=25",
         "bad_token=401"
       ],
@@ -269,7 +269,7 @@
       "status": "PASS",
       "duration_ms": 5,
       "evidence": [
-        "session=sess_c98b444c1173f7cb09df923a status=waiting",
+        "session=sess_250b74cb9209612d10664292 status=waiting",
         "wait_reason=ask_user"
       ],
       "error": "",
@@ -288,7 +288,7 @@
       "status": "PASS",
       "duration_ms": 5,
       "evidence": [
-        "approval=apr_662bf4a89eca5a2cac1c989c -> denied"
+        "approval=apr_c37be468042fce32fe910712 -> denied"
       ],
       "error": "",
       "traceback": ""
@@ -322,7 +322,7 @@
       "status": "PASS",
       "duration_ms": 6,
       "evidence": [
-        "original=msg_7e400f0aa3689d915d1e6eb8 replayed=msg_d6c72640223094dea0884281",
+        "original=msg_ad22784226a32031822a8b32 replayed=msg_28030b14a5b0735988f2e906",
         "duplicate=idempotent",
         "missing=404"
       ],
@@ -339,7 +339,7 @@
       "status": "PASS",
       "duration_ms": 5,
       "evidence": [
-        "token=mcp_e2bef422 session=sess_38f64952e0786fc4b211dccc",
+        "token=mcp_887bbd0a session=sess_f7667cea490d1f8bfd832cf7",
         "dynamic whoami/own session=200",
         "revoke=401"
       ],
@@ -355,7 +355,7 @@
       ],
       "description": "A config bundle is validated, previewed without writing, then applied and listed with a new generation.",
       "status": "PASS",
-      "duration_ms": 15,
+      "duration_ms": 10,
       "evidence": [
         "validate=200 invalid=422 dry_run=no-write",
         "apply generation=1",
@@ -373,7 +373,7 @@
       ],
       "description": "Two real applies create generations; the default rollback restores the previous document and mints a new auditable generation.",
       "status": "PASS",
-      "duration_ms": 27,
+      "duration_ms": 25,
       "evidence": [
         "baseline=2 replacement=3",
         "rollback source=2 new=4",
@@ -390,9 +390,9 @@
       ],
       "description": "A dead outbox delivery is requeued via the real HTTP API; a second replay is rejected.",
       "status": "PASS",
-      "duration_ms": 4,
+      "duration_ms": 3,
       "evidence": [
-        "subscription=sub_b58b098279a0c1663883a379",
+        "subscription=sub_791f5c6cd12041f4860f43ce",
         "dead->pending attempts=0",
         "second=422 missing=404"
       ],
@@ -409,10 +409,10 @@
       ],
       "description": "HMAC ingress fans out to two triggers, persists a delivery lifecycle, replays without re-signing, and audits the replay.",
       "status": "PASS",
-      "duration_ms": 333,
+      "duration_ms": 228,
       "evidence": [
-        "endpoint=whk_7339df610ad2037e2199de73 triggers=2",
-        "delivery=whd_50fdfec67833430ddd63489f status=injected matched=2",
+        "endpoint=whk_1134d96bb7e5d92bd2facfe1 triggers=2",
+        "delivery=whd_f547221328d6700098b1a5a0 status=injected matched=2",
         "bad_signature=401 stale=401 duplicate=idempotent",
         "replay injected 2 more turns; no_match replay=202",
         "replay audit row present; missing=404"
@@ -428,10 +428,10 @@
       ],
       "description": "A real self-scoped MCP token lists only self tools, completes its own session, cannot complete another, and sees no supervision setter.",
       "status": "PASS",
-      "duration_ms": 14,
+      "duration_ms": 16,
       "evidence": [
-        "self_token=mcp_a7acfc28 tools=18",
-        "operator_tools_hidden=true complete_own=ok complete_foreign=error",
+        "self_token=mcp_a8e45f02 tools=13",
+        "operator_tools_hidden=true webhook_tools_hidden=true complete_own=ok complete_foreign=error",
         "acp_supervision_set=-32601 token_not_echoed=true"
       ],
       "error": "",
@@ -446,9 +446,9 @@
       ],
       "description": "POST .../run executes twice with one-time payloads; each run is listed and linked to a trigger-sourced turn with a stable envelope.",
       "status": "PASS",
-      "duration_ms": 414,
+      "duration_ms": 418,
       "evidence": [
-        "trigger=trg_a01f7b6d581415897de94a83 runs=run_611373ed1e9ce96fa1359f20,run_9698a40c66c10543166ea644",
+        "trigger=trg_3719c415b0509d2fb7e9d35f runs=run_1bc3bafced39fd8e9fbabe31,run_8d4d6d795ee97797e0fe0491",
         "run_list succeeded session bound; envelope source/time/payload present",
         "one-time payload differs per manual run"
       ],
@@ -463,11 +463,11 @@
       ],
       "description": "Human completion records completed_by/episode, repeats idempotently, keeps the session open, and a new turn starts a new episode.",
       "status": "PASS",
-      "duration_ms": 161,
+      "duration_ms": 162,
       "evidence": [
-        "session=sess_123caf403b95e963add36828 completed_by=human episode=epi_15e73fe1ffbd4a080e49cd85",
+        "session=sess_666e01a91eda92e376b2a14f completed_by=human episode=epi_631f1b4e8954e1a76a82c50b",
         "repeat completion idempotent (same completed_at/episode)",
-        "external turn opened new episode=epi_2942465dc67b5d1d2b28b5ae session_open=true"
+        "external turn opened new episode=epi_6e4e3502244974958dc3ee84 session_open=true"
       ],
       "error": "",
       "traceback": ""
@@ -497,9 +497,9 @@
       ],
       "description": "A turn emitted while disconnected is replayed from Last-Event-ID, then a live turn continues strictly above the new cursor.",
       "status": "PASS",
-      "duration_ms": 167,
+      "duration_ms": 166,
       "evidence": [
-        "session=sess_cbecfd0059f552c83288a2b1 cursor1=76 cursor2=79",
+        "session=sess_bcdf48d07ed06cc6e872afbe cursor1=76 cursor2=79",
         "disconnected turn replayed: 3 frames queued->completed",
         "live turn: 3 frames, no duplicate ids"
       ],
