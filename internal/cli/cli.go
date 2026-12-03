@@ -335,6 +335,8 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		return c.read(ctx, g, "/v1/agents", stdout, stderr)
 	case "agents get":
 		return c.getByFlag(ctx, g, p, "id", "/v1/agents/", "", stdout, stderr)
+	case "agents catalog":
+		return c.read(ctx, g, "/v1/agent-catalog", stdout, stderr)
 	case "agents register":
 		name, command := p.flags["name"], p.flags["command"]
 		if name == "" || command == "" {
