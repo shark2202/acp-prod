@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ACP Prod 独立验收报告 · 20261203T013857Z</title>
+<title>ACP Prod 独立验收报告 · 20261203T013940Z</title>
 <style>
 :root{--bg:#0f172a;--panel:#172033;--line:#2b3a55;--text:#e6edf7;--muted:#93a4bd;--ok:#2ea043;--bad:#da3633;--warn:#d29922;--accent:#58a6ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -16,7 +16,7 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}.note{backgroun
 footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
 </style></head><body><main>
 <h1>ACP Prod 独立验收报告</h1>
-<p class="sub">需求 → 测试用例 → 实测报告 · run <code>20261203T013857Z</code> · HEAD <code>e7f8a03</code></p>
+<p class="sub">需求 → 测试用例 → 实测报告 · run <code>20261203T013940Z</code> · HEAD <code>4ae8b93</code></p>
 <div class="note">判定口径：只有在本轮真实目标上<strong>执行并通过</strong>的用例才计为「通过」。未映射用例的 FR 计为「未覆盖」，不会因为仓库内其他单测存在而算通过。D 的正式关闭仍需实现方之外的外部 VERDICT；本报告是工程证据，不替代该签名。</div>
 <div class="cards">
 <div class="card"><div class="num">17/17</div><div class="label">用例通过</div></div>
@@ -24,43 +24,43 @@ footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid va
 <div class="card"><div class="num">0</div><div class="label">阻塞</div></div>
 <div class="card"><div class="num">43/116</div><div class="label">FR 覆盖（含失败，37.1%）</div></div>
 <div class="card"><div class="num">73</div><div class="label">未覆盖 FR</div></div>
-<div class="card"><div class="num">8.2s</div><div class="label">本轮耗时</div></div>
+<div class="card"><div class="num">8.3s</div><div class="label">本轮耗时</div></div>
 </div>
 <div class="grid">
 <div><h2>运行信息</h2><table><tbody>
-<tr><th>开始</th><td>2026-12-03T01:38:49Z</td></tr>
-<tr><th>结束</th><td>2026-12-03T01:38:57Z</td></tr>
-<tr><th>目标</th><td><code>http://127.0.0.1:62862</code></td></tr>
+<tr><th>开始</th><td>2026-12-03T01:39:32Z</td></tr>
+<tr><th>结束</th><td>2026-12-03T01:39:40Z</td></tr>
+<tr><th>目标</th><td><code>http://127.0.0.1:63158</code></td></tr>
 <tr><th>主机</th><td>macOS-26.7.1-arm64-arm-64bit · macdeMacBook-Pro.local</td></tr>
 <tr><th>Python</th><td>3.9.6</td></tr>
 <tr><th>用例数</th><td>17（PASS 17 / FAIL 0 / BLOCKED 0）</td></tr>
 </tbody></table></div>
 <div><h2>报告文件</h2><table><tbody>
-<tr><th>HTML（本文件）</th><td><code>acceptance/reports/acceptance-20261203T013857Z.html</code></td></tr>
+<tr><th>HTML（本文件）</th><td><code>acceptance/reports/acceptance-20261203T013940Z.html</code></td></tr>
 <tr><th>最新 HTML （本次全量已更新）</th><td><code>acceptance/reports/latest.html</code></td></tr>
-<tr><th>机器可读 JSON</th><td><code>acceptance/reports/acceptance-20261203T013857Z.json</code></td></tr>
+<tr><th>机器可读 JSON</th><td><code>acceptance/reports/acceptance-20261203T013940Z.json</code></td></tr>
 <tr><th>最新 JSON （本次全量已更新）</th><td><code>acceptance/reports/latest.json</code></td></tr>
 </tbody></table></div>
 </div>
-<h2>运行说明</h2><ul><li>独立黑盒工程：不导入 internal/ 包；用例通过 HTTP/stdio/CLI 与真实二进制交互。</li><li>需求来源 docs/11-prd.md §5（116 条 FR）；模块来源 architecture/traceability.md。</li><li>GAP 表示本轮没有映射用例，不是通过；未覆盖项即验收缺口。</li><li>本地真实服务端：http://127.0.0.1:62862（临时 DB，fake-agent）</li></ul>
+<h2>运行说明</h2><ul><li>独立黑盒工程：不导入 internal/ 包；用例通过 HTTP/stdio/CLI 与真实二进制交互。</li><li>需求来源 docs/11-prd.md §5（116 条 FR）；模块来源 architecture/traceability.md。</li><li>GAP 表示本轮没有映射用例，不是通过；未覆盖项即验收缺口。</li><li>本地真实服务端：http://127.0.0.1:63158（临时 DB，fake-agent）</li></ul>
 <h2>用例结果</h2>
-<table><thead><tr><th>ID</th><th>用例</th><th>结果</th><th>耗时</th><th>FR</th><th>证据</th></tr></thead><tbody><tr><td>ACC-01</td><td>Health, readiness, metrics and authenticated identity</td><td><span class="badge pass">通过</span></td><td>2 ms</td><td>FR-ACC1, FR-ACC2, FR-ACC6, FR-OPS1, FR-OPS4</td><td><code>healthz=200 readyz=200 metrics=200</code><br><code>anonymous=401 bad-token=401 scopes=[&#x27;admin:*&#x27;]</code></td></tr>
-<tr><td>ACC-02</td><td>Session creation, turn execution, turn listing</td><td><span class="badge pass">通过</span></td><td>550 ms</td><td>FR-S1, FR-S3, FR-T1, FR-T2, FR-T3, FR-T6</td><td><code>session=sess_e3d576f142eb71236d16268b status=idle</code><br><code>turn=turn_1 status=succeeded</code></td></tr>
-<tr><td>ACC-03</td><td>Session close and missing-resource semantics</td><td><span class="badge pass">通过</span></td><td>7 ms</td><td>FR-S1, FR-S3, FR-S6</td><td><code>session=sess_595a71b4fec64bd29a7aca75 closed=closed</code><br><code>missing session delete=404</code></td></tr>
-<tr><td>ACC-04</td><td>Event stream emits committed turn events</td><td><span class="badge pass">通过</span></td><td>3412 ms</td><td>FR-E1, FR-E2, FR-E3</td><td><code>SSE events=3 types=[&#x27;turn.queued&#x27;, &#x27;turn.started&#x27;, &#x27;turn.completed&#x27;] session=sess_5b4709aad902f1b8c506fc1e</code></td></tr>
-<tr><td>ACC-05</td><td>Trigger create/get/list/delete projection</td><td><span class="badge pass">通过</span></td><td>21 ms</td><td>FR-TR1, FR-TR2, FR-TR7</td><td><code>trigger=trg_7b11eb5ae71c7c730528e1d5</code><br><code>next_run_at=2026-12-03T02:38:56Z scheduled_for=2026-12-03T02:38:56Z</code></td></tr>
-<tr><td>ACC-06</td><td>Agent registration lifecycle</td><td><span class="badge pass">通过</span></td><td>4 ms</td><td>FR-CFG1, FR-CFG3</td><td><code>agent=agt_571bed3d2202a604 key=acceptance-agent</code><br><code>create/get/list/delete=ok</code></td></tr>
+<table><thead><tr><th>ID</th><th>用例</th><th>结果</th><th>耗时</th><th>FR</th><th>证据</th></tr></thead><tbody><tr><td>ACC-01</td><td>Health, readiness, metrics and authenticated identity</td><td><span class="badge pass">通过</span></td><td>1 ms</td><td>FR-ACC1, FR-ACC2, FR-ACC6, FR-OPS1, FR-OPS4</td><td><code>healthz=200 readyz=200 metrics=200</code><br><code>anonymous=401 bad-token=401 scopes=[&#x27;admin:*&#x27;]</code></td></tr>
+<tr><td>ACC-02</td><td>Session creation, turn execution, turn listing</td><td><span class="badge pass">通过</span></td><td>995 ms</td><td>FR-S1, FR-S3, FR-T1, FR-T2, FR-T3, FR-T6</td><td><code>session=sess_66c670ffbf991e6457c674b8 status=idle</code><br><code>turn=turn_1 status=succeeded</code></td></tr>
+<tr><td>ACC-03</td><td>Session close and missing-resource semantics</td><td><span class="badge pass">通过</span></td><td>17 ms</td><td>FR-S1, FR-S3, FR-S6</td><td><code>session=sess_86b3520a0fe7f56e0eb8bdc2 closed=closed</code><br><code>missing session delete=404</code></td></tr>
+<tr><td>ACC-04</td><td>Event stream emits committed turn events</td><td><span class="badge pass">通过</span></td><td>3413 ms</td><td>FR-E1, FR-E2, FR-E3</td><td><code>SSE events=3 types=[&#x27;turn.queued&#x27;, &#x27;turn.started&#x27;, &#x27;turn.completed&#x27;] session=sess_9e8a4c8dc04a5e0c1a7f0f58</code></td></tr>
+<tr><td>ACC-05</td><td>Trigger create/get/list/delete projection</td><td><span class="badge pass">通过</span></td><td>8 ms</td><td>FR-TR1, FR-TR2, FR-TR7</td><td><code>trigger=trg_c43b5925d1d103f6b6533083</code><br><code>next_run_at=2026-12-03T02:39:39Z scheduled_for=2026-12-03T02:39:39Z</code></td></tr>
+<tr><td>ACC-06</td><td>Agent registration lifecycle</td><td><span class="badge pass">通过</span></td><td>5 ms</td><td>FR-CFG1, FR-CFG3</td><td><code>agent=agt_571bed3d2202a604 key=acceptance-agent</code><br><code>create/get/list/delete=ok</code></td></tr>
 <tr><td>ACC-07</td><td>Configuration status surface</td><td><span class="badge pass">通过</span></td><td>0 ms</td><td>FR-CFG1, FR-CFG10</td><td><code>config=200 status=200 export=200</code><br><code>keys=[&#x27;authoritative&#x27;, &#x27;capabilities&#x27;, &#x27;configured&#x27;, &#x27;conflicts&#x27;, &#x27;file_count&#x27;, &#x27;file_missing&#x27;, &#x27;generation&#x27;, &#x27;hash&#x27;]</code></td></tr>
-<tr><td>ACC-08</td><td>Webhook endpoint lifecycle without secret disclosure</td><td><span class="badge pass">通过</span></td><td>1 ms</td><td>FR-W1, FR-W3</td><td><code>endpoint=whe_d2bfa277763355f1aef8121a key=whe_d2bfa277763355f1aef8121a</code><br><code>create/get/list/delete=ok</code></td></tr>
-<tr><td>ACC-09</td><td>Audit and usage are populated after a completed turn</td><td><span class="badge pass">通过</span></td><td>166 ms</td><td>FR-OPS1, FR-OPS2, FR-ACC5</td><td><code>audit_rows=16 surface=http</code><br><code>usage_buckets=1</code></td></tr>
-<tr><td>ACC-10</td><td>CLI usage and audit export map to the public API</td><td><span class="badge pass">通过</span></td><td>813 ms</td><td>FR-CLI1, FR-CLI2, FR-CLI4</td><td><code>usage exit=0 data=1</code><br><code>audit/config read commands exit=0 json=ok</code></td></tr>
-<tr><td>ACC-11</td><td>MCP stdio bridge lists and calls the generated catalog</td><td><span class="badge pass">通过</span></td><td>597 ms</td><td>FR-MCP2, FR-MCP5, FR-MCP6</td><td><code>initialize=2025-06-18</code><br><code>tools=25 whoami=ok</code><br><code>token_not_echoed=true</code></td></tr>
-<tr><td>ACC-12</td><td>MCP Streamable HTTP bridge</td><td><span class="badge pass">通过</span></td><td>108 ms</td><td>FR-MCP2, FR-MCP6</td><td><code>session_id=mcp_ecb6752b37ff0a28498192931db75ec0</code><br><code>tools=25</code><br><code>bad_token=401</code></td></tr>
+<tr><td>ACC-08</td><td>Webhook endpoint lifecycle without secret disclosure</td><td><span class="badge pass">通过</span></td><td>2 ms</td><td>FR-W1, FR-W3</td><td><code>endpoint=whe_7207351e65208f9093837e1b key=whe_7207351e65208f9093837e1b</code><br><code>create/get/list/delete=ok</code></td></tr>
+<tr><td>ACC-09</td><td>Audit and usage are populated after a completed turn</td><td><span class="badge pass">通过</span></td><td>7 ms</td><td>FR-OPS1, FR-OPS2, FR-ACC5</td><td><code>audit_rows=16 surface=http</code><br><code>usage_buckets=1</code></td></tr>
+<tr><td>ACC-10</td><td>CLI usage and audit export map to the public API</td><td><span class="badge pass">通过</span></td><td>559 ms</td><td>FR-CLI1, FR-CLI2, FR-CLI4</td><td><code>usage exit=0 data=1</code><br><code>audit/config read commands exit=0 json=ok</code></td></tr>
+<tr><td>ACC-11</td><td>MCP stdio bridge lists and calls the generated catalog</td><td><span class="badge pass">通过</span></td><td>559 ms</td><td>FR-MCP2, FR-MCP5, FR-MCP6</td><td><code>initialize=2025-06-18</code><br><code>tools=25 whoami=ok</code><br><code>token_not_echoed=true</code></td></tr>
+<tr><td>ACC-12</td><td>MCP Streamable HTTP bridge</td><td><span class="badge pass">通过</span></td><td>106 ms</td><td>FR-MCP2, FR-MCP6</td><td><code>session_id=mcp_1cdd2f6f59234dc49afa097b9972cdb6</code><br><code>tools=25</code><br><code>bad_token=401</code></td></tr>
 <tr><td>ACC-13</td><td>MCP catalog excludes forbidden tools</td><td><span class="badge pass">通过</span></td><td>0 ms</td><td>FR-MCP2, FR-MCP5</td><td><code>tools=25</code><br><code>forbidden_tools_absent=true</code></td></tr>
-<tr><td>ACC-14</td><td>Park transitions a session into supervision candidate state</td><td><span class="badge pass">通过</span></td><td>10 ms</td><td>FR-SEN1, FR-SEN2</td><td><code>session=sess_c4ae7f59cebb5c4684fb8b3c status=waiting</code><br><code>wait_reason=ask_user</code></td></tr>
-<tr><td>ACC-15</td><td>Approval request, pending list and human decision</td><td><span class="badge pass">通过</span></td><td>7 ms</td><td>FR-A1, FR-A2, FR-A3, FR-A4</td><td><code>approval=apr_1c0997b9dfa374eca52ea4ec -&gt; denied</code></td></tr>
-<tr><td>ACC-16</td><td>Sender, channel and message list surfaces</td><td><span class="badge pass">通过</span></td><td>1 ms</td><td>FR-SND1, FR-SND2, FR-C1, FR-C2</td><td><code>senders=0 channels=0 messages=0</code></td></tr>
-<tr><td>ACC-17</td><td>Message replay is scoped, idempotent and linked to the original</td><td><span class="badge pass">通过</span></td><td>8 ms</td><td>FR-SND5, FR-SND6</td><td><code>original=msg_fb7a46c4c93393505d34f8c9 replayed=msg_4ee05c0425dd6471eee61a23</code><br><code>duplicate=idempotent</code><br><code>missing=404</code></td></tr></tbody></table>
+<tr><td>ACC-14</td><td>Park transitions a session into supervision candidate state</td><td><span class="badge pass">通过</span></td><td>4 ms</td><td>FR-SEN1, FR-SEN2</td><td><code>session=sess_9b1f3e91079dc7a1bf3f579b status=waiting</code><br><code>wait_reason=ask_user</code></td></tr>
+<tr><td>ACC-15</td><td>Approval request, pending list and human decision</td><td><span class="badge pass">通过</span></td><td>4 ms</td><td>FR-A1, FR-A2, FR-A3, FR-A4</td><td><code>approval=apr_5940750d6a549e24fc3abac3 -&gt; denied</code></td></tr>
+<tr><td>ACC-16</td><td>Sender, channel and message list surfaces</td><td><span class="badge pass">通过</span></td><td>0 ms</td><td>FR-SND1, FR-SND2, FR-C1, FR-C2</td><td><code>senders=0 channels=0 messages=0</code></td></tr>
+<tr><td>ACC-17</td><td>Message replay is scoped, idempotent and linked to the original</td><td><span class="badge pass">通过</span></td><td>5 ms</td><td>FR-SND5, FR-SND6</td><td><code>original=msg_4389b5e4eb24344e4a90c658 replayed=msg_5772fd604f4d193a963efed3</code><br><code>duplicate=idempotent</code><br><code>missing=404</code></td></tr></tbody></table>
 <h2>失败详情</h2><p class="muted">本轮无失败用例。</p>
 <h2>需求覆盖矩阵</h2>
 <p class="muted">覆盖状态：PASS=映射用例全部通过；FAIL=至少一个失败；GAP=尚无本轮用例。需求来源：docs/11-prd.md §5；模块来源：architecture/traceability.md。</p>
@@ -195,81 +195,78 @@ footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid va
 <h3>FR-T</h3><table><thead><tr><th>FR</th><th>需求</th><th>模块</th><th>覆盖</th><th>用例</th></tr></thead><tbody><tr><td><code>FR-T1</code></td><td>所有机制最终都调用同一条“注入回合”路径（单执行原语）</td><td>supervisor</td><td><span class="badge pass">通过</span></td><td>ACC-02</td></tr><tr><td><code>FR-T2</code></td><td>每会话 FIFO 队列、单活跃回合、有界深度（默认 32）</td><td>turn-queue</td><td><span class="badge pass">通过</span></td><td>ACC-02</td></tr><tr><td><code>FR-T3</code></td><td>`POST turns` 返回 `202 + turn_id`；结果经 WS/SSE/查询/回调获得</td><td>turn-queue</td><td><span class="badge pass">通过</span></td><td>ACC-02</td></tr><tr><td><code>FR-T4</code></td><td>取消与超时：`cancel_grace` 后杀进程组；`turn_timeout` 到点 cancel</td><td>turn-queue</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-T5</code></td><td>回合幂等：`(session_id, idempotency_key)` 唯一，24h 内重放同一 turn</td><td>turn-queue</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-T6</code></td><td>回合记录 stop_reason / usage / error / trace_id</td><td>turn-queue</td><td><span class="badge pass">通过</span></td><td>ACC-02</td></tr></tbody></table>
 <h3>FR-TR</h3><table><thead><tr><th>FR</th><th>需求</th><th>模块</th><th>覆盖</th><th>用例</th></tr></thead><tbody><tr><td><code>FR-TR1</code></td><td>`type=schedule\</td><td>scheduler</td><td><span class="badge pass">通过</span></td><td>ACC-05</td></tr><tr><td><code>FR-TR2</code></td><td>cron 统一 UTC（5/6/7 字段）；interval &gt; 0；`at` 为 UTC 到秒的未来时间点；`delay` 为 `1s–365d`，提交时物化；四者互斥；timezone 仅展示</td><td>scheduler</td><td><span class="badge pass">通过</span></td><td>ACC-05</td></tr><tr><td><code>FR-TR3</code></td><td>并发策略 `queue/skip/replace`；错过策略 `skip/run_once/run_all`（`at`/`delay` 仅 `skip/run_once`）</td><td>scheduler</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-TR4</code></td><td>`one_shot` / `at` / `delay` 执行后自动 completed；`delay` 不因重启或重复 apply 重算；`max_runs`/`expires_at` 到点停用</td><td>scheduler</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-TR5</code></td><td>注入格式含来源、时间、payload，`source=trigger`；模板只做字符串替换</td><td>scheduler</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-TR6</code></td><td>`POST .../run` 手动执行可带一次性 payload</td><td>scheduler</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-TR7</code></td><td>列表返回 `next_run_at/scheduled_for/last_run_at/run_count/last_error/completed`</td><td>scheduler</td><td><span class="badge pass">通过</span></td><td>ACC-05</td></tr></tbody></table>
 <h3>FR-W</h3><table><thead><tr><th>FR</th><th>需求</th><th>模块</th><th>覆盖</th><th>用例</th></tr></thead><tbody><tr><td><code>FR-W1</code></td><td>WebhookEndpoint 独立资源，key 32 bytes 随机，secret 只返回一次</td><td>webhook-matcher</td><td><span class="badge pass">通过</span></td><td>ACC-08</td></tr><tr><td><code>FR-W2</code></td><td>强制 HMAC-SHA256 + 时间戳 ±5min；常量时间比较</td><td>webhook-matcher</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-W3</code></td><td>去重键优先级 `X-ACP-Delivery &gt; Idempotency-Key &gt; body sha256`，默认 24h</td><td>webhook-matcher</td><td><span class="badge pass">通过</span></td><td>ACC-08</td></tr><tr><td><code>FR-W4</code></td><td>Ingress 顺序：限流 → body 上限 → 时间戳 → HMAC → 去重 → 持久化 → 匹配 → 入队 → 202</td><td>webhook-matcher</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-W5</code></td><td>一个 endpoint 扇出多个 trigger（endpoint+method+JSONPath 条件）</td><td>webhook-matcher</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-W6</code></td><td>Delivery 生命周期 `received/verified/rejected/duplicate/matched/no_match/failed`</td><td>webhook-matcher</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-W7</code></td><td>重放：重新匹配并注入，不重新验签；新 `run_id` 沿用 `delivery_id`</td><td>webhook-matcher</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr><tr><td><code>FR-W8</code></td><td>secret 轮换双密钥窗口；`endpoint_key` 轮换立即 404</td><td>webhook-matcher</td><td><span class="badge gap">未覆盖</span></td><td>—</td></tr></tbody></table>
-<details><summary>服务端日志尾部</summary><pre>2026/12/03 09:38:52 acp-prod server listening on 127.0.0.1:62862 (db=/var/folders/fx/_9b3wvr91jq2f28pmwr7p7sc0000gn/T/acp-acceptance-aw74qbvl/data/acp.db agent=fake)
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.116861Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.082291,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.117139Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.028459,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.117448Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.025041,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.512407Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:394.61375,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.51306Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.088833,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.514662Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:1.309333,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.515239Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.179125,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.667205Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.119542,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.667716Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.123959,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.672345Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:3.876583,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.673028Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.200334,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.674941Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:1.47925,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.675279Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.066916,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.675514Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.007958,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.679961Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:4.184125,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:52.68052Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.150958,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:53.08311Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:1.178084,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.087775Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:3406.656916,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.104261Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:11.572917,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.105268Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.190417,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.107187Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:1.25,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.107926Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.156333,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.108565Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.237584,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.109511Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.603625,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.110934Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.379042,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.111321Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.084541,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.111796Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.202666,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.112961Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.765542,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.113858Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.403542,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.11451Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.312833,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.11476Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.051166,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.115073Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.018833,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.115372Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.027375,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.115683Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.013458,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.116155Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.265542,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.116556Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.16475,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.116877Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.085375,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.117355Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.268834,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.123562Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:5.787375,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.124367Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.245583,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.126548Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:1.543834,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.127331Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.222625,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.282685Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.317667,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.283477Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.203584,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:56.284114Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.177458,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.048643Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.590791,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.06209Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.267,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.072458Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.034375,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.084721Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.066333,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.09682Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.024584,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.693903Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.0645,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.694347Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.019042,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.700814Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.031042,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.808923Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:4.056042,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.810514Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.437583,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.812285Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.802459,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.813257Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.642875,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.814419Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.394208,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.818527Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:3.6295,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.819161Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.097042,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.819914Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.386375,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.82047Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.122083,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.821461Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.565416,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.821948Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.131,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.822306Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.102833,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.822795Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.150209,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.827055Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:3.935667,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.827548Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.06925,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.828141Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.315666,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.828937Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.497417,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.829878Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.508875,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.830491Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.252625,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.83082Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.100333,&quot;span&quot;:&quot;http.request&quot;}}
-{&quot;ts&quot;:&quot;2026-12-03T01:38:57.831076Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.032833,&quot;span&quot;:&quot;http.request&quot;}}</pre></details>
+<details><summary>服务端日志尾部</summary><pre>2026/12/03 09:39:35 acp-prod server listening on 127.0.0.1:63158 (db=/var/folders/fx/_9b3wvr91jq2f28pmwr7p7sc0000gn/T/acp-acceptance-ou2xdh95/data/acp.db agent=fake)
+{&quot;ts&quot;:&quot;2026-12-03T01:39:35.2766Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.073583,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.109335Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:831.853708,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.110267Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.150833,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.111654Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:1.01525,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.112856Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.645042,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.26789Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.191584,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.268723Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.470125,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.284527Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:11.481584,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.285909Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.208666,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.288017Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:1.566875,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.288714Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.07575,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.289234Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.024083,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.295933Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:6.189625,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.296699Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.085834,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:36.701166Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:1.325375,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.702761Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:3405.409167,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.707473Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:4.318042,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.708343Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.180708,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.709766Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.859667,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.710347Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.130417,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.710824Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.164833,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.711373Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.30575,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.712121Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.321709,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.712561Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.050042,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.712989Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.083167,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.715157Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:1.8185,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.716605Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.307042,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.717067Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.206125,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.717346Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.052042,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.717594Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.017167,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.717831Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.008958,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.71804Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.008083,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.718567Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.274834,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.719065Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.113417,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.719573Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.15325,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.720449Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.25375,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.724652Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:3.732542,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.725036Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.06275,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.726117Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.717209,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.726812Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.213834,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.727268Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.211208,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:39.727879Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.13825,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.260831Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.301292,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.267225Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.189292,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.273477Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.042125,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.28024Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.04925,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.286474Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.104083,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.845849Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.023917,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.84619Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.004375,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.851649Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.02125,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.957396Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:3.205875,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.957761Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.06275,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.958392Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.338208,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.958617Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.041042,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.958887Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.066625,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.961552Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:2.478042,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.961857Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.050291,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.96245Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.32225,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.962728Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.058958,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.963215Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.288291,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.963481Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.050667,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.963703Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.047041,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.963927Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.068916,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.967219Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:3.072542,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.967593Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.04425,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.967999Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.17175,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.968457Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.259625,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.969Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.341417,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.969319Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.119541,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.969568Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.075333,&quot;span&quot;:&quot;http.request&quot;}}
+{&quot;ts&quot;:&quot;2026-12-03T01:39:40.96981Z&quot;,&quot;event&quot;:&quot;span.end&quot;,&quot;attrs&quot;:{&quot;duration_ms&quot;:0.030708,&quot;span&quot;:&quot;http.request&quot;}}</pre></details>
 <h2>复跑</h2><pre>python3 acceptance/run.py --repo .</pre>
 <footer>ACP Prod 独立验收工程 · 每次运行写入时间戳 HTML + JSON；全量运行更新 latest。报告不包含 token/secret。D 正式关闭仍需外部独立 VERDICT。</footer>
 </main></body></html>

@@ -1,10 +1,10 @@
 {
-  "run_id": "20261203T013857Z",
-  "started_at": "2026-12-03T01:38:49Z",
-  "ended_at": "2026-12-03T01:38:57Z",
-  "duration_ms": 8202,
-  "target": "http://127.0.0.1:62862",
-  "git_head": "e7f8a03",
+  "run_id": "20261203T013940Z",
+  "started_at": "2026-12-03T01:39:32Z",
+  "ended_at": "2026-12-03T01:39:40Z",
+  "duration_ms": 8338,
+  "target": "http://127.0.0.1:63158",
+  "git_head": "4ae8b93",
   "total": 17,
   "passed": 17,
   "failed": 0,
@@ -20,7 +20,7 @@
     "独立黑盒工程：不导入 internal/ 包；用例通过 HTTP/stdio/CLI 与真实二进制交互。",
     "需求来源 docs/11-prd.md §5（116 条 FR）；模块来源 architecture/traceability.md。",
     "GAP 表示本轮没有映射用例，不是通过；未覆盖项即验收缺口。",
-    "本地真实服务端：http://127.0.0.1:62862（临时 DB，fake-agent）"
+    "本地真实服务端：http://127.0.0.1:63158（临时 DB，fake-agent）"
   ],
   "cases": [
     {
@@ -35,7 +35,7 @@
       ],
       "description": "The process is live/ready, exposes metrics, and identity/auth fail closed.",
       "status": "PASS",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "evidence": [
         "healthz=200 readyz=200 metrics=200",
         "anonymous=401 bad-token=401 scopes=['admin:*']"
@@ -56,9 +56,9 @@
       ],
       "description": "Create a managed session, run a real fake-agent turn, read it back.",
       "status": "PASS",
-      "duration_ms": 550,
+      "duration_ms": 995,
       "evidence": [
-        "session=sess_e3d576f142eb71236d16268b status=idle",
+        "session=sess_66c670ffbf991e6457c674b8 status=idle",
         "turn=turn_1 status=succeeded"
       ],
       "error": "",
@@ -74,9 +74,9 @@
       ],
       "description": "DELETE closes the session; unknown ids return 404.",
       "status": "PASS",
-      "duration_ms": 7,
+      "duration_ms": 17,
       "evidence": [
-        "session=sess_595a71b4fec64bd29a7aca75 closed=closed",
+        "session=sess_86b3520a0fe7f56e0eb8bdc2 closed=closed",
         "missing session delete=404"
       ],
       "error": "",
@@ -92,9 +92,9 @@
       ],
       "description": "SSE event stream is authenticated and carries JSON turn events.",
       "status": "PASS",
-      "duration_ms": 3412,
+      "duration_ms": 3413,
       "evidence": [
-        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_5b4709aad902f1b8c506fc1e"
+        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_9e8a4c8dc04a5e0c1a7f0f58"
       ],
       "error": "",
       "traceback": ""
@@ -109,10 +109,10 @@
       ],
       "description": "A session-targeted trigger is durably projected and listed.",
       "status": "PASS",
-      "duration_ms": 21,
+      "duration_ms": 8,
       "evidence": [
-        "trigger=trg_7b11eb5ae71c7c730528e1d5",
-        "next_run_at=2026-12-03T02:38:56Z scheduled_for=2026-12-03T02:38:56Z"
+        "trigger=trg_c43b5925d1d103f6b6533083",
+        "next_run_at=2026-12-03T02:39:39Z scheduled_for=2026-12-03T02:39:39Z"
       ],
       "error": "",
       "traceback": ""
@@ -126,7 +126,7 @@
       ],
       "description": "Public agent CRUD persists a real launch configuration.",
       "status": "PASS",
-      "duration_ms": 4,
+      "duration_ms": 5,
       "evidence": [
         "agent=agt_571bed3d2202a604 key=acceptance-agent",
         "create/get/list/delete=ok"
@@ -160,9 +160,9 @@
       ],
       "description": "Create/list/get/delete an endpoint using an env secret reference.",
       "status": "PASS",
-      "duration_ms": 1,
+      "duration_ms": 2,
       "evidence": [
-        "endpoint=whe_d2bfa277763355f1aef8121a key=whe_d2bfa277763355f1aef8121a",
+        "endpoint=whe_7207351e65208f9093837e1b key=whe_7207351e65208f9093837e1b",
         "create/get/list/delete=ok"
       ],
       "error": "",
@@ -178,7 +178,7 @@
       ],
       "description": "Write-side audit rows and usage aggregation survive a real turn.",
       "status": "PASS",
-      "duration_ms": 166,
+      "duration_ms": 7,
       "evidence": [
         "audit_rows=16 surface=http",
         "usage_buckets=1"
@@ -196,7 +196,7 @@
       ],
       "description": "The shipped CLI client reads the shipped API with a real token.",
       "status": "PASS",
-      "duration_ms": 813,
+      "duration_ms": 559,
       "evidence": [
         "usage exit=0 data=1",
         "audit/config read commands exit=0 json=ok"
@@ -214,7 +214,7 @@
       ],
       "description": "Real acp-mcp process, JSON-RPC stdio, 25 tools, whoami, no token echo.",
       "status": "PASS",
-      "duration_ms": 597,
+      "duration_ms": 559,
       "evidence": [
         "initialize=2025-06-18",
         "tools=25 whoami=ok",
@@ -232,9 +232,9 @@
       ],
       "description": "Real /mcp server, initialize/session header, tools/list, bad-token 401.",
       "status": "PASS",
-      "duration_ms": 108,
+      "duration_ms": 106,
       "evidence": [
-        "session_id=mcp_ecb6752b37ff0a28498192931db75ec0",
+        "session_id=mcp_1cdd2f6f59234dc49afa097b9972cdb6",
         "tools=25",
         "bad_token=401"
       ],
@@ -267,9 +267,9 @@
       ],
       "description": "Explicit park sets waiting + wait_reason and exposes the escalation inbox.",
       "status": "PASS",
-      "duration_ms": 10,
+      "duration_ms": 4,
       "evidence": [
-        "session=sess_c4ae7f59cebb5c4684fb8b3c status=waiting",
+        "session=sess_9b1f3e91079dc7a1bf3f579b status=waiting",
         "wait_reason=ask_user"
       ],
       "error": "",
@@ -286,9 +286,9 @@
       ],
       "description": "A permission approval can be opened and denied by the human API surface.",
       "status": "PASS",
-      "duration_ms": 7,
+      "duration_ms": 4,
       "evidence": [
-        "approval=apr_1c0997b9dfa374eca52ea4ec -> denied"
+        "approval=apr_5940750d6a549e24fc3abac3 -> denied"
       ],
       "error": "",
       "traceback": ""
@@ -304,7 +304,7 @@
       ],
       "description": "The outbound/channel control-plane collections answer with bounded lists.",
       "status": "PASS",
-      "duration_ms": 1,
+      "duration_ms": 0,
       "evidence": [
         "senders=0 channels=0 messages=0"
       ],
@@ -320,9 +320,9 @@
       ],
       "description": "A real accepted email message can be replayed once; a second replay is a duplicate and the list is readable.",
       "status": "PASS",
-      "duration_ms": 8,
+      "duration_ms": 5,
       "evidence": [
-        "original=msg_fb7a46c4c93393505d34f8c9 replayed=msg_4ee05c0425dd6471eee61a23",
+        "original=msg_4389b5e4eb24344e4a90c658 replayed=msg_5772fd604f4d193a963efed3",
         "duplicate=idempotent",
         "missing=404"
       ],
