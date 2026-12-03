@@ -1,5 +1,13 @@
 # 目录更新日志
 
+## 2026-12-03（并行 lane：消息/事件重放 + catalog CLI）
+
+* **消息重放**：`POST /v1/messages/{id}/replay` 按原 target 重新 accept，幂等键 `replay:<id>`；重复调用返回同一新消息的 `duplicate`，跨环境 404；修复 `GET /v1/messages` 的 NULL 扫描 500。
+* **事件重放**：`POST /v1/event-subscriptions/{id}/replay` 只接受 `outbox.status=dead` 的单条投递，重置 pending/attempts=0 并恢复订阅 active；非 dead 422 `delivery_not_dead`，未知/跨环境 404。
+* **CLI**：`messages replay --id`、`agents catalog` 接线；CLI **77 case 标签**。
+* **契约/验收**：OpenAPI **41 paths / 59 ops（59/59）**、路由 **94**；独立 `ACC-17` 真实 HTTP 验证消息重放；完整验收 **17/17**，FR **43/116**、73 GAP。
+* **门禁**：测试 **303 internal / 306 internal+cmd**，closure 37/37、consistency 35/35、claims PASS、`make a0`、`release_gate -p=1` PASS。
+
 ## 2026-12-03（配置导出 + CLI config read）
 
 * **API**：新增 `GET /v1/config/export`（配置文档 UTF-8 JSON，`files` 路径→文本，不解析/返回明文 secret）；`GET /v1/config`/`status` 已在前一轮接入。路由 92、OpenAPI 57/57。

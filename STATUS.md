@@ -604,6 +604,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T00:05Z **配置导出 + CLI config read 接线**：新增 `GET /v1/config/export`（UTF-8 文档映射，不解析/返回明文 secret）；CLI `config get/export/status` 接线，**75 个 CLI case 标签（含嵌套）**；`TestConfigStatusSurface`、独立 `ACC-07`/`ACC-10` 已覆盖。**路由 92、OpenAPI 57/57、测试 296 internal / 299 internal+cmd**；独立验收 **16 PASS / 0 FAIL**，FR 映射 41/116、75 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。**未做**：config apply/validate/resolve/rollback；agent-catalog CLI；MCP 注入/mcp_token。
 
+- 2026-12-03T01:40Z **并行 lane 合并（消息/事件重放 + catalog CLI）**：`POST /v1/messages/{id}/replay` 以 `replay:<id>` 重投并保持原 target（重复调用返回同一新消息 duplicate）；`POST /v1/event-subscriptions/{id}/replay` 只重放 dead outbox 投递（重置 pending/attempts=0，订阅恢复 active；非 dead 422）；CLI `messages replay --id`、`agents catalog` 接线。顺带修复 `GET /v1/messages` 对 accepted 消息 NULL 列的 500。**路由 94、OpenAPI 41 paths / 59 ops（59/59）、CLI 77 case、测试 303 internal / 306 internal+cmd**；独立验收 **17 PASS / 0 FAIL**，FR 映射 **43/116**、73 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。**未做**：event replay 独立黑盒、config apply、MCP 注入/mcp_token。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0
