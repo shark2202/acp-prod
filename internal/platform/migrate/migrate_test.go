@@ -190,6 +190,44 @@ func TestIndexesPresent(t *testing.T) {
 	}
 }
 
+// The 0006 upgrade stores the raw document bundle beside the generation
+// metadata; existing rows default to an empty bundle, and a full rollback
+// removes the column with the table.
+func TestConfigSnapshotFilesMigration(t *testing.T) {
+	db := openMemory(t)
+	ctx := context.Background()
+	mustApply(t, db)
+
+	if !cols(t, db, "config_snapshot")["files"] {
+		t.Fatal("config_snapshot missing files column")
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO config_snapshot
+		   (id, workspace_id, environment_id, generation, hash, applied_at)
+		 VALUES ('snap_legacy', 'ws', 'env', 1, 'h', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatalf("insert legacy snapshot: %v", err)
+	}
+	var files string
+	if err := db.QueryRowContext(ctx,
+		`SELECT files FROM config_snapshot WHERE id='snap_legacy'`).Scan(&files); err != nil {
+		t.Fatalf("read default files: %v", err)
+	}
+	if files != "{}" {
+		t.Fatalf("legacy snapshot files=%q want {}", files)
+	}
+
+	if err := Rollback(ctx, db); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if tableSet(t, db)["config_snapshot"] {
+		t.Fatal("config_snapshot survived rollback")
+	}
+	mustApply(t, db)
+	if !cols(t, db, "config_snapshot")["files"] {
+		t.Fatal("config_snapshot files column missing after re-apply")
+	}
+}
+
 // The MCP token migration stores only a SHA-256 hash plus a display prefix.
 // Legacy rows may keep a NULL hash; two new rows can never share one.
 func TestMCPTokenSecretMigration(t *testing.T) {

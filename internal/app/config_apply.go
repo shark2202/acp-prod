@@ -95,11 +95,19 @@ func (r *Runtime) ConfigValidate(ctx context.Context, files map[string][]byte, m
 // ConfigApply validates and, unless dryRun is set, commits the candidate bundle
 // through the provider's writable media and projects it with ApplyConfig. If
 // projection fails the previous bundle is restored and re-projected before the
-// error is returned.
+// error is returned. On success a durable history row for the new generation is
+// written before the generation is minted, so every live generation has a
+// rollback point.
 func (r *Runtime) ConfigApply(ctx context.Context, files map[string][]byte, mode string, dryRun bool) (map[string]any, error) {
 	r.configApplyMu.Lock()
 	defer r.configApplyMu.Unlock()
+	return r.configApplyLocked(ctx, files, mode, dryRun)
+}
 
+// configApplyLocked is ConfigApply under an already-held configApplyMu. The
+// rollback path uses it so selecting a source generation and applying it are
+// one critical section.
+func (r *Runtime) configApplyLocked(ctx context.Context, files map[string][]byte, mode string, dryRun bool) (map[string]any, error) {
 	plan, err := r.planConfigChange(ctx, files, mode)
 	if err != nil {
 		return nil, err
@@ -156,6 +164,17 @@ func (r *Runtime) ConfigApply(ctx context.Context, files map[string][]byte, mode
 		// Compensate: restore the previous document set and re-project it. The
 		// file media is all-or-nothing; projection side effects are re-driven
 		// through the same reconciler path.
+		restoreErr := writer.WriteBundle(ctx, plan.current.Files)
+		var reprojectErr error
+		if restoreErr == nil {
+			reprojectErr = r.ApplyConfig(ctx)
+		}
+		return nil, configApplyFailed(err, restoreErr, reprojectErr)
+	}
+	// Persist the history row before minting the generation. A failed insert is
+	// compensated like a failed projection, so a reported success always has a
+	// rollback point and a failed one never leaves a partial generation.
+	if err := r.recordConfigSnapshot(ctx, plan.current.Generation+1, plan.candidate); err != nil {
 		restoreErr := writer.WriteBundle(ctx, plan.current.Files)
 		var reprojectErr error
 		if restoreErr == nil {

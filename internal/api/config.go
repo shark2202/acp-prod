@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,12 +21,13 @@ type ConfigReader interface {
 	ConfigExport(ctx context.Context) (map[string]any, error)
 }
 
-// ConfigWriter is the config validate/apply surface. Documents are raw config
-// text (never resolved secrets); the runtime validates them with the same
+// ConfigWriter is the config validate/apply/rollback surface. Documents are raw
+// config text (never resolved secrets); the runtime validates them with the same
 // schema/reconciler path the file provider uses. nil degrades closed with 501.
 type ConfigWriter interface {
 	ConfigValidate(ctx context.Context, files map[string][]byte, mode string) (map[string]any, error)
 	ConfigApply(ctx context.Context, files map[string][]byte, mode string, dryRun bool) (map[string]any, error)
+	ConfigRollback(ctx context.Context, toGeneration *uint64) (map[string]any, error)
 }
 
 func (s *Server) handleConfigInventory(w http.ResponseWriter, r *http.Request) {
@@ -128,6 +130,58 @@ func (s *Server) handleConfigApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// handleConfigRollback restores a recorded generation. It is a config write:
+// rollback rewrites the authoritative media and re-projects it.
+func (s *Server) handleConfigRollback(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "config:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "config"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ConfigWriter == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	toGeneration, err := decodeConfigRollback(r)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	out, err := s.deps.ConfigWriter.ConfigRollback(r.Context(), toGeneration)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// decodeConfigRollback accepts an optional {to_generation} body. An absent,
+// empty or null body means "the previous committed generation".
+func decodeConfigRollback(r *http.Request) (*uint64, error) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		return nil, invalidRequest("invalid JSON body")
+	}
+	trimmed := string(bytes.TrimSpace(raw))
+	if trimmed == "" || trimmed == "null" {
+		return nil, nil
+	}
+	var body struct {
+		ToGeneration json.RawMessage `json:"to_generation"`
+	}
+	if err := json.Unmarshal([]byte(trimmed), &body); err != nil {
+		return nil, invalidRequest("invalid JSON body")
+	}
+	if body.ToGeneration == nil || string(bytes.TrimSpace(body.ToGeneration)) == "null" {
+		return nil, nil
+	}
+	var generation uint64
+	if err := json.Unmarshal(body.ToGeneration, &generation); err != nil {
+		return nil, validationFailed("to_generation must be a non-negative integer", "/to_generation")
+	}
+	return &generation, nil
 }
 
 type configBundleRequest struct {

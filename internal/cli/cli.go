@@ -337,6 +337,8 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 	case "config apply":
 		return c.configBundle(ctx, g, p, "/v1/config/apply",
 			"usage: config apply --file <path> [--dry-run] [--mode merge|replace] [--yes]", true, stdout, stderr)
+	case "config rollback":
+		return c.configRollback(ctx, g, p, stdout, stderr)
 
 	// --- mcp tokens -----------------------------------------------------------
 	case "mcp tokens":
@@ -776,6 +778,21 @@ func (c *Runner) configBundle(ctx context.Context, g globalOpts, p *parsed, path
 		body["dry_run"] = p.flags["dry-run"] == "true"
 	}
 	return c.write(ctx, g, p, http.MethodPost, path, body, stdout, stderr)
+}
+
+// configRollback rewinds the live file config to a recorded generation. The
+// server owns history selection, validation and projection; this is a thin
+// POST. Without --to the server chooses the previous committed generation.
+func (c *Runner) configRollback(ctx context.Context, g globalOpts, p *parsed, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	body := map[string]any{}
+	if raw := p.flags["to"]; raw != "" {
+		generation, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil || generation == 0 {
+			return usageErr(stderr, "usage: config rollback [--to <generation>] [--yes]")
+		}
+		body["to_generation"] = generation
+	}
+	return c.write(ctx, g, p, http.MethodPost, "/v1/config/rollback", body, stdout, stderr)
 }
 
 // mcpTokensList reads GET /v1/mcp-tokens. The endpoint has no session filter,

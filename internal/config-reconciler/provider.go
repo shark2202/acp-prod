@@ -184,6 +184,18 @@ func (p *FileProvider) CommitBundle() {
 	p.mu.Unlock()
 }
 
+// SeedGeneration raises the provider's generation floor. The in-memory counter
+// starts at zero on every process start; the runtime calls this after loading
+// durable config history so a restart cannot mint a generation that already
+// belongs to a recorded snapshot.
+func (p *FileProvider) SeedGeneration(gen uint64) {
+	p.mu.Lock()
+	if gen > p.gen {
+		p.gen = gen
+	}
+	p.mu.Unlock()
+}
+
 // failBundle restores every document touched by the failed commit and returns a
 // stable error. Restore is best effort: if it also fails, the returned error
 // says so instead of hiding the partial state.
@@ -299,4 +311,11 @@ func hashSnapshot(files map[string][]byte) string {
 		h.Write([]byte{0})
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// HashSnapshot exposes the snapshot content hash to assembly-layer history
+// stores. Persisted bundles are re-hashed before rollback so a tampered or
+// truncated snapshot is rejected instead of applied.
+func HashSnapshot(files map[string][]byte) string {
+	return hashSnapshot(files)
 }
