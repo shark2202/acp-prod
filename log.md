@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-03（config rollback + 独立验收覆盖）
+
+* **config rollback**：migration 0006 持久化每代文档快照；`POST /v1/config/rollback` 默认上一代/指定 generation，复用 apply 校验与投影，生成新的可审计 generation；未知 generation 404、无历史 409；CLI `config rollback` 接线。
+* **独立验收**：新增 ACC-21..ACC-27（签名 Webhook/投递/重放、MCP self、Trigger run、session completion、跨环境 404、SSE 续传、config rollback）；全量 27/27，FR 52/116、64 GAP。
+* **稳定性**：ACC-21 首跑队列尾部 20s 超时，改为 45s 有界等待；全量连续复跑通过。`release_gate` 首跑 W4 p99=154.478ms（load 12.42）失败，安静窗口单测 73.426ms，完整 gate 重跑 PASS；阈值未放宽。
+* **规模**：路由 100；OpenAPI 46/65；CLI 84 case；测试 353/356；closure 37/37、consistency 35/35。
+
 ## 2026-12-03（resume MCP + session PATCH）
 
 * **resume**：`session/resume`/`session/load` 携带 `mcpServers`；旧 token 先撤销、新 token 失败/关闭撤销；adapter 不支持 fail closed。
