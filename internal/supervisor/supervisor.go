@@ -456,6 +456,13 @@ func (s *Supervisor) worker(ctx context.Context, sessionID string) {
 				if depth == 0 {
 					delete(s.workers, sessionID)
 					s.mu.Unlock()
+					// Close the idle/exit race: an enqueue between the depth
+					// snapshot and the delete sees workers[sessionID]=true and
+					// skips kick. Re-check after publishing the idle state; a
+					// later enqueue sees false and starts a worker itself.
+					if depth, _ := s.queue.Depth(context.Background(), sessionID); depth > 0 {
+						s.kick(sessionID)
+					}
 					return
 				}
 				s.mu.Unlock()
