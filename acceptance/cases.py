@@ -2246,6 +2246,87 @@ def case_trigger_concurrency_misfire(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_mcp_self_trigger_budget(ctx: CaseContext) -> list[str]:
+    """FR-MCP7: a self-created trigger gets server-side defaults and pauses at budget."""
+    sid, _ = _create_session(ctx, "acceptance-self-budget")
+    token_row = _json(
+        ctx.http.post("/v1/mcp-tokens", {"session_id": sid, "scope": "self"}),
+        201,
+        "create self budget token",
+    )
+    token, token_id = token_row.get("token"), token_row.get("id")
+    require(bool(token) and bool(token_id), f"self budget token={token_row}")
+    stream = _EventStream(ctx, "?types=trigger.")
+    try:
+        defaulted = _json(
+            ctx.http.post(
+                "/v1/triggers",
+                {
+                    "name": "acceptance-self-default-budget",
+                    "type": "manual",
+                    "target": {"kind": "session", "session": sid},
+                    "prompt_template": "self-default",
+                },
+                token=token,
+            ),
+            201,
+            "self create default budget",
+        )
+        default_id = defaulted.get("id")
+        require(defaulted.get("max_runs") == 1000, f"self max_runs default={defaulted}")
+        require(bool(defaulted.get("expires_at")), f"self expires_at default={defaulted}")
+
+        budgeted = _json(
+            ctx.http.post(
+                "/v1/triggers",
+                {
+                    "name": "acceptance-self-exhaust-budget",
+                    "type": "manual",
+                    "target": {"kind": "session", "session": sid},
+                    "prompt_template": "self-exhaust",
+                    "limits": {"max_runs": 1},
+                },
+                token=token,
+            ),
+            201,
+            "self create exhausted budget",
+        )
+        budget_id = budgeted.get("id")
+        require(budgeted.get("max_runs") == 1, f"self explicit max_runs={budgeted}")
+        first = _json(
+            ctx.http.post(f"/v1/triggers/{budget_id}/run", {}, token=token),
+            202,
+            "self run budget once",
+        )
+        first_row = _wait_run(ctx, budget_id, str(first.get("run_id")))
+        require(first_row.get("status") == "succeeded", f"self first run={first_row}")
+        second = _json(
+            ctx.http.post(f"/v1/triggers/{budget_id}/run", {}, token=token),
+            202,
+            "self run exhausted budget",
+        )
+        second_row = _wait_run(ctx, budget_id, str(second.get("run_id")))
+        require(second_row.get("status") == "skipped", f"self exhausted run={second_row}")
+        event = stream.wait(
+            lambda f: _event_type(f) == "trigger.paused_budget"
+            and _event_data(f).get("trigger_id") == budget_id
+            and _event_data(f).get("reason") == "max_runs",
+            timeout=10,
+        )
+        require(event is not None, "trigger.paused_budget event not observed")
+        ctx.http.delete(f"/v1/triggers/{default_id}", token=token)
+        ctx.http.delete(f"/v1/triggers/{budget_id}", token=token)
+        ctx.http.delete(f"/v1/mcp-tokens/{token_id}")
+        return [
+            "self trigger defaults max_runs=1000 expires_at=present",
+            f"budget trigger={budget_id} first=succeeded second=skipped",
+            "trigger.paused_budget(max_runs) observed",
+            "self trigger/token cleanup=204/200",
+        ]
+    finally:
+        stream.close()
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2477,6 +2558,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN11", "FR-SEN3"),
         description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
         fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-39",
+        title="MCP self trigger budget defaults and paused event",
+        requirements=("FR-MCP7",),
+        description="A real self token creates a trigger with server-filled max_runs/expires_at; an exhausted trigger stops and emits trigger.paused_budget.",
+        fn=case_mcp_self_trigger_budget,
     ),
     Case(
         id="ACC-35",
