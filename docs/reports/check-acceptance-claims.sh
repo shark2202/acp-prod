@@ -175,6 +175,18 @@ if "SHA-256 hash" in text or "只存 SHA-256" in text:
 else:
     ok("清单未声明 token 哈希存储")
 
+
+# 14) 正文里若重复抄写 auto 块的数字，必须与 auto 块自身一致（v4 红：§4.1 行 2 写 348/351，auto 块写 363/366）
+prose = text.split("<!-- END:auto -->", 1)[-1]
+auto_tests = re.search(r"测试函数 \| (\d+)（internal）/ (\d+)（internal\+cmd）", block)
+dupes = re.findall(r"(\d+)\s*internal\s*/\s*(\d+)\s*internal\+cmd", prose)
+if not dupes:
+    ok("正文未重复抄写测试函数数")
+elif auto_tests and all((a, b) == auto_tests.groups() for a, b in dupes):
+    ok(f"正文重复的测试函数数 {dupes[0][0]}/{dupes[0][1]} 与 auto 块一致")
+else:
+    bad(f"正文手抄的测试函数数 {dupes} 与 auto 块 {auto_tests.groups() if auto_tests else '?'} 不一致（同一文档两个数）")
+
 print()
 print("ACCEPTANCE-CLAIMS: PASS" if not fails else f"ACCEPTANCE-CLAIMS: FAIL ({len(fails)} 条)")
 sys.exit(0 if not fails else 1)
