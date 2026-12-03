@@ -453,7 +453,7 @@ flowchart LR
 | 会话完成 | `acp_session_complete`（声明本会话当前任务完成；MCP 侧完成声明入口） | low；无 Approval；只作用于本会话 |
 | 事件 | `acp_events_tail`（有界，默认 50 条） | read |
 | 触发器 | `acp_trigger_list/get/create/update/delete/run` | create/update/run 中；delete 高；自建触发器受预算与速率限制 |
-| Webhook | `acp_webhook_endpoint_list/get/create/update/delete` | delete 高 |
+| Webhook | `acp_webhook_endpoint_list/get/create/update/delete`（operator） | delete 高 |
 | 消息 | `acp_message_send`, `acp_message_get` | send 高（email/webhook，需审批/配额） |
 | 通道 | `acp_channel_list/create` | create 高 |
 | 通道绑定 | `acp_channel_binding_create` | 中 |
@@ -477,7 +477,7 @@ flowchart LR
 
 | 预设 | 适用 | 能做什么 |
 | --- | --- | --- |
-| `mcp:self` | 普通 agent 会话 | 管理**自己会话**的触发器与 Webhook；读取自己的状态/升级；声明本会话完成；**不能**回复 escalation、**不能**修改 supervision policy、不能创建发件器/通道、不能发消息（email/webhook） |
+| `mcp:self` | 普通 agent 会话 | 管理**自己会话**的触发器（target.session 必须等于绑定会话）；Webhook 端点/投递是环境级、无会话所有者，self **全部拒绝**（403）；读取自己的状态/升级；声明本会话完成；**不能**回复 escalation、**不能**修改 supervision policy、不能创建发件器/通道、不能发消息（email/webhook） |
 | `mcp:operator` | 运维/自动化 agent | 管理发件器、通道、绑定、监督（修改 policy 需 Approval）；可发消息（email/webhook，受配额与审批）；仍不能回复 escalation（升级回复只属于人） |
 | `mcp:admin` | 受信管理 agent | 全部机制；仍不能决定审批、不能管理身份、不能回复 escalation |
 
@@ -576,7 +576,7 @@ flowchart LR
 
 - ACP `session/new` 注入 `acp_prod` MCP；agent 能列出工具并调用 `acp_whoami`。
 - agent 用 `acp_trigger_create` 为自己会话创建触发器 → API 可见，审计 `surface=mcp`；自建触发器带默认预算，连续自触发达上限自动停用。
-- agent 用 `acp_webhook_endpoint_create` + `acp_trigger_create` 完成自服务闭环。
+- `acp_webhook_endpoint_*` 为 operator 工具；`mcp:self` 无法创建/读取 Webhook 端点或投递（环境级资源无会话所有者），只能创建指向自身会话的 trigger。
 - agent 用 `acp_session_complete` 声明本会话完成 → `supervision.completed`、open escalation `resolution=completed`、不再 nudge；重复调用幂等；存在 open permission escalation → `409 approval_pending`。
 - `mcp:self` 下调用 `acp_sender_create` / `acp_message_send` / `acp_supervision_set` → `403 insufficient_scope`；`acp_escalation_reply` 不存在（`-32601 Method not found`）。
 - `acp_message_send` / `acp_supervision_set`（operator）触发 Approval；agent 不能通过 `acp_approval_*` 自批。

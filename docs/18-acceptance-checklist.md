@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 46 / 65 |
 | OpenAPI 已路由 | 65 / 65（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 353（internal）/ 356（internal+cmd） |
+| 测试函数 | 354（internal）/ 357（internal+cmd） |
 | CLI case 标签（含嵌套） | 84 |
 | docs（00–18） | 19 |
 
@@ -219,7 +219,7 @@ FR 域计数（供 §1 行校验）：
 
 - [x] `session/resume`/`session/load` 携带 `mcpServers`，resume 前撤销旧 token、失败撤销新 token；adapter 不支持时 fail closed。
 - [x] `PATCH /v1/sessions/{id}` 支持 `permission_policy` 与 `supervision.enabled`；supervisor 内存、agent_session、supervisor_policy 同步，失败补偿。
-- [x] `mcp:self` 不得修改 supervision；现有 authz/scope 保持。
+- [x] `mcp:self` 不得修改 supervision；trigger 仅可操作 target.session=绑定会话，Webhook/投递 fail-closed。
 - [x] 测试：`TestMCPInjectionResumeMintsFreshToken`、`TestMCPInjectionResumeLoadFallbackCarriesServers`、`TestSessionPatchPermissionPolicyChangesDecision`、`TestSessionPatchSupervisionTogglesEvaluatorPolicy`、`TestSessionPatchRollsBackOnStorageFailure`。
 - 未做：`resume` 的第三方 gateway MCP server 合并；session PATCH 对已运行进程的权限策略热重载仅影响后续决策。
 
@@ -231,6 +231,13 @@ FR 域计数（供 §1 行校验）：
 - [x] 测试：`TestConfigRollbackGenerations`、`TestConfigRollbackErrors`、`TestConfigRollbackHistorySurvivesRestart`（真实 ConfigDir/SQLite、历史/默认/未知/未配置/文件还原）；`config` 目标包 PASS。
 - [x] 独立验收 `ACC-27`：真实 HTTP 两次 apply 后 rollback，文件内容恢复到上一代，旧 generation 不可变；未知 generation 404。
 - 未做：config `resolve` 冲突裁决；rollback 仍是补偿式跨存储，不是单 SQL 事务。
+
+### P14 mcp:self trigger/webhook 边界 — **已交付（本轮）**
+
+- [x] `TriggerTargetSession` 用与 run loop 同一 canonical target 解析；self create/patch 只能指向绑定会话，list 过滤，foreign get/patch/delete/run/runs 404。
+- [x] Webhook endpoint/delivery 无会话所有权，self 的 create/list/get/patch/delete/delivery list/replay 全部 403；operator/admin 不变。
+- [x] 测试：`TestMCP_SelfTokenScopedToOwnTriggers` 真实 self token HTTP 验证 own CRUD/run、foreign 404、list 过滤、foreign/missing/ephemeral target 403、webhook 全 403。
+- 未做：Webhook 端点不增加 session 所有权列；self 因此不能管理 webhook（有意 fail-closed）。
 
 ### P6 独立 D 验收 — 待外部
 

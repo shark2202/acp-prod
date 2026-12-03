@@ -481,7 +481,7 @@ sequenceDiagram
 | SQLite | 文件系统权限（0600）+ 本机 | 单环境 | 仅 runtime | 非本进程不可写 |
 | CLI | keychain/0600 token | profile（env） | 同 token | 同 HTTP |
 | Webhook 入口 | endpoint HMAC secret | endpoint（env） | 无 | 错签 401 |
-| MCP | scoped token | ws+env+session | `mcp:self/operator/admin`；self 不能 reply escalation / 改 supervision policy，只能声明本会话完成 | 撤销 → 401 |
+| MCP | scoped token | ws+env+session | `mcp:self/operator/admin`；self 仅能操作 target.session=自身会话的 trigger，Webhook/投递全拒绝；不能 reply escalation / 改 supervision policy，只能声明本会话完成 | 撤销 → 401 |
 | ACP 网关 | 传输层 Bearer / mTLS | ws+env+scopes | `session:new` / `session:prompt` 等 | 撤销 → 连接拒绝 |
 
 授权规则：
