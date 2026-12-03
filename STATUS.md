@@ -608,6 +608,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T02:50Z **并行 lane：config validate/apply + MCP token lifecycle**：`POST /v1/config/validate`、`POST /v1/config/apply`（`merge|replace`、`dry_run`、原子写入与失败恢复）；`--config-root` 已接入 server，未配置返回 501。`GET/POST/DELETE /v1/mcp-tokens` 已接线：DB 只存 SHA-256 hash + prefix，明文只返回一次，动态 Bearer 鉴权、过期/撤销立即 401，`mcp:self` 绑定自身会话。**路由 99、OpenAPI 45 paths / 64 ops（64/64）、测试 323 internal / 326 internal+cmd**；独立验收 **19/19 PASS**，FR **44/116**、72 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。**未做**：`session/new` 自动注入、config resolve/rollback、CLI config apply/mcp tokens；config projection 失败只恢复文件，已提交的 resource-store 行不自动回滚。
 
+- 2026-12-03T03:35Z **并行 lane：session/new MCP 注入 + CLI 管理面**：`session/new.mcpServers` 注入保留名 `acp_prod`，按会话 `mcp:self` token 写入 `ACP_PROD_MCP_TOKEN`，Close/failed/Shutdown 撤销；mint/注入失败不启动进程。CLI 新增 `config validate/apply` 与 `mcp tokens ls/create/revoke`。**路由 99、OpenAPI 45 paths / 64 ops（64/64）、CLI 83 case、测试 332 internal / 335 internal+cmd**；独立验收 **19/19 PASS**，FR **44/116**、72 GAP；closure 37/37、consistency 35/35、claims PASS、`make a0`/`release_gate -p=1` PASS。**未做**：`resume` 重新注入；config resolve/rollback；`mcp:self` 的 trigger/webhook 集合端点仍按环境授权；config projection 非跨子系统单事务。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

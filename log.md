@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-03（session/new MCP 注入 + CLI 管理面）
+
+* **MCP 注入**：supervisor `session/new` 注入 `acp_prod`；`cmd/server` 新增 `--mcp-command`/`--mcp-api-url`/`--mcp-token-ttl`；会话 token 只经 env，Close/failed/Shutdown 撤销，失败 fail closed。
+* **CLI**：`config validate/apply`、`mcp tokens ls/create/revoke`；CLI **83 case 标签**。
+* **契约/验收**：路由 99、OpenAPI 45/64；独立验收 19/19，FR 44/116、72 GAP。
+* **门禁**：测试 332/335、closure 37/37、consistency 35/35、claims PASS、`make a0`、`release_gate` PASS。
+
 ## 2026-12-03（并行 lane：config apply + MCP token）
 
 * **配置写面**：`POST /v1/config/validate`、`POST /v1/config/apply`；支持 `dry_run`、`mode=merge|replace`、原子文件写入、失败恢复与路径穿越拒绝；server 新增 `--config-root` / `ACP_PROD_CONFIG_ROOT`，未配置稳定 501。
