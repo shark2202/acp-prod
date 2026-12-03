@@ -616,6 +616,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T06:45Z **P14：mcp:self trigger/webhook 边界**：trigger 所有权改用 scheduler 的 canonical target 解析；self 只能 create/patch 到绑定会话，list 过滤，foreign get/patch/delete/run/runs 统一 404；Webhook endpoint/delivery 无会话所有权，self 全 surface 403（operator/admin 不变）；OpenAPI/catalog 的 webhook 工具 scope 改为 operator。新增真实 self-token HTTP 测试 `TestMCP_SelfTokenScopedToOwnTriggers`；独立 `ACC-22` 期望 self 工具数从 18 收紧为 13 并确认 webhook 工具隐藏。**路由 100、OpenAPI 46/65、CLI 84 case、测试 354 internal / 357 internal+cmd**；独立验收 **27/27**，FR **52/116**、64 GAP；closure 37/37、consistency 35/35、`make a0`/`release_gate -p=1` PASS。实现中曾因把 `encoding/json` 放进 `internal/ports` 触发 A0 依赖方向失败，已把 canonical target parser 移回 scheduler 并通过 A0。
 
+- 2026-12-03T07:05Z **P15：worker idle wakeup race + 验收映射**：修复 supervisor worker 在 `no_turn` 的 idle/exit 窗口——删除 `workers[sessionID]` 后重查队列并补 `kick`，避免 enqueue 看到旧 worker=true 后丢失唤醒（ACC-23 偶发 queued 的根因）。ACC-21 增加 `FR-W5`/`FR-W8`（扇出、secret 轮换双读），ACC-27 增加 `FR-CFG9`。全量验收连续 3 次 **27/27**，FR **55/116**、**61 GAP**；`make a0`/`release_gate -p=1` PASS；测试 **354/357**。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0

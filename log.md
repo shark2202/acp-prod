@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-03（worker wakeup race + 验收扩展）
+
+* **修复**：supervisor worker 在 `no_turn` idle 退出时，删 workers 后重查队列并补 kick，关闭 enqueue/kick 丢失唤醒窗口；ACC-23 的偶发 queued turn 不再出现。
+* **验收**：ACC-21 补 W5 扇出、W8 secret 轮换双读；ACC-27 补 CFG9；全量连续 3 次 27/27，FR 55/116、61 GAP。
+* **门禁**：`make a0`、`release_gate -p=1` PASS；测试 354/357。
+
 ## 2026-12-03（mcp:self trigger/webhook 边界）
 
 * **trigger 所有权**：scheduler 暴露 canonical target session；`mcp:self` 只能创建/修改指向绑定会话的 trigger，list 过滤，foreign CRUD/run/runs 404；Webhook endpoint/delivery 无会话所有权，self 全部 403，operator/admin 不变。
