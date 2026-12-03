@@ -30,6 +30,7 @@ type EventSubscriptionAdmin interface {
 	EventSubscriptionUpdate(ctx context.Context, env ports.EnvScope, id string, in map[string]any) (map[string]any, error)
 	EventSubscriptionDelete(ctx context.Context, env ports.EnvScope, id string) error
 	EventSubscriptionTest(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
+	EventSubscriptionReplay(ctx context.Context, env ports.EnvScope, id string, in map[string]any) (map[string]any, error)
 	EventSubscriptionDeliveries(ctx context.Context, env ports.EnvScope, id string) ([]map[string]any, error)
 }
 

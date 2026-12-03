@@ -129,6 +129,29 @@ func (s *Server) handleTestEventSubscription(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusAccepted, out)
 }
 
+func (s *Server) handleReplayEventSubscription(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "admin:*", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "event_subscription", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if !s.eventSubAvailable(w, r) {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.EventSubs.EventSubscriptionReplay(r.Context(), envScope(p), id, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (s *Server) handleEventSubscriptionDeliveries(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r)
 	id := r.PathValue("id")
