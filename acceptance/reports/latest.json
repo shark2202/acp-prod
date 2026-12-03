@@ -1,26 +1,26 @@
 {
-  "run_id": "20261203T035745Z",
-  "started_at": "2026-12-03T03:57:35Z",
-  "ended_at": "2026-12-03T03:57:45Z",
-  "duration_ms": 9760,
-  "target": "http://127.0.0.1:52263",
-  "git_head": "3781e38",
-  "total": 20,
-  "passed": 20,
+  "run_id": "20261203T062814Z",
+  "started_at": "2026-12-03T06:28:05Z",
+  "ended_at": "2026-12-03T06:28:14Z",
+  "duration_ms": 9347,
+  "target": "http://127.0.0.1:59452",
+  "git_head": "19d6524",
+  "total": 27,
+  "passed": 27,
   "failed": 0,
   "blocked": 0,
   "coverage": {
     "requirements": 116,
-    "covered": 44,
-    "pass": 44,
+    "covered": 52,
+    "pass": 52,
     "fail": 0,
-    "gap": 72
+    "gap": 64
   },
   "notes": [
     "独立黑盒工程：不导入 internal/ 包；用例通过 HTTP/stdio/CLI 与真实二进制交互。",
     "需求来源 docs/11-prd.md §5（116 条 FR）；模块来源 architecture/traceability.md。",
     "GAP 表示本轮没有映射用例，不是通过；未覆盖项即验收缺口。",
-    "本地真实服务端：http://127.0.0.1:52263（临时 DB，fake-agent）"
+    "本地真实服务端：http://127.0.0.1:59452（临时 DB，fake-agent）"
   ],
   "cases": [
     {
@@ -35,7 +35,7 @@
       ],
       "description": "The process is live/ready, exposes metrics, and identity/auth fail closed.",
       "status": "PASS",
-      "duration_ms": 1,
+      "duration_ms": 2,
       "evidence": [
         "healthz=200 readyz=200 metrics=200",
         "anonymous=401 bad-token=401 scopes=['admin:*']"
@@ -56,9 +56,9 @@
       ],
       "description": "Create a managed session, run a real fake-agent turn, read it back.",
       "status": "PASS",
-      "duration_ms": 559,
+      "duration_ms": 623,
       "evidence": [
-        "session=sess_176001b1bc8e4e9fdba7e4a1 status=idle",
+        "session=sess_722e6b355e6d645e52730db4 status=idle",
         "turn=turn_1 status=succeeded"
       ],
       "error": "",
@@ -74,9 +74,9 @@
       ],
       "description": "DELETE closes the session; unknown ids return 404.",
       "status": "PASS",
-      "duration_ms": 7,
+      "duration_ms": 5,
       "evidence": [
-        "session=sess_20ca5774ead73be6a737bf56 closed=closed",
+        "session=sess_ed5b5f4db5dc17005d2878b5 closed=closed",
         "missing session delete=404"
       ],
       "error": "",
@@ -92,9 +92,9 @@
       ],
       "description": "SSE event stream is authenticated and carries JSON turn events.",
       "status": "PASS",
-      "duration_ms": 3423,
+      "duration_ms": 3411,
       "evidence": [
-        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_a38527178a7197ea7c7a9903"
+        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_2394640bd7fcaee5b434b1bb"
       ],
       "error": "",
       "traceback": ""
@@ -109,10 +109,10 @@
       ],
       "description": "A session-targeted trigger is durably projected and listed.",
       "status": "PASS",
-      "duration_ms": 7,
+      "duration_ms": 5,
       "evidence": [
-        "trigger=trg_a56d2dd46987c5180f2a2dc3",
-        "next_run_at=2026-12-03T04:57:42Z scheduled_for=2026-12-03T04:57:42Z"
+        "trigger=trg_c565af8318caa3192789fab8",
+        "next_run_at=2026-12-03T07:28:12Z scheduled_for=2026-12-03T07:28:12Z"
       ],
       "error": "",
       "traceback": ""
@@ -162,7 +162,7 @@
       "status": "PASS",
       "duration_ms": 1,
       "evidence": [
-        "endpoint=whe_cba3292559343f1c3c15db33 key=whe_cba3292559343f1c3c15db33",
+        "endpoint=whe_73478a154974e6a1acd598a4 key=whe_73478a154974e6a1acd598a4",
         "create/get/list/delete=ok"
       ],
       "error": "",
@@ -196,7 +196,7 @@
       ],
       "description": "The shipped CLI client reads the shipped API with a real token.",
       "status": "PASS",
-      "duration_ms": 1810,
+      "duration_ms": 502,
       "evidence": [
         "usage exit=0 data=1",
         "audit/config read commands exit=0 json=ok"
@@ -214,7 +214,7 @@
       ],
       "description": "Real acp-mcp process, JSON-RPC stdio, 25 tools, whoami, no token echo.",
       "status": "PASS",
-      "duration_ms": 490,
+      "duration_ms": 587,
       "evidence": [
         "initialize=2025-06-18",
         "tools=25 whoami=ok",
@@ -232,9 +232,9 @@
       ],
       "description": "Real /mcp server, initialize/session header, tools/list, bad-token 401.",
       "status": "PASS",
-      "duration_ms": 111,
+      "duration_ms": 109,
       "evidence": [
-        "session_id=mcp_7d6efcd381ba1e99c5c8b4f45488354c",
+        "session_id=mcp_40ca49bc472641ed954c3ff824fd8b49",
         "tools=25",
         "bad_token=401"
       ],
@@ -267,9 +267,9 @@
       ],
       "description": "Explicit park sets waiting + wait_reason and exposes the escalation inbox.",
       "status": "PASS",
-      "duration_ms": 8,
+      "duration_ms": 5,
       "evidence": [
-        "session=sess_f410e1b2fb15d3eb8043e3dd status=waiting",
+        "session=sess_c98b444c1173f7cb09df923a status=waiting",
         "wait_reason=ask_user"
       ],
       "error": "",
@@ -286,9 +286,9 @@
       ],
       "description": "A permission approval can be opened and denied by the human API surface.",
       "status": "PASS",
-      "duration_ms": 8,
+      "duration_ms": 5,
       "evidence": [
-        "approval=apr_4cdba3eef07026771e7b8dc6 -> denied"
+        "approval=apr_662bf4a89eca5a2cac1c989c -> denied"
       ],
       "error": "",
       "traceback": ""
@@ -304,7 +304,7 @@
       ],
       "description": "The outbound/channel control-plane collections answer with bounded lists.",
       "status": "PASS",
-      "duration_ms": 1,
+      "duration_ms": 0,
       "evidence": [
         "senders=0 channels=0 messages=0"
       ],
@@ -320,9 +320,9 @@
       ],
       "description": "A real accepted email message can be replayed once; a second replay is a duplicate and the list is readable.",
       "status": "PASS",
-      "duration_ms": 11,
+      "duration_ms": 6,
       "evidence": [
-        "original=msg_24ca286dc4e86cb0423f8ddc replayed=msg_53cd60347b9cb6b81c920731",
+        "original=msg_7e400f0aa3689d915d1e6eb8 replayed=msg_d6c72640223094dea0884281",
         "duplicate=idempotent",
         "missing=404"
       ],
@@ -337,9 +337,9 @@
       ],
       "description": "An admin mints a session-scoped MCP token; it authenticates, cannot list tokens, and is rejected after revoke.",
       "status": "PASS",
-      "duration_ms": 9,
+      "duration_ms": 5,
       "evidence": [
-        "token=mcp_44703e59 session=sess_3bdacc58877466b71fec1185",
+        "token=mcp_e2bef422 session=sess_38f64952e0786fc4b211dccc",
         "dynamic whoami/own session=200",
         "revoke=401"
       ],
@@ -355,11 +355,29 @@
       ],
       "description": "A config bundle is validated, previewed without writing, then applied and listed with a new generation.",
       "status": "PASS",
-      "duration_ms": 16,
+      "duration_ms": 15,
       "evidence": [
         "validate=200 invalid=422 dry_run=no-write",
         "apply generation=1",
         "supervision.json listed"
+      ],
+      "error": "",
+      "traceback": ""
+    },
+    {
+      "id": "ACC-27",
+      "title": "Config generation rollback restores the previous committed documents",
+      "requirements": [
+        "FR-CFG1",
+        "FR-CFG10"
+      ],
+      "description": "Two real applies create generations; the default rollback restores the previous document and mints a new auditable generation.",
+      "status": "PASS",
+      "duration_ms": 27,
+      "evidence": [
+        "baseline=2 replacement=3",
+        "rollback source=2 new=4",
+        "file content restored; unknown=404"
       ],
       "error": "",
       "traceback": ""
@@ -372,11 +390,118 @@
       ],
       "description": "A dead outbox delivery is requeued via the real HTTP API; a second replay is rejected.",
       "status": "PASS",
-      "duration_ms": 10,
+      "duration_ms": 4,
       "evidence": [
-        "subscription=sub_1991bfd1029c888f03f22c50",
+        "subscription=sub_b58b098279a0c1663883a379",
         "dead->pending attempts=0",
         "second=422 missing=404"
+      ],
+      "error": "",
+      "traceback": ""
+    },
+    {
+      "id": "ACC-21",
+      "title": "Signed webhook ingress, fan-out, delivery lifecycle and replay",
+      "requirements": [
+        "FR-W2",
+        "FR-W6",
+        "FR-W7"
+      ],
+      "description": "HMAC ingress fans out to two triggers, persists a delivery lifecycle, replays without re-signing, and audits the replay.",
+      "status": "PASS",
+      "duration_ms": 333,
+      "evidence": [
+        "endpoint=whk_7339df610ad2037e2199de73 triggers=2",
+        "delivery=whd_50fdfec67833430ddd63489f status=injected matched=2",
+        "bad_signature=401 stale=401 duplicate=idempotent",
+        "replay injected 2 more turns; no_match replay=202",
+        "replay audit row present; missing=404"
+      ],
+      "error": "",
+      "traceback": ""
+    },
+    {
+      "id": "ACC-22",
+      "title": "MCP self preset filters tools and confines completion",
+      "requirements": [
+        "FR-MCP3"
+      ],
+      "description": "A real self-scoped MCP token lists only self tools, completes its own session, cannot complete another, and sees no supervision setter.",
+      "status": "PASS",
+      "duration_ms": 14,
+      "evidence": [
+        "self_token=mcp_a7acfc28 tools=18",
+        "operator_tools_hidden=true complete_own=ok complete_foreign=error",
+        "acp_supervision_set=-32601 token_not_echoed=true"
+      ],
+      "error": "",
+      "traceback": ""
+    },
+    {
+      "id": "ACC-23",
+      "title": "Manual trigger run injects a sourced, payload-bearing turn",
+      "requirements": [
+        "FR-TR5",
+        "FR-TR6"
+      ],
+      "description": "POST .../run executes twice with one-time payloads; each run is listed and linked to a trigger-sourced turn with a stable envelope.",
+      "status": "PASS",
+      "duration_ms": 414,
+      "evidence": [
+        "trigger=trg_a01f7b6d581415897de94a83 runs=run_611373ed1e9ce96fa1359f20,run_9698a40c66c10543166ea644",
+        "run_list succeeded session bound; envelope source/time/payload present",
+        "one-time payload differs per manual run"
+      ],
+      "error": "",
+      "traceback": ""
+    },
+    {
+      "id": "ACC-24",
+      "title": "Session completion is idempotent and a new external turn reopens the episode",
+      "requirements": [
+        "FR-SEN18"
+      ],
+      "description": "Human completion records completed_by/episode, repeats idempotently, keeps the session open, and a new turn starts a new episode.",
+      "status": "PASS",
+      "duration_ms": 161,
+      "evidence": [
+        "session=sess_123caf403b95e963add36828 completed_by=human episode=epi_15e73fe1ffbd4a080e49cd85",
+        "repeat completion idempotent (same completed_at/episode)",
+        "external turn opened new episode=epi_2942465dc67b5d1d2b28b5ae session_open=true"
+      ],
+      "error": "",
+      "traceback": ""
+    },
+    {
+      "id": "ACC-25",
+      "title": "Cross-environment and cross-workspace reads fail closed with 404",
+      "requirements": [
+        "FR-ENV1"
+      ],
+      "description": "A declared foreign environment/workspace gets a non-leaking 404 while the authenticated scope still reads normally.",
+      "status": "PASS",
+      "duration_ms": 5,
+      "evidence": [
+        "scope=workspace:default/environment:dev",
+        "cross-env whoami/session/list=404 not_found (id not echoed)",
+        "in-scope session/list=200"
+      ],
+      "error": "",
+      "traceback": ""
+    },
+    {
+      "id": "ACC-26",
+      "title": "SSE Last-Event-ID resumes without gaps or duplicates",
+      "requirements": [
+        "FR-E3"
+      ],
+      "description": "A turn emitted while disconnected is replayed from Last-Event-ID, then a live turn continues strictly above the new cursor.",
+      "status": "PASS",
+      "duration_ms": 167,
+      "evidence": [
+        "session=sess_cbecfd0059f552c83288a2b1 cursor1=76 cursor2=79",
+        "disconnected turn replayed: 3 frames queued->completed",
+        "live turn: 3 frames, no duplicate ids"
       ],
       "error": "",
       "traceback": ""
@@ -684,7 +809,8 @@
       "cases": [
         "ACC-06",
         "ACC-07",
-        "ACC-19"
+        "ACC-19",
+        "ACC-27"
       ]
     },
     {
@@ -815,7 +941,8 @@
       "coverage": "PASS",
       "cases": [
         "ACC-07",
-        "ACC-19"
+        "ACC-19",
+        "ACC-27"
       ]
     },
     {
@@ -982,7 +1109,8 @@
       "contract": "Last-Event-ID`/`resume_from",
       "coverage": "PASS",
       "cases": [
-        "ACC-04"
+        "ACC-04",
+        "ACC-26"
       ]
     },
     {
@@ -1024,8 +1152,10 @@
       "module": "authn-authz",
       "port": "Authorizer",
       "contract": "双作用域 404",
-      "coverage": "GAP",
-      "cases": []
+      "coverage": "PASS",
+      "cases": [
+        "ACC-25"
+      ]
     },
     {
       "id": "FR-ENV2",
@@ -1128,8 +1258,10 @@
       "module": "authn-authz",
       "port": "Authorizer",
       "contract": "mcp:self/operator/admin",
-      "coverage": "GAP",
-      "cases": []
+      "coverage": "PASS",
+      "cases": [
+        "ACC-22"
+      ]
     },
     {
       "id": "FR-MCP4",
@@ -1657,8 +1789,10 @@
       "module": "supervisor",
       "port": "Supervisor.Complete",
       "contract": "supervision_state.completed_at",
-      "coverage": "GAP",
-      "cases": []
+      "coverage": "PASS",
+      "cases": [
+        "ACC-24"
+      ]
     },
     {
       "id": "FR-SND1",
@@ -1957,8 +2091,10 @@
       "module": "scheduler",
       "port": "Scheduler",
       "contract": "注入信封 template 替换",
-      "coverage": "GAP",
-      "cases": []
+      "coverage": "PASS",
+      "cases": [
+        "ACC-23"
+      ]
     },
     {
       "id": "FR-TR6",
@@ -1971,8 +2107,10 @@
       "module": "scheduler",
       "port": "Scheduler",
       "contract": "POST .../run",
-      "coverage": "GAP",
-      "cases": []
+      "coverage": "PASS",
+      "cases": [
+        "ACC-23"
+      ]
     },
     {
       "id": "FR-TR7",
@@ -2017,8 +2155,10 @@
       "module": "webhook-matcher",
       "port": "WebhookMatcher",
       "contract": "HMAC-SHA256 ±5min",
-      "coverage": "GAP",
-      "cases": []
+      "coverage": "PASS",
+      "cases": [
+        "ACC-21"
+      ]
     },
     {
       "id": "FR-W3",
@@ -2075,8 +2215,10 @@
       "module": "webhook-matcher",
       "port": "WebhookMatcher",
       "contract": "delivery 状态机",
-      "coverage": "GAP",
-      "cases": []
+      "coverage": "PASS",
+      "cases": [
+        "ACC-21"
+      ]
     },
     {
       "id": "FR-W7",
@@ -2089,8 +2231,10 @@
       "module": "webhook-matcher",
       "port": "WebhookMatcher",
       "contract": "replay（不重验签）",
-      "coverage": "GAP",
-      "cases": []
+      "coverage": "PASS",
+      "cases": [
+        "ACC-21"
+      ]
     },
     {
       "id": "FR-W8",
