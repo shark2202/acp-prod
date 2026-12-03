@@ -111,8 +111,9 @@ func webhookSurfaceKind(kind string) bool {
 // deliberately conservative defaults; an operator may lower them but an
 // mcp:self token cannot create an unbounded trigger.
 const (
-	selfTriggerMaxRuns = 1000
-	selfTriggerTTL     = 30 * 24 * time.Hour
+	selfTriggerMaxRuns       = 1000
+	selfTriggerTTL           = 30 * 24 * time.Hour
+	selfTriggerRunsPerMinute = 30
 )
 
 // applySelfTriggerBudget fills missing limits on create/update for a session
@@ -287,6 +288,32 @@ func (s *Server) handleDeleteTrigger(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// selfTriggerRunAllowed enforces the per-session mcp:self trigger-run budget.
+// It is independent of the optional global HTTP limiter so the MCP self
+// self-trigger loop cannot bypass it when that limiter is disabled.
+func (s *Server) selfTriggerRunAllowed(p ports.Principal) bool {
+	if !mcpSelfScoped(p) || p.SessionID == "" {
+		return true
+	}
+	now := s.deps.Now()
+	cutoff := now.Add(-time.Minute)
+	s.selfTriggerMu.Lock()
+	defer s.selfTriggerMu.Unlock()
+	hits := s.selfTriggerHits[p.SessionID]
+	keep := hits[:0]
+	for _, at := range hits {
+		if at.After(cutoff) {
+			keep = append(keep, at)
+		}
+	}
+	if len(keep) >= selfTriggerRunsPerMinute {
+		s.selfTriggerHits[p.SessionID] = keep
+		return false
+	}
+	s.selfTriggerHits[p.SessionID] = append(keep, now)
+	return true
+}
+
 func (s *Server) handleRunTrigger(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r)
 	id := r.PathValue("id")
@@ -300,6 +327,11 @@ func (s *Server) handleRunTrigger(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.selfTriggerOwnership(r.Context(), p, id); err != nil {
 		writeProblem(w, r, err)
+		return
+	}
+	if !s.selfTriggerRunAllowed(p) {
+		w.Header().Set("Retry-After", "1")
+		writeProblem(w, r, &ports.Error{Code: "rate_limited", Message: "self trigger run budget exceeded", HTTPStatus: http.StatusTooManyRequests})
 		return
 	}
 	var req struct {

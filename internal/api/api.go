@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"acpprod/internal/ports"
@@ -128,6 +129,12 @@ type Server struct {
 	deps    Deps
 	mux     *http.ServeMux
 	handler http.Handler
+
+	// selfTriggerMu guards the per-session self-created trigger run budget
+	// (FR-MCP7). The general HTTP rate limiter is configurable/optional; this
+	// budget is always enforced for mcp:self runs.
+	selfTriggerMu   sync.Mutex
+	selfTriggerHits map[string][]time.Time
 }
 
 func NewServer(deps Deps) *Server {
@@ -140,7 +147,7 @@ func NewServer(deps Deps) *Server {
 	if deps.RateWindow <= 0 {
 		deps.RateWindow = time.Minute
 	}
-	s := &Server{deps: deps, mux: http.NewServeMux()}
+	s := &Server{deps: deps, mux: http.NewServeMux(), selfTriggerHits: make(map[string][]time.Time)}
 	s.routes()
 	s.handler = s.buildHandler()
 	return s
