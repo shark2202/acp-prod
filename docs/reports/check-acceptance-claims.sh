@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 exec python3 - "$@" <<'PY'
-import glob, os, re, subprocess, sys
+import glob, json, os, re, subprocess, sys
 
 DOC = "docs/18-acceptance-checklist.md"
 GEN = "scripts/gen_acceptance_matrix.py"
@@ -107,6 +107,38 @@ if actual and declared and actual.group(1) == declared.group(1):
     ok(f"PRD §12.4 closure 计数 = {actual.group(1)}")
 else:
     bad(f"PRD §12.4 写 closure {declared.group(1) if declared else '?'}，门禁实测 {actual.group(1) if actual else '?'}（需求文档漂移）")
+
+
+# 7) N2/C13：清单里的「N 个子命令」必须等于可复现的口径（case 标签数 或 顶层命令数）
+src = open("internal/cli/cli.go", encoding="utf-8").read()
+cases = set(re.findall(r'case "([^"]+)"', src))
+nested = {"create", "delete", "get", "list", "test", "update", "deliveries"}
+top = {c for c in cases if c not in nested}
+claimed = {int(n) for n in re.findall(r"acp <(\d+) 子命令>|(\d+) 个子命令接线|(\d+) 命令全接线|(\d+) 子命令接线", text)[0] if n} if re.search(r"子命令|命令接线", text) else set()
+claimed = {int(x) for tup in re.findall(r"(?:acp <(\d+) 子命令>|(\d+) 个子命令接线|(\d+) 命令全接线|(\d+) 子命令接线)", text) for x in tup if x}
+if claimed:
+    if claimed <= {len(cases), len(top)}:
+        ok(f"CLI 子命令计数可复现 {sorted(claimed)} ∈ {{{len(cases)} cases, {len(top)} 顶层}}")
+    else:
+        bad(f"CLI 子命令计数不可复现：清单 {sorted(claimed)}，实测 {len(cases)} cases / {len(top)} 顶层")
+else:
+    ok("清单未声明 CLI 子命令总数")
+
+# 8) §7 的验收工程基线必须与 latest.json 一致（指针产物不能说谎）
+m = re.search(r"当前基线：\*\*(\d+) PASS / (\d+) FAIL\*\*；FR 已映射 (\d+)/(\d+)", text)
+if m and os.path.exists("acceptance/reports/latest.json"):
+    d = json.load(open("acceptance/reports/latest.json", encoding="utf-8"))
+    cov = d.get("coverage") or {}
+    want = (int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)))
+    got = (d.get("passed"), d.get("failed"), cov.get("covered"), cov.get("requirements"))
+    if want == got: ok(f"§7 基线与 latest.json 一致 {got}")
+    else: bad(f"§7 基线 {want} != latest.json {got}（指针产物与宣称不符）")
+else:
+    ok("清单未声明 §7 基线或没有 latest.json")
+
+# 9) 被验清单不得在验证期间变更（同一 SHA 下内容必须与 git 一致）
+r = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", DOC], capture_output=True)
+(ok if r.returncode == 0 else bad)(f"{DOC} 与 HEAD {'一致' if r.returncode==0 else '不一致（验证期间被改动）'}")
 
 print()
 print("ACCEPTANCE-CLAIMS: PASS" if not fails else f"ACCEPTANCE-CLAIMS: FAIL ({len(fails)} 条)")
