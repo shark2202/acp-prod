@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-03（mcp:self trigger/webhook 边界）
+
+* **trigger 所有权**：scheduler 暴露 canonical target session；`mcp:self` 只能创建/修改指向绑定会话的 trigger，list 过滤，foreign CRUD/run/runs 404；Webhook endpoint/delivery 无会话所有权，self 全部 403，operator/admin 不变。
+* **契约**：OpenAPI/catalog 的 webhook 工具 scope 改为 operator；独立 ACC-22 更新为 self 13 个工具并断言 webhook 工具隐藏。
+* **验证**：`TestMCP_SelfTokenScopedToOwnTriggers` 真实 self HTTP；全量 27/27，FR 52/116；`make a0`/`release_gate` PASS；A0 依赖方向修正后闭环。
+
 ## 2026-12-03（config rollback + 独立验收覆盖）
 
 * **config rollback**：migration 0006 持久化每代文档快照；`POST /v1/config/rollback` 默认上一代/指定 generation，复用 apply 校验与投影，生成新的可审计 generation；未知 generation 404、无历史 409；CLI `config rollback` 接线。

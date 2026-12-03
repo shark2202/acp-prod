@@ -614,6 +614,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-03T06:30Z **P13：config generation rollback + 独立验收扩展**：新增 migration `0006_config_snapshot_files`，成功 apply 持久化文档快照；`POST /v1/config/rollback` 默认上一代或指定 `to_generation`，经同一 validate/write/projection 路径生成新的可审计 generation；未知/无历史 404/409；CLI `config rollback` 接线。独立验收新增 `ACC-21..ACC-27`（Webhook 签名/投递重放、MCP self、Trigger run、session completion、跨环境 404、SSE 续传、config rollback）；`ACC-21` 首跑在 20s 内遇到队列尾部未完成，已改为 45s 有界等待，连续全量复跑稳定。**路由 100、OpenAPI 46 paths / 65 ops（65/65）、CLI 84 case、测试 353 internal / 356 internal+cmd**；独立验收 **27/27 PASS**，FR **52/116**、64 GAP；closure 37/37、consistency 35/35、claims PASS。`make a0` PASS。`release_gate -p=1` 首跑 W4 在 load 12.42 下 p99 **154.478ms** 失败（测试阈值仍 `<100ms`，未放宽）；安静窗口 W4 单独 p99 **73.426ms** PASS，随后完整 gate **PASS**。未做：config resolve；rollback 仍是补偿式跨存储，不是单 SQL 事务；resume 第三方 gateway server 合并。
 
+- 2026-12-03T06:45Z **P14：mcp:self trigger/webhook 边界**：trigger 所有权改用 scheduler 的 canonical target 解析；self 只能 create/patch 到绑定会话，list 过滤，foreign get/patch/delete/run/runs 统一 404；Webhook endpoint/delivery 无会话所有权，self 全 surface 403（operator/admin 不变）；OpenAPI/catalog 的 webhook 工具 scope 改为 operator。新增真实 self-token HTTP 测试 `TestMCP_SelfTokenScopedToOwnTriggers`；独立 `ACC-22` 期望 self 工具数从 18 收紧为 13 并确认 webhook 工具隐藏。**路由 100、OpenAPI 46/65、CLI 84 case、测试 354 internal / 357 internal+cmd**；独立验收 **27/27**，FR **52/116**、64 GAP；closure 37/37、consistency 35/35、`make a0`/`release_gate -p=1` PASS。实现中曾因把 `encoding/json` 放进 `internal/ports` 触发 A0 依赖方向失败，已把 canonical target parser 移回 scheduler 并通过 A0。
+
 ## 7. 可复跑命令（提交/门禁用）
 ```
 make a0
