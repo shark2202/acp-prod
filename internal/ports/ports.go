@@ -23,6 +23,16 @@ type AgentAdapter interface {
 	Load(ctx context.Context, conn ACPConn, acpSessionID string) error
 }
 
+// MCPResumeAdapter is the optional AgentAdapter capability used when the
+// supervisor re-injects session-scoped MCP servers on resume/load. Adapters
+// that predate MCP re-injection do not implement it; the supervisor then fails
+// resume closed instead of silently resuming without the server. Implementations
+// must never fall back to a resume/load request that omits servers.
+type MCPResumeAdapter interface {
+	ResumeWithMCP(ctx context.Context, conn ACPConn, acpSessionID string, from uint64, servers []map[string]any) error
+	LoadWithMCP(ctx context.Context, conn ACPConn, acpSessionID string, servers []map[string]any) error
+}
+
 // 3.2 Supervisor owns resident process/session lifecycle and turn execution.
 type Supervisor interface {
 	Ensure(ctx context.Context, spec SessionSpec) (SessionHandle, error)

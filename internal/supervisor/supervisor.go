@@ -81,20 +81,23 @@ type Options struct {
 	// supervisor then persists lazily via Snapshot, as in A1).
 	OnStateChange func(ctx context.Context, sessionID string)
 
-	// MCPServers, when non-nil, builds the session/new mcpServers list for a
-	// NEW session (resume is unchanged). It runs before the agent process is
-	// launched, so a failure launches nothing; an error fails provisioning with
-	// a typed agent_handshake_failed error rather than silently sending an empty
-	// list. The returned entries may carry secrets (session-scoped MCP tokens);
-	// the supervisor only writes them to the session/new frame and never logs,
+	// MCPServers, when non-nil, builds the mcpServers list injected into both
+	// session/new and session/resume / session/load. It runs before the agent
+	// process is launched, so a failure launches nothing; an error fails
+	// provisioning or resume with a typed agent_handshake_failed error rather
+	// than silently sending/resuming without the list. On resume the previous
+	// session credential is revoked before the factory mints the replacement.
+	// The returned entries may carry secrets (session-scoped MCP tokens); the
+	// supervisor only writes them to the ACP request frame and never logs,
 	// emits, or snapshots them. nil keeps the v1 empty-list behavior.
 	MCPServers func(ctx context.Context, sessionID string, spec ports.SessionSpec) ([]map[string]any, error)
 
 	// RevokeMCPToken, when non-nil, releases any credential minted by MCPServers
-	// for the session. It is called on provisioning failure, on Close, when a
-	// turn leaves the session failed, and for every outstanding session during
-	// Shutdown. It must be idempotent and bounded; its error is ignored because a
-	// closed/failed session is already rejected by token lookup.
+	// for the session. It is called before a resume mints a replacement, on
+	// provisioning/resume failure, on Close, when a turn leaves the session
+	// failed, and for every outstanding session during Shutdown. It must be
+	// idempotent and bounded; its error is ignored because a closed/failed
+	// session is already rejected by token lookup.
 	RevokeMCPToken func(ctx context.Context, sessionID string)
 }
 
@@ -621,6 +624,9 @@ func (s *Supervisor) dropProcess(sessionID string, proc *process) {
 
 // ensureProcess returns the live process or resumes a suspended session. It
 // never creates a new session: without an acp_session_id it fails explicitly.
+// When MCP injection is configured it mints a fresh session-scoped credential,
+// sends the same acp_prod server set on session/resume (or session/load), and
+// fails closed if the adapter or agent cannot carry mcpServers.
 func (s *Supervisor) ensureProcess(ctx context.Context, sessionID string) (*process, error) {
 	s.mu.Lock()
 	proc := s.procs[sessionID]
@@ -648,15 +654,60 @@ func (s *Supervisor) ensureProcess(ctx context.Context, sessionID string) (*proc
 		PermissionPolicy:   rec.PermissionPolicy,
 		SupervisionEnabled: rec.SupervisionEnabled,
 	}
+
+	injectMCP := s.opts.MCPServers != nil
+	var (
+		mcpResume  ports.MCPResumeAdapter
+		mcpServers []map[string]any
+	)
+	if injectMCP {
+		var supported bool
+		mcpResume, supported = s.adapter.(ports.MCPResumeAdapter)
+		if !supported {
+			// Fail closed: an adapter that cannot carry mcpServers on
+			// resume/load must not silently resume without the server. Release
+			// any old credential too; this session cannot be resumed usefully.
+			s.failMCPResume(sessionID)
+			return nil, typedErr("agent_handshake_failed", 502, "agent adapter does not support mcp servers on resume")
+		}
+		// A resumed session gets a new credential: never reuse the old token.
+		s.revokeMCPToken(sessionID)
+		// The durable row must not look failed/closed while the token store
+		// mints; the session is between processes during resume.
+		s.store.Update(sessionID, func(r *Session) { r.Status = statusProvisioning; r.UpdatedAt = s.now() })
+		servers, err := s.opts.MCPServers(ctx, sessionID, spec)
+		if err != nil {
+			s.failMCPResume(sessionID)
+			// A typed handshake error, never a silent resume without the server.
+			return nil, typedErr("agent_handshake_failed", 502, "session/resume: mcp servers: "+err.Error())
+		}
+		mcpServers = servers
+	}
+
 	proc, err := s.launch(ctx, sessionID, s.opts.AgentSpec(spec))
 	if err != nil {
+		if injectMCP {
+			s.failMCPResume(sessionID)
+		}
 		return nil, err
 	}
 	if _, err := s.adapter.Negotiate(ctx, proc.conn); err != nil {
 		proc.kill()
+		if injectMCP {
+			s.failMCPResume(sessionID)
+		}
 		return nil, err
 	}
-	if err := s.adapter.Resume(ctx, proc.conn, rec.AcpSessionID, 0); err != nil {
+	if injectMCP {
+		if err := mcpResume.ResumeWithMCP(ctx, proc.conn, rec.AcpSessionID, 0, mcpServers); err != nil {
+			proc.kill()
+			s.failMCPResume(sessionID)
+			return nil, mcpResumeError(err)
+		}
+		if len(mcpServers) > 0 {
+			s.markMCPMint(sessionID)
+		}
+	} else if err := s.adapter.Resume(ctx, proc.conn, rec.AcpSessionID, 0); err != nil {
 		proc.kill()
 		return nil, err
 	}
@@ -664,7 +715,35 @@ func (s *Supervisor) ensureProcess(ctx context.Context, sessionID string) (*proc
 	s.procs[sessionID] = proc
 	s.mu.Unlock()
 	s.store.Update(sessionID, func(r *Session) { r.Status = statusIdle; r.UpdatedAt = s.now() })
+	if injectMCP {
+		// Mirror the active status after the resume mint replaced the row's
+		// provisioning state; otherwise a long turn would leave the durable row
+		// looking provisioning for its whole duration.
+		s.notifyState(sessionID)
+	}
 	return proc, nil
+}
+
+// failMCPResume marks the session failed and releases any credential minted for
+// (or still held by) the failed MCP resume. It is used only when MCPServers is
+// configured, so the nil seam keeps its historical resume status handling.
+func (s *Supervisor) failMCPResume(sessionID string) {
+	s.store.Update(sessionID, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+	s.revokeMCPToken(sessionID)
+	// Persist the failure so the resume mint's provisioning row can never be
+	// left looking active.
+	s.notifyState(sessionID)
+}
+
+// mcpResumeError maps an adapter resume/load failure to a typed error without
+// echoing the agent's message: the request carried a session-scoped credential
+// and a chatty agent could quote it back.
+func mcpResumeError(err error) error {
+	var pe *ports.Error
+	if errors.As(err, &pe) && pe.Code == "session_not_resumable" {
+		return typedErr("session_not_resumable", 409, "agent rejected mcp servers on resume/load")
+	}
+	return typedErr("agent_handshake_failed", 502, "agent failed to resume with mcp servers")
 }
 
 // Cancel terminates the named running turn.

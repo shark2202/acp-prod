@@ -181,9 +181,109 @@ func TestSessionNewInjectsAcpProdMCPToken(t *testing.T) {
 	}
 }
 
-// TestSessionNewTokenRevokedOnShutdown covers the process-shutdown path: the
-// supervisor's Shutdown drains, then the app factory revokes the still-open
-// session's token while the database is open.
+// TestSessionResumeReinjectsFreshAcpProdToken drives the production resume
+// path: the agent process dies, a later turn resumes the same ACP session, the
+// captured session/resume payload carries acp_prod with a NEW session-scoped
+// token, that token authenticates for the same session, and the old token is
+// dead.
+func TestSessionResumeReinjectsFreshAcpProdToken(t *testing.T) {
+	newCapture := filepath.Join(t.TempDir(), "session-new.jsonl")
+	resumeCapture := filepath.Join(t.TempDir(), "session-resume.jsonl")
+	argv := append(helperArgv("resume=1", "resume-mcp=1", "crash=1"),
+		"capture="+newCapture, "resume-capture="+resumeCapture)
+	_, rt, srv := startMCPInjectRuntime(t, filepath.Join(t.TempDir(), "acp.db"), argv)
+
+	sid := createSession(t, srv)
+	created := readInjectedSessionNew(t, newCapture)
+	if len(created.McpServers) != 1 || len(created.McpServers[0].Env) != 1 {
+		t.Fatalf("session/new payload = %+v", created.McpServers)
+	}
+	oldToken := created.McpServers[0].Env[0].Value
+
+	// The original credential authenticates as this session with mcp:self.
+	who := callJSON(t, mcpBearerReq(t, "GET", srv.URL+"/v1/whoami", oldToken, nil), http.StatusOK)
+	if who["kind"] != "mcp_token" || who["session_id"] != sid || !stringSliceContains(who["scopes"], "mcp:self") {
+		t.Fatalf("old-token whoami = %v", who)
+	}
+
+	// Kill the process mid-turn; the failed turn releases the old credential.
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/sessions/"+sid+"/turns",
+		map[string]any{"text": "CRASH: die mid-turn"}), http.StatusAccepted)
+	waitAgentSessionStatus(t, rt, sid, "failed", "")
+
+	// A later turn re-establishes the same ACP session with a fresh token.
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/sessions/"+sid+"/turns",
+		map[string]any{"text": "hello again"}), http.StatusAccepted)
+	waitTurnCompleted(t, rt, sid, 1)
+
+	resumed := readInjectedSessionNew(t, resumeCapture)
+	if len(resumed.McpServers) != 1 {
+		t.Fatalf("resume mcpServers len=%d want 1: %+v", len(resumed.McpServers), resumed.McpServers)
+	}
+	server := resumed.McpServers[0]
+	if server.Name != "acp_prod" || server.Command != "acp-mcp" {
+		t.Fatalf("resume server=%+v want reserved acp_prod", server)
+	}
+	if len(server.Args) != 2 || server.Args[0] != "--url" || server.Args[1] != "http://127.0.0.1:4321" {
+		t.Fatalf("resume server args=%q", server.Args)
+	}
+	if len(server.Env) != 1 || server.Env[0].Name != "ACP_PROD_MCP_TOKEN" {
+		t.Fatalf("resume server env=%+v", server.Env)
+	}
+	newToken := server.Env[0].Value
+	if newToken == "" || newToken == oldToken {
+		t.Fatalf("resume reused the old token (or minted none): old=%q new=%q", oldToken, newToken)
+	}
+
+	// The fresh credential authenticates for the SAME session.
+	who = callJSON(t, mcpBearerReq(t, "GET", srv.URL+"/v1/whoami", newToken, nil), http.StatusOK)
+	if who["kind"] != "mcp_token" || who["session_id"] != sid {
+		t.Fatalf("resumed-token whoami = %v want mcp_token for %s", who, sid)
+	}
+	if !stringSliceContains(who["scopes"], "mcp:self") {
+		t.Fatalf("resumed token scopes missing mcp:self: %v", who["scopes"])
+	}
+
+	// The previous token no longer authenticates.
+	status, body := doRaw(t, mcpBearerReq(t, "GET", srv.URL+"/v1/whoami", oldToken, nil))
+	if status != http.StatusUnauthorized {
+		t.Fatalf("old token after resume status=%d body=%s", status, body)
+	}
+
+	// Exactly one live token row remains and it is the hash of the new token.
+	var active int
+	if err := rt.DB.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM mcp_token WHERE session_id = ? AND revoked_at IS NULL`, sid).Scan(&active); err != nil {
+		t.Fatalf("count active tokens: %v", err)
+	}
+	if active != 1 {
+		t.Fatalf("active token rows=%d want exactly 1 (old token must be revoked)", active)
+	}
+	var activeHash string
+	if err := rt.DB.QueryRowContext(context.Background(),
+		`SELECT token_hash FROM mcp_token WHERE session_id = ? AND revoked_at IS NULL`, sid).Scan(&activeHash); err != nil {
+		t.Fatalf("read active token hash: %v", err)
+	}
+	if activeHash != authn.HashToken(newToken) || activeHash == newToken {
+		t.Fatalf("active token row is not the hash of the resumed plaintext")
+	}
+
+	// Closing the session revokes the resumed credential too.
+	callJSON(t, authReq(t, "DELETE", srv.URL+"/v1/sessions/"+sid, nil), http.StatusNoContent)
+	if status, _ := doRaw(t, mcpBearerReq(t, "GET", srv.URL+"/v1/whoami", newToken, nil)); status != http.StatusUnauthorized {
+		t.Fatalf("resumed token after close status=%d want 401", status)
+	}
+
+	// Neither plaintext ever reaches the lifecycle event stream.
+	events, _, err := rt.EventLog.Read(context.Background(), 0, 1000, ports.Filter{SessionID: sid})
+	if err != nil {
+		t.Fatalf("read events: %v", err)
+	}
+	rawEvents, _ := json.Marshal(events)
+	if strings.Contains(string(rawEvents), oldToken) || strings.Contains(string(rawEvents), newToken) {
+		t.Fatalf("session event stream leaked an MCP token: %s", rawEvents)
+	}
+}
 func TestSessionNewTokenRevokedOnShutdown(t *testing.T) {
 	capture := filepath.Join(t.TempDir(), "session-new.jsonl")
 	argv := append(helperArgv(), "capture="+capture)

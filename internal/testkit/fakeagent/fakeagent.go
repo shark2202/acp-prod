@@ -66,8 +66,14 @@ type Server struct {
 	// SupportResume enables session/resume; when false the method replies
 	// JSON-RPC -32601 exactly like an agent without resume support.
 	SupportResume bool
+	// SupportResumeMCP enables mcpServers on session/resume. When false, a
+	// resume carrying the field still replies -32602 (invalid params), matching
+	// an agent that supports resume but not MCP re-injection.
+	SupportResumeMCP bool
 	// SupportLoad enables session/load; when false it replies -32601.
 	SupportLoad bool
+	// SupportLoadMCP is the session/load equivalent of SupportResumeMCP.
+	SupportLoadMCP bool
 	// PromptDelay simulates work inside session/prompt before responding, so a
 	// supervisor can exercise cancel/timeout/kill paths deterministically.
 	PromptDelay time.Duration
@@ -76,6 +82,12 @@ type Server struct {
 	// line. Tests use it to assert the injected mcpServers payload (including
 	// credentials the fake agent must never echo anywhere else).
 	CapturePath string
+
+	// CaptureResumePath / CaptureLoadPath do the same for session/resume and
+	// session/load, so resume re-injection can be asserted without exposing
+	// credentials through any response.
+	CaptureResumePath string
+	CaptureLoadPath   string
 
 	// CrashOnPrompt makes Serve return ErrCrashed (without writing a response)
 	// when a prompt's text contains the crashMarker. Only prompts carrying the
@@ -134,10 +146,15 @@ func (s *Server) newSessionID() string {
 // Capture is best-effort: a missing path or write error never changes the
 // protocol response.
 func (s *Server) captureNewSession(params json.RawMessage) {
-	if s.CapturePath == "" {
+	s.captureParams(s.CapturePath, params)
+}
+
+// captureParams appends one raw params object as a JSON line.
+func (s *Server) captureParams(path string, params json.RawMessage) {
+	if path == "" {
 		return
 	}
-	f, err := os.OpenFile(s.CapturePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return
 	}
@@ -214,12 +231,20 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 		if !s.SupportResume {
 			return errResp(id, ErrMethodNotFound), nil
 		}
+		if hasField(msg.Params, "mcpServers") && !s.SupportResumeMCP {
+			return errResp(id, ErrInvalidParams), nil
+		}
+		s.captureParams(s.CaptureResumePath, msg.Params)
 		return okResp(id, map[string]any{"sessionId": paramsString(msg.Params, "sessionId")}), nil
 
 	case msg.Method == "session/load":
 		if !s.SupportLoad {
 			return errResp(id, ErrMethodNotFound), nil
 		}
+		if hasField(msg.Params, "mcpServers") && !s.SupportLoadMCP {
+			return errResp(id, ErrInvalidParams), nil
+		}
+		s.captureParams(s.CaptureLoadPath, msg.Params)
 		return okResp(id, map[string]any{"sessionId": paramsString(msg.Params, "sessionId")}), nil
 
 	case msg.Method == "session/cancel":
@@ -333,6 +358,20 @@ func hasArrayField(raw json.RawMessage, field string) bool {
 	}
 	var arr []json.RawMessage
 	return json.Unmarshal(v, &arr) == nil
+}
+
+// hasField reports whether a params object contains the named field at all,
+// regardless of its JSON type.
+func hasField(raw json.RawMessage, field string) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return false
+	}
+	_, ok := m[field]
+	return ok
 }
 
 func paramsString(raw json.RawMessage, field string) string {

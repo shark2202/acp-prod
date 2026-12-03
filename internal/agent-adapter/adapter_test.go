@@ -270,6 +270,115 @@ func TestResumeNotResumable(t *testing.T) {
 	}
 }
 
+func mcpServersForTest() []map[string]any {
+	return []map[string]any{{
+		"name":    "acp_prod",
+		"command": "acp-mcp",
+		"args":    []string{"--url", "http://127.0.0.1:8080"},
+		"env":     []map[string]any{{"name": "ACP_PROD_MCP_TOKEN", "value": "mcp_secret"}},
+	}}
+}
+
+// ResumeWithMCP must carry the server set on session/resume. If the adapter
+// silently dropped it, an agent would resume without acp_prod.
+func TestResumeWithMCPSendsServers(t *testing.T) {
+	conn := newFakeConn()
+	var got map[string]any
+	conn.on("session/resume", func(p map[string]any) (any, error) {
+		got = p
+		return map[string]any{}, nil
+	})
+	a := NewAdapter("x", []string{"agent"})
+	if err := a.ResumeWithMCP(testCtx(t), conn, "sess_1", 4, mcpServersForTest()); err != nil {
+		t.Fatalf("ResumeWithMCP: %v", err)
+	}
+	if got["sessionId"] != "sess_1" {
+		t.Fatalf("sessionId=%v want sess_1", got["sessionId"])
+	}
+	if got["replayFrom"] != uint64(4) {
+		t.Fatalf("replayFrom=%v want 4", got["replayFrom"])
+	}
+	servers, _ := got["mcpServers"].([]any)
+	if len(servers) != 1 {
+		t.Fatalf("mcpServers=%v want one entry", got["mcpServers"])
+	}
+	srv, _ := servers[0].(map[string]any)
+	if srv["name"] != "acp_prod" {
+		t.Fatalf("server name=%v want acp_prod", srv["name"])
+	}
+	if methods := conn.methods(); len(methods) != 1 || methods[0] != "session/resume" {
+		t.Fatalf("methods=%v want [session/resume]", methods)
+	}
+}
+
+// ResumeWithMCP may fall back to session/load, but only with the same servers.
+func TestResumeWithMCPFallsBackToLoadWithServers(t *testing.T) {
+	conn := newFakeConn()
+	var got map[string]any
+	conn.on("session/load", func(p map[string]any) (any, error) {
+		got = p
+		return map[string]any{}, nil
+	})
+	a := NewAdapter("x", []string{"agent"})
+	if err := a.ResumeWithMCP(testCtx(t), conn, "sess_1", 0, mcpServersForTest()); err != nil {
+		t.Fatalf("ResumeWithMCP fallback: %v", err)
+	}
+	methods := conn.methods()
+	if len(methods) != 2 || methods[0] != "session/resume" || methods[1] != "session/load" {
+		t.Fatalf("methods=%v want [session/resume session/load]", methods)
+	}
+	servers, _ := got["mcpServers"].([]any)
+	if len(servers) != 1 {
+		t.Fatalf("load mcpServers=%v want one entry", got["mcpServers"])
+	}
+}
+
+// When neither method accepts mcpServers, the result is a typed resumable
+// error; the adapter must never retry without the fields.
+func TestResumeWithMCPNotResumable(t *testing.T) {
+	conn := newFakeConn()
+	a := NewAdapter("x", []string{"agent"})
+	err := a.ResumeWithMCP(testCtx(t), conn, "sess_1", 0, mcpServersForTest())
+	if codeOf(err) != "session_not_resumable" {
+		t.Fatalf("want session_not_resumable, got %v", err)
+	}
+	methods := conn.methods()
+	if len(methods) != 2 || methods[0] != "session/resume" || methods[1] != "session/load" {
+		t.Fatalf("methods=%v want one attempt each", methods)
+	}
+	for _, m := range methods {
+		if m == "session/new" {
+			t.Fatalf("ResumeWithMCP must never create a new session")
+		}
+	}
+}
+
+// LoadWithMCP carries the server set and maps method-not-found to the resumable
+// error, mirroring Load's contract.
+func TestLoadWithMCPSendsServers(t *testing.T) {
+	conn := newFakeConn()
+	var got map[string]any
+	conn.on("session/load", func(p map[string]any) (any, error) {
+		got = p
+		return map[string]any{}, nil
+	})
+	a := NewAdapter("x", []string{"agent"})
+	if err := a.LoadWithMCP(testCtx(t), conn, "sess_1", mcpServersForTest()); err != nil {
+		t.Fatalf("LoadWithMCP: %v", err)
+	}
+	if servers, _ := got["mcpServers"].([]any); len(servers) != 1 {
+		t.Fatalf("load mcpServers=%v want one entry", got["mcpServers"])
+	}
+}
+
+func TestLoadWithMCPNotResumable(t *testing.T) {
+	conn := newFakeConn()
+	a := NewAdapter("x", []string{"agent"})
+	if err := a.LoadWithMCP(testCtx(t), conn, "sess_1", mcpServersForTest()); codeOf(err) != "session_not_resumable" {
+		t.Fatalf("want session_not_resumable, got %v", err)
+	}
+}
+
 func TestRegistry(t *testing.T) {
 	r := NewRegistry()
 	if _, err := r.For("claude-acp"); err != nil {
