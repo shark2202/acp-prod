@@ -1,8 +1,20 @@
 # 实施状态报告（快照）
 
-- 快照日期：2026-12-01
+- 快照日期：2026-12-03
 - 范围：按 `architecture/implementation-plan.md` 交付 ACP Prod，逐门推进 A0 → A1 → A2 → A3 → B/C → D；每门由独立验证者（默认 FAIL）复验通过才关闭。
 - 本文件为运行状态快照，非 OKF concept（无 frontmatter，校验脚本按规则跳过）。每次快照在「变更记录」追加一条，保持可追溯。
+
+## 0. 当前快照（2026-12-03）
+
+| 指标 | 实测 |
+|---|---|
+| HEAD | `6dd39bd` |
+| 独立验收 | **39/39 PASS**，FR **69/116**，47 GAP |
+| 测试函数 | **367 internal / 370 internal+cmd** |
+| `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
+| 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
+
+P22 正在收口：MCP self trigger 默认预算与 `trigger.paused_budget` 已实现；每会话自触发速率限制、MCP4 审批、SND3 SSRF 仍为 GAP。
 
 ## 1. 目标
 
@@ -629,6 +641,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-03T08:20Z **P20：file config watch / hot reload**：FileProvider 增加 500ms poll + 500ms stable debounce 的 snapshot watcher，`Capabilities.Watch=true`，忽略 `.acp-prod/`/Writeback 回声；Runtime 初始 projection 后启动 watcher，经 `configApplyMu` 调用 ApplyConfig，`Close` 先停 watcher，非法 JSON 保留上一版 projection；新增 `--config-watch`/`--config-debounce` 及 env。测试 `TestFileProviderWatchEmitsStableChange`、`TestFileProviderWatchSuppressesWriteback`、`TestRuntimeConfigWatchHotReload`；`acp_prod.json` 的 hot_reload 字段仍未解析。
 
 - 2026-12-03T09:18Z **P21：Trigger concurrency/misfire 独立验收**：新增 ACC-36（at/delay 稳定调度+one_shot completed，TR4）、ACC-37（max_runs/expires_at 停用，TR4）、ACC-38（busy skip、非法 concurrency 422、run_all 上限 10，TR3）。全量 **38/38 PASS**，FR **68/116**、48 GAP；`make a0`/`release_gate` 维持 PASS。MCP7/MCP4/SND3 因缺少对应公开路径仍为 GAP。
+
+- 2026-12-03T11:35Z **P22：MCP self trigger 预算默认值**：`mcp:self` create 时服务端填充 `max_runs=1000` / `expires_at=now+30d`，显式 limits 保留；达到 max_runs 自动停用并 emit `trigger.paused_budget`；ACC-39 真实 self token 覆盖默认预算、一次运行、二次 skipped、paused 事件。全量 **39/39 PASS**，FR **69/116**、47 GAP。未做：每会话自触发速率限制、MCP4 高风险审批、SND3 webhook SSRF。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

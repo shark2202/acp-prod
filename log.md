@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-03（MCP self trigger 预算）
+
+* **MCP7**：`mcp:self` 创建 trigger 时填充默认 `max_runs=1000` / `expires_at=now+30d`；达到预算自动停用并 emit `trigger.paused_budget`；ACC-39 真实 self token 验证。
+* **验收**：全量 39/39，FR 69/116、47 GAP；每会话自触发速率限制、MCP4 审批、SND3 SSRF 仍为 GAP。
+
 ## 2026-12-03（Trigger concurrency/misfire 验收）
 
 * **验收**：ACC-36/37/38 覆盖 at/delay 稳定调度与 one_shot completed、max_runs/expires_at 停用、busy skip 与非法 concurrency/run_all 上限；全量 38/38，FR 68/116、48 GAP。
