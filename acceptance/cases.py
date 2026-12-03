@@ -2467,6 +2467,31 @@ def case_config_file_hot_reload(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_config_file_missing(ctx: CaseContext) -> list[str]:
+    """FR-CFG8: deleting a known config document is reported, not silently dropped."""
+    path = ctx.server.config_dir / "triggers.json"
+    path.write_text(json.dumps({"version": 1, "items": []}), encoding="utf-8")
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        status = _json(ctx.http.get("/v1/config/status"), 200, "config status")
+        if int(status.get("file_count") or 0) >= 1:
+            break
+        time.sleep(0.2)
+    else:
+        raise AssertionError("provider did not observe triggers.json")
+    path.unlink(missing_ok=True)
+    deadline = time.monotonic() + 8
+    missing: list[Any] = []
+    while time.monotonic() < deadline:
+        status = _json(ctx.http.get("/v1/config/status"), 200, "config status after delete")
+        missing = status.get("file_missing") or []
+        if "triggers.json" in missing:
+            break
+        time.sleep(0.2)
+    require("triggers.json" in missing, f"file_missing={missing}")
+    return [f"file_count observed before delete", f"file_missing={missing}"]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2698,6 +2723,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN11", "FR-SEN3"),
         description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
         fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-43",
+        title="Deleted config document is reported as file_missing",
+        requirements=("FR-CFG8",),
+        description="After a known triggers.json is removed, /v1/config/status reports it in file_missing instead of silently losing it.",
+        fn=case_config_file_missing,
     ),
     Case(
         id="ACC-42",
