@@ -8,7 +8,7 @@
 
 | 指标 | 实测 |
 |---|---|
-| HEAD | `8438481` |
+| HEAD | `cca0faa` |
 | 独立验收 | **40/40 PASS**，FR **70/116**，46 GAP |
 | 测试函数 | **367 internal / 370 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
