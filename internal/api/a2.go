@@ -107,6 +107,35 @@ func webhookSurfaceKind(kind string) bool {
 	return kind == "webhook_endpoint" || kind == "webhook_delivery"
 }
 
+// Self-created triggers are budgeted by the server (FR-MCP7). These are
+// deliberately conservative defaults; an operator may lower them but an
+// mcp:self token cannot create an unbounded trigger.
+const (
+	selfTriggerMaxRuns = 1000
+	selfTriggerTTL     = 30 * 24 * time.Hour
+)
+
+// applySelfTriggerBudget fills missing limits on create/update for a session
+// bound token. Existing explicit limits are preserved (and validated by the
+// scheduler); malformed limits are left for the scheduler to reject with a
+// JSON Pointer.
+func applySelfTriggerBudget(p ports.Principal, body map[string]any, now time.Time) {
+	if !mcpSelfScoped(p) {
+		return
+	}
+	limits, ok := body["limits"].(map[string]any)
+	if !ok {
+		limits = map[string]any{}
+		body["limits"] = limits
+	}
+	if _, exists := limits["max_runs"]; !exists {
+		limits["max_runs"] = selfTriggerMaxRuns
+	}
+	if _, exists := limits["expires_at"]; !exists {
+		limits["expires_at"] = now.Add(selfTriggerTTL).UTC().Format(time.RFC3339)
+	}
+}
+
 func (s *Server) handleCreateTrigger(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r)
 	if err := s.authorize(r, "triggers:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "trigger"}); err != nil {
@@ -122,6 +151,7 @@ func (s *Server) handleCreateTrigger(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, invalidRequest("invalid JSON body"))
 		return
 	}
+	applySelfTriggerBudget(p, body, time.Now().UTC())
 	// A session-bound (mcp:self) token may only create triggers aimed at its own
 	// session. The target is judged with the canonical scheduler representation,
 	// so a missing or ephemeral target (no session) is rejected too (docs/09 §5.4).
@@ -221,6 +251,11 @@ func (s *Server) handlePatchTrigger(w http.ResponseWriter, r *http.Request) {
 			HTTPStatus: http.StatusForbidden,
 		})
 		return
+	}
+	if rawLimits, ok := body["limits"]; ok {
+		if _, isMap := rawLimits.(map[string]any); isMap {
+			applySelfTriggerBudget(p, body, time.Now().UTC())
+		}
 	}
 	out, err := s.deps.TriggerStore.UpdateTrigger(r.Context(), envScope(p), id, body)
 	if err != nil {

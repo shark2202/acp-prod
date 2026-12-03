@@ -357,6 +357,12 @@ func (s *Scheduler) markInjected(ctx context.Context, row triggerRow, run ports.
 	if completed {
 		s.emit(ctx, row.WorkspaceID, row.EnvironmentID, "trigger.completed",
 			map[string]any{"trigger_id": row.ID, "run_count": count, "reason": reason})
+		if reason == "max_runs" {
+			// FR-MCP7: the budget pause is observable at the moment the
+			// trigger is automatically deactivated, not only on the next run.
+			s.emit(ctx, row.WorkspaceID, row.EnvironmentID, "trigger.paused_budget",
+				map[string]any{"trigger_id": row.ID, "reason": reason, "run_count": count})
+		}
 	}
 	return nil
 }
@@ -369,7 +375,11 @@ func (s *Scheduler) deactivate(ctx context.Context, row triggerRow, reason strin
 			now.Format(time.RFC3339), row.ID)
 		return err
 	})
-	s.emit(ctx, row.WorkspaceID, row.EnvironmentID, "trigger.deactivated",
+	eventType := "trigger.deactivated"
+	if reason == "max_runs" {
+		eventType = "trigger.paused_budget"
+	}
+	s.emit(ctx, row.WorkspaceID, row.EnvironmentID, eventType,
 		map[string]any{"trigger_id": row.ID, "reason": reason})
 }
 
