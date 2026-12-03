@@ -18,6 +18,14 @@ func (ScopeAuthorizer) Authorize(ctx context.Context, p ports.Principal, action 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// An mcp:self token is bound to one session. A request naming another
+	// session is not found, so the binding holds even if a future preset grants
+	// a broader scope set (docs/07 §3, docs/09 §5.4).
+	if p.Kind == "mcp_token" && p.SessionID != "" &&
+		hasScope(p.Scopes, ports.MCPPresetSelf) &&
+		ref.Kind == "session" && ref.Key != "" && ref.Key != p.SessionID {
+		return ports.ErrNotFound
+	}
 	if err := EnforceEnv(p, ref.WorkspaceID, ref.EnvironmentID); err != nil {
 		return err
 	}

@@ -180,12 +180,61 @@ func TestIndexesPresent(t *testing.T) {
 	}
 	want := []string{
 		"idx_audit_ws_time", "idx_escalation_open", "idx_event_session_seq", "idx_event_type",
-		"idx_idem_expiry", "idx_mcp_token_session", "idx_outbox_due", "idx_supervision_episode",
+		"idx_idem_expiry", "idx_mcp_token_hash", "idx_mcp_token_session", "idx_outbox_due", "idx_supervision_episode",
 		"idx_trigger_due", "idx_trigger_lease", "idx_trigger_run_lease", "idx_turn_lease",
 		"idx_turn_queue", "idx_usage_day", "idx_webhook_dedup",
 	}
 	got := strings.Join(names, ",")
 	if got != strings.Join(want, ",") {
 		t.Fatalf("index set mismatch\n got: %v\nwant: %v", names, want)
+	}
+}
+
+// The MCP token migration stores only a SHA-256 hash plus a display prefix.
+// Legacy rows may keep a NULL hash; two new rows can never share one.
+func TestMCPTokenSecretMigration(t *testing.T) {
+	db := openMemory(t)
+	ctx := context.Background()
+	mustApply(t, db)
+
+	c := cols(t, db, "mcp_token")
+	if !c["token_hash"] || !c["prefix"] {
+		t.Fatalf("mcp_token missing token_hash/prefix: %v", c)
+	}
+
+	insert := func(id string, hash any, prefix string) error {
+		_, err := db.ExecContext(ctx,
+			`INSERT INTO mcp_token
+			   (id, workspace_id, environment_id, session_id, scope, scopes,
+			    expires_at, created_at, token_hash, prefix)
+			 VALUES (?, 'ws', 'env', 'sess', 'mcp:self', '["mcp:self"]',
+			         '2099-01-01T00:00:00Z', '2026-01-01T00:00:00Z', ?, ?)`,
+			id, hash, prefix)
+		return err
+	}
+	if err := insert("tok_1", "abc123", "mcp_abcd1234"); err != nil {
+		t.Fatalf("insert token_hash: %v", err)
+	}
+	if err := insert("tok_2", "abc123", "mcp_abcd5678"); err == nil {
+		t.Fatal("duplicate token_hash accepted; unique index missing")
+	}
+	// NULL hashes are the legacy state and must not collide with each other.
+	if err := insert("tok_3", nil, ""); err != nil {
+		t.Fatalf("insert legacy NULL hash: %v", err)
+	}
+	if err := insert("tok_4", nil, ""); err != nil {
+		t.Fatalf("insert second legacy NULL hash: %v", err)
+	}
+
+	// down: the whole schema rolls back, including the 0005 columns/index.
+	if err := Rollback(ctx, db); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if tableSet(t, db)["mcp_token"] {
+		t.Fatal("mcp_token survived rollback")
+	}
+	mustApply(t, db)
+	if c := cols(t, db, "mcp_token"); !c["token_hash"] || !c["prefix"] {
+		t.Fatalf("mcp_token columns missing after re-apply: %v", c)
 	}
 }
