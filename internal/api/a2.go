@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strconv"
@@ -22,6 +23,10 @@ type TriggerAdmin interface {
 	UpdateTrigger(ctx context.Context, env ports.EnvScope, id string, body map[string]any) (map[string]any, error)
 	DeleteTrigger(ctx context.Context, env ports.EnvScope, id string) error
 	RunTrigger(ctx context.Context, env ports.EnvScope, id string, payload map[string]any) (string, error)
+	// TriggerTargetSession resolves the canonical session a stored trigger
+	// targets. It is the mcp:self ownership primitive: the access plane never
+	// infers trigger ownership from the environment-level scope set.
+	TriggerTargetSession(ctx context.Context, env ports.EnvScope, id string) (string, error)
 }
 
 // WebhookAdmin is the structural webhook endpoint/delivery surface.
@@ -39,6 +44,63 @@ func envScope(p ports.Principal) ports.EnvScope {
 	return ports.EnvScope{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID}
 }
 
+// canonicalTriggerTargetSession resolves a trigger's target to the session the
+// scheduler run loop would inject into. target is the decoded JSON value (body
+// field or stored projection), so ownership and delivery always agree.
+func canonicalTriggerTargetSession(target any) string {
+	raw, err := json.Marshal(target)
+	if err != nil {
+		return ""
+	}
+	return ports.ParseTriggerTarget(string(raw)).Session
+}
+
+// selfOwnsTriggerTarget reports whether an mcp:self principal may attach a
+// trigger to target. Only the token's own session is ownable: a missing,
+// malformed or ephemeral target resolves to no session and is rejected, so a
+// self token can never aim a trigger at another session.
+func selfOwnsTriggerTarget(p ports.Principal, target any) bool {
+	if !mcpSelfScoped(p) || p.SessionID == "" {
+		return false
+	}
+	return canonicalTriggerTargetSession(target) == p.SessionID
+}
+
+// triggerNotFoundErr is the single not-found shape for a trigger outside the
+// caller's book. A session-bound (mcp:self) caller gets it for a trigger it
+// does not own so the resource's existence never leaks (404, not 403).
+func triggerNotFoundErr(id string) error {
+	return &ports.Error{Code: "trigger_not_found", Message: "trigger " + id + " not found", HTTPStatus: http.StatusNotFound}
+}
+
+// selfTriggerOwnership gates an action on an existing trigger. A non-self
+// principal is unchanged. An mcp:self token may only act on a trigger whose
+// canonical target is its own session; every other trigger is not found.
+func (s *Server) selfTriggerOwnership(ctx context.Context, p ports.Principal, id string) error {
+	if !mcpSelfScoped(p) {
+		return nil
+	}
+	if p.SessionID == "" || s.deps.TriggerStore == nil {
+		return triggerNotFoundErr(id)
+	}
+	owner, err := s.deps.TriggerStore.TriggerTargetSession(ctx, envScope(p), id)
+	if err != nil {
+		return err
+	}
+	if owner != p.SessionID {
+		return triggerNotFoundErr(id)
+	}
+	return nil
+}
+
+// webhookSurfaceKind reports whether ref.Kind names an environment-global
+// webhook resource. Webhook endpoints/deliveries have no session ownership
+// column, so an mcp:self token is denied the whole surface (see authorizeP)
+// rather than served a partial view.
+func webhookSurfaceKind(kind string) bool {
+	return kind == "webhook_endpoint" || kind == "webhook_delivery"
+}
+
 func (s *Server) handleCreateTrigger(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r)
 	if err := s.authorize(r, "triggers:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "trigger"}); err != nil {
@@ -52,6 +114,17 @@ func (s *Server) handleCreateTrigger(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
 	if err := decodeJSON(r, &body); err != nil {
 		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	// A session-bound (mcp:self) token may only create triggers aimed at its own
+	// session. The target is judged with the canonical scheduler representation,
+	// so a missing or ephemeral target (no session) is rejected too (docs/09 §5.4).
+	if mcpSelfScoped(p) && !selfOwnsTriggerTarget(p, body["target"]) {
+		writeProblem(w, r, &ports.Error{
+			Code:       "insufficient_scope",
+			Message:    "mcp:self triggers must target the token's own session",
+			HTTPStatus: http.StatusForbidden,
+		})
 		return
 	}
 	out, err := s.deps.TriggerStore.CreateTrigger(r.Context(), envScope(p), body)
@@ -77,6 +150,17 @@ func (s *Server) handleListTriggers(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
+	// mcp:self sees only triggers its session owns, so other sessions' target
+	// ids never leak through the environment-wide list.
+	if mcpSelfScoped(p) {
+		owned := make([]map[string]any, 0, len(items))
+		for _, it := range items {
+			if canonicalTriggerTargetSession(it["target"]) == p.SessionID {
+				owned = append(owned, it)
+			}
+		}
+		items = owned
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"triggers": items})
 }
 
@@ -88,6 +172,10 @@ func (s *Server) handleGetTrigger(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.deps.TriggerStore == nil {
 		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if err := s.selfTriggerOwnership(r.Context(), p, r.PathValue("id")); err != nil {
+		writeProblem(w, r, err)
 		return
 	}
 	out, err := s.deps.TriggerStore.GetTrigger(r.Context(), envScope(p), r.PathValue("id"))
@@ -114,6 +202,20 @@ func (s *Server) handlePatchTrigger(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, invalidRequest("invalid JSON body"))
 		return
 	}
+	if err := s.selfTriggerOwnership(r.Context(), p, id); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	// A self token may keep its trigger pointed at its own session but never
+	// retarget it at another session (that would redirect future runs).
+	if raw, ok := body["target"]; ok && mcpSelfScoped(p) && !selfOwnsTriggerTarget(p, raw) {
+		writeProblem(w, r, &ports.Error{
+			Code:       "insufficient_scope",
+			Message:    "mcp:self triggers must target the token's own session",
+			HTTPStatus: http.StatusForbidden,
+		})
+		return
+	}
 	out, err := s.deps.TriggerStore.UpdateTrigger(r.Context(), envScope(p), id, body)
 	if err != nil {
 		writeProblem(w, r, err)
@@ -133,6 +235,10 @@ func (s *Server) handleDeleteTrigger(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, ports.ErrUnsupported)
 		return
 	}
+	if err := s.selfTriggerOwnership(r.Context(), p, id); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
 	if err := s.deps.TriggerStore.DeleteTrigger(r.Context(), envScope(p), id); err != nil {
 		writeProblem(w, r, err)
 		return
@@ -149,6 +255,10 @@ func (s *Server) handleRunTrigger(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.deps.TriggerStore == nil {
 		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if err := s.selfTriggerOwnership(r.Context(), p, id); err != nil {
+		writeProblem(w, r, err)
 		return
 	}
 	var req struct {

@@ -367,6 +367,17 @@ func (s *Server) authorize(r *http.Request, action string, ref ports.ResourceRef
 }
 
 func (s *Server) authorizeP(ctx context.Context, p ports.Principal, action string, ref ports.ResourceRef) error {
+	// Deliberate fail-closed boundary: webhook endpoints and deliveries are
+	// environment-global and carry no session ownership column, so an mcp:self
+	// token has no legitimate subset to manage. Deny the whole surface instead
+	// of inventing ownership (the limitation is documented in tests).
+	if mcpSelfScoped(p) && webhookSurfaceKind(ref.Kind) {
+		return &ports.Error{
+			Code:       "insufficient_scope",
+			Message:    "mcp:self tokens cannot manage environment-global webhook resources",
+			HTTPStatus: http.StatusForbidden,
+		}
+	}
 	if s.deps.Authorizer == nil {
 		return nil
 	}

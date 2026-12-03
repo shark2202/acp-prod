@@ -303,6 +303,22 @@ func (s *Scheduler) GetTrigger(ctx context.Context, env ports.EnvScope, id strin
 	return triggerProjection(r), nil
 }
 
+// TriggerTargetSession returns the canonical session a stored trigger targets,
+// scoped to env. It is the ownership primitive the access plane uses for
+// session-bound (mcp:self) callers: ownership is derived from the stored target
+// with the same parse the run loop uses, never from request input. A trigger
+// whose target has no explicit session (e.g. an ephemeral target) yields "".
+func (s *Scheduler) TriggerTargetSession(ctx context.Context, env ports.EnvScope, id string) (string, error) {
+	r, err := s.loadTrigger(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if r.WorkspaceID != env.WorkspaceID || r.EnvironmentID != env.EnvironmentID {
+		return "", &ports.Error{Code: "trigger_not_found", Message: "trigger " + id + " not found", HTTPStatus: 404}
+	}
+	return parseTarget(r.Target).Session, nil
+}
+
 // ListTriggers returns triggers in creation order for the env.
 func (s *Scheduler) ListTriggers(ctx context.Context, env ports.EnvScope, limit int) ([]map[string]any, error) {
 	if limit <= 0 {

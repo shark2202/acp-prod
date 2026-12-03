@@ -67,6 +67,12 @@ func (s *Server) handleListTriggerRuns(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, ports.ErrUnsupported)
 		return
 	}
+	// Run history is trigger-scoped; a session-bound token may only read runs
+	// of a trigger it owns (foreign triggers stay not found).
+	if err := s.selfTriggerOwnership(r.Context(), p, id); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
 	items, err := s.deps.Reads.TriggerRunList(r.Context(), envScope(p), id, queryLimit(r))
 	if err != nil {
 		writeProblem(w, r, err)

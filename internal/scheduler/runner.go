@@ -387,28 +387,13 @@ func (s *Scheduler) sessionBusy(ctx context.Context, inj Injector, sessionID str
 
 // --- target + envelope ------------------------------------------------------
 
-type triggerTarget struct {
-	Kind             string `json:"kind"`
-	Session          string `json:"session"`
-	Agent            string `json:"agent"`
-	Workdir          string `json:"workdir"`
-	PermissionPolicy string `json:"permission_policy"`
-	SessionTTL       int    `json:"session_ttl_seconds"`
-	CloseOnComplete  bool   `json:"close_on_complete"`
-}
+// triggerTarget is the canonical target shape shared with the access-plane
+// ownership gate (ports.TriggerTarget); parseTarget applies the run-loop
+// defaults in exactly one place.
+type triggerTarget = ports.TriggerTarget
 
 func parseTarget(raw string) triggerTarget {
-	var t triggerTarget
-	if raw != "" {
-		_ = json.Unmarshal([]byte(raw), &t)
-	}
-	if t.Kind == "" {
-		t.Kind = "session"
-	}
-	if t.PermissionPolicy == "" {
-		t.PermissionPolicy = "deny-all"
-	}
-	return t
+	return ports.ParseTriggerTarget(raw)
 }
 
 var templateVar = regexp.MustCompile(`\{\{\s*([A-Za-z0-9_.\[\]-]+)\s*\}\}`)
