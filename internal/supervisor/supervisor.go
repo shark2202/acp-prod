@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"sort"
 	"strconv"
 	"sync"
 	"time"
@@ -72,6 +73,27 @@ type Options struct {
 	// DrainTimeout bounds how long Shutdown waits for in-flight turns to reach a
 	// terminal state before it force-fails the stragglers. Defaults to 5s (D7).
 	DrainTimeout time.Duration
+
+	// IdleTTL reclaims (suspends) a session's agent process once the session has
+	// been idle longer than this. 0 disables idle reclaim. Only status=idle
+	// sessions with no running/queued/in-flight turn are eligible; the session
+	// record and its acp_session_id survive, so a later prompt resumes through
+	// the normal session/resume path. closed/failed/waiting (parked for a
+	// human) and already-suspended sessions are never touched.
+	IdleTTL time.Duration
+
+	// MaxResidentSessions caps resident agent processes per supervisor. When the
+	// cap is exceeded, the least-recently-updated eligible idle sessions are
+	// suspended until the count fits. 0 disables the cap. Running and queued
+	// sessions are never evicted, so a cap below the number of active sessions
+	// is a soft bound (reclaim resumes as sessions go idle). Suspended sessions
+	// hold no process and do not count.
+	MaxResidentSessions int
+
+	// ReclaimInterval is the janitor scan cadence. <=0 uses 30s. The janitor
+	// runs only when IdleTTL or MaxResidentSessions is configured and stops
+	// during Shutdown.
+	ReclaimInterval time.Duration
 
 	// OnStateChange, when non-nil, is called after a turn ends and the session's
 	// durable status changed (parked/idle/failed/cancelled). The composition root
@@ -141,6 +163,9 @@ func (o *Options) applyDefaults() {
 	if o.DrainTimeout <= 0 {
 		o.DrainTimeout = 5 * time.Second
 	}
+	if o.ReclaimInterval <= 0 {
+		o.ReclaimInterval = 30 * time.Second
+	}
 }
 
 // Supervisor implements ports.Supervisor.
@@ -165,6 +190,11 @@ type Supervisor struct {
 	// wg tracks per-session worker goroutines so Shutdown can drain in-flight
 	// turns before the composition root closes the database (D7).
 	wg sync.WaitGroup
+
+	// janitorCancel/janitorDone control the idle-reclaim loop. Both are nil
+	// when no reclaim limit is configured.
+	janitorCancel context.CancelFunc
+	janitorDone   chan struct{}
 }
 
 var _ ports.Supervisor = (*Supervisor)(nil)
@@ -176,7 +206,7 @@ func New(adapter ports.AgentAdapter, queue ports.TurnQueue, store *Store, opts O
 		store = NewStore()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Supervisor{
+	s := &Supervisor{
 		adapter:    adapter,
 		queue:      queue,
 		store:      store,
@@ -190,6 +220,150 @@ func New(adapter ports.AgentAdapter, queue ports.TurnQueue, store *Store, opts O
 		cancels:    make(map[string]context.CancelFunc),
 		mcpMints:   make(map[string]struct{}),
 	}
+	s.startJanitor()
+	return s
+}
+
+// startJanitor launches the idle-reclaim loop when a limit is configured. It is
+// a no-op (and Shutdown's stopJanitor is nil-safe) otherwise, preserving the
+// disabled-by-default behavior.
+func (s *Supervisor) startJanitor() {
+	if s.opts.IdleTTL <= 0 && s.opts.MaxResidentSessions <= 0 {
+		return
+	}
+	ctx, cancel := context.WithCancel(s.root)
+	done := make(chan struct{})
+	s.janitorCancel = cancel
+	s.janitorDone = done
+	go func() {
+		defer close(done)
+		t := time.NewTicker(s.opts.ReclaimInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				s.reclaimOnce(ctx)
+			}
+		}
+	}()
+}
+
+// stopJanitor stops the reclaim loop and waits for an in-flight sweep to
+// return, so Shutdown never races a reclaim against the drain.
+func (s *Supervisor) stopJanitor() {
+	if s.janitorCancel == nil {
+		return
+	}
+	s.janitorCancel()
+	<-s.janitorDone
+}
+
+// reclaimOnce is one janitor sweep. Semantics:
+//   - Candidates are sessions that are status=idle, resident (have a live
+//     process), and have no active/in-flight/queued turn at sweep time.
+//   - IdleTTL suspends every candidate whose UpdatedAt is older than the TTL.
+//   - MaxResidentSessions then suspends remaining candidates in LRU order until
+//     the resident process count fits. Running/queued sessions are never
+//     evicted, so the cap is a soft bound under load.
+//   - Suspension goes through Suspend, which re-checks the active turn under
+//     the supervisor lock and returns 409 rather than evicting a busy session;
+//     a failed suspend is simply skipped (the session stays resident).
+//
+// Reclaimed sessions keep their record and acp_session_id, so the next input
+// resumes through the existing session/resume path.
+func (s *Supervisor) reclaimOnce(ctx context.Context) {
+	if ctx.Err() != nil {
+		return
+	}
+	now := s.now()
+	s.mu.Lock()
+	resident := make(map[string]bool, len(s.procs))
+	for id := range s.procs {
+		resident[id] = true
+	}
+	s.mu.Unlock()
+
+	type candidate struct {
+		id      string
+		updated time.Time
+	}
+	var cands []candidate
+	for _, rec := range s.store.List() {
+		if rec.Closed || rec.Status != statusIdle || !resident[rec.ID] {
+			continue
+		}
+		// Unknown activity time: never guess it idle. Records restored from
+		// the durable store carry UpdatedAt, so this only skips malformed rows.
+		if rec.UpdatedAt.IsZero() {
+			continue
+		}
+		if !s.reclaimable(ctx, rec.ID) {
+			continue
+		}
+		cands = append(cands, candidate{id: rec.ID, updated: rec.UpdatedAt})
+	}
+	sort.Slice(cands, func(i, j int) bool {
+		if cands[i].updated.Equal(cands[j].updated) {
+			return cands[i].id < cands[j].id
+		}
+		return cands[i].updated.Before(cands[j].updated)
+	})
+
+	residentCount := len(resident)
+	suspended := make(map[string]bool, len(cands))
+	if s.opts.IdleTTL > 0 {
+		for _, c := range cands {
+			if ctx.Err() != nil {
+				return
+			}
+			if now.Sub(c.updated) < s.opts.IdleTTL {
+				continue
+			}
+			if s.suspendForReclaim(ctx, c.id) {
+				suspended[c.id] = true
+				residentCount--
+			}
+		}
+	}
+	if s.opts.MaxResidentSessions > 0 && residentCount > s.opts.MaxResidentSessions {
+		for _, c := range cands {
+			if ctx.Err() != nil || residentCount <= s.opts.MaxResidentSessions {
+				break
+			}
+			if suspended[c.id] {
+				continue
+			}
+			if s.suspendForReclaim(ctx, c.id) {
+				residentCount--
+			}
+		}
+	}
+}
+
+// reclaimable reports whether a session has no running, in-flight, or queued
+// turn right now. The check is advisory (a turn can be enqueued immediately
+// after); Suspend's own active-turn guard is the authoritative gate.
+func (s *Supervisor) reclaimable(ctx context.Context, sessionID string) bool {
+	s.mu.Lock()
+	active := s.active[sessionID]
+	inflight := s.inflight[sessionID]
+	s.mu.Unlock()
+	if active != "" || inflight > 0 {
+		return false
+	}
+	depth, err := s.queue.Depth(ctx, sessionID)
+	return err == nil && depth == 0
+}
+
+// suspendForReclaim reclaims one session through the public suspend path so the
+// durable mirror and session.suspended event stay identical to a manual
+// suspend. A 409 (turn started) or any other failure leaves it resident.
+func (s *Supervisor) suspendForReclaim(ctx context.Context, sessionID string) bool {
+	rctx, cancel := bounded.WithTimeout(ctx, s.opts.OpTimeout)
+	defer cancel()
+	return s.Suspend(rctx, sessionID) == nil
 }
 
 // Store exposes the shared session store (for the composition root).
@@ -426,6 +600,10 @@ func (s *Supervisor) Prompt(ctx context.Context, sessionID string, in ports.Turn
 		return "", err
 	}
 	s.emit(sessionID, string(turnID), "turn.queued", map[string]any{"text_len": len(in.Text), "source": in.Source})
+	// Activity bookkeeping: a queued turn is activity even before it starts
+	// running, so the idle/LRU janitor never treats a just-enqueued session as
+	// stale (and a reclaim that races the enqueue is followed by a resume).
+	s.store.Update(sessionID, func(r *Session) { r.UpdatedAt = s.now() })
 	s.kick(sessionID)
 	return turnID, nil
 }
@@ -1017,6 +1195,9 @@ func (s *Supervisor) ActiveTurn(sessionID string) (string, bool) {
 // converge within the bound has its turn force-failed (code drain_timeout) so an
 // abandoned turn is never silently dropped (D7).
 func (s *Supervisor) Shutdown() {
+	// Stop the reclaim janitor before draining: no reclaim sweep may race the
+	// shutdown drain or touch the store after the composition root closes it.
+	s.stopJanitor()
 	// Stop accepting new work; reject any concurrent kick.
 	s.mu.Lock()
 	s.closed = true

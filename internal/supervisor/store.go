@@ -71,6 +71,19 @@ func (s *Store) Get(id string) (*Session, bool) {
 	return rec.clone(), true
 }
 
+// List returns copies of every session record, in unspecified order. The
+// copies are detached: mutating them never changes the store. Callers that need
+// an ordering (e.g. the reclaim janitor's LRU pass) sort the result themselves.
+func (s *Store) List() []*Session {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]*Session, 0, len(s.sessions))
+	for _, rec := range s.sessions {
+		out = append(out, rec.clone())
+	}
+	return out
+}
+
 // Update mutates a session under lock; returns false if it does not exist.
 func (s *Store) Update(id string, fn func(*Session)) bool {
 	s.mu.Lock()
