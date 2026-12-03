@@ -201,7 +201,7 @@ acp-mcp --spec <openapi> --url <control-plane> [--http <host:port>]
 | token | — | `ACP_PROD_MCP_TOKEN` 或 `ACP_PROD_TOKEN` | Bearer；只经 env，不进 argv/stdout |
 | scope | — | — | 启动时从 `GET /v1/whoami` 读取，按 `self → operator → admin` 过滤；不提供 `--scope` 覆盖 |
 
-`acp-prod mcp serve` / `mcp tokens` 的 CLI 为规划中；`/v1/mcp-tokens` 后端已接线，HTTP 的限流由 `/v1` API 统一执行。
+`acp-prod mcp serve` 仍为规划；`mcp tokens` 的 ls/create/revoke 已接线（薄客户端），HTTP 的限流由 `/v1` API 统一执行。
 
 ### 5.4 `db`
 
@@ -297,14 +297,14 @@ acp-prod config rollback [--to <generation>] [--yes]
 | `get` | `--key <k>` | `GET /v1/config` | 当前清单（资源 key、source、generation、file_path） |
 | `export` | `--include-secret-refs`、`--out` | `GET /v1/config/export` | 导出为文件格式；默认脱敏 |
 | `status` | — | `GET /v1/config/status` | 校验状态、冲突、`file_missing`、最近 apply |
-| `validate` | `--file`、`--mode`、`--via-api` | `POST /v1/config/apply`（`dry_run=true`） | 默认本地 Schema 校验；`--via-api` 走服务端整份校验 |
-| `apply` | `<file\|->`、`--dry-run`、`--mode` | `POST /v1/config/apply` | `merge`/`replace`；失败整份拒绝 |
+| `validate` | `--file`、`--mode`、`--via-api` | `POST /v1/config/validate` | 薄客户端始终走服务端整份校验；`--via-api` 为兼容保留 |
+| `apply` | `<file>`、`--dry-run`、`--mode` | `POST /v1/config/apply` | `merge`/`replace`；失败整份拒绝；stdin `-` 未支持 |
 | `resolve` | `--key`、`--take` | `POST /v1/config/resolve` | 冲突裁决：`take_file` / `take_api` |
 | `rollback` | `--to` | `POST /v1/config/rollback` | 回滚到上一个（或指定）generation |
 
 约束：`validate` 的本地模式只校验语法与 Schema；引用存在性、cron 合法性等需 `--via-api` 或 `apply --dry-run` 才能完整验证。`apply` 在 `file` provider 下成功后回写文件（[09 §3.1](09-config-and-mcp.md)）。
 
-> **v1 状态**：CLI 已接线 `config get/export/status`（CLI 共 77 个 case 标签，含嵌套）；API 已实现 validate/apply，CLI 的 config validate/apply 仍未接线；resolve/rollback 未实现。
+> **v1 状态**：CLI 已接线 `config get/export/status/validate/apply`（CLI 共 83 个 case 标签，含嵌套）；`resolve/rollback` 与 stdin `-` 仍未实现。
 
 ## 8. 会话与回合
 
@@ -666,7 +666,7 @@ acp-prod agents probe   <agent_id>
 
 `agents catalog` 读取 `GET /v1/agent-catalog`（内置适配器模板与命令可用性），供 `agents register` 参考。`agents probe` 检查已注册 agent 的可执行文件是否存在（不启动进程，不做 ACP 握手）；scope 见 [04 §2.1](04-api-contract.md)。
 
-### 15.2 `mcp tokens`（CLI 规划中；API 已接线）
+### 15.2 `mcp tokens`（CLI 与 API 已接线）
 
 ```text
 acp-prod mcp tokens ls     [分页]
@@ -674,7 +674,7 @@ acp-prod mcp tokens create --scope <self|operator|admin> [--session <id>] [--ttl
 acp-prod mcp tokens revoke <token_id> [--yes]
 ```
 
-映射 `/v1/mcp-tokens`（[09 §7](09-config-and-mcp.md)）；列表不返回明文；`create` 只返回一次。`--session` 绑定会话级 token。**`/v1/mcp-tokens` 后端已接线；`acp-prod mcp tokens` CLI 仍为规划。**
+映射 `/v1/mcp-tokens`（[09 §7](09-config-and-mcp.md)）；列表不返回明文；`create` 只返回一次。`--session` 绑定会话级 token。`mcp tokens ls/create/revoke` 已接线；`--ttl` 在 CLI 侧换算为 RFC3339 `expires_at`。
 
 ### 15.3 `usage`
 
@@ -800,7 +800,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 | `messages send/get/replay`† | `POST /v1/messages`、`GET /v1/messages/{id}`、`POST /v1/messages/{id}/replay` | `messages:write` |
 | `channels ...` / `bindings ...` | `/v1/channels`、`/v1/channel-bindings` | `channels:*` |
 | `escalations ls/get/reply/resolve/reopen` | `/v1/escalations`、`/{id}/reply`、`/resolve`、`/reopen` | `supervision:*` |
-| `mcp tokens ...`（CLI 规划） | `/v1/mcp-tokens`（API 已接，CLI 未接） | — |
+| `mcp tokens ...` | `/v1/mcp-tokens`（API + CLI 已接） | `admin:*` |
 | `usage show` | `GET /v1/usage` | `usage:read` |
 | `audit export` | `GET /v1/audit` | `admin:*` |
 | `serve` / `gateway` / `db` / 独立 `acp-mcp` | 本地进程 | 本机权限 |

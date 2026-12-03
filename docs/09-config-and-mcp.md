@@ -314,7 +314,7 @@ flowchart LR
 - **被拒快照自动重试**：被拒快照不提交；下一次任一变更（file：文件变更；db：`config/apply`）、显式 apply 或重启对账都会重新解析整个快照，依赖补齐后自动生效，无需重写原配置。
 - **幂等**：相同内容重复 apply 不产生新 generation；快照 hash（file 为 `file_hash`）未变则跳过。
 - **原子**：file provider 写临时文件 → fsync → rename（权限 0600（含 `secret_ref` / `credential_ref` / `auth_ref` 的文件）/ 0644（普通定义））；db provider 用单事务提交。
-- **可预览**：`POST /v1/config/apply?dry_run=true` 返回 diff 与校验结果，不落库。
+- **可预览**：`POST /v1/config/apply` 的 body 带 `dry_run:true` 时返回 diff 与校验结果，不落库。
 - **可回滚**：每次 apply 生成 `generation`；API 支持 `POST /v1/config/rollback` 到上一个 generation（仅定义资源）。
 
 ### 3.3 冲突与并发
@@ -391,7 +391,7 @@ flowchart LR
 - **审计**：bridge 的每次 `/v1` 调用带 `X-ACP-Surface: mcp`，API 审计行 `surface=mcp`；stdio/HTTP 共用同一 bridge。
 - **证据**：`TestMCPStdioTransportRealWire`（25 工具、真实 bridge、`surface=mcp` 审计）、`TestMCPHTTPTransportRealWire`（真实 HTTP initialize/call）、`TestHTTPTransportAndScopeFiltering`（scope 过滤/越权/SSE/通知/鉴权/批量拒绝）、`TestFetchScopes`、server/bridge 单测。
 - **已接线（P10）**：`mcp_token` 的 hash/prefix 存储、create/list/revoke API 与动态 Bearer 鉴权；明文只在 create 返回一次，撤销/过期立即 401。
-- **未做**：supervisor 在 `session/new` 注入 `acp-mcp`（v1 仍用运行时命令解析，注入清单见 §5.2.1）；HTTP 仍可使用部署配置的 Bearer token，动态 token 已可用于 API。
+- **已接线（P11）**：supervisor 在 `session/new` 注入保留名 `acp_prod`；`cmd/server` 默认 `--mcp-command acp-mcp`、`--url <API>`，以 `ACP_PROD_MCP_TOKEN` 注入会话级 `mcp:self` token；关闭/失败/Shutdown 撤销。`resume` 重新注入尚未实现（重启后需重建会话才能获得 MCP server）。
 
 ### 5.2 注入到 ACP 会话
 
@@ -403,8 +403,8 @@ flowchart LR
   "mcpServers": [
     {
       "name": "acp_prod",
-      "command": "/usr/local/bin/acp-prod",
-      "args": ["mcp", "--workspace", "acme", "--env", "prod"],
+      "command": "acp-mcp",
+      "args": ["--url", "http://127.0.0.1:8080"],
       "env": [
         { "name": "ACP_PROD_MCP_TOKEN", "value": "<scoped token>" }
       ]
@@ -416,7 +416,7 @@ flowchart LR
 - token 绑定 workspace + session + scopes，只对该会话有效。
 - agent 不需要知道 API base URL、数据库或文件路径；它只看到工具。
 - 每次调用记录 `surface=mcp`、`session_id`、`tool`、`decision`、`latency`、`result`。
-- 示例里的 `command` 是部署路径示例；实际由 supervisor 用**运行时可执行文件**解析，不写死。
+- `cmd/server` 默认 `--mcp-command acp-mcp`；部署可用 `--mcp-command`/`ACP_PROD_MCP_COMMAND` 覆盖。`acp-mcp` 仍需要 `--spec` 或 `ACP_PROD_OPENAPI`，部署必须通过继承 env 或包装脚本提供。
 
 #### 5.2.1 注入清单（canonical）
 
@@ -429,7 +429,7 @@ flowchart LR
 | args | `mcp --workspace <ws> --env <env>` | 原样；受数量 / 长度上限 |
 | env | `ACP_PROD_MCP_TOKEN=<session-scoped token>` | 原样；凭据值不落日志 / 事件 / 配置 |
 | scope | token 绑定 workspace + env + session + scopes | 不适用（由外部 client 自己的凭据负责） |
-| 生命周期 | `session/new` 注入；`resume` 重新注入完整集合 | 同左；不隐式恢复旧列表 |
+| 生命周期 | `session/new` 注入并 mint token；Close/failed/Shutdown 撤销；`resume` 重新注入**尚未实现** | 同左；不隐式恢复旧列表 |
 | 合并 | 始终存在；**不可被同名覆盖** | 与 `acp_prod` 合并；重名 → 422 `mcp_server_name_conflict` |
 | 第三方 | v1 managed / API **不支持**额外 MCP server | 允许；受部署 allowlist 与上限约束 |
 
@@ -554,7 +554,7 @@ flowchart LR
 
 > v1 实际已接线 `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`、`POST /v1/config/validate`、`POST /v1/config/apply`；resolve/rollback 尚未注册路由，独立验收不会把它们算作通过。
 
-> **v1 已接线**：`/v1/mcp-tokens` create/list/revoke 与动态 Bearer 鉴权；`session/new` 注入与 supervisor 侧自动签发仍未接线（[18 §3.1](18-acceptance-checklist.md)）。
+> **v1 已接线**：`/v1/mcp-tokens` create/list/revoke、动态 Bearer 鉴权，以及 `session/new` 的 `acp_prod` 注入与自动签发/撤销；`resume` 重新注入仍未接线（[18 §3.1](18-acceptance-checklist.md)）。
 
 ## 8. 验收
 

@@ -524,7 +524,7 @@ ACP Prod 不实现 ACP 认证方法：agent 凭据应经 `ACP_AGENT_ENV_JSON`（
 | `ACP_PROD_OPENAPI` | 无 | `--spec` 的回退：生成工具的 OpenAPI 文档 |
 | `ACP_PROD_API_URL` | `http://127.0.0.1:8080` | `--url` 的回退：控制面 base URL |
 
-> v1 的 MCP server 是独立二进制 `acp-mcp`：`--http` 开关提供 Streamable HTTP（不读 `ACP_PROD_MCP_TRANSPORT`/`ACP_PROD_MCP_HTTP_ADDR`）；scopes 由启动时 `GET /v1/whoami` 获取，不读 `ACP_PROD_MCP_SCOPE`。`mcp_token` 的 create/list/revoke 与动态 Bearer 鉴权已接线；supervisor 在 `session/new` 自动签发/注入仍是规划项（[18 §3.1](18-acceptance-checklist.md)）；注入清单中的保留名仍是 `acp_prod` server。
+> v1 的 MCP server 是独立二进制 `acp-mcp`：`--http` 开关提供 Streamable HTTP（不读 `ACP_PROD_MCP_TRANSPORT`/`ACP_PROD_MCP_HTTP_ADDR`）；scopes 由启动时 `GET /v1/whoami` 获取，不读 `ACP_PROD_MCP_SCOPE`。`mcp_token` 的 create/list/revoke 与动态 Bearer 鉴权已接线；supervisor 在 `session/new` 注入 `acp_prod` 并自动签发/撤销会话 token，`resume` 重新注入仍未实现（[18 §3.1](18-acceptance-checklist.md)）；注入清单中的保留名仍是 `acp_prod` server。
 
 ### 13.6 HTTP / Ingress / WebSocket
 
