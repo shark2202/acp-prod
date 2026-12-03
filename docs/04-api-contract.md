@@ -263,6 +263,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | GET | `/v1/config/status` | provider capabilities、generation、冲突/缺失/回写状态的**有界**投影；v1 的冲突/回写列表为空而不是伪造 |
 | POST | `/v1/config/validate` | 校验候选 bundle（`files` + `mode`），不写盘；成功返回 `valid/files/generation/would_change/changes` |
 | POST | `/v1/config/apply` | 校验并应用 bundle；`dry_run=true` 只预览；`mode=merge\|replace`；成功生成新 generation；需 `config:write` |
+| POST | `/v1/config/rollback` | 回滚到已提交 generation（默认上一代）；生成新的可审计 generation；`resolve` 仍规划 |
 
 > 未配置 `ConfigDir` 时，读取端点仍返回 `configured=false` / `provider=none` 的稳定 200；`validate/apply` 返回稳定 501，不伪造成功。配置文档从不解析或返回明文 secret。
 

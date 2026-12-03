@@ -300,11 +300,11 @@ acp-prod config rollback [--to <generation>] [--yes]
 | `validate` | `--file`、`--mode`、`--via-api` | `POST /v1/config/validate` | 薄客户端始终走服务端整份校验；`--via-api` 为兼容保留 |
 | `apply` | `<file>`、`--dry-run`、`--mode` | `POST /v1/config/apply` | `merge`/`replace`；失败整份拒绝；stdin `-` 未支持 |
 | `resolve` | `--key`、`--take` | `POST /v1/config/resolve` | 冲突裁决：`take_file` / `take_api` |
-| `rollback` | `--to` | `POST /v1/config/rollback` | 回滚到上一个（或指定）generation |
+| `rollback` | `--to` | `POST /v1/config/rollback` | 回滚到上一代（或指定 generation）；生成新 generation |
 
 约束：`validate` 的本地模式只校验语法与 Schema；引用存在性、cron 合法性等需 `--via-api` 或 `apply --dry-run` 才能完整验证。`apply` 在 `file` provider 下成功后回写文件（[09 §3.1](09-config-and-mcp.md)）。
 
-> **v1 状态**：CLI 已接线 `config get/export/status/validate/apply`（CLI 共 83 个 case 标签，含嵌套）；`resolve/rollback` 与 stdin `-` 仍未实现。
+> **v1 状态**：CLI 已接线 `config get/export/status/validate/apply/rollback`（CLI 共 84 个 case 标签，含嵌套）；`resolve` 与 stdin `-` 仍未实现。
 
 ## 8. 会话与回合
 
@@ -781,7 +781,8 @@ acp-prod completion <bash|zsh|fish|powershell>
 | `whoami`† | `/v1/whoami`†（身份面） | token 自省 |
 | `config get/export/status` | `GET /v1/config`、`/export`、`/status` | `admin:*` |
 | `config validate/apply` | `POST /v1/config/validate`、`POST /v1/config/apply` | `admin:*` |
-| `config resolve/rollback` | `POST /v1/config/resolve`、`/rollback` | `admin:*` |
+| `config resolve` | `POST /v1/config/resolve`（规划） | `admin:*` |
+| `config rollback` | `POST /v1/config/rollback` | `admin:*` |
 | `sessions ls/get/snapshot` | `GET /v1/sessions`、`/{id}`、`/snapshot` | `sessions:read` |
 | `sessions create/delete/resume` | `POST/DELETE /v1/sessions`、`POST /resume` | `sessions:write` |
 | `sessions complete`† | `POST /v1/sessions/{id}/complete` | `supervision:*` |

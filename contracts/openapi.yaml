@@ -1129,6 +1129,27 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/config/rollback:
+    post:
+      tags: [Config]
+      operationId: rollbackConfig
+      summary: Restore a previously committed config generation
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigRollbackRequest'
+      responses:
+        '200':
+          description: Rolled back or already current
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigRollbackResult'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/mcp-tokens:
     get:
       tags: [MCPTokens]
@@ -2242,6 +2263,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MCPToken'
+
+    ConfigRollbackRequest:
+      type: object
+      properties:
+        to_generation:
+          type: integer
+          format: int64
+          minimum: 1
+
+    ConfigRollbackResult:
+      allOf:
+        - $ref: '#/components/schemas/ConfigApplyResult'
+        - type: object
+          required: [rollback, source_generation, previous_generation]
+          properties:
+            rollback: {type: boolean}
+            source_generation: {type: integer, format: int64}
+            previous_generation: {type: integer, format: int64}
 
     MessageReplayResult:
       type: object
