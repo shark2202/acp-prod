@@ -7,11 +7,16 @@ requirement coverage matrix.  Cases never import ``internal/`` code.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import http.client
 import json
+import os
 import queue
+import socket
 import sqlite3
 import re
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -46,7 +51,19 @@ def _items(payload: Any) -> list[Any]:
     if isinstance(payload, list):
         return payload
     if isinstance(payload, dict):
-        for key in ("data", "items", "results", "triggers", "webhooks", "senders", "channels", "messages"):
+        for key in (
+            "data",
+            "items",
+            "results",
+            "triggers",
+            "webhooks",
+            "senders",
+            "channels",
+            "messages",
+            "deliveries",
+            "bindings",
+            "suppressions",
+        ):
             value = payload.get(key)
             if isinstance(value, list):
                 return value
@@ -72,6 +89,547 @@ def _wait_turn(ctx: CaseContext, turn_id: str, timeout: float = 25.0) -> dict[st
             return last
         time.sleep(0.15)
     raise AcceptanceFailure(f"turn {turn_id} did not finish: {last}")
+
+
+def _turn_text(turn: dict[str, Any]) -> str:
+    """Flatten the persisted TurnInput projection into its text payload."""
+    raw = turn.get("input")
+    if isinstance(raw, dict):
+        for key in ("Text", "text"):
+            value = raw.get(key)
+            if isinstance(value, str):
+                return value
+        return json.dumps(raw, sort_keys=True)
+    if isinstance(raw, str):
+        return raw
+    return ""
+
+
+def _session_turns(ctx: CaseContext, sid: str, limit: int = 100) -> list[dict[str, Any]]:
+    payload = _json(ctx.http.get(f"/v1/sessions/{sid}/turns?limit={limit}"), 200, "list session turns")
+    return [t for t in _items(payload) if isinstance(t, dict)]
+
+
+def _wait_session_turns(ctx: CaseContext, sid: str, count: int, timeout: float = 20.0) -> list[dict[str, Any]]:
+    deadline = time.monotonic() + timeout
+    last: list[dict[str, Any]] = []
+    while time.monotonic() < deadline:
+        last = _session_turns(ctx, sid)
+        done = [t for t in last if t.get("status") == "succeeded"]
+        if len(done) >= count:
+            return last
+        time.sleep(0.2)
+    raise AcceptanceFailure(f"session {sid} has {len(last)} turns, want {count} succeeded: {last}")
+
+
+def _sse_open(ctx: CaseContext, sid: str, cursor: int | None = None) -> tuple[http.client.HTTPConnection, Any]:
+    host = ctx.server.base_url.split("://", 1)[1]
+    hostname, port_s = host.split(":", 1)
+    conn = http.client.HTTPConnection(hostname, int(port_s), timeout=5)
+    headers = {"Authorization": "Bearer " + ctx.token, "Accept": "text/event-stream"}
+    if cursor is not None:
+        headers["Last-Event-ID"] = str(cursor)
+    conn.request("GET", f"/v1/events?session_id={sid}", headers=headers)
+    resp = conn.getresponse()
+    require(resp.status == 200, f"SSE status={resp.status} want 200")
+    return conn, resp
+
+
+def _sse_read_until_turn_completed(resp: Any, timeout: float = 12.0) -> list[dict[str, Any]]:
+    """Read SSE frames until a terminal turn event, retaining event ids."""
+    frames: list[dict[str, Any]] = []
+    event_type = ""
+    event_id: int | None = None
+    data_lines: list[str] = []
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            line = resp.fp.readline()
+        except (TimeoutError, socket.timeout):
+            break
+        if not line:
+            break
+        text = line.decode("utf-8", "replace").rstrip("\r\n")
+        if text == "":
+            if data_lines:
+                raw = "\n".join(data_lines)
+                try:
+                    payload = json.loads(raw)
+                except json.JSONDecodeError:
+                    payload = {"raw": raw}
+                frames.append({"id": event_id, "event": event_type, "data": payload})
+                if event_type in ("turn.completed", "turn.failed", "turn.cancelled"):
+                    break
+            event_type = ""
+            event_id = None
+            data_lines = []
+            continue
+        if text.startswith(":"):
+            continue
+        field, _, value = text.partition(":")
+        value = value.lstrip(" ")
+        if field == "id":
+            try:
+                event_id = int(value)
+            except ValueError:
+                event_id = None
+        elif field == "event":
+            event_type = value
+        elif field == "data":
+            data_lines.append(value)
+    return frames
+
+
+def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
+    sid, _ = _create_session(ctx, "acceptance-webhook-ingress")
+    secret = "acceptance-hmac-secret"
+    endpoint = _json(
+        ctx.http.post("/v1/webhook-endpoints", {"name": "acceptance-hmac", "secret": secret}),
+        201,
+        "create hmac endpoint",
+    )
+    endpoint_key = endpoint.get("endpoint_key")
+    require(bool(endpoint_key), f"webhook endpoint missing endpoint_key: {endpoint}")
+
+    trigger_ids: list[str] = []
+    for label in ("first", "second"):
+        trigger = _json(
+            ctx.http.post(
+                "/v1/triggers",
+                {
+                    "name": f"acceptance-webhook-{label}",
+                    "type": "webhook",
+                    "target": {"kind": "session", "session": sid},
+                    "prompt_template": "%s {{payload.kind}} delivery={{delivery.id}}" % label,
+                    "payload_mode": "json_block",
+                    "webhook_filter": {
+                        "endpoint": endpoint_key,
+                        "method": "POST",
+                        "conditions": [{"path": "$.kind", "equals": "ping"}],
+                    },
+                },
+            ),
+            201,
+            f"create webhook trigger {label}",
+        )
+        trigger_ids.append(trigger["id"])
+
+    def deliveries() -> list[dict[str, Any]]:
+        payload = _json(ctx.http.get("/v1/webhook-deliveries?limit=100"), 200, "list deliveries")
+        return [d for d in _items(payload) if isinstance(d, dict)]
+
+    def delivery(delivery_id: str) -> dict[str, Any] | None:
+        for row in deliveries():
+            if row.get("delivery_id") == delivery_id:
+                return row
+        return None
+
+    def post_hook(body: bytes, timestamp: str, signature: str | None = None) -> Any:
+        sig = signature if signature is not None else hmac.new(
+            secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256
+        ).hexdigest()
+        return ctx.http.post(
+            f"/hooks/{endpoint_key}",
+            raw_body=body,
+            headers={
+                "X-ACP-Timestamp": timestamp,
+                "X-ACP-Signature": sig,
+                "Content-Type": "application/json",
+            },
+        )
+
+    before = len(deliveries())
+    ping_body = json.dumps({"kind": "ping", "n": 7}).encode()
+    now = int(time.time())
+
+    wrong = post_hook(ping_body, str(now), signature="0" * 64)
+    require(wrong.status == 401, f"bad signature status={wrong.status} body={wrong.text[:300]}")
+    require(wrong.json().get("code") == "invalid_signature", f"bad signature problem={wrong.text[:300]}")
+
+    stale = post_hook(ping_body, str(now - 3600))
+    require(stale.status == 401, f"stale timestamp status={stale.status} body={stale.text[:300]}")
+    require(
+        stale.json().get("code") == "timestamp_out_of_window",
+        f"stale timestamp problem={stale.text[:300]}",
+    )
+    require(len(deliveries()) == before, "rejected webhooks were persisted as deliveries")
+
+    accepted = post_hook(ping_body, str(now))
+    require(accepted.status == 202, f"valid webhook status={accepted.status} body={accepted.text[:300]}")
+    first = accepted.json()
+    delivery_id = first.get("delivery_id")
+    require(bool(delivery_id), f"webhook response missing delivery_id: {first}")
+    require(first.get("status") == "accepted", f"webhook status={first}")
+
+    duplicate = post_hook(ping_body, str(now))
+    require(duplicate.status == 202, f"duplicate status={duplicate.status}")
+    require(duplicate.json().get("delivery_id") == delivery_id, f"duplicate={duplicate.text[:300]}")
+    require(duplicate.json().get("status") == "duplicate", f"duplicate status={duplicate.text[:300]}")
+
+    matched = wait_until(
+        lambda: (delivery(delivery_id) or {}).get("status") == "injected",
+        timeout=15,
+    )
+    require(matched, f"delivery never reached injected: {delivery(delivery_id)}")
+    row = delivery(delivery_id) or {}
+    require(set(row.get("matched_triggers") or []) == set(trigger_ids), f"matched={row}")
+
+    turns = _wait_session_turns(ctx, sid, 2)
+    webhook_turns = [t for t in turns if t.get("source") == "webhook"]
+    require(len(webhook_turns) == 2, f"webhook turns={[(t.get('id'), t.get('source')) for t in turns]}")
+    texts = [_turn_text(t) for t in webhook_turns]
+    require(all(delivery_id in text for text in texts), f"turns missing delivery id: {texts}")
+    require(sum(1 for text in texts if "first ping" in text) == 1, f"first trigger text: {texts}")
+    require(sum(1 for text in texts if "second ping" in text) == 1, f"second trigger text: {texts}")
+
+    replayed = _json(
+        ctx.http.post(f"/v1/webhook-deliveries/{delivery_id}/replay", {}),
+        202,
+        "replay webhook delivery",
+    )
+    require(replayed.get("delivery_id") == delivery_id, f"replay delivery={replayed}")
+    require(replayed.get("status") == "accepted", f"replay status={replayed}")
+    require(set(replayed.get("matched_triggers") or []) == set(trigger_ids), f"replay={replayed}")
+
+    turns = _wait_session_turns(ctx, sid, 4)
+    webhook_turns = [t for t in turns if t.get("source") == "webhook"]
+    require(len(webhook_turns) == 4, f"turns after replay={[(t.get('id'), t.get('source')) for t in turns]}")
+    replay_texts = [_turn_text(t) for t in webhook_turns]
+    require(all(delivery_id in text for text in replay_texts), "replayed turn lost delivery id")
+    require(sum(1 for text in replay_texts if "first ping" in text) == 2, f"replay first: {replay_texts}")
+    require(sum(1 for text in replay_texts if "second ping" in text) == 2, f"replay second: {replay_texts}")
+
+    no_match_body = json.dumps({"kind": "pong"}).encode()
+    no_match = post_hook(no_match_body, str(now + 1))
+    require(no_match.status == 202, f"no-match webhook status={no_match.status} body={no_match.text[:300]}")
+    no_match_id = no_match.json().get("delivery_id")
+    require(bool(no_match_id), f"no-match response={no_match.text[:300]}")
+    reached = wait_until(
+        lambda: (delivery(no_match_id) or {}).get("status") == "no_match",
+        timeout=15,
+    )
+    require(reached, f"no-match delivery status={delivery(no_match_id)}")
+    replayed_none = _json(
+        ctx.http.post(f"/v1/webhook-deliveries/{no_match_id}/replay", {}),
+        202,
+        "replay no-match delivery",
+    )
+    require(replayed_none.get("status") == "no_match", f"no-match replay={replayed_none}")
+
+    unauth = ctx.http.post(f"/v1/webhook-deliveries/{delivery_id}/replay", {}, token="")
+    require(unauth.status == 401, f"unauthenticated replay status={unauth.status} want 401")
+
+    audit = _json(ctx.http.get("/v1/audit?limit=200"), 200, "audit after replay")
+    action = f"post /v1/webhook-deliveries/{delivery_id}/replay"
+    require(any(r.get("action") == action for r in _items(audit)), f"replay audit row missing: {action}")
+
+    missing = ctx.http.post("/v1/webhook-deliveries/whd_missing/replay", {})
+    require(missing.status == 404, f"missing replay status={missing.status} want 404")
+    return [
+        f"endpoint={endpoint_key} triggers={len(trigger_ids)}",
+        f"delivery={delivery_id} status=injected matched={len(trigger_ids)}",
+        "bad_signature=401 stale=401 duplicate=idempotent",
+        "replay injected 2 more turns; no_match replay=202",
+        "replay audit row present; missing=404",
+    ]
+
+
+def case_mcp_self_scope(ctx: CaseContext) -> list[str]:
+    sid, _ = _create_session(ctx, "acceptance-mcp-self")
+    other_sid, _ = _create_session(ctx, "acceptance-mcp-self-other")
+    created = _json(
+        ctx.http.post("/v1/mcp-tokens", {"session_id": sid, "scope": "self"}),
+        201,
+        "create self mcp token",
+    )
+    token, token_id = created.get("token"), created.get("id")
+    require(bool(token) and bool(token_id), f"mcp token create response={created}")
+
+    operator_only = {
+        "acp_session_list",
+        "acp_message_send",
+        "acp_message_get",
+        "acp_channel_list",
+        "acp_channel_create",
+        "acp_channel_binding_create",
+        "acp_supervision_set",
+    }
+    spec = str(ctx.repo_root / "contracts" / "openapi.yaml")
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "acceptance-self", "version": "1"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "acp_session_complete", "arguments": {"session_id": sid}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "acp_session_complete", "arguments": {"session_id": other_sid}}},
+        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "acp_supervision_set", "arguments": {"session_id": sid, "enabled": False}}},
+    ]
+    env = dict(os.environ)
+    env.update({"ACP_PROD_MCP_TOKEN": token, "ACP_PROD_API_URL": ctx.server.base_url})
+    proc = subprocess.run(
+        [str(ctx.server.bin("acp-mcp")), "--spec", spec, "--url", ctx.server.base_url],
+        cwd=ctx.repo_root,
+        env=env,
+        input="\n".join(json.dumps(r) for r in requests) + "\n",
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=40,
+    )
+    require(proc.returncode == 0, f"acp-mcp self exit={proc.returncode} stderr={proc.stderr[:500]}")
+    responses = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+    by_id = {r.get("id"): r for r in responses}
+    tools = by_id.get(2, {}).get("result", {}).get("tools", [])
+    names = {t.get("name") for t in tools}
+    require(len(tools) == 18, f"self tools/list count={len(tools)} want 18: {sorted(names)}")
+    require(not (names & operator_only), f"self token saw operator tools: {sorted(names & operator_only)}")
+    require("acp_session_complete" in names and "acp_session_get" in names, f"self tools={sorted(names)}")
+
+    own = by_id.get(3, {}).get("result", {})
+    require(own.get("isError") is False, f"self complete own session failed: {own}")
+    own_text = (own.get("content") or [{}])[0].get("text", "")
+    require("completed" in own_text, f"self complete content={own_text[:300]}")
+
+    foreign = by_id.get(4, {}).get("result", {})
+    require(foreign.get("isError") is True, f"self completed another session: {foreign}")
+    foreign_text = (foreign.get("content") or [{}])[0].get("text", "")
+    require("not_found" in foreign_text or "forbidden" in foreign_text, f"foreign error={foreign_text[:300]}")
+
+    hidden = by_id.get(5) or {}
+    require(hidden.get("error", {}).get("code") == -32601, f"hidden supervision tool={hidden}")
+    require(token not in proc.stdout and token not in proc.stderr, "MCP self output leaked the token")
+
+    ctx.http.delete(f"/v1/mcp-tokens/{token_id}")
+    return [
+        f"self_token={created.get('prefix')} tools={len(tools)}",
+        "operator_tools_hidden=true complete_own=ok complete_foreign=error",
+        "acp_supervision_set=-32601 token_not_echoed=true",
+    ]
+
+
+def case_trigger_manual_run(ctx: CaseContext) -> list[str]:
+    sid, _ = _create_session(ctx, "acceptance-trigger-run")
+    trigger = _json(
+        ctx.http.post(
+            "/v1/triggers",
+            {
+                "name": "acceptance-manual-run",
+                "type": "manual",
+                "target": {"kind": "session", "session": sid},
+                "prompt_template": "repo={{payload.repo}} n={{payload.n}}",
+                "payload_mode": "json_block",
+            },
+        ),
+        201,
+        "create manual trigger",
+    )
+    trigger_id = trigger.get("id")
+    require(bool(trigger_id), f"manual trigger create={trigger}")
+
+    def run_list() -> list[dict[str, Any]]:
+        payload = _json(
+            ctx.http.get(f"/v1/triggers/{trigger_id}/runs?limit=50"),
+            200,
+            "list trigger runs",
+        )
+        return [r for r in _items(payload) if isinstance(r, dict)]
+
+    def wait_run(run_id: str, timeout: float = 15.0) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: dict[str, Any] = {}
+        while time.monotonic() < deadline:
+            for row in run_list():
+                if row.get("run_id") == run_id:
+                    last = row
+                    if row.get("status") in ("succeeded", "failed", "skipped"):
+                        return row
+            time.sleep(0.2)
+        raise AcceptanceFailure(f"trigger run {run_id} did not finish: {last}")
+
+    first = _json(
+        ctx.http.post(f"/v1/triggers/{trigger_id}/run", {"payload": {"repo": "acme/app", "n": 7}}),
+        202,
+        "run trigger once",
+    )
+    run1 = first.get("run_id")
+    require(bool(run1), f"run response={first}")
+    done1 = wait_run(run1)
+    require(done1.get("status") == "succeeded", f"run1={done1}")
+    require(done1.get("session_id") == sid, f"run1 session={done1}")
+
+    second = _json(
+        ctx.http.post(f"/v1/triggers/{trigger_id}/run", {"payload": {"repo": "acme/other", "n": 9}}),
+        202,
+        "run trigger twice",
+    )
+    run2 = second.get("run_id")
+    require(bool(run2) and run2 != run1, f"second run response={second}")
+    done2 = wait_run(run2)
+    require(done2.get("status") == "succeeded", f"run2={done2}")
+
+    turns = _wait_session_turns(ctx, sid, 2)
+    trigger_turns = [t for t in turns if t.get("source") == "trigger" and t.get("status") == "succeeded"]
+    require(len(trigger_turns) == 2, f"trigger turns={[(t.get('id'), t.get('source'), t.get('status')) for t in turns]}")
+    by_run = {t.get("idempotency_key"): t for t in trigger_turns if t.get("idempotency_key")}
+    turn1 = by_run.get("trigger_run:" + str(run1))
+    turn2 = by_run.get("trigger_run:" + str(run2))
+    if turn1 is None or turn2 is None:
+        raise AcceptanceFailure(f"run/turn link={sorted(str(k) for k in by_run)}")
+    text1, text2 = _turn_text(turn1), _turn_text(turn2)
+    require("[TRIGGER: manual/acceptance-manual-run]" in text1, f"envelope source missing: {text1[:300]}")
+    require(bool(re.search(r"\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\]", text1)), f"envelope time missing: {text1[:300]}")
+    require("repo=acme/app" in text1 and "n=7" in text1, f"run1 template: {text1[:300]}")
+    require('"repo":"acme/app"' in text1, f"run1 payload block: {text1[:300]}")
+    require("repo=acme/other" in text2 and '"repo":"acme/other"' in text2, f"run2 payload: {text2[:300]}")
+    return [
+        f"trigger={trigger_id} runs={run1},{run2}",
+        "run_list succeeded session bound; envelope source/time/payload present",
+        "one-time payload differs per manual run",
+    ]
+
+
+def case_session_completion(ctx: CaseContext) -> list[str]:
+    sid, _ = _create_session(ctx, "acceptance-complete")
+    policy = _json(ctx.http.get(f"/v1/sessions/{sid}/supervision"), 200, "get supervision policy")
+    require("enabled" in policy, f"supervision policy={policy}")
+
+    first = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/complete", {"summary": "acceptance done"}),
+        200,
+        "complete session",
+    )
+    require(first.get("status") == "completed", f"completion={first}")
+    require(first.get("completed_by") == "human", f"completion actor={first}")
+    require(bool(first.get("completed_at")) and bool(first.get("episode_id")), f"completion fields={first}")
+
+    repeat = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/complete", {}),
+        200,
+        "complete session again",
+    )
+    require(repeat.get("completed_at") == first.get("completed_at"), f"repeat completion={repeat}")
+    require(repeat.get("status") == "completed", f"repeat status={repeat}")
+
+    turn = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/turns", {"text": "new external input"}),
+        202,
+        "reopen with external turn",
+    )
+    require(bool(turn.get("turn_id")), f"turn response={turn}")
+    _wait_turn(ctx, str(turn["turn_id"]))
+
+    reopened = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/complete", {}),
+        200,
+        "complete after external turn",
+    )
+    require(reopened.get("episode_id") != first.get("episode_id"), f"episode did not reset: {reopened}")
+
+    session = _json(ctx.http.get(f"/v1/sessions/{sid}"), 200, "session after completion")
+    require(session.get("status") != "closed", f"completion closed the session: {session.get('status')}")
+    escalations = _json(
+        ctx.http.get(f"/v1/escalations?status=open&session_id={sid}"),
+        200,
+        "open escalations after completion",
+    )
+    require(
+        not [e for e in _items(escalations) if e.get("status") in ("open", "notifying", "awaiting_reply", "nudged")],
+        f"completion left an open escalation: {escalations}",
+    )
+    return [
+        f"session={sid} completed_by=human episode={first.get('episode_id')}",
+        "repeat completion idempotent (same completed_at/episode)",
+        f"external turn opened new episode={reopened.get('episode_id')} session_open=true",
+    ]
+
+
+def case_environment_isolation(ctx: CaseContext) -> list[str]:
+    who = _json(ctx.http.get("/v1/whoami"), 200, "whoami for env scope")
+    env, ws = who.get("environment_id"), who.get("workspace_id")
+    require(bool(env) and bool(ws), f"whoami missing scope: {who}")
+    other_env = "acceptance-other-env"
+    other_ws = "acceptance-other-ws"
+
+    cross_who = ctx.http.get("/v1/whoami", headers={"X-Environment-Id": other_env})
+    require(cross_who.status == 404, f"cross-env whoami status={cross_who.status} want 404")
+    require(cross_who.json().get("code") == "not_found", f"cross-env problem={cross_who.text[:300]}")
+
+    sid, _ = _create_session(ctx, "acceptance-env-isolation")
+    cross_session = ctx.http.get(f"/v1/sessions/{sid}", headers={"X-Environment-Id": other_env})
+    require(cross_session.status == 404, f"cross-env session status={cross_session.status} want 404")
+    require(cross_session.json().get("code") == "not_found", f"cross-env session problem={cross_session.text[:300]}")
+    require(sid not in cross_session.text, "cross-env 404 leaked the session id")
+
+    cross_list = ctx.http.get("/v1/sessions?limit=5", headers={"X-Workspace-Id": other_ws})
+    require(cross_list.status == 404, f"cross-workspace list status={cross_list.status} want 404")
+
+    own = ctx.http.get(f"/v1/sessions/{sid}", headers={"X-Environment-Id": env})
+    require(own.status == 200 and own.json().get("id") == sid, f"in-env session status={own.status}")
+    own_list = ctx.http.get("/v1/sessions?limit=5", headers={"X-Workspace-Id": ws})
+    require(own_list.status == 200, f"in-workspace list status={own_list.status}")
+    return [
+        f"scope=workspace:{ws}/environment:{env}",
+        "cross-env whoami/session/list=404 not_found (id not echoed)",
+        "in-scope session/list=200",
+    ]
+
+
+def case_sse_resume(ctx: CaseContext) -> list[str]:
+    sid, _ = _create_session(ctx, "acceptance-sse-resume")
+
+    conn1, resp1 = _sse_open(ctx, sid)
+    turn1 = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/turns", {"text": "resume one"}),
+        202,
+        "turn before resume",
+    )
+    frames1 = _sse_read_until_turn_completed(resp1)
+    conn1.close()
+    require(bool(frames1), "first SSE stream returned no events")
+    require(any(f["event"] == "turn.completed" for f in frames1), f"first stream types={[f['event'] for f in frames1]}")
+    ids1 = [f["id"] for f in frames1 if f["id"] is not None]
+    require(bool(ids1), "first SSE stream had no event ids")
+    cursor = max(ids1)
+
+    # Emit a full turn while no client is connected: resume must replay it.
+    turn2 = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/turns", {"text": "resume two"}),
+        202,
+        "turn while disconnected",
+    )
+    require(bool(turn2.get("turn_id")), f"turn2={turn2}")
+    _wait_turn(ctx, str(turn2["turn_id"]))
+
+    conn2, resp2 = _sse_open(ctx, sid, cursor)
+    frames2 = _sse_read_until_turn_completed(resp2)
+    conn2.close()
+    require(bool(frames2), f"resume from {cursor} returned no events")
+    ids2 = [f["id"] for f in frames2 if f["id"] is not None]
+    require(bool(ids2) and min(ids2) > cursor, f"resume ids={ids2[:5]} cursor={cursor}")
+    require(len(ids2) == len(set(ids2)), f"resume duplicated ids: {ids2}")
+    require(ids2 == sorted(ids2), f"resume ids not ordered: {ids2}")
+    require(set(ids2).isdisjoint(ids1), "resume replayed pre-cursor ids")
+    types2 = [f["event"] for f in frames2]
+    require("turn.queued" in types2 and "turn.completed" in types2, f"resume gap: {types2}")
+
+    cursor2 = max(ids2)
+    conn3, resp3 = _sse_open(ctx, sid, cursor2)
+    turn3 = _json(
+        ctx.http.post(f"/v1/sessions/{sid}/turns", {"text": "resume three"}),
+        202,
+        "turn after resume",
+    )
+    frames3 = _sse_read_until_turn_completed(resp3)
+    conn3.close()
+    require(bool(turn3.get("turn_id")), f"turn3={turn3}")
+    ids3 = [f["id"] for f in frames3 if f["id"] is not None]
+    require(bool(ids3) and min(ids3) > cursor2, f"live resume ids={ids3} cursor={cursor2}")
+    require(set(ids3).isdisjoint(ids2), "live resume replayed already-seen ids")
+    require(any(f["event"] == "turn.completed" for f in frames3), f"live resume types={[f['event'] for f in frames3]}")
+    return [
+        f"session={sid} cursor1={cursor} cursor2={cursor2}",
+        f"disconnected turn replayed: {len(frames2)} frames queued->completed",
+        f"live turn: {len(frames3)} frames, no duplicate ids",
+    ]
 
 
 def case_health_auth(ctx: CaseContext) -> list[str]:
@@ -711,5 +1269,47 @@ CASES: list[Case] = [
         requirements=("FR-E1",),
         description="A dead outbox delivery is requeued via the real HTTP API; a second replay is rejected.",
         fn=case_event_subscription_replay,
+    ),
+    Case(
+        id="ACC-21",
+        title="Signed webhook ingress, fan-out, delivery lifecycle and replay",
+        requirements=("FR-W2", "FR-W6", "FR-W7"),
+        description="HMAC ingress fans out to two triggers, persists a delivery lifecycle, replays without re-signing, and audits the replay.",
+        fn=case_webhook_ingress_delivery,
+    ),
+    Case(
+        id="ACC-22",
+        title="MCP self preset filters tools and confines completion",
+        requirements=("FR-MCP3",),
+        description="A real self-scoped MCP token lists only self tools, completes its own session, cannot complete another, and sees no supervision setter.",
+        fn=case_mcp_self_scope,
+    ),
+    Case(
+        id="ACC-23",
+        title="Manual trigger run injects a sourced, payload-bearing turn",
+        requirements=("FR-TR5", "FR-TR6"),
+        description="POST .../run executes twice with one-time payloads; each run is listed and linked to a trigger-sourced turn with a stable envelope.",
+        fn=case_trigger_manual_run,
+    ),
+    Case(
+        id="ACC-24",
+        title="Session completion is idempotent and a new external turn reopens the episode",
+        requirements=("FR-SEN18",),
+        description="Human completion records completed_by/episode, repeats idempotently, keeps the session open, and a new turn starts a new episode.",
+        fn=case_session_completion,
+    ),
+    Case(
+        id="ACC-25",
+        title="Cross-environment and cross-workspace reads fail closed with 404",
+        requirements=("FR-ENV1",),
+        description="A declared foreign environment/workspace gets a non-leaking 404 while the authenticated scope still reads normally.",
+        fn=case_environment_isolation,
+    ),
+    Case(
+        id="ACC-26",
+        title="SSE Last-Event-ID resumes without gaps or duplicates",
+        requirements=("FR-E3",),
+        description="A turn emitted while disconnected is replayed from Last-Event-ID, then a live turn continues strictly above the new cursor.",
+        fn=case_sse_resume,
     ),
 ]
