@@ -1,10 +1,10 @@
 {
-  "run_id": "20261202T235307Z",
-  "started_at": "2026-12-02T23:53:00Z",
-  "ended_at": "2026-12-02T23:53:07Z",
-  "duration_ms": 7427,
-  "target": "http://127.0.0.1:53995",
-  "git_head": "b0e8e49",
+  "run_id": "20261203T000711Z",
+  "started_at": "2026-12-03T00:07:04Z",
+  "ended_at": "2026-12-03T00:07:11Z",
+  "duration_ms": 7759,
+  "target": "http://127.0.0.1:63689",
+  "git_head": "bbd21d0",
   "total": 16,
   "passed": 16,
   "failed": 0,
@@ -20,7 +20,7 @@
     "独立黑盒工程：不导入 internal/ 包；用例通过 HTTP/stdio/CLI 与真实二进制交互。",
     "需求来源 docs/11-prd.md §5（116 条 FR）；模块来源 architecture/traceability.md。",
     "GAP 表示本轮没有映射用例，不是通过；未覆盖项即验收缺口。",
-    "本地真实服务端：http://127.0.0.1:53995（临时 DB，fake-agent）"
+    "本地真实服务端：http://127.0.0.1:63689（临时 DB，fake-agent）"
   ],
   "cases": [
     {
@@ -35,7 +35,7 @@
       ],
       "description": "The process is live/ready, exposes metrics, and identity/auth fail closed.",
       "status": "PASS",
-      "duration_ms": 5,
+      "duration_ms": 3,
       "evidence": [
         "healthz=200 readyz=200 metrics=200",
         "anonymous=401 bad-token=401 scopes=['admin:*']"
@@ -56,9 +56,9 @@
       ],
       "description": "Create a managed session, run a real fake-agent turn, read it back.",
       "status": "PASS",
-      "duration_ms": 572,
+      "duration_ms": 538,
       "evidence": [
-        "session=sess_e02ba2ce59a40dc457e855a5 status=idle",
+        "session=sess_969c59003dd1699618fa527e status=idle",
         "turn=turn_1 status=succeeded"
       ],
       "error": "",
@@ -74,9 +74,9 @@
       ],
       "description": "DELETE closes the session; unknown ids return 404.",
       "status": "PASS",
-      "duration_ms": 6,
+      "duration_ms": 5,
       "evidence": [
-        "session=sess_6db1314b84c530428ed21acc closed=closed",
+        "session=sess_53c55d40820eb02f87cc6afc closed=closed",
         "missing session delete=404"
       ],
       "error": "",
@@ -92,9 +92,9 @@
       ],
       "description": "SSE event stream is authenticated and carries JSON turn events.",
       "status": "PASS",
-      "duration_ms": 3408,
+      "duration_ms": 3411,
       "evidence": [
-        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_8988db7de812bff3f4900dd1"
+        "SSE events=3 types=['turn.queued', 'turn.started', 'turn.completed'] session=sess_dbdad9e56f3f40268cc2ec4c"
       ],
       "error": "",
       "traceback": ""
@@ -111,8 +111,8 @@
       "status": "PASS",
       "duration_ms": 6,
       "evidence": [
-        "trigger=trg_5da44f313cab5c1406810a8e",
-        "next_run_at=2026-12-03T00:53:06Z scheduled_for=2026-12-03T00:53:06Z"
+        "trigger=trg_fe30cac59565cc73899dde9d",
+        "next_run_at=2026-12-03T01:07:10Z scheduled_for=2026-12-03T01:07:10Z"
       ],
       "error": "",
       "traceback": ""
@@ -126,7 +126,7 @@
       ],
       "description": "Public agent CRUD persists a real launch configuration.",
       "status": "PASS",
-      "duration_ms": 2,
+      "duration_ms": 4,
       "evidence": [
         "agent=agt_571bed3d2202a604 key=acceptance-agent",
         "create/get/list/delete=ok"
@@ -145,7 +145,7 @@
       "status": "PASS",
       "duration_ms": 0,
       "evidence": [
-        "config=200 status=200",
+        "config=200 status=200 export=200",
         "keys=['authoritative', 'capabilities', 'configured', 'conflicts', 'file_count', 'file_missing', 'generation', 'hash']"
       ],
       "error": "",
@@ -162,7 +162,7 @@
       "status": "PASS",
       "duration_ms": 1,
       "evidence": [
-        "endpoint=whe_708047f4b6f62b25e6a9f71a key=whe_708047f4b6f62b25e6a9f71a",
+        "endpoint=whe_a660f68e4cc76f17e889f6b2 key=whe_a660f68e4cc76f17e889f6b2",
         "create/get/list/delete=ok"
       ],
       "error": "",
@@ -178,7 +178,7 @@
       ],
       "description": "Write-side audit rows and usage aggregation survive a real turn.",
       "status": "PASS",
-      "duration_ms": 157,
+      "duration_ms": 8,
       "evidence": [
         "audit_rows=16 surface=http",
         "usage_buckets=1"
@@ -196,10 +196,10 @@
       ],
       "description": "The shipped CLI client reads the shipped API with a real token.",
       "status": "PASS",
-      "duration_ms": 596,
+      "duration_ms": 514,
       "evidence": [
         "usage exit=0 data=1",
-        "audit export exit=0 json=ok"
+        "audit/config read commands exit=0 json=ok"
       ],
       "error": "",
       "traceback": ""
@@ -214,7 +214,7 @@
       ],
       "description": "Real acp-mcp process, JSON-RPC stdio, 25 tools, whoami, no token echo.",
       "status": "PASS",
-      "duration_ms": 442,
+      "duration_ms": 448,
       "evidence": [
         "initialize=2025-06-18",
         "tools=25 whoami=ok",
@@ -232,9 +232,9 @@
       ],
       "description": "Real /mcp server, initialize/session header, tools/list, bad-token 401.",
       "status": "PASS",
-      "duration_ms": 109,
+      "duration_ms": 107,
       "evidence": [
-        "session_id=mcp_7b30017a08b2685b497c6fd5984445ca",
+        "session_id=mcp_7d1f5a7bf4032c33ed53c84b6edb4baf",
         "tools=25",
         "bad_token=401"
       ],
@@ -269,7 +269,7 @@
       "status": "PASS",
       "duration_ms": 5,
       "evidence": [
-        "session=sess_39f8b43ff3557b23f06cdf92 status=waiting",
+        "session=sess_29ac431c913db3c89b7ba20f status=waiting",
         "wait_reason=ask_user"
       ],
       "error": "",
@@ -286,9 +286,9 @@
       ],
       "description": "A permission approval can be opened and denied by the human API surface.",
       "status": "PASS",
-      "duration_ms": 4,
+      "duration_ms": 6,
       "evidence": [
-        "approval=apr_527f8204a0f0956c84e8e306 -> denied"
+        "approval=apr_f6db6a059cda125b16454d16 -> denied"
       ],
       "error": "",
       "traceback": ""
