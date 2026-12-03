@@ -189,7 +189,8 @@ def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
         "create hmac endpoint",
     )
     endpoint_key = endpoint.get("endpoint_key")
-    require(bool(endpoint_key), f"webhook endpoint missing endpoint_key: {endpoint}")
+    endpoint_id = endpoint.get("id")
+    require(bool(endpoint_key) and bool(endpoint_id), f"webhook endpoint missing id/key: {endpoint}")
 
     trigger_ids: list[str] = []
     for label in ("first", "second"):
@@ -224,9 +225,15 @@ def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
                 return row
         return None
 
-    def post_hook(body: bytes, timestamp: str, signature: str | None = None) -> Any:
+    def post_hook(
+        body: bytes,
+        timestamp: str,
+        signature: str | None = None,
+        secret_value: str | None = None,
+    ) -> Any:
+        signer = secret_value or secret
         sig = signature if signature is not None else hmac.new(
-            secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256
+            signer.encode(), timestamp.encode() + b"." + body, hashlib.sha256
         ).hexdigest()
         return ctx.http.post(
             f"/hooks/{endpoint_key}",
@@ -323,6 +330,25 @@ def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
     action = f"post /v1/webhook-deliveries/{delivery_id}/replay"
     require(any(r.get("action") == action for r in _items(audit)), f"replay audit row missing: {action}")
 
+    # FR-W8: rotate the endpoint secret; the old secret remains valid inside the
+    # server grace window, the new one is valid immediately, and the endpoint
+    # key (not a secret) is unchanged.
+    rotated_secret = secret + "-rotated"
+    rotated = _json(
+        ctx.http.patch(f"/v1/webhook-endpoints/{endpoint_id}", {"secret": rotated_secret}),
+        200,
+        "rotate webhook secret",
+    )
+    require(rotated.get("endpoint_key") == endpoint_key, f"rotation changed endpoint_key: {rotated}")
+    old_after = post_hook(json.dumps({"kind": "rot-old", "n": 1}).encode(), str(now + 2))
+    require(old_after.status == 202, f"old secret after rotation status={old_after.status}: {old_after.text[:300]}")
+    new_after = post_hook(
+        json.dumps({"kind": "rot-new", "n": 2}).encode(),
+        str(now + 3),
+        secret_value=rotated_secret,
+    )
+    require(new_after.status == 202, f"new secret after rotation status={new_after.status}: {new_after.text[:300]}")
+
     missing = ctx.http.post("/v1/webhook-deliveries/whd_missing/replay", {})
     require(missing.status == 404, f"missing replay status={missing.status} want 404")
     return [
@@ -331,6 +357,7 @@ def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
         "bad_signature=401 stale=401 duplicate=idempotent",
         "replay injected 2 more turns; no_match replay=202",
         "replay audit row present; missing=404",
+        "secret rotated: old grace=202 new=202 endpoint_key unchanged",
     ]
 
 
@@ -1330,7 +1357,7 @@ CASES: list[Case] = [
     Case(
         id="ACC-27",
         title="Config generation rollback restores the previous committed documents",
-        requirements=("FR-CFG1", "FR-CFG10"),
+        requirements=("FR-CFG1", "FR-CFG9", "FR-CFG10"),
         description="Two real applies create generations; the default rollback restores the previous document and mints a new auditable generation.",
         fn=case_config_rollback,
     ),
@@ -1344,7 +1371,7 @@ CASES: list[Case] = [
     Case(
         id="ACC-21",
         title="Signed webhook ingress, fan-out, delivery lifecycle and replay",
-        requirements=("FR-W2", "FR-W6", "FR-W7"),
+        requirements=("FR-W2", "FR-W5", "FR-W6", "FR-W7", "FR-W8"),
         description="HMAC ingress fans out to two triggers, persists a delivery lifecycle, replays without re-signing, and audits the replay.",
         fn=case_webhook_ingress_delivery,
     ),
