@@ -19,6 +19,7 @@ import re
 import subprocess
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -1803,6 +1804,448 @@ def case_session_suspend_resume(ctx: CaseContext) -> list[str]:
     ]
 
 
+def _trigger_runs(ctx: CaseContext, trigger_id: str, limit: int = 100) -> list[dict[str, Any]]:
+    deadline = time.monotonic() + 10
+    while True:
+        resp = ctx.http.get(f"/v1/triggers/{trigger_id}/runs?limit={limit}")
+        if resp.status != 429 or time.monotonic() >= deadline:
+            break
+        time.sleep(0.4)
+    payload = _json(resp, 200, "list trigger runs")
+    return [r for r in _items(payload) if isinstance(r, dict)]
+
+
+def _wait_trigger(ctx: CaseContext, trigger_id: str, predicate: Any, timeout: float = 20.0) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    last: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        last = _json(ctx.http.get(f"/v1/triggers/{trigger_id}"), 200, "get trigger")
+        if predicate(last):
+            return last
+        time.sleep(0.15)
+    raise AcceptanceFailure(f"trigger {trigger_id} did not reach expected state: {last}")
+
+
+def _wait_run(ctx: CaseContext, trigger_id: str, run_id: str, timeout: float = 20.0) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    last: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        for row in _trigger_runs(ctx, trigger_id):
+            if row.get("run_id") == run_id:
+                last = row
+                if row.get("status") in ("succeeded", "failed", "skipped"):
+                    return row
+        time.sleep(0.15)
+    raise AcceptanceFailure(f"trigger run {run_id} did not finish: {last}")
+
+
+def _rfc3339(epoch: int) -> str:
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _epoch(value: str) -> float:
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+
+
+class _EventStream:
+    """Consumes the real SSE endpoint so trigger lifecycle events stay observable."""
+
+    def __init__(self, ctx: CaseContext, query: str):
+        host = ctx.server.base_url.split("://", 1)[1]
+        hostname, port_s = host.split(":", 1)
+        self.conn = http.client.HTTPConnection(hostname, int(port_s), timeout=10)
+        self.frames: list[dict[str, Any]] = []
+        self.queue: "queue.Queue[dict[str, Any]]" = queue.Queue()
+        self.errors: "queue.Queue[str]" = queue.Queue()
+        self.thread = threading.Thread(target=self._read, args=(ctx, query), daemon=True)
+        self.thread.start()
+
+    def _read(self, ctx: CaseContext, query: str) -> None:
+        try:
+            self.conn.request(
+                "GET",
+                "/v1/events" + query,
+                headers={
+                    "Authorization": "Bearer " + ctx.token,
+                    "Accept": "text/event-stream",
+                },
+            )
+            resp = self.conn.getresponse()
+            if resp.status != 200:
+                self.errors.put(f"SSE status={resp.status}")
+                return
+            event_type = ""
+            while True:
+                line = resp.fp.readline()
+                if not line:
+                    return
+                text = line.decode("utf-8", "replace").rstrip("\r\n")
+                if text.startswith("event:"):
+                    event_type = text[6:].strip()
+                    continue
+                if text.startswith("data:"):
+                    payload = text[5:].strip()
+                    if not payload.startswith("{"):
+                        continue
+                    frame = json.loads(payload)
+                    frame["sse_type"] = event_type
+                    self.queue.put(frame)
+        except Exception as exc:  # noqa: BLE001 - stream close is normal at teardown
+            self.errors.put(f"{type(exc).__name__}: {exc}")
+
+    def wait(self, predicate: Any, timeout: float = 15.0) -> dict[str, Any] | None:
+        for frame in self.frames:
+            if predicate(frame):
+                return frame
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                frame = self.queue.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            self.frames.append(frame)
+            if predicate(frame):
+                return frame
+        return None
+
+    def close(self) -> None:
+        # The reader is a daemon blocked in readline(); closing or joining the
+        # socket from this thread can stall until the socket timeout.  Leave it
+        # to abandon the connection when the fixture shuts down.
+        return
+
+
+def _event_type(frame: dict[str, Any]) -> str:
+    return str(frame.get("sse_type") or frame.get("Type") or "")
+
+
+def _event_data(frame: dict[str, Any]) -> dict[str, Any]:
+    data = frame.get("Data")
+    return data if isinstance(data, dict) else {}
+
+
+def case_trigger_terminal_schedule(ctx: CaseContext) -> list[str]:
+    """FR-TR4: at/delay triggers materialize one stable instant and auto-complete."""
+    sid, _ = _create_session(ctx, "acceptance-trigger-terminal")
+    stream = _EventStream(ctx, "?types=trigger.")
+    try:
+        at_epoch = int(time.time()) + 5
+        at_value = _rfc3339(at_epoch)
+        created = _json(
+            ctx.http.post(
+                "/v1/triggers",
+                {
+                    "name": "acceptance-at-shot",
+                    "type": "schedule",
+                    "target": {"kind": "session", "session": sid},
+                    "schedule": {"at": at_value},
+                    "prompt_template": "at-instant={{run.scheduled_for}}",
+                },
+            ),
+            201,
+            "create at trigger",
+        )
+        at_id = created.get("id")
+        require(bool(at_id), f"at trigger create={created}")
+        require(created.get("next_run_at") == at_value, f"at next_run_at={created.get('next_run_at')} want {at_value}")
+        require(created.get("scheduled_for") == at_value, f"at scheduled_for={created.get('scheduled_for')} want {at_value}")
+        require(created.get("completed") is False, f"at trigger starts completed: {created}")
+        require(created.get("run_count") == 0, f"at trigger starts with runs: {created}")
+
+        # A PATCH that does not submit a new instant must not recompute it.
+        renamed = _json(
+            ctx.http.patch(f"/v1/triggers/{at_id}", {"name": "acceptance-at-shot-renamed"}),
+            200,
+            "rename at trigger",
+        )
+        require(renamed.get("next_run_at") == at_value, f"at next_run_at moved on PATCH: {renamed}")
+        require(renamed.get("scheduled_for") == at_value, f"at scheduled_for moved on PATCH: {renamed}")
+
+        at_done = _wait_trigger(
+            ctx, at_id, lambda t: t.get("completed") is True and t.get("run_count") == 1, timeout=20
+        )
+        require(at_done.get("enabled") is False, f"completed at trigger still enabled: {at_done}")
+        at_runs = _trigger_runs(ctx, at_id)
+        require(len(at_runs) == 1, f"at runs={at_runs}")
+        require(at_runs[0].get("status") == "succeeded", f"at run={at_runs[0]}")
+        at_run_id = at_runs[0].get("run_id")
+        turns = _wait_session_turns(ctx, sid, 1)
+        at_turns = [t for t in turns if t.get("idempotency_key") == "trigger_run:" + str(at_run_id)]
+        require(len(at_turns) == 1, f"at turn link missing: {[(t.get('id'), t.get('idempotency_key')) for t in turns]}")
+        require("at-instant=" + at_value in _turn_text(at_turns[0]), f"at envelope={_turn_text(at_turns[0])[:300]}")
+        at_event = stream.wait(
+            lambda f: _event_type(f) == "trigger.completed"
+            and _event_data(f).get("trigger_id") == at_id
+            and _event_data(f).get("reason") == "one_shot",
+            timeout=10,
+        )
+        require(at_event is not None, "trigger.completed/one_shot event not observed")
+
+        before = int(time.time())
+        created_delay = _json(
+            ctx.http.post(
+                "/v1/triggers",
+                {
+                    "name": "acceptance-delay-shot",
+                    "type": "schedule",
+                    "target": {"kind": "session", "session": sid},
+                    "schedule": {"delay": "2s"},
+                    "prompt_template": "delay-instant={{run.scheduled_for}}",
+                },
+            ),
+            201,
+            "create delay trigger",
+        )
+        delay_id = created_delay.get("id")
+        require(bool(delay_id), f"delay trigger create={created_delay}")
+        delay_at = created_delay.get("scheduled_for")
+        require(bool(delay_at), f"delay trigger lacks scheduled_for: {created_delay}")
+        require(created_delay.get("next_run_at") == delay_at, f"delay next/scheduled differ: {created_delay}")
+        drift = _epoch(delay_at) - before
+        require(1 <= drift <= 4, f"delay scheduled_for drift={drift}s want 1..4 from {before}")
+
+        delay_patched = _json(
+            ctx.http.patch(f"/v1/triggers/{delay_id}", {"name": "acceptance-delay-shot-renamed"}),
+            200,
+            "rename delay trigger",
+        )
+        require(delay_patched.get("scheduled_for") == delay_at, f"delay instant moved on PATCH: {delay_patched}")
+        require(delay_patched.get("next_run_at") == delay_at, f"delay next_run_at moved on PATCH: {delay_patched}")
+
+        delay_done = _wait_trigger(
+            ctx, delay_id, lambda t: t.get("completed") is True and t.get("run_count") == 1, timeout=20
+        )
+        require(delay_done.get("enabled") is False, f"completed delay trigger still enabled: {delay_done}")
+        delay_runs = _trigger_runs(ctx, delay_id)
+        require(len(delay_runs) == 1, f"delay runs={delay_runs}")
+        require(delay_runs[0].get("status") == "succeeded", f"delay run={delay_runs[0]}")
+        delay_event = stream.wait(
+            lambda f: _event_type(f) == "trigger.completed"
+            and _event_data(f).get("trigger_id") == delay_id
+            and _event_data(f).get("reason") == "one_shot",
+            timeout=10,
+        )
+        require(delay_event is not None, "delay trigger.completed/one_shot event not observed")
+        return [
+            f"at={at_id} scheduled_for={at_value} stable_across_patch=true run=1 completed reason=one_shot",
+            f"delay={delay_id} scheduled_for={delay_at} drift={drift}s stable_across_patch=true run=1 completed",
+            "trigger.completed(one_shot) observed for both terminal schedules",
+        ]
+    finally:
+        stream.close()
+
+
+def case_trigger_limits(ctx: CaseContext) -> list[str]:
+    """FR-TR4: max_runs and expires_at stop a trigger and emit lifecycle state."""
+    sid, _ = _create_session(ctx, "acceptance-trigger-limits")
+    stream = _EventStream(ctx, "?types=trigger.")
+    try:
+        manual = _json(
+            ctx.http.post(
+                "/v1/triggers",
+                {
+                    "name": "acceptance-max-runs",
+                    "type": "manual",
+                    "target": {"kind": "session", "session": sid},
+                    "prompt_template": "max-run",
+                    "limits": {"max_runs": 1},
+                },
+            ),
+            201,
+            "create max_runs trigger",
+        )
+        manual_id = manual.get("id")
+        require(manual.get("max_runs") == 1, f"max_runs not projected: {manual}")
+        first = _json(ctx.http.post(f"/v1/triggers/{manual_id}/run", {}), 202, "first max_runs run")
+        first_run = _wait_run(ctx, manual_id, str(first.get("run_id")))
+        require(first_run.get("status") == "succeeded", f"first max_runs run={first_run}")
+        exhausted = _json(ctx.http.get(f"/v1/triggers/{manual_id}"), 200, "max_runs trigger after run")
+        require(exhausted.get("run_count") == 1, f"max_runs run_count={exhausted}")
+        require(exhausted.get("completed") is True and exhausted.get("enabled") is False, f"max_runs not stopped: {exhausted}")
+        completed_event = stream.wait(
+            lambda f: _event_type(f) == "trigger.completed"
+            and _event_data(f).get("trigger_id") == manual_id
+            and _event_data(f).get("reason") == "max_runs",
+            timeout=10,
+        )
+        require(completed_event is not None, "trigger.completed/max_runs event not observed")
+
+        second = _json(ctx.http.post(f"/v1/triggers/{manual_id}/run", {}), 202, "run exhausted trigger")
+        second_run = _wait_run(ctx, manual_id, str(second.get("run_id")))
+        require(second_run.get("status") == "skipped", f"exhausted trigger ran: {second_run}")
+        require(
+            second_run.get("error") in ("trigger_inactive", "max_runs"),
+            f"exhausted run error={second_run}",
+        )
+
+        expired_at = _rfc3339(int(time.time()) - 60)
+        expired = _json(
+            ctx.http.post(
+                "/v1/triggers",
+                {
+                    "name": "acceptance-expired",
+                    "type": "manual",
+                    "target": {"kind": "session", "session": sid},
+                    "prompt_template": "expired",
+                    "limits": {"expires_at": expired_at},
+                },
+            ),
+            201,
+            "create expired trigger",
+        )
+        expired_id = expired.get("id")
+        require(expired.get("expires_at") == expired_at, f"expires_at not projected: {expired}")
+        run = _json(ctx.http.post(f"/v1/triggers/{expired_id}/run", {}), 202, "run expired trigger")
+        run_row = _wait_run(ctx, expired_id, str(run.get("run_id")))
+        require(run_row.get("status") == "skipped", f"expired trigger ran: {run_row}")
+        require(run_row.get("error") == "expired", f"expired run error={run_row}")
+        expired_after = _json(ctx.http.get(f"/v1/triggers/{expired_id}"), 200, "expired trigger after run")
+        require(expired_after.get("completed") is True and expired_after.get("enabled") is False, f"expired not stopped: {expired_after}")
+        deactivated = stream.wait(
+            lambda f: _event_type(f) == "trigger.deactivated"
+            and _event_data(f).get("trigger_id") == expired_id
+            and _event_data(f).get("reason") == "expires_at",
+            timeout=10,
+        )
+        require(deactivated is not None, "trigger.deactivated/expires_at event not observed")
+        return [
+            f"max_runs=1 trigger={manual_id} run_count=1 completed+disabled; later run skipped",
+            "trigger.completed(max_runs) observed",
+            f"expires_at={expired_at} run skipped=expired; trigger disabled; trigger.deactivated(expires_at) observed",
+        ]
+    finally:
+        stream.close()
+
+
+def case_trigger_concurrency_misfire(ctx: CaseContext) -> list[str]:
+    """FR-TR3: session-busy skip, policy validation and bounded catch-up."""
+    sid, _ = _create_session(ctx, "acceptance-trigger-concurrency")
+    future = _rfc3339(int(time.time()) + 3600)
+    for name, schedule in (
+        ("acceptance-at-runall", {"at": future, "misfire_policy": "run_all"}),
+        ("acceptance-delay-runall", {"delay": "1h", "misfire_policy": "run_all"}),
+        ("acceptance-bad-concurrency", {"interval_seconds": 3600, "concurrency": "parallel"}),
+    ):
+        bad = ctx.http.post(
+            "/v1/triggers",
+            {
+                "name": name,
+                "type": "schedule",
+                "target": {"kind": "session", "session": sid},
+                "schedule": schedule,
+                "prompt_template": "bad-policy",
+            },
+        )
+        require(bad.status == 422, f"{name} status={bad.status}: {bad.text[:300]}")
+        require(bad.json().get("code") == "invalid_schedule", f"{name} problem={bad.text[:300]}")
+
+    # A manual run uses the stored schedule's concurrency policy. Queue a batch
+    # of turns first so the session is observably busy when the trigger fires.
+    trigger = _json(
+        ctx.http.post(
+            "/v1/triggers",
+            {
+                "name": "acceptance-concurrency-skip",
+                "type": "schedule",
+                "target": {"kind": "session", "session": sid},
+                "schedule": {"interval_seconds": 3600, "concurrency": "skip"},
+                "prompt_template": "skip-if-busy",
+            },
+        ),
+        201,
+        "create skip trigger",
+    )
+    trigger_id = trigger.get("id")
+    require(trigger.get("concurrency") == "skip", f"concurrency not projected: {trigger}")
+
+    # Keep the session's bounded turn queue full while the trigger is driven, so
+    # "session busy" is a real server-side state rather than a sleep race.
+    stop = threading.Event()
+    queue_full = threading.Event()
+
+    def flood() -> None:
+        while not stop.is_set():
+            resp = ctx.http.post(f"/v1/sessions/{sid}/turns", {"text": "busy-probe"}, timeout=5)
+            if resp.status == 429 and resp.json().get("code") == "queue_full":
+                queue_full.set()
+
+    threads = [threading.Thread(target=flood, daemon=True) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    try:
+        filled = queue_full.wait(timeout=8)
+        require(filled, "session queue never reached queue_full while flooding")
+        run = _json(ctx.http.post(f"/v1/triggers/{trigger_id}/run", {}), 202, "run while session busy")
+    finally:
+        stop.set()
+        for thread in threads:
+            thread.join(timeout=2)
+    run_row = _wait_run(ctx, trigger_id, str(run.get("run_id")), timeout=10)
+    require(run_row.get("status") == "skipped", f"busy session did not skip: {run_row}")
+    require(run_row.get("error") == "session_busy", f"busy run error={run_row}")
+
+    # An interval trigger created disabled keeps a due instant. After enough
+    # wall-clock drift, run_all must catch up at most ten executions in one go.
+    catch_sid, _ = _create_session(ctx, "acceptance-catchup-target")
+    cap = _json(
+        ctx.http.post(
+            "/v1/triggers",
+            {
+                "name": "acceptance-catchup-cap",
+                "type": "schedule",
+                "target": {"kind": "session", "session": catch_sid},
+                "schedule": {"interval_seconds": 1, "misfire_policy": "run_all", "concurrency": "queue"},
+                "prompt_template": "catchup {{run.scheduled_for}}",
+                "enabled": False,
+            },
+        ),
+        201,
+        "create catch-up trigger",
+    )
+    cap_id = cap.get("id")
+    require(cap.get("enabled") is False, f"catch-up trigger not disabled: {cap}")
+    time.sleep(11.5)
+    resumed = _json(
+        ctx.http.patch(f"/v1/triggers/{cap_id}", {"enabled": True}),
+        200,
+        "re-enable catch-up trigger",
+    )
+    require(resumed.get("enabled") is True, f"catch-up trigger not enabled: {resumed}")
+    due_at = resumed.get("next_run_at")
+    require(bool(due_at) and _epoch(due_at) < time.time() - 5, f"catch-up trigger was retimed: {resumed}")
+
+    deadline = time.monotonic() + 25
+    cap_runs: list[dict[str, Any]] = []
+    while time.monotonic() < deadline:
+        cap_runs = _trigger_runs(ctx, cap_id)
+        if len([r for r in cap_runs if r.get("status") == "succeeded"]) >= 10:
+            break
+        time.sleep(0.15)
+    # Freeze the burst before the next interval becomes due.
+    ctx.http.patch(f"/v1/triggers/{cap_id}", {"enabled": False})
+    succeeded = [r for r in cap_runs if r.get("status") == "succeeded"]
+    require(len(succeeded) >= 10, f"catch-up did not burst: {len(succeeded)} runs={cap_runs[:12]}")
+    require(len(succeeded) <= 11, f"catch-up exceeded the hard cap: {len(succeeded)}")
+
+    turns = _wait_session_turns(ctx, catch_sid, 10, timeout=25)
+    instants: list[str] = []
+    for turn in turns:
+        text = _turn_text(turn)
+        match = re.search(r"catchup (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)", text)
+        if match:
+            instants.append(match.group(1))
+    instants = sorted(set(instants))
+    require(len(instants) >= 10, f"catch-up instants missing: {instants}")
+    span = _epoch(instants[-1]) - _epoch(instants[0])
+    require(span >= 9, f"catch-up instants not a burst: {instants}")
+
+    return [
+        "at/delay+run_all and bad concurrency rejected with 422 invalid_schedule",
+        f"busy manual run={run.get('run_id')} skipped=session_busy after 30 queued turns",
+        f"catch-up trigger={cap_id} re-enabled {int(time.time() - _epoch(due_at))}s late; runs={len(succeeded)} distinct_instants={len(instants)} span={int(span)}s (cap 10)",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2048,5 +2491,26 @@ CASES: list[Case] = [
         requirements=("FR-CFG5",),
         description="A two-file bundle whose valid first file would overwrite a committed document and whose second file has a dangling reference is rejected with no generation, hash, file, or projection change.",
         fn=case_config_multi_file_atomicity,
+    ),
+    Case(
+        id="ACC-36",
+        title="Terminal at/delay triggers keep one stable instant and auto-complete",
+        requirements=("FR-TR4",),
+        description="Real at and delay schedules expose a stable next_run_at/scheduled_for across a non-retiming PATCH, fire once, then become completed/disabled with a one_shot event.",
+        fn=case_trigger_terminal_schedule,
+    ),
+    Case(
+        id="ACC-37",
+        title="max_runs and expires_at stop execution and emit lifecycle state",
+        requirements=("FR-TR4",),
+        description="A max_runs=1 trigger completes after its first run and later runs skip; an already expired trigger skips and deactivates with a reason event.",
+        fn=case_trigger_limits,
+    ),
+    Case(
+        id="ACC-38",
+        title="Trigger concurrency, misfire policy validation and catch-up cap",
+        requirements=("FR-TR3",),
+        description="at/delay reject run_all and unknown concurrency values with 422; a busy session skips a skip-policy run; run_all catch-up bursts at most ten runs with catch-up markers.",
+        fn=case_trigger_concurrency_misfire,
     ),
 ]
