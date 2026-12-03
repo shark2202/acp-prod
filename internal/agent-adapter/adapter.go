@@ -342,6 +342,63 @@ func (a *Adapter) Load(ctx context.Context, conn ports.ACPConn, acpSessionID str
 	return errCodeWrap("session_not_resumable", 409, "session/load", err)
 }
 
+// mcpServerList normalizes the injected set to a JSON array. A nil slice would
+// marshal as null; agents expect the ACP mcpServers array even when it is empty.
+func mcpServerList(servers []map[string]any) []any {
+	out := make([]any, 0, len(servers))
+	for _, srv := range servers {
+		out = append(out, srv)
+	}
+	return out
+}
+
+// ResumeWithMCP prefers session/resume with the supplied mcpServers and falls
+// back to session/load with the same set. It never falls back to a resume/load
+// request without servers: a missing method or rejected field is a typed
+// session_not_resumable error, so a session that must carry acp_prod cannot be
+// silently resumed without it.
+func (a *Adapter) ResumeWithMCP(ctx context.Context, conn ports.ACPConn, acpSessionID string, from uint64, servers []map[string]any) error {
+	params := map[string]any{"sessionId": acpSessionID, "mcpServers": mcpServerList(servers)}
+	if from > 0 {
+		params["replayFrom"] = from
+	}
+	err := conn.Call(ctx, "session/resume", params, nil)
+	if err == nil {
+		return nil
+	}
+	if isMethodNotFound(err) {
+		if loadErr := a.loadWithMCP(ctx, conn, acpSessionID, servers); loadErr == nil {
+			return nil
+		} else if isMethodNotFound(loadErr) {
+			return errCode("session_not_resumable", "agent supports neither session/resume nor session/load with mcpServers")
+		} else {
+			return errCodeWrap("session_not_resumable", 409, "session/load", loadErr)
+		}
+	}
+	return errCodeWrap("session_not_resumable", 409, "session/resume", err)
+}
+
+// LoadWithMCP requests session/load with the supplied mcpServers set.
+func (a *Adapter) LoadWithMCP(ctx context.Context, conn ports.ACPConn, acpSessionID string, servers []map[string]any) error {
+	err := a.loadWithMCP(ctx, conn, acpSessionID, servers)
+	if err == nil {
+		return nil
+	}
+	if isMethodNotFound(err) {
+		return errCode("session_not_resumable", "agent does not support session/load")
+	}
+	return errCodeWrap("session_not_resumable", 409, "session/load", err)
+}
+
+func (a *Adapter) loadWithMCP(ctx context.Context, conn ports.ACPConn, acpSessionID string, servers []map[string]any) error {
+	return conn.Call(ctx, "session/load", map[string]any{
+		"sessionId":  acpSessionID,
+		"mcpServers": mcpServerList(servers),
+	}, nil)
+}
+
+var _ ports.MCPResumeAdapter = (*Adapter)(nil)
+
 // methodNotFounder is satisfied by the supervisor's JSON-RPC error type; using
 // a structural interface keeps this module free of any cross-module import.
 type methodNotFounder interface{ IsMethodNotFound() bool }

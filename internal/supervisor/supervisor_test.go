@@ -30,8 +30,12 @@ func TestHelperProcess(t *testing.T) {
 		switch {
 		case a == "resume=1":
 			srv.SupportResume = true
+		case a == "resume-mcp=1":
+			srv.SupportResumeMCP = true
 		case a == "load=1":
 			srv.SupportLoad = true
+		case a == "load-mcp=1":
+			srv.SupportLoadMCP = true
 		case strings.HasPrefix(a, "delay="):
 			if d, err := time.ParseDuration(strings.TrimPrefix(a, "delay=")); err == nil {
 				srv.PromptDelay = d
@@ -42,6 +46,10 @@ func TestHelperProcess(t *testing.T) {
 			}
 		case strings.HasPrefix(a, "capture="):
 			srv.CapturePath = strings.TrimPrefix(a, "capture=")
+		case strings.HasPrefix(a, "resume-capture="):
+			srv.CaptureResumePath = strings.TrimPrefix(a, "resume-capture=")
+		case strings.HasPrefix(a, "load-capture="):
+			srv.CaptureLoadPath = strings.TrimPrefix(a, "load-capture=")
 		case a == "crash=1":
 			srv.CrashOnPrompt = true
 		}
