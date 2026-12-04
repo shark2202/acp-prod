@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 
 	"acpprod/internal/testkit/fakeagent"
 )
@@ -25,6 +26,9 @@ func main() {
 	stderrFlood := flag.Int("stderr-flood-bytes", 0, "on a prompt containing STDERR_FLOOD, write this many bytes to stderr before answering")
 	faultOnPrompt := flag.String("fault-on-prompt", "", "on a prompt containing FAULT, inject a wire fault: malformed|oversized")
 	oversizedBytes := flag.Int("oversized-bytes", 0, "oversized fault notification payload size in bytes (default 4MiB)")
+	repeatScript := flag.Bool("repeat-script", false, "repeat the last scripted response after the script is exhausted (response_duplicate probe)")
+	echoPrompt := flag.Bool("echo-prompt", false, "answer with the prompt text instead of the scripted output (tool-loop probe)")
+	toolSeq := flag.String("tool-seq", "", "comma-separated tool titles emitted as tool_call updates before each answer")
 	flag.Parse()
 	srv := fakeagent.New()
 	srv.PromptDelay = *delay
@@ -36,6 +40,11 @@ func main() {
 	srv.StderrFloodBytes = *stderrFlood
 	srv.FaultOnPrompt = *faultOnPrompt
 	srv.OversizedBytes = *oversizedBytes
+	srv.RepeatScript = *repeatScript
+	srv.EchoPrompt = *echoPrompt
+	if *toolSeq != "" {
+		srv.ToolSequence = strings.Split(*toolSeq, ",")
+	}
 	// The standalone acceptance fixture models an ACP agent that accepts the
 	// standard mcpServers field on resume/load, so explicit resume can be tested
 	// through the real server with MCP injection enabled.

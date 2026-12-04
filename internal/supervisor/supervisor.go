@@ -105,6 +105,13 @@ type Options struct {
 	// supervisor then persists lazily via Snapshot, as in A1).
 	OnStateChange func(ctx context.Context, sessionID string)
 
+	// OnTurnEnd, when non-nil, receives one successfully completed turn's
+	// bounded output summary and tool sequence. The composition root uses it to
+	// persist turn.output synchronously, before the session parks and a Sentinel
+	// tick can observe it. It runs with a bounded context after the queue Ack;
+	// a failure must never fail the turn.
+	OnTurnEnd func(ctx context.Context, sessionID, turnID string, res ports.TurnResult)
+
 	// MCPServers, when non-nil, builds the mcpServers list injected into both
 	// session/new and session/resume / session/load. It runs before the agent
 	// process is launched, so a failure launches nothing; an error fails
@@ -387,8 +394,16 @@ type process struct {
 
 	once sync.Once
 
-	mu     sync.Mutex
-	output []byte
+	mu      sync.Mutex
+	output  []byte
+	toolSeq []string
+}
+
+func (p *process) resetTurnCapture() {
+	p.mu.Lock()
+	p.output = p.output[:0]
+	p.toolSeq = nil
+	p.mu.Unlock()
 }
 
 func (p *process) kill() {
@@ -412,12 +427,25 @@ func (p *process) noteUpdate(params json.RawMessage) {
 	defer p.mu.Unlock()
 	var env struct {
 		Update struct {
-			Content struct {
+			SessionUpdate string `json:"sessionUpdate"`
+			Content       struct {
 				Text string `json:"text"`
 			} `json:"content"`
+			ToolCall struct {
+				ToolCallID string `json:"toolCallId"`
+				Title      string `json:"title"`
+				Kind       string `json:"kind"`
+			} `json:"toolCall"`
 		} `json:"update"`
 	}
-	if err := json.Unmarshal(params, &env); err == nil && env.Update.Content.Text != "" {
+	if err := json.Unmarshal(params, &env); err != nil {
+		return
+	}
+	switch env.Update.SessionUpdate {
+	case "agent_message_chunk":
+		if env.Update.Content.Text == "" {
+			return
+		}
 		// Keep the buffer bounded; we only need a short summary.
 		const max = 4 << 10
 		room := max - len(p.output)
@@ -428,6 +456,27 @@ func (p *process) noteUpdate(params json.RawMessage) {
 			}
 			p.output = append(p.output, text...)
 		}
+	case "tool_call":
+		// Persist a bounded identifier sequence only: tool arguments can carry
+		// secrets and are not part of the loop-breaker signal (FR-SEN10).
+		const maxTools = 64
+		if len(p.toolSeq) >= maxTools {
+			return
+		}
+		name := env.Update.ToolCall.Title
+		if name == "" {
+			name = env.Update.ToolCall.Kind
+		}
+		if name == "" {
+			name = env.Update.ToolCall.ToolCallID
+		}
+		if name == "" {
+			return
+		}
+		if len(name) > 128 {
+			name = name[:128]
+		}
+		p.toolSeq = append(p.toolSeq, name)
 	}
 }
 
@@ -435,6 +484,17 @@ func (p *process) summary() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return string(p.output)
+}
+
+func (p *process) toolSequence() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.toolSeq) == 0 {
+		return nil
+	}
+	out := make([]string, len(p.toolSeq))
+	copy(out, p.toolSeq)
+	return out
 }
 
 // launch starts the agent process in its own process group and wires RPC.
@@ -735,6 +795,7 @@ func (s *Supervisor) runTurn(ctx context.Context, sessionID string, turn ports.T
 		return
 	}
 	_ = s.queue.Ack(context.Background(), turn.ID, res)
+	s.notifyTurnEnd(sessionID, turn.ID, res)
 	parkedReason := ""
 	s.store.Update(sessionID, func(r *Session) {
 		r.Usage = addUsage(r.Usage, res.Usage)
@@ -760,6 +821,7 @@ func (s *Supervisor) runTurn(ctx context.Context, sessionID string, turn ports.T
 		"stop_reason":   res.StopReason,
 		"input_tokens":  res.Usage.InputTokens,
 		"output_tokens": res.Usage.OutputTokens,
+		"tool_sequence": res.ToolSequence,
 	})
 	if parkedReason != "" {
 		s.emit(sessionID, turn.ID, "session.parked", map[string]any{
@@ -776,6 +838,10 @@ func (s *Supervisor) sendPrompt(ctx context.Context, proc *process, sessionID st
 	}
 	pctx, cancel := context.WithTimeout(ctx, s.opts.TurnTimeout)
 	defer cancel()
+	// Capture assistant text and tool identifiers per turn: the process buffer
+	// lives across turns, so a cumulative summary would make every later turn
+	// look like a copy of the previous one.
+	proc.resetTurnCapture()
 
 	params := map[string]any{
 		"sessionId": rec.AcpSessionID,
@@ -801,6 +867,7 @@ func (s *Supervisor) sendPrompt(ctx context.Context, proc *process, sessionID st
 		StopReason:    resp.StopReason,
 		Usage:         ports.Usage{InputTokens: int64(resp.Usage.InputTokens), OutputTokens: int64(resp.Usage.OutputTokens)},
 		OutputSummary: proc.summary(),
+		ToolSequence:  proc.toolSequence(),
 	}, nil
 }
 
@@ -1183,6 +1250,17 @@ func (s *Supervisor) notifyState(sessionID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	s.opts.OnStateChange(ctx, sessionID)
+}
+
+// notifyTurnEnd persists the completed turn's output/tool sequence through the
+// composition-root hook under a bounded context. It never propagates an error.
+func (s *Supervisor) notifyTurnEnd(sessionID, turnID string, res ports.TurnResult) {
+	if s.opts.OnTurnEnd == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	s.opts.OnTurnEnd(ctx, sessionID, turnID, res)
 }
 
 // waitReasonForStop maps an ACP stop reason to the park wait_reason the Sentinel

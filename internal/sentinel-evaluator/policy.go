@@ -16,6 +16,58 @@ type Modules struct {
 	Actions    []string `json:"actions,omitempty"`
 }
 
+// ResponseDuplicateSpec is the response_duplicate detector policy
+// (docs/14 §10, FR-SEN10). It is deterministic: no LLM and no network.
+type ResponseDuplicateSpec struct {
+	Enabled             bool    `json:"enabled"`
+	SimilarityThreshold float64 `json:"similarity_threshold"`
+	Consecutive         int     `json:"consecutive"`
+	MaxRepeats          int     `json:"max_repeats"`
+	Action              string  `json:"action"`
+}
+
+const (
+	defaultDuplicateThreshold = 0.95
+	defaultDuplicateConsec    = 2
+	defaultDuplicateRepeats   = 3
+	defaultDuplicateAction    = "escalate"
+)
+
+// defaultResponseDuplicate is the documented default: enabled, 0.95 similarity,
+// two consecutive turns, three repeats before the loop escalation.
+func defaultResponseDuplicate() ResponseDuplicateSpec {
+	return ResponseDuplicateSpec{
+		Enabled:             true,
+		SimilarityThreshold: defaultDuplicateThreshold,
+		Consecutive:         defaultDuplicateConsec,
+		MaxRepeats:          defaultDuplicateRepeats,
+		Action:              defaultDuplicateAction,
+	}
+}
+
+// normalizedResponseDuplicate fills the documented defaults for a typed spec.
+// An entirely zero spec means "not configured" and yields the defaults. A spec
+// that sets any field keeps its explicit Enabled value, so enabled=false with
+// the other knobs set is preserved.
+func normalizedResponseDuplicate(spec ResponseDuplicateSpec) ResponseDuplicateSpec {
+	if spec == (ResponseDuplicateSpec{}) {
+		return defaultResponseDuplicate()
+	}
+	if spec.SimilarityThreshold == 0 {
+		spec.SimilarityThreshold = defaultDuplicateThreshold
+	}
+	if spec.Consecutive == 0 {
+		spec.Consecutive = defaultDuplicateConsec
+	}
+	if spec.MaxRepeats == 0 {
+		spec.MaxRepeats = defaultDuplicateRepeats
+	}
+	if spec.Action == "" {
+		spec.Action = defaultDuplicateAction
+	}
+	return spec
+}
+
 // PolicySpec is the writable supervision policy (file face / API / tests).
 type PolicySpec struct {
 	Enabled               bool
@@ -27,6 +79,7 @@ type PolicySpec struct {
 	NudgeAppend           string
 	NotifyOrder           []string
 	Modules               Modules
+	ResponseDuplicate     ResponseDuplicateSpec
 }
 
 // UpsertPolicy creates or replaces the per-session supervision policy. A session
@@ -50,24 +103,26 @@ func (e *Evaluator) UpsertPolicy(ctx context.Context, env ports.EnvScope, sessio
 	}
 	modules, _ := json.Marshal(spec.Modules)
 	order, _ := json.Marshal(spec.NotifyOrder)
+	dup, _ := json.Marshal(normalizedResponseDuplicate(spec.ResponseDuplicate))
 	now := nowRFC(e.opt.Now())
 	_, err = e.db.ExecContext(ctx, `
 		INSERT INTO supervision_policy
 		  (id, session_id, workspace_id, environment_id, enabled, classify_after_seconds, max_nudges,
 		   escalate_on_hard_blocker, notify_order, modules, classifier_enabled, classifier_model,
-		   nudge_append, generation, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+		   nudge_append, response_duplicate, generation, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
 		ON CONFLICT(session_id) DO UPDATE SET
 		  enabled=excluded.enabled, classify_after_seconds=excluded.classify_after_seconds,
 		  max_nudges=excluded.max_nudges, escalate_on_hard_blocker=excluded.escalate_on_hard_blocker,
 		  notify_order=excluded.notify_order, modules=excluded.modules,
 		  classifier_enabled=excluded.classifier_enabled, classifier_model=excluded.classifier_model,
-		  nudge_append=excluded.nudge_append, generation=supervision_policy.generation+1,
+		  nudge_append=excluded.nudge_append, response_duplicate=excluded.response_duplicate,
+		  generation=supervision_policy.generation+1,
 		  updated_at=excluded.updated_at`,
 		newID("sup_"), sessionID, ws, eid, boolInt(spec.Enabled), spec.ClassifyAfterSeconds,
 		spec.MaxNudges, boolInt(spec.EscalateOnHardBlocker), nullableList(order),
 		nullableList(modules), boolInt(spec.ClassifierEnabled), nullable(spec.ClassifierModel),
-		nullable(spec.NudgeAppend), now, now)
+		nullable(spec.NudgeAppend), nullableList(dup), now, now)
 	return err
 }
 
@@ -94,16 +149,17 @@ func (e *Evaluator) GetPolicy(ctx context.Context, env ports.EnvScope, sessionID
 		spec                   PolicySpec
 		enabled, escBlock, clf int
 		orderRaw, modRaw, clfM sql.NullString
-		nudge                  sql.NullString
+		nudge, dupRaw          sql.NullString
 	)
 	err := e.db.QueryRowContext(ctx, `
 		SELECT enabled, classify_after_seconds, max_nudges, escalate_on_hard_blocker,
-		       notify_order, modules, classifier_enabled, classifier_model, nudge_append
+		       notify_order, modules, classifier_enabled, classifier_model, nudge_append,
+		       response_duplicate
 		  FROM supervision_policy
 		 WHERE session_id = ? AND workspace_id = ? AND environment_id = ?`,
 		sessionID, env.WorkspaceID, env.EnvironmentID).Scan(
 		&enabled, &spec.ClassifyAfterSeconds, &spec.MaxNudges, &escBlock,
-		&orderRaw, &modRaw, &clf, &clfM, &nudge)
+		&orderRaw, &modRaw, &clf, &clfM, &nudge, &dupRaw)
 	if err == sql.ErrNoRows {
 		return PolicySpec{}, false, nil
 	}
@@ -115,6 +171,7 @@ func (e *Evaluator) GetPolicy(ctx context.Context, env ports.EnvScope, sessionID
 	spec.ClassifierEnabled = clf != 0
 	spec.ClassifierModel = clfM.String
 	spec.NudgeAppend = nudge.String
+	spec.ResponseDuplicate = decodeResponseDuplicate(dupRaw.String)
 	if orderRaw.Valid && orderRaw.String != "" {
 		_ = json.Unmarshal([]byte(orderRaw.String), &spec.NotifyOrder)
 	}
@@ -207,6 +264,14 @@ func policyToMap(spec PolicySpec) map[string]any {
 	if len(mods) > 0 {
 		m["modules"] = mods
 	}
+	dup := normalizedResponseDuplicate(spec.ResponseDuplicate)
+	m["response_duplicate"] = map[string]any{
+		"enabled":              dup.Enabled,
+		"similarity_threshold": dup.SimilarityThreshold,
+		"consecutive":          dup.Consecutive,
+		"max_repeats":          dup.MaxRepeats,
+		"action":               dup.Action,
+	}
 	return m
 }
 
@@ -223,7 +288,46 @@ func ParsePolicy(body map[string]any) PolicySpec {
 		NudgeAppend:           stringOf(body["nudge_append"]),
 		NotifyOrder:           stringsOf(body["notify_order"]),
 		Modules:               modulesOf(body["modules"]),
+		ResponseDuplicate:     parseResponseDuplicate(body["response_duplicate"]),
 	}
+}
+
+// parseResponseDuplicate decodes one response_duplicate object with defaults.
+func parseResponseDuplicate(v any) ResponseDuplicateSpec {
+	spec := defaultResponseDuplicate()
+	m, ok := v.(map[string]any)
+	if !ok {
+		return spec
+	}
+	if b, ok := m["enabled"].(bool); ok {
+		spec.Enabled = b
+	}
+	if n, ok := m["similarity_threshold"].(float64); ok {
+		spec.SimilarityThreshold = n
+	}
+	if n, ok := m["consecutive"].(float64); ok {
+		spec.Consecutive = int(n)
+	}
+	if n, ok := m["max_repeats"].(float64); ok {
+		spec.MaxRepeats = int(n)
+	}
+	if s, ok := m["action"].(string); ok && s != "" {
+		spec.Action = s
+	}
+	return spec
+}
+
+// decodeResponseDuplicate reads the stored JSON projection. A malformed value
+// fails closed (detector disabled) instead of guessing an action policy.
+func decodeResponseDuplicate(raw string) ResponseDuplicateSpec {
+	if raw == "" {
+		return defaultResponseDuplicate()
+	}
+	var spec ResponseDuplicateSpec
+	if err := json.Unmarshal([]byte(raw), &spec); err != nil {
+		return ResponseDuplicateSpec{Enabled: false}
+	}
+	return normalizedResponseDuplicate(spec)
 }
 
 func nullableList(raw []byte) any {

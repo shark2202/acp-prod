@@ -3607,6 +3607,199 @@ class _FakeClassifier:
         self._thread.join(timeout=5)
 
 
+def _sen10_anomalies(server: ServerFixture, sid: str) -> list[dict[str, Any]]:
+    """Read the real anomaly timeline for one session (acceptance DB probe)."""
+    db_path = server.data_dir / "acp.db"
+    with sqlite3.connect(db_path) as db:
+        rows = db.execute(
+            "SELECT type, COALESCE(data,'') FROM event "
+            "WHERE session_id = ? AND type IN ('anomaly.detected','anomaly.resolved') ORDER BY seq",
+            (sid,),
+        ).fetchall()
+    out: list[dict[str, Any]] = []
+    for typ, raw in rows:
+        try:
+            data = json.loads(raw) if raw else {}
+        except Exception:  # noqa: BLE001 - malformed DB data is a test failure
+            data = {}
+        out.append({"type": typ, "data": data})
+    return out
+
+
+def _sen10_supervision_turns(local: CaseContext, sid: str) -> list[dict[str, Any]]:
+    return [t for t in _session_turns(local, sid) if t.get("source") == "supervision"]
+
+
+def case_sen10_response_duplicate(ctx: CaseContext) -> list[str]:
+    """FR-SEN10: deterministic response_duplicate loop breaker.
+
+    Two real servers run scripted fake agents.  On the text server consecutive
+    prompts produce the identical final assistant text; on the tool server the
+    assistant text differs but every turn carries the same tool-call sequence.
+    A supervised session first nudges (only when the actions list enables
+    nudge), then escalates escalation.kind=loop after max_repeats.  A detector
+    with response_duplicate.enabled=false records no anomaly and takes no
+    action.  Detection is independent from supervision_state.last_report_sig:
+    the second hit still nudges/escalates after the first report signature was
+    stamped.
+    """
+    text_srv = ServerFixture(ctx.server.repo_root)
+    tool_srv = ServerFixture(ctx.server.repo_root)
+    try:
+        text_srv.start(agent_args=["--repeat-script"])
+        text_api = HTTP(text_srv.base_url)
+        text_ctx = CaseContext(ctx.repo_root, text_srv, text_api)
+
+        def create_supervised(http: HTTP, name: str) -> str:
+            created = _json(
+                http.post(
+                    "/v1/sessions",
+                    {"agent": "fake", "name": name, "supervision_enabled": True},
+                ),
+                201,
+                f"create {name}",
+            )
+            sid = str(created.get("session_id") or "")
+            require(bool(sid), f"{name}: no session_id in {created}")
+            return sid
+
+        dup_policy = {
+            "response_duplicate": {
+                "enabled": True,
+                "similarity_threshold": 0.95,
+                "consecutive": 2,
+                "max_repeats": 2,
+                "action": "escalate",
+            }
+        }
+
+        # --- Text similarity path: nudge first, then loop escalation. --------
+        text_loop = create_supervised(text_api, "acceptance-sen10-text-loop")
+        _set_supervision_policy(text_ctx, text_loop, **dup_policy)
+        _run_prompt(text_api, text_loop, "repeat this answer")
+        _run_prompt(text_api, text_loop, "repeat this answer")
+        require(
+            wait_until(
+                lambda: bool(_sen10_supervision_turns(text_ctx, text_loop)),
+                timeout=25,
+            ),
+            f"sen10 text: no duplicate nudge: {_session_turns(text_ctx, text_loop)}",
+        )
+        loop_esc = _wait_escalation_kind(text_ctx, text_loop, "loop", timeout=45)
+        require(loop_esc.get("reason") == "duplicate_loop", f"sen10 loop escalation={loop_esc}")
+        text_anoms = _sen10_anomalies(text_srv, text_loop)
+        detected = [a for a in text_anoms if a["type"] == "anomaly.detected"]
+        require(len(detected) >= 2, f"sen10 text anomalies={text_anoms}")
+        require(
+            all(a["data"].get("kind") == "response_duplicate" for a in detected),
+            f"sen10 text anomaly kind={text_anoms}",
+        )
+        actions = [a["data"].get("action") for a in detected]
+        require(
+            actions[0] == "nudge" and actions[-1] == "escalate",
+            f"sen10 text anomaly actions={text_anoms}",
+        )
+        text_detail = detected[0]["data"].get("detail") or {}
+        require(
+            text_detail.get("mode") == "text" and float(text_detail.get("similarity", 0)) >= 0.95,
+            f"sen10 text detail={text_detail}",
+        )
+        nudges = len(_sen10_supervision_turns(text_ctx, text_loop))
+        require(nudges >= 1, f"sen10 text supervision turns={nudges}")
+
+        # --- Nudge disabled: anomaly recorded, no injected turn, loop escalates
+        # after externally supplied repeated turns.
+        text_off = create_supervised(text_api, "acceptance-sen10-nudge-off")
+        _set_supervision_policy(
+            text_ctx,
+            text_off,
+            modules={"actions": ["escalate", "resolve"]},
+            **dup_policy,
+        )
+        _run_prompt(text_api, text_off, "same answer")
+        _run_prompt(text_api, text_off, "same answer")
+        require(
+            wait_until(
+                lambda: any(
+                    a["type"] == "anomaly.detected" and a["data"].get("action") == "none"
+                    for a in _sen10_anomalies(text_srv, text_off)
+                ),
+                timeout=25,
+            ),
+            f"sen10 nudge-off: no action=none anomaly: {_sen10_anomalies(text_srv, text_off)}",
+        )
+        require(not _sen10_supervision_turns(text_ctx, text_off), "sen10 nudge-off injected a turn")
+        require(not _escalations_for(text_ctx, text_off), "sen10 nudge-off escalated too early")
+        _run_prompt(text_api, text_off, "same answer")
+        _run_prompt(text_api, text_off, "same answer")
+        loop_off = _wait_escalation_kind(text_ctx, text_off, "loop", timeout=45)
+        require(loop_off.get("reason") == "duplicate_loop", f"sen10 nudge-off escalation={loop_off}")
+        require(not _sen10_supervision_turns(text_ctx, text_off), "sen10 nudge-off injected a turn")
+
+        # --- Disabled detector: no anomaly, no action. ------------------------
+        disabled = create_supervised(text_api, "acceptance-sen10-disabled")
+        disabled_policy = {
+            "response_duplicate": {
+                "enabled": False,
+                "similarity_threshold": 0.95,
+                "consecutive": 2,
+                "max_repeats": 2,
+                "action": "escalate",
+            }
+        }
+        _set_supervision_policy(text_ctx, disabled, **disabled_policy)
+        for _ in range(3):
+            _run_prompt(text_api, disabled, "identical disabled text")
+        time.sleep(6.5)
+        require(len(_sen10_anomalies(text_srv, disabled)) == 0, f"sen10 disabled anomalies={_sen10_anomalies(text_srv, disabled)}")
+        require(not _escalations_for(text_ctx, disabled), "sen10 disabled detector escalated")
+        require(not _sen10_supervision_turns(text_ctx, disabled), "sen10 disabled detector injected a turn")
+
+        # --- Tool-sequence path: distinct texts, identical tool calls. --------
+        tool_srv.start(agent_args=["--echo-prompt", "--tool-seq", "write_file,run_command"])
+        tool_api = HTTP(tool_srv.base_url)
+        tool_ctx = CaseContext(ctx.repo_root, tool_srv, tool_api)
+        tool_loop = create_supervised(tool_api, "acceptance-sen10-tool-loop")
+        _set_supervision_policy(tool_ctx, tool_loop, **dup_policy)
+        _run_prompt(tool_api, tool_loop, "tool alpha")
+        _run_prompt(tool_api, tool_loop, "tool beta")
+        require(
+            wait_until(
+                lambda: bool(_sen10_supervision_turns(tool_ctx, tool_loop)),
+                timeout=25,
+            ),
+            f"sen10 tool: no duplicate nudge: {_session_turns(tool_ctx, tool_loop)}",
+        )
+        tool_anoms = _sen10_anomalies(tool_srv, tool_loop)
+        tool_detected = [a for a in tool_anoms if a["type"] == "anomaly.detected"]
+        require(tool_detected, f"sen10 tool anomalies={tool_anoms}")
+        tool_detail = tool_detected[0]["data"].get("detail") or {}
+        require(tool_detail.get("mode") == "tool", f"sen10 tool detail={tool_detail}")
+        require(int(tool_detail.get("tool_sequence_len", 0)) == 2, f"sen10 tool detail={tool_detail}")
+        tool_loop_esc = _wait_escalation_kind(tool_ctx, tool_loop, "loop", timeout=45)
+        require(tool_loop_esc.get("reason") == "duplicate_loop", f"sen10 tool loop={tool_loop_esc}")
+
+        # Clean up every child server session; the fixtures own their own DBs.
+        for http, sid in (
+            (text_api, text_loop),
+            (text_api, text_off),
+            (text_api, disabled),
+            (tool_api, tool_loop),
+        ):
+            http.delete(f"/v1/sessions/{sid}")
+
+        return [
+            f"text={text_loop}: nudge then loop/{loop_esc.get('reason')} (independent of last_report_sig)",
+            f"text anomaly actions={[a['data'].get('action') for a in detected]}",
+            f"nudge-off={text_off}: anomaly action=none, no injected turn, loop escalation without nudge",
+            f"disabled={disabled}: no anomaly, no escalation, no injected turn",
+            f"tools={tool_loop}: distinct assistant text, identical tool sequence -> {tool_detail.get('mode')} then loop",
+        ]
+    finally:
+        text_srv.cleanup()
+        tool_srv.cleanup()
+
+
 def case_sen16_nudge_append_render(ctx: CaseContext) -> list[str]:
     """FR-SEN16: nudge_append renders real signals; MCP cannot set the field.
 
@@ -4350,6 +4543,21 @@ CASES: list[Case] = [
             "acp_prod storage and {{last_assistant}} has no writer in this build, so FR-SEN16 stays GAP."
         ),
         fn=case_sen16_nudge_append_render,
+    ),
+    Case(
+        id="ACC-60",
+        title="Deterministic response_duplicate loop breaker (text and tool sequences)",
+        requirements=("FR-SEN10",),
+        description=(
+            "Two real servers run scripted fake agents. On the text server consecutive prompts produce "
+            "identical final assistant text; on the tool server the assistant text differs but every turn "
+            "carries the identical tool-call sequence. A supervised session nudges first (only when actions "
+            "include nudge), then opens escalation.kind=loop after max_repeats; a nudge-disabled policy records "
+            "anomaly.detected(action=none) and escalates only after externally supplied repeated turns; "
+            "response_duplicate.enabled=false records no anomaly and takes no action. Detection is independent "
+            "of supervision_state.last_report_sig."
+        ),
+        fn=case_sen10_response_duplicate,
     ),
     Case(
         id="ACC-47",

@@ -161,15 +161,25 @@ func (e *Evaluator) evaluateCandidate(ctx context.Context, c candidate, now time
 	d := e.decide(ctx, c, st)
 	sig := reportSignature(c, st.EpisodeID)
 
+	var (
+		res    ports.EvaluationResult
+		actErr error
+	)
 	switch d.action {
 	case ActionNudge:
-		return e.actNudge(ctx, c, sig, d)
+		res, actErr = e.actNudge(ctx, c, sig, d)
 	case ActionEscalate:
-		return e.actEscalate(ctx, c, st, sig, d)
+		res, actErr = e.actEscalate(ctx, c, st, sig, d)
 	default:
 		e.recordEvaluated(ctx, c, st, d)
-		return ports.EvaluationResult{SessionID: c.SessionID, Action: ActionNone, Reason: d.reason}, nil
+		res = ports.EvaluationResult{SessionID: c.SessionID, Action: ActionNone, Reason: d.reason}
 	}
+	if d.anomaly {
+		e.emitAnomaly(ctx, c, d)
+	} else if d.dupEvaluated {
+		e.resolveAnomaly(ctx, c)
+	}
+	return res, actErr
 }
 
 // decision is the pure verdict of the deterministic evaluator.
@@ -180,10 +190,26 @@ type decision struct {
 	reason         string
 	verdict        string // classifier verdict when the classifier was consulted
 	classifierUsed bool
+
+	// response_duplicate detector facts (FR-SEN10). anomaly marks a hit; the
+	// fields below feed anomaly.detected. dupEvaluated records that the
+	// detector ran and did not hit, so a prior anomaly can be resolved.
+	anomaly            bool
+	dupEvaluated       bool
+	anomalyMode        string
+	anomalyTurns       int
+	anomalyRepeats     int
+	anomalySimilarity  float64
+	anomalyThreshold   float64
+	anomalyConsecutive int
+	anomalyMaxRepeats  int
+	anomalyTurnID      string
+	anomalyToolSeq     []string
 }
 
-// decide applies the fixed order from docs/15 §4: hard blocker → budget → the
-// explicit wait_reason map → classifier. It never returns a DONE verdict.
+// decide applies the fixed order from docs/05 §5.3: hard blocker → nudge budget
+// → response_duplicate loop breaker → explicit wait_reason map → classifier. It
+// never returns a DONE verdict.
 func (e *Evaluator) decide(ctx context.Context, c candidate, st stateRow) decision {
 	if isHardBlocker(c.WaitReason) {
 		if c.EscalateOnHardBlocker {
@@ -196,17 +222,69 @@ func (e *Evaluator) decide(ctx context.Context, c candidate, st stateRow) decisi
 		return decision{action: ActionEscalate, kind: kindHeartbeat, reason: "nudge_budget_exhausted",
 			question: "Session has not progressed after the maximum nudges; needs attention."}
 	}
+	dup, dupActive := e.decideDuplicate(ctx, c)
+	if dupActive && dup.anomaly {
+		return dup
+	}
+	var d decision
 	switch c.WaitReason {
 	case waitAskUser:
-		return decision{action: ActionEscalate, kind: kindQuestion, reason: "waiting_for_user",
+		d = decision{action: ActionEscalate, kind: kindQuestion, reason: "waiting_for_user",
 			question: "The agent is waiting for a user answer."}
 	case waitPermission:
-		return decision{action: ActionEscalate, kind: kindPermission, reason: "waiting_for_permission",
+		d = decision{action: ActionEscalate, kind: kindPermission, reason: "waiting_for_permission",
 			question: "The agent is waiting for a permission decision."}
 	case waitChannelReply:
-		return decision{action: ActionNone, reason: "waiting_for_channel"}
+		d = decision{action: ActionNone, reason: "waiting_for_channel"}
+	default:
+		d = e.classify(ctx, c, st)
 	}
-	return e.classify(ctx, c, st)
+	d.dupEvaluated = dupActive
+	return d
+}
+
+// decideDuplicate runs the deterministic loop breaker. evaluated=false means
+// the detector is disabled/not selected; evaluated=true with hit=false means it
+// ran and saw no duplicate, which lets the caller emit anomaly.resolved when a
+// previous hit has cleared.
+func (e *Evaluator) decideDuplicate(ctx context.Context, c candidate) (decision, bool) {
+	if !c.DuplicateDetectorEnabled() {
+		return decision{}, false
+	}
+	spec := normalizedResponseDuplicate(c.ResponseDuplicate)
+	sig := e.detectDuplicate(ctx, c)
+	if !sig.hit {
+		return decision{dupEvaluated: true}, true
+	}
+	d := decision{
+		dupEvaluated:       true,
+		anomaly:            true,
+		anomalyMode:        sig.mode,
+		anomalyTurns:       sig.repeatTurns,
+		anomalyRepeats:     sig.repeatCount,
+		anomalySimilarity:  sig.similarity,
+		anomalyThreshold:   spec.SimilarityThreshold,
+		anomalyConsecutive: spec.Consecutive,
+		anomalyMaxRepeats:  spec.MaxRepeats,
+		anomalyTurnID:      sig.turnID,
+		anomalyToolSeq:     sig.toolSeq,
+	}
+	if sig.repeatCount > spec.MaxRepeats {
+		d.action = ActionEscalate
+		d.kind = kindLoop
+		d.reason = "duplicate_loop"
+		d.question = "The agent is repeating the same response or tool sequence; the loop breaker escalated."
+		return d, true
+	}
+	if c.NudgeEnabled() {
+		d.action = ActionNudge
+		d.reason = "duplicate_detected"
+		return d, true
+	}
+	// nudge is optional (FR-SEN15): record the detected fact, inject nothing.
+	d.action = ActionNone
+	d.reason = "duplicate_nudge_disabled"
+	return d, true
 }
 
 // classify consults the injectable ClassifyFn under a bounded deadline. Any

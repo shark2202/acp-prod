@@ -33,6 +33,7 @@ type candidate struct {
 	EscalateOnHardBlocker bool
 	ClassifierEnabled     bool
 	NudgeAppend           string
+	ResponseDuplicate     ResponseDuplicateSpec
 	modulesRaw            string
 	notifyOrderRaw        string
 }
@@ -118,7 +119,7 @@ const candidateSelect = `
 SELECT s.id, s.workspace_id, s.environment_id, COALESCE(s.wait_reason, ''), s.updated_at,
        p.enabled, p.classify_after_seconds, p.max_nudges, p.escalate_on_hard_blocker,
        COALESCE(p.modules, ''), COALESCE(p.notify_order, ''), COALESCE(p.nudge_append, ''),
-       p.classifier_enabled,
+       p.classifier_enabled, COALESCE(p.response_duplicate, ''),
        (SELECT e.data FROM event e
          WHERE e.session_id = s.id AND e.type IN ('session.parked', 'turn.completed')
          ORDER BY e.seq DESC LIMIT 1),
@@ -179,16 +180,18 @@ func scanCandidate(sc scanner) (candidate, error) {
 		lastAssist  sql.NullString
 		recentInput sql.NullString
 		lastError   sql.NullString
+		dupRaw      sql.NullString
 	)
 	if err := sc.Scan(&c.SessionID, &c.WorkspaceID, &c.EnvironmentID, &c.WaitReason, &updated,
 		&enabled, &c.ClassifyAfter, &c.MaxNudges, &escBlock,
-		&c.modulesRaw, &c.notifyOrderRaw, &c.NudgeAppend, &clfEnab,
+		&c.modulesRaw, &c.notifyOrderRaw, &c.NudgeAppend, &clfEnab, &dupRaw,
 		&stopData, &lastAssist, &recentInput, &lastError); err != nil {
 		return candidate{}, err
 	}
 	c.Enabled = enabled != 0
 	c.EscalateOnHardBlocker = escBlock != 0
 	c.ClassifierEnabled = clfEnab != 0
+	c.ResponseDuplicate = decodeResponseDuplicate(dupRaw.String)
 	c.StopReason = stopReasonFromEvent(stopData.String)
 	c.LastAssistant = lastAssist.String
 	c.RecentInput = turnInputText(recentInput.String)

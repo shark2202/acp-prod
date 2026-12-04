@@ -121,6 +121,15 @@ func ValidatePolicyBody(body map[string]any, notifierPlugins []string) error {
 			return err
 		}
 	}
+	if v, ok := body["response_duplicate"]; ok {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return validationError("/response_duplicate", "response_duplicate must be an object")
+		}
+		if err := validateResponseDuplicateMap(m); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -137,7 +146,112 @@ func ValidatePolicySpec(spec PolicySpec, notifierPlugins []string) error {
 	if err := ValidateNudgeAppend(spec.NudgeAppend); err != nil {
 		return err
 	}
+	if err := validateResponseDuplicateSpec(normalizedResponseDuplicate(spec.ResponseDuplicate)); err != nil {
+		return err
+	}
 	return validateModules(spec.Modules, notifierPlugins)
+}
+
+// validateResponseDuplicateMap validates the writable response_duplicate object
+// strictly: unknown keys, wrong types and out-of-range values fail the whole
+// policy write before anything is persisted.
+func validateResponseDuplicateMap(m map[string]any) error {
+	for key := range m {
+		switch key {
+		case "enabled", "similarity_threshold", "consecutive", "max_repeats", "action":
+		default:
+			return validationError("/response_duplicate/"+key,
+				"unknown response_duplicate field %q", key)
+		}
+	}
+	if v, ok := m["enabled"]; ok {
+		if _, ok := v.(bool); !ok {
+			return validationError("/response_duplicate/enabled", "response_duplicate.enabled must be a boolean")
+		}
+	}
+	if v, ok := m["similarity_threshold"]; ok {
+		n, ok := numberOf(v)
+		if !ok {
+			return validationError("/response_duplicate/similarity_threshold",
+				"response_duplicate.similarity_threshold must be a number")
+		}
+		if n < 0 || n > 1 {
+			return validationError("/response_duplicate/similarity_threshold",
+				"response_duplicate.similarity_threshold must be between 0 and 1")
+		}
+	}
+	if v, ok := m["consecutive"]; ok {
+		n, ok := integerOf(v)
+		if !ok || n < 2 {
+			return validationError("/response_duplicate/consecutive",
+				"response_duplicate.consecutive must be an integer >= 2")
+		}
+	}
+	if v, ok := m["max_repeats"]; ok {
+		n, ok := integerOf(v)
+		if !ok || n < 2 {
+			return validationError("/response_duplicate/max_repeats",
+				"response_duplicate.max_repeats must be an integer >= 2")
+		}
+	}
+	if v, ok := m["action"]; ok {
+		s, ok := v.(string)
+		if !ok || (s != "nudge" && s != "cancel" && s != "escalate") {
+			return validationError("/response_duplicate/action",
+				"response_duplicate.action must be nudge, cancel or escalate")
+		}
+	}
+	return nil
+}
+
+// validateResponseDuplicateSpec is the typed invariant behind UpsertPolicy.
+func validateResponseDuplicateSpec(spec ResponseDuplicateSpec) error {
+	if spec.SimilarityThreshold < 0 || spec.SimilarityThreshold > 1 {
+		return validationError("/response_duplicate/similarity_threshold",
+			"response_duplicate.similarity_threshold must be between 0 and 1")
+	}
+	if spec.Consecutive < 2 {
+		return validationError("/response_duplicate/consecutive",
+			"response_duplicate.consecutive must be >= 2")
+	}
+	if spec.MaxRepeats < 2 {
+		return validationError("/response_duplicate/max_repeats",
+			"response_duplicate.max_repeats must be >= 2")
+	}
+	switch spec.Action {
+	case "nudge", "cancel", "escalate":
+	default:
+		return validationError("/response_duplicate/action",
+			"response_duplicate.action must be nudge, cancel or escalate")
+	}
+	return nil
+}
+
+func numberOf(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	}
+	return 0, false
+}
+
+func integerOf(v any) (int, bool) {
+	switch n := v.(type) {
+	case float64:
+		if n != float64(int(n)) {
+			return 0, false
+		}
+		return int(n), true
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	}
+	return 0, false
 }
 
 // ValidateNudgeAppend enforces the FR-SEN16 write-time contract: at most 2 KiB,

@@ -361,6 +361,8 @@ func (a *Access) refreshMetrics(ctx context.Context, rt *Runtime) {
 	counter("acp_turns_total", `SELECT COUNT(*) FROM turn`)
 	counter("acp_turns_completed_total", `SELECT COUNT(*) FROM event WHERE type = 'turn.completed'`)
 	counter("acp_turns_failed_total", `SELECT COUNT(*) FROM event WHERE type = 'turn.failed'`)
+	counter("acp_anomalies_detected_total", `SELECT COUNT(*) FROM event WHERE type = 'anomaly.detected'`)
+	counter("acp_anomalies_resolved_total", `SELECT COUNT(*) FROM event WHERE type = 'anomaly.resolved'`)
 	counter("acp_webhook_deliveries_total", `SELECT COUNT(*) FROM webhook_delivery`)
 	counter("acp_webhook_dead_total", `SELECT COUNT(*) FROM webhook_delivery WHERE status = 'matched' AND error IS NOT NULL AND error <> ''`)
 	gauge("acp_event_subscriptions_active", `SELECT COUNT(*) FROM event_subscription WHERE status = 'active'`)

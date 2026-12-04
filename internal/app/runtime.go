@@ -365,6 +365,14 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			}
 		}
 	}
+	// Persist the bounded assistant output before the park is published, so the
+	// deterministic response_duplicate detector reads the real per-turn text
+	// from turn.output on the very next Sentinel tick (FR-SEN10).
+	if opts.OnTurnEnd == nil {
+		opts.OnTurnEnd = func(ctx context.Context, _ string, turnID string, res ports.TurnResult) {
+			_ = repo.saveTurnOutput(ctx, turnID, res.OutputSummary)
+		}
+	}
 	// MCP injection is opt-in at the composition root (cmd/server enables it by
 	// default). The factory mints a per-session mcp:self token and the supervisor
 	// releases it on provisioning failure, close, turn failure, and shutdown.
@@ -1435,6 +1443,17 @@ func (r *sessionRepo) saveTurn(ctx context.Context, rec *supervisor.Session, tid
 		ON CONFLICT(session_id, idempotency_key) DO NOTHING`,
 		string(tid), rec.ID, rec.WorkspaceID, rec.EnvironmentID, source, string(input),
 		idem, trace, time.Now().UTC().Format(time.RFC3339))
+	return err
+}
+
+// saveTurnOutput records the bounded assistant text of one completed turn.
+// It writes only when a non-empty summary exists; a later retry cannot erase a
+// previously persisted output. This is the signal response_duplicate reads.
+func (r *sessionRepo) saveTurnOutput(ctx context.Context, turnID, output string) error {
+	if turnID == "" || output == "" {
+		return nil
+	}
+	_, err := r.db.ExecContext(ctx, `UPDATE turn SET output = ? WHERE id = ?`, output, turnID)
 	return err
 }
 
