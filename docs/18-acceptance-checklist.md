@@ -329,7 +329,7 @@ FR 域计数（供 §1 行校验）：
 - 未做：RPO/RTO 达标、对象/配置目录整体恢复、config resolve、P6/P7。
 ### P29 真实 ACP 兼容性 — **已交付（本轮）**
 
-- [x] `POST /v1/sessions` 缺省 `workdir` 时使用服务进程绝对 cwd；真实 `codex-acp` 的 `session/new` 要求非空绝对 cwd，空值会 502。
+- [x] `POST /v1/sessions` 及所有 `Supervisor.Ensure` 创建路径（API、sessions.json reconciler、ephemeral trigger、gateway）缺省 `workdir` 时统一使用服务进程绝对 cwd；真实 `codex-acp` 的 `session/new` 要求非空绝对 cwd，空值会 502。
 - [x] `codeOfError` 将 ACP JSON-RPC `-32603` 归类为 `provider_error`（不再把所有 agent provider 失败伪装成 `internal_error`）；`-32601` 归类为 `agent_method_not_found`。新增 `TestCodeOfErrorProviderFailure`。
 - [x] 新增 `scripts/real_acp_smoke.py`：真实 `hermes-acp` 二进制 + 临时 SQLite，创建会话→提交 turn→断言 `succeeded`；实跑 **REAL ACP SMOKE: PASS**。
 - [x] `codex-acp` 真实 wire 验证：initialize + session/new（绝对 cwd）成功；prompt 因该账号无模型权限返回 provider 403，归类为 `provider_error`，不是产品 502/internal_error。

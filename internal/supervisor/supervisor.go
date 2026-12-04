@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -496,6 +498,16 @@ func (s *Supervisor) launch(ctx context.Context, sessionID string, spec ports.Ag
 
 // Ensure provisions a resident session (initialize + session/new).
 func (s *Supervisor) Ensure(ctx context.Context, spec ports.SessionSpec) (ports.SessionHandle, error) {
+	// Every managed creation path (API, sessions.json reconciler, ephemeral
+	// trigger targets, gateway) reaches Ensure. ACP session/new requires an
+	// absolute cwd, so fill an omitted workdir here rather than only in the API.
+	if strings.TrimSpace(spec.Workdir) == "" {
+		wd, err := os.Getwd()
+		if err != nil {
+			return ports.SessionHandle{}, typedErr("agent_unavailable", 500, "resolve default workdir: "+err.Error())
+		}
+		spec.Workdir = wd
+	}
 	id := s.opts.ID()
 	if id == "" {
 		id = newSessionID()
