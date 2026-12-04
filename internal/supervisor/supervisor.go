@@ -380,6 +380,10 @@ type process struct {
 	conn      *rpcConn
 	pgid      int
 	sessionID string
+	// configOptions is the capability negotiated at initialize. It gates
+	// session/set_config_option so a non-supporting agent yields a typed 422
+	// without sending an unsupported request.
+	configOptions bool
 
 	once sync.Once
 
@@ -575,10 +579,12 @@ func (s *Supervisor) provision(ctx context.Context, sessionID string, spec ports
 	if err != nil {
 		return nil, "", err
 	}
-	if _, err := s.adapter.Negotiate(ctx, proc.conn); err != nil {
+	caps, err := s.adapter.Negotiate(ctx, proc.conn)
+	if err != nil {
 		proc.kill()
 		return nil, "", err
 	}
+	proc.configOptions = caps.ConfigOptions
 	var res struct {
 		SessionID string `json:"sessionId"`
 	}
@@ -888,13 +894,15 @@ func (s *Supervisor) ensureProcess(ctx context.Context, sessionID string) (*proc
 		}
 		return nil, err
 	}
-	if _, err := s.adapter.Negotiate(ctx, proc.conn); err != nil {
+	caps, err := s.adapter.Negotiate(ctx, proc.conn)
+	if err != nil {
 		proc.kill()
 		if injectMCP {
 			s.failMCPResume(sessionID)
 		}
 		return nil, err
 	}
+	proc.configOptions = caps.ConfigOptions
 	if injectMCP {
 		if err := mcpResume.ResumeWithMCP(ctx, proc.conn, rec.AcpSessionID, 0, mcpServers); err != nil {
 			proc.kill()
@@ -974,6 +982,42 @@ func (s *Supervisor) Resume(ctx context.Context, sessionID string) error {
 	s.store.Update(sessionID, func(r *Session) { r.Status = statusIdle; r.UpdatedAt = s.now() })
 	s.emit(sessionID, "", "session.resumed", nil)
 	return nil
+}
+
+// SetConfigOption applies one ACP session/set_config_option on the session's
+// resident connection. A suspended session is resumed first through the normal
+// session/resume path, never recreated. Unsupported capability and rejected
+// options surface as typed 422 errors and deliberately leave the session status
+// and process untouched, so the agent stays usable after a rejected option.
+func (s *Supervisor) SetConfigOption(ctx context.Context, sessionID, configID string, value any) (ports.ConfigOptionResult, error) {
+	rec, ok := s.store.Get(sessionID)
+	if !ok {
+		return ports.ConfigOptionResult{}, typedErr("session_not_found", 404, "session "+sessionID)
+	}
+	if rec.Closed {
+		return ports.ConfigOptionResult{}, typedErr("session_closed", 409, "session is closed")
+	}
+	actx, cancel := bounded.WithTimeout(ctx, s.opts.OpTimeout)
+	defer cancel()
+	proc, err := s.ensureProcess(actx, sessionID)
+	if err != nil {
+		return ports.ConfigOptionResult{}, err
+	}
+	if !proc.configOptions {
+		return ports.ConfigOptionResult{}, typedErr("agent_capability_missing", 422, "agent does not advertise configOptions")
+	}
+	var res struct {
+		ConfigOptions []map[string]any `json:"configOptions"`
+	}
+	params := map[string]any{
+		"sessionId": rec.AcpSessionID,
+		"configId":  configID,
+		"value":     value,
+	}
+	if err := proc.conn.Call(actx, "session/set_config_option", params, &res); err != nil {
+		return ports.ConfigOptionResult{}, configOptionError(err)
+	}
+	return ports.ConfigOptionResult{ConfigOptions: res.ConfigOptions}, nil
 }
 
 // Suspend reclaims the process while keeping the session resumable (idle_ttl
@@ -1341,6 +1385,25 @@ func addUsage(a, b ports.Usage) ports.Usage {
 
 func typedErr(code string, status int, msg string) *ports.Error {
 	return &ports.Error{Code: code, HTTPStatus: status, Message: msg}
+}
+
+// configOptionError maps an agent's session/set_config_option failure to a
+// structured client error. -32601 means the method is unavailable and -32602
+// means the option/value was rejected; both are 422 because the caller can fix
+// the request. Other failures are upstream 502s. The agent's raw message is not
+// echoed (values may be operator-supplied), and the supervisor never mutates
+// the session on this path.
+func configOptionError(err error) error {
+	var re interface{ RPCErrorCode() int }
+	if errors.As(err, &re) {
+		switch re.RPCErrorCode() {
+		case -32601:
+			return typedErr("agent_capability_missing", 422, "agent does not support session/set_config_option")
+		case -32602:
+			return typedErr("config_option_unsupported", 422, "agent rejected the config option")
+		}
+	}
+	return typedErr("agent_config_option_failed", 502, "session/set_config_option failed")
 }
 
 func toTyped(err error) *ports.TypedError {

@@ -192,6 +192,15 @@ type SessionSnapshot struct {
 	Usage      Usage
 }
 
+// ConfigOptionResult is the agent's session/set_config_option projection: the
+// full ACP configOptions catalog with the newly applied currentValue. The
+// entries stay maps because ACP option values are extensible (select values,
+// booleans, and custom `_` types), which acp_prod must round-trip without
+// reinterpreting.
+type ConfigOptionResult struct {
+	ConfigOptions []map[string]any
+}
+
 // TurnInput is one unit of work injected into a session queue.
 type TurnInput struct {
 	Text           string

@@ -15,9 +15,11 @@ import (
 
 func main() {
 	delay := flag.Duration("delay", 0, "delay before each session/prompt response (acceptance timeout/cancel probes)")
+	configOptions := flag.Bool("config-options", true, "advertise and accept ACP session/set_config_option")
 	flag.Parse()
 	srv := fakeagent.New()
 	srv.PromptDelay = *delay
+	srv.SupportConfigOptions = *configOptions
 	// The standalone acceptance fixture models an ACP agent that accepts the
 	// standard mcpServers field on resume/load, so explicit resume can be tested
 	// through the real server with MCP injection enabled.
