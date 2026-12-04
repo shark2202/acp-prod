@@ -14,7 +14,7 @@
 | `/v1` 路由 / OpenAPI | **103 / 49 paths · 68 ops（68/68）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P25–P31 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；P6/P7 仍为 GAP。
+P25–P32 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；P6/P7 仍为 GAP。
 
 ## 1. 目标
 
