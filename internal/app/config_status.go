@@ -65,8 +65,8 @@ func (r *Runtime) ConfigExport(ctx context.Context) (map[string]any, error) {
 }
 
 // ConfigStatus is the bounded config health projection (generation, provider
-// capabilities, conflicts/writeback placeholders). v1 has no conflict store in
-// the runtime, so those lists are explicitly empty rather than invented.
+// capabilities, open conflicts, writeback). Conflicts are read from the
+// .acp-prod/conflicts store written on a failed file-side CAS (FR-CFG7).
 func (r *Runtime) ConfigStatus(ctx context.Context) (map[string]any, error) {
 	inventory, err := r.ConfigInventory(ctx)
 	if err != nil {
@@ -89,6 +89,25 @@ func (r *Runtime) ConfigStatus(ctx context.Context) (map[string]any, error) {
 			missing = append(missing, name)
 		}
 	}
+	// FR-CFG7: open file/API conflicts are preserved under
+	// .acp-prod/conflicts; expose their metadata (never document bodies) so an
+	// operator can resolve them via POST /v1/config/resolve.
+	conflictRecs, err := r.openConfigConflicts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	conflicts := make([]any, 0, len(conflictRecs))
+	for _, c := range conflictRecs {
+		conflicts = append(conflicts, map[string]any{
+			"key":                 c.Key,
+			"kind":                c.Kind,
+			"file_path":           c.FilePath,
+			"file_hash":           c.FileHash,
+			"expected_generation": c.ExpectedGeneration,
+			"current_generation":  c.CurrentGeneration,
+			"created_at":          c.CreatedAt,
+		})
+	}
 	return map[string]any{
 		"provider":          inventory["provider"],
 		"configured":        inventory["configured"],
@@ -96,7 +115,7 @@ func (r *Runtime) ConfigStatus(ctx context.Context) (map[string]any, error) {
 		"hash":              inventory["hash"],
 		"file_count":        len(files),
 		"capabilities":      caps,
-		"conflicts":         []any{},
+		"conflicts":         conflicts,
 		"file_missing":      missing,
 		"writeback_pending": false,
 		"last_error":        "",

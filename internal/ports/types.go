@@ -322,6 +322,28 @@ type Bundle struct {
 	Documents map[string][]byte
 }
 
+// ConfigConflict preserves both sides of a file/API CAS conflict so a later
+// resolution can pick either version without silently overwriting one. The
+// losing side is the file-provider candidate that failed the store CAS; the
+// current side is the committed resource document that won. Documents are raw
+// config text and never resolved secret values (docs/09 §3.3).
+type ConfigConflict struct {
+	ID                 string
+	Key                string
+	Kind               string
+	FilePath           string
+	FileHash           string
+	ExpectedGeneration uint64
+	CurrentGeneration  uint64
+	// ProviderGeneration is the provider snapshot generation the losing
+	// candidate was based on. Zero means unknown (older records); resolution
+	// then skips the media-staleness check.
+	ProviderGeneration uint64
+	LosingFiles        map[string][]byte
+	CurrentDocument    []byte
+	CreatedAt          time.Time
+}
+
 // Document is a schema-validated config/API/MCP document.
 type Document struct {
 	Kind     string

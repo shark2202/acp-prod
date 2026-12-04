@@ -2,6 +2,8 @@ package config
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"path"
@@ -14,14 +16,27 @@ import (
 // transaction. All-or-nothing: if any document fails schema or reference
 // validation, nothing is written (C2/C4).
 type Reconciler struct {
-	provider ports.ConfigProvider
-	schema   *Registry
-	store    ports.ResourceStore
+	provider  ports.ConfigProvider
+	schema    *Registry
+	store     ports.ResourceStore
+	conflicts ConflictRecorder
+}
+
+// ConflictRecorder persists a failed file-side CAS attempt. It is optional: a
+// reconciler without one still reports config_conflict(409), it just cannot
+// preserve the losing version (docs/09 §3.3). The port keeps the reconciler
+// free of any storage dependency.
+type ConflictRecorder interface {
+	RecordConfigConflict(ctx context.Context, c ports.ConfigConflict) error
 }
 
 func NewReconciler(provider ports.ConfigProvider, schema *Registry, store ports.ResourceStore) *Reconciler {
 	return &Reconciler{provider: provider, schema: schema, store: store}
 }
+
+// SetConflictRecorder wires the optional conflict sink. It must be called
+// before Apply; the assembly layer does so once at construction time.
+func (r *Reconciler) SetConflictRecorder(rec ConflictRecorder) { r.conflicts = rec }
 
 type loadedDoc struct {
 	// pointerBase is the JSON Pointer prefix for this document: /items/<file
@@ -44,6 +59,10 @@ func (r *Reconciler) Apply(ctx context.Context) (uint64, error) {
 		return 0, err
 	}
 
+	// Capture the failing document so a CAS conflict can preserve both versions
+	// after the transaction has rolled back.
+	var failed *loadedDoc
+	var expectedGen uint64
 	err = r.store.Tx(ctx, func(tx ports.Tx) error {
 		for _, it := range items {
 			ref := ports.ResourceRef{Kind: it.doc.Kind, Key: keyOf(it.doc)}
@@ -53,15 +72,81 @@ func (r *Reconciler) Apply(ctx context.Context) (uint64, error) {
 			}
 			res := ports.Resource{Ref: ref, Generation: expected, Spec: it.doc.Value}
 			if _, perr := tx.Put(ctx, res, expected); perr != nil {
+				failed = &it
+				expectedGen = expected
 				return perr
 			}
 		}
 		return nil
 	})
 	if err != nil {
+		if isCASConflict(err) && r.conflicts != nil && failed != nil {
+			if recErr := r.recordConflict(ctx, snap, *failed, expectedGen); recErr != nil {
+				// The conflict is real and must stay a 409; do not mask it with
+				// a 500. The record failure is carried in the message so it is
+				// never silent (docs/09 §3.3: losing version is preserved).
+				return 0, &ports.Error{
+					Code: "config_conflict", HTTPStatus: 409,
+					Message: err.Error() + "; conflict record failed: " + recErr.Error(),
+				}
+			}
+		}
 		return 0, applyError(err)
 	}
 	return snap.Generation + 1, nil
+}
+
+// recordConflict preserves both sides of a failed CAS: the file snapshot that
+// was being applied (losing), and the committed resource row that won. The
+// record is written after the transaction has rolled back, so it cannot make a
+// rejected bundle partially visible; it is also not atomic with the apply
+// attempt — a crash before the record leaves no conflict file, which is why the
+// recorder error is surfaced instead of swallowed.
+func (r *Reconciler) recordConflict(ctx context.Context, candidate ports.Snapshot, it loadedDoc, expected uint64) error {
+	ref := ports.ResourceRef{Kind: it.doc.Kind, Key: keyOf(it.doc)}
+	current, err := r.store.Get(ctx, ref)
+	if err != nil && !errors.Is(err, ports.ErrNotFound) {
+		return err
+	}
+	var currentDoc []byte
+	var currentGen uint64
+	if err == nil {
+		currentGen = current.Generation
+		if raw, merr := json.Marshal(current.Spec); merr == nil {
+			currentDoc = raw
+		}
+	}
+	raw := candidate.Files[it.path]
+	return r.conflicts.RecordConfigConflict(ctx, ports.ConfigConflict{
+		Key:                keyOf(it.doc),
+		Kind:               it.doc.Kind,
+		FilePath:           it.path,
+		FileHash:           hashDocument(raw),
+		ExpectedGeneration: expected,
+		CurrentGeneration:  currentGen,
+		ProviderGeneration: candidate.Generation,
+		LosingFiles:        cloneDocumentSet(candidate.Files),
+		CurrentDocument:    currentDoc,
+	})
+}
+
+func isCASConflict(err error) bool {
+	return errors.Is(err, ports.ErrConflict) || errors.Is(err, ports.ErrPrecondition)
+}
+
+// hashDocument is the per-document content hash recorded with a conflict
+// (sha256 hex), matching the file_hash field in docs/09 §3.3.
+func hashDocument(raw []byte) string {
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+func cloneDocumentSet(files map[string][]byte) map[string][]byte {
+	out := make(map[string][]byte, len(files))
+	for name, raw := range files {
+		out[name] = append([]byte(nil), raw...)
+	}
+	return out
 }
 
 // ValidateSnapshot validates a candidate document set with the same expansion,

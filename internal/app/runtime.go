@@ -215,7 +215,11 @@ type Runtime struct {
 	configRec      *config.Reconciler
 	configProvider ports.ConfigProvider
 	configEnv      ports.EnvScope
-	configApplyMu  sync.Mutex
+	// configDir is the authoritative file media root; conflict records live
+	// under <configDir>/.acp-prod/conflicts (FR-CFG7). Empty means no file
+	// provider, so no file-side conflict can exist.
+	configDir     string
+	configApplyMu sync.Mutex
 	// configAppliedHash is the snapshot hash of the last successful projection.
 	// The watcher compares against it so an API writeback that already applied
 	// is not applied a second time (and two watcher polls cannot duplicate).
@@ -472,6 +476,7 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			DisableWatch: !cfg.configWatchEnabled(),
 		})
 		rt.configProvider = p
+		rt.configDir = cfg.ConfigDir
 		// Restore the generation floor before the first projection so a restart
 		// never reuses a generation that durable history already recorded.
 		if err := rt.seedConfigGeneration(ctx); err != nil {
@@ -485,6 +490,9 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		filtered := hideFilesProvider{ConfigProvider: p, hide: configProjectionOnlyFiles}
 		rt.configRec = config.NewReconciler(filtered, config.NewSchemaRegistry(),
 			envScopedStore{ResourceStore: resourceStore, env: rt.configEnv})
+		// FR-CFG7: preserve the losing file version and the committed winner
+		// whenever the store rejects a file-side CAS.
+		rt.configRec.SetConflictRecorder(rt)
 		if err := rt.ApplyConfig(ctx); err != nil {
 			webhook.Close()
 			_ = database.Close()

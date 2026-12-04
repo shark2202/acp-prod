@@ -262,6 +262,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/config/validate", s.handleConfigValidate)
 	s.mux.HandleFunc("POST /v1/config/apply", s.handleConfigApply)
 	s.mux.HandleFunc("POST /v1/config/rollback", s.handleConfigRollback)
+	s.mux.HandleFunc("POST /v1/config/resolve", s.handleConfigResolve)
 	s.mux.HandleFunc("POST /v1/mcp-tokens", s.handleCreateMCPToken)
 	s.mux.HandleFunc("GET /v1/mcp-tokens", s.handleListMCPTokens)
 	s.mux.HandleFunc("DELETE /v1/mcp-tokens/{id}", s.handleRevokeMCPToken)
