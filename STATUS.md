@@ -8,7 +8,7 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `1abd9e1` |
+| 代码/证据 HEAD | `eef3d69` |
 | 独立验收 | **44/44 PASS**，FR **75/116**，41 GAP |
 | 测试函数 | **371 internal / 374 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
