@@ -402,12 +402,13 @@
           "description": "Sentinel 模块选择。detectors/classifier/actions 只能取内置名（Kernel 内建）；只有 notifiers 可引用 plugins.json 的 kind=notifier 插件。未知或非法 → apply 整份拒绝。",
           "additionalProperties": false,
           "properties": {
-            "detectors": { "type": "array", "items": { "type": "string" }, "description": "内置确定性检测器名。" },
-            "classifier": { "type": "string", "description": "内置分类器（仅模型可配）。" },
-            "notifiers": { "type": "array", "items": { "type": "string" }, "description": "内置 notifier 名或 kind=notifier 插件 key。" },
-            "actions": { "type": "array", "items": { "type": "string" }, "description": "内置动作名；禁止 approval.decide。" }
+            "detectors": { "type": "array", "items": { "type": "string", "enum": ["response_timeout", "response_duplicate"] }, "description": "内置确定性检测器名；未知名称 apply 整份拒绝。" },
+            "classifier": { "type": "string", "enum": ["builtin"], "description": "内置分类器（仅模型可配）；不接受插件名。" },
+            "notifiers": { "type": "array", "items": { "type": "string", "pattern": "^(inbox|callback|email|channel|[a-z0-9][a-z0-9._-]{0,62})$" }, "description": "内置 notifier 名或已注册的 kind=notifier 插件 key；未知名称 apply 整份拒绝。" },
+            "actions": { "type": "array", "items": { "type": "string", "enum": ["nudge", "cancel", "escalate", "resolve"] }, "description": "内置动作名；approval.decide 永不作为动作，未知名称 apply 整份拒绝。" }
           }
         },
+        "nudge_append": { "type": "string", "maxLength": 2048, "description": "固定信封之后追加的文本（FR-SEN16）：仅允许 {{wait_reason}}/{{stop_reason}}/{{last_assistant}}/{{recent_input}}/{{plan}}/{{last_error}}/{{reason}} 纯替换，无表达式/代码；UTF-8 且 ≤2 KiB（按字节校验），未知变量/超长/控制字符 apply 整份拒绝。" },
         "classifier_enabled": { "type": "boolean", "default": true },
         "classifier_model": { "type": "string", "description": "可选的独立分类模型；缺省复用会话模型。" },
         "allow_resume_from_reply": { "type": "boolean", "default": true },

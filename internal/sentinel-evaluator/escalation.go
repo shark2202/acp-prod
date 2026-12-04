@@ -68,15 +68,15 @@ func (e *Evaluator) actNudge(ctx context.Context, c candidate, sig string, d dec
 	return ports.EvaluationResult{SessionID: c.SessionID, Action: ActionNudge, Reason: d.reason}, nil
 }
 
+// nudgeText returns the stored append verbatim. ValidateNudgeAppend bounds it at
+// write time (<=2 KiB, valid UTF-8, whitelisted variables), so the runtime never
+// truncates silently. Expansion of the whitelisted variables belongs to the
+// fixed-envelope renderer (FR-SEN15); this stage only carries the text.
 func nudgeText(c candidate) string {
-	t := c.NudgeAppend
-	if t == "" {
-		t = defaultNudgeText
+	if c.NudgeAppend != "" {
+		return c.NudgeAppend
 	}
-	if len(t) > maxNudgeTextBytes {
-		t = t[:maxNudgeTextBytes]
-	}
-	return t
+	return defaultNudgeText
 }
 
 // actEscalate opens (or supersedes and re-opens) the single open escalation for
