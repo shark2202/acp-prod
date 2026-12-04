@@ -21,6 +21,7 @@ import (
 	approvalservice "acpprod/internal/approval-service"
 	"acpprod/internal/authn-authz"
 	channelhost "acpprod/internal/channel-host"
+	"acpprod/internal/classifier"
 	config "acpprod/internal/config-reconciler"
 	event "acpprod/internal/event-bus-outbox"
 	mcptoken "acpprod/internal/mcp-token"
@@ -122,8 +123,25 @@ type RuntimeConfig struct {
 	EnvironmentID string
 
 	// SupervisionClassify is the injectable, fail-safe Sentinel classifier. A nil
-	// classifier never nudges and never escalates (A3-2).
+	// classifier never nudges and never escalates (A3-2). An explicit function
+	// takes precedence over the HTTP classifier fields below.
 	SupervisionClassify ports.ClassifyFn
+	// SupervisionClassifierURL enables the optional bounded HTTP classifier
+	// (FR-SEN4). Empty leaves the classifier unset (ambiguous parks NOOP).
+	SupervisionClassifierURL string
+	// SupervisionClassifierModel is the optional model name sent to the
+	// classifier endpoint (ACP_PROD_CLASSIFIER_MODEL).
+	SupervisionClassifierModel string
+	// SupervisionClassifierAPIKeyRef is an optional env:NAME / file:/path
+	// secret reference for the classifier bearer token. A raw literal is
+	// rejected and the resolved value is never logged.
+	SupervisionClassifierAPIKeyRef string
+	// SupervisionClassifierTimeout bounds one classifier request (<=0 uses 5s).
+	SupervisionClassifierTimeout time.Duration
+	// SupervisionClassifierAllowPrivate permits a loopback plain-http
+	// classifier (local sidecar). Production keeps this false: classifier
+	// endpoints are https-only by default.
+	SupervisionClassifierAllowPrivate bool
 	// SupervisionClassifyTimeout bounds one classifier call (<=0 uses 5s).
 	SupervisionClassifyTimeout time.Duration
 	// SupervisionCallbackURL enables the notifier's outbound webhook outlet.
@@ -232,6 +250,29 @@ type Runtime struct {
 	configWatchDone   chan struct{}
 }
 
+// buildSupervisionClassifier resolves the optional HTTP classifier. An explicit
+// injected function wins (tests/embeds); an empty URL keeps the historical nil
+// classifier so ambiguous parks stay NOOP.
+func buildSupervisionClassifier(ctx context.Context, cfg RuntimeConfig) (ports.ClassifyFn, error) {
+	if cfg.SupervisionClassify != nil {
+		return cfg.SupervisionClassify, nil
+	}
+	if strings.TrimSpace(cfg.SupervisionClassifierURL) == "" {
+		return nil, nil
+	}
+	client, err := classifier.New(ctx, classifier.Options{
+		URL:          cfg.SupervisionClassifierURL,
+		Model:        cfg.SupervisionClassifierModel,
+		APIKeyRef:    cfg.SupervisionClassifierAPIKeyRef,
+		Timeout:      cfg.SupervisionClassifierTimeout,
+		AllowPrivate: cfg.SupervisionClassifierAllowPrivate,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return client.ClassifyFn(), nil
+}
+
 // NewRuntime opens and migrates the database, restores persisted sessions, and
 // constructs the runtime-core implementations in dependency order
 // (layering-and-modules §2). It returns an error if any step fails so the
@@ -239,6 +280,12 @@ type Runtime struct {
 func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	if cfg.AgentKey == "" {
 		return nil, errors.New("app: RuntimeConfig.AgentKey is required")
+	}
+	// Resolve the optional classifier before opening storage so a bad
+	// endpoint/key reference fails startup closed without leaving a DB handle.
+	classify, err := buildSupervisionClassifier(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("app: %w", err)
 	}
 	database, err := db.Open(cfg.DBPath)
 	if err != nil {
@@ -351,7 +398,7 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	sentinel := sentinolevaluator.New(database, sentinolevaluator.Options{
 		Events:          eventLog,
 		Notifier:        notif,
-		Classify:        cfg.SupervisionClassify,
+		Classify:        classify,
 		ClassifyTimeout: cfg.SupervisionClassifyTimeout,
 		TokenSecret:     cfg.SupervisionTokenSecret,
 		// modules.notifiers may name a plugin registered as kind=notifier; the

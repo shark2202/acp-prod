@@ -20,6 +20,7 @@ import subprocess
 import threading
 import time
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -2929,6 +2930,205 @@ def case_turn_cancel_timeout(ctx: CaseContext) -> list[str]:
     return [cancel_evidence, timeout_evidence]
 
 
+def case_classifier_http_bounded(ctx: CaseContext) -> list[str]:
+    """FR-SEN4: a real server calls a bounded local classifier and obeys verdicts.
+
+    The classifier is a local fake HTTP endpoint (no provider).  Six supervised
+    sessions park at real turn end with wait_reason=supervision: continue must
+    nudge, needs_human must open a blocker escalation, and unavailable/
+    malformed/unknown verdicts must fail safe (NOOP).  The fake endpoint also
+    records the model and bearer key, while the server log must not contain the
+    key.
+    """
+    fake = _FakeClassifier()
+    other = ServerFixture(ctx.server.repo_root)
+    key = "acceptance-classifier-secret-not-logged"
+    try:
+        other.start(
+            env_overrides={
+                "ACP_PROD_CLASSIFIER_URL": f"http://127.0.0.1:{fake.port}/classify",
+                "ACP_PROD_CLASSIFIER_MODEL": "acceptance-small",
+                "ACP_PROD_CLASSIFIER_API_KEY": "env:ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY",
+                "ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY": key,
+                "ACP_PROD_CLASSIFIER_TIMEOUT": "250ms",
+                "ACP_PROD_CLASSIFIER_ALLOW_PRIVATE": "1",
+            },
+            agent_args=["resume=1"],
+        )
+        api = HTTP(other.base_url)
+        local = CaseContext(ctx.repo_root, other, api)
+
+        plans: dict[str, dict[str, Any]] = {
+            "continue": {"verdict": "continue"},
+            "needs_human": {"verdict": "needs_human"},
+            "unknown": {"verdict": "done"},
+            "malformed": {"raw_body": b'{"kind":'},
+            "http_500": {"status": 500},
+            "timeout": {"delay": 0.6, "verdict": "continue"},
+        }
+        sessions: dict[str, str] = {}
+        for name, plan in plans.items():
+            created = _json(
+                api.post(
+                    "/v1/sessions",
+                    {"agent": "fake", "name": f"acceptance-sen4-{name}", "supervision_enabled": True},
+                ),
+                201,
+                "create classifier session",
+            )
+            sid = created.get("session_id")
+            require(bool(sid), f"create classifier session: {created}")
+            _set_supervision_policy(local, sid)
+            fake.plan(sid, **plan)
+            sessions[name] = sid
+
+        # A supervised turn-end park is the production park source: run one real
+        # turn per session, then require the runtime to expose the ambiguous
+        # wait_reason the Sentinel classifier is responsible for.
+        for name, sid in sessions.items():
+            _json(
+                api.post(f"/v1/sessions/{sid}/turns", {"text": f"classifier probe {name}"}),
+                202,
+                f"classifier probe turn {name}",
+            )
+
+        def parked(sid: str) -> bool:
+            row = _json(api.get(f"/v1/sessions/{sid}"), 200, "classifier session")
+            return row.get("status") == "waiting" and row.get("wait_reason") == "supervision"
+
+        require(
+            wait_until(lambda: all(parked(sid) for sid in sessions.values()), timeout=25),
+            f"turn-end did not park every supervised session: {[(n, _json(api.get(f'/v1/sessions/{s}'), 200, n).get('status')) for n, s in sessions.items()]}",
+        )
+
+        expected = set(sessions.values())
+        require(
+            wait_until(
+                lambda: {c["session_id"] for c in fake.calls} >= expected,
+                timeout=25,
+            ),
+            f"classifier did not receive every session: calls={[(c['session_id'], c['status']) for c in fake.calls]}",
+        )
+
+        # continue -> supervision nudge (nudge is enabled by the default actions list).
+        require(
+            wait_until(
+                lambda: any(t.get("source") == "supervision" for t in _session_turns(local, sessions["continue"])),
+                timeout=20,
+            ),
+            f"continue verdict did not nudge: turns={_session_turns(local, sessions['continue'])}",
+        )
+
+        # needs_human -> blocker escalation with the classifier reason.
+        esc = _wait_escalation_kind(local, sessions["needs_human"], "blocker", timeout=20)
+        require(
+            esc.get("reason") == "classifier_needs_human",
+            f"needs_human escalation={esc}",
+        )
+
+        # Every failure path is fail-safe: no escalation, no supervision turn.
+        time.sleep(1.0)
+        for name in ("unknown", "malformed", "http_500", "timeout"):
+            sid = sessions[name]
+            escalations = _escalations_for(local, sid)
+            require(not escalations, f"{name} verdict escalated: {escalations}")
+            turns = [t for t in _session_turns(local, sid) if t.get("source") == "supervision"]
+            require(not turns, f"{name} verdict injected a supervision turn: {turns}")
+
+        calls = [c for c in fake.calls if c["session_id"] in expected]
+        for call in calls:
+            require(call["model"] == "acceptance-small", f"classifier model={call['model']}")
+            require(
+                call["auth"] == "Bearer " + key,
+                "classifier request missing the bearer key from the env reference",
+            )
+            require(
+                isinstance(call["waiting_seconds"], int) and call["waiting_seconds"] >= 0,
+                f"classifier waiting_seconds={call['waiting_seconds']}",
+            )
+        require(key not in other.log_tail(200), "classifier API key leaked into the server log")
+
+        return [
+            f"continue={sessions['continue']}: supervision nudge injected",
+            f"needs_human={sessions['needs_human']}: blocker/{esc.get('reason')}",
+            "unknown(done)/malformed/http_500/timeout: NOOP (no escalation, no nudge)",
+            f"classifier calls={len(calls)} model=acceptance-small bearer=present, key absent from log",
+        ]
+    finally:
+        fake.stop()
+        other.cleanup()
+
+
+class _FakeClassifier:
+    """Threaded local classifier used only by the acceptance case.
+
+    Plans are keyed by session_id so one fake endpoint can return a different
+    status/verdict per parked session in the same Sentinel tick.
+    """
+
+    def __init__(self) -> None:
+        self._mu = threading.Lock()
+        self._plans: dict[str, dict[str, Any]] = {}
+        self.calls: list[dict[str, Any]] = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
+                if self.path != "/classify":
+                    self.send_error(404)
+                    return
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length)
+                try:
+                    body = json.loads(raw)
+                except Exception:  # noqa: BLE001 - malformed request is a test failure
+                    body = {}
+                sid = str(body.get("session_id") or "")
+                with outer._mu:
+                    plan = dict(outer._plans.get(sid, {"status": 500}))
+                    outer.calls.append(
+                        {
+                            "session_id": sid,
+                            "model": body.get("model"),
+                            "waiting_seconds": body.get("waiting_seconds"),
+                            "auth": self.headers.get("Authorization"),
+                            "status": plan.get("status", 200),
+                        }
+                    )
+                delay = float(plan.get("delay") or 0)
+                if delay:
+                    time.sleep(delay)
+                status = int(plan.get("status", 200))
+                payload = plan.get("raw_body")
+                if payload is None:
+                    payload = json.dumps({"kind": plan.get("verdict", "errored")}).encode()
+                try:
+                    self.send_response(status)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - stdlib signature
+                pass
+
+        self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = int(self._httpd.server_address[1])
+        self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
+        self._thread.start()
+
+    def plan(self, session_id: str, **plan: Any) -> None:
+        with self._mu:
+            self._plans[session_id] = plan
+
+    def stop(self) -> None:
+        self._httpd.shutdown()
+        self._httpd.server_close()
+        self._thread.join(timeout=5)
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -3167,6 +3367,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN12",),
         description="A real PUT accepts the built-in detector/classifier/action vocabulary and a registered kind=notifier plugin, while unknown detectors, a plugin classifier, approval.decide, an unregistered notifier, an unknown nudge_append variable, an over-2KiB append and a control character are rejected as validation_failed/422 with exact JSON Pointers and no policy write. The supervision.json file face applies the same validator before writing and accepts a valid document.",
         fn=case_supervision_modules_validation,
+    ),
+    Case(
+        id="ACC-50",
+        title="Bounded HTTP classifier verdicts drive Sentinel and fail safe",
+        requirements=("FR-SEN4",),
+        description="A real supervised turn parks with wait_reason=supervision and a local fake classifier over HTTP drives the Sentinel: continue nudges, needs_human opens a blocker escalation, and an unknown verdict (done), malformed JSON, HTTP 500 and timeout are NOOP. The fake records the configured model and bearer key from an env reference; the key never appears in the server log.",
+        fn=case_classifier_http_bounded,
     ),
     Case(
         id="ACC-48",
