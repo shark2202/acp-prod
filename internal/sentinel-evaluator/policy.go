@@ -30,7 +30,9 @@ type PolicySpec struct {
 }
 
 // UpsertPolicy creates or replaces the per-session supervision policy. A session
-// outside env is reported not_found (never revealed).
+// outside env is reported not_found (never revealed). The policy is validated
+// before it is written: an unknown module, illegal action or unbounded
+// nudge_append fails the whole write (FR-SEN12/16).
 func (e *Evaluator) UpsertPolicy(ctx context.Context, env ports.EnvScope, sessionID string, spec PolicySpec) error {
 	ws, eid, ok, err := e.sessionScope(ctx, sessionID)
 	if err != nil {
@@ -38,6 +40,13 @@ func (e *Evaluator) UpsertPolicy(ctx context.Context, env ports.EnvScope, sessio
 	}
 	if !ok || !scopeMatches(env, ws, eid) {
 		return ports.ErrNotFound
+	}
+	keys, err := e.notifierKeys(ctx, env)
+	if err != nil {
+		return err
+	}
+	if err := ValidatePolicySpec(spec, keys); err != nil {
+		return err
 	}
 	modules, _ := json.Marshal(spec.Modules)
 	order, _ := json.Marshal(spec.NotifyOrder)
@@ -116,20 +125,42 @@ func (e *Evaluator) GetPolicy(ctx context.Context, env ports.EnvScope, sessionID
 }
 
 // PutSupervisionPolicy is the access-plane write (PUT /v1/sessions/{id}/supervision).
-// It decodes a SupervisionPolicy body, validates the simple integer bounds, and
-// upserts the per-session policy. It returns the stored projection.
+// It strictly decodes a SupervisionPolicy body, validates modules/nudge_append,
+// and upserts the per-session policy. Unknown or illegal values fail closed with
+// validation_failed/422 before any row is written. It returns the stored
+// projection.
 func (e *Evaluator) PutSupervisionPolicy(ctx context.Context, env ports.EnvScope, sessionID string, body map[string]any) (map[string]any, error) {
+	keys, err := e.notifierKeys(ctx, env)
+	if err != nil {
+		return nil, err
+	}
+	if err := ValidatePolicyBody(body, keys); err != nil {
+		return nil, err
+	}
 	spec := ParsePolicy(body)
-	if spec.ClassifyAfterSeconds < 0 {
-		return nil, ports.New("validation_failed", "classify_after_seconds must be >= 0")
-	}
-	if spec.MaxNudges < 0 {
-		return nil, ports.New("validation_failed", "max_nudges must be >= 0")
-	}
 	if err := e.UpsertPolicy(ctx, env, sessionID, spec); err != nil {
 		return nil, err
 	}
 	return policyToMap(spec), nil
+}
+
+// notifierKeys exposes the registered notifier plugin set to validation. A
+// registry failure is fail-closed: the policy write is rejected rather than
+// treating an unknown notifier as valid.
+func (e *Evaluator) notifierKeys(ctx context.Context, env ports.EnvScope) ([]string, error) {
+	if e.opt.NotifierKeys == nil {
+		return nil, nil
+	}
+	keys, err := e.opt.NotifierKeys(ctx, env)
+	if err != nil {
+		return nil, &ports.Error{
+			Code:       "validation_failed",
+			Message:    "notifier registry unavailable: " + err.Error(),
+			HTTPStatus: 422,
+			Pointers:   []string{"/modules/notifiers"},
+		}
+	}
+	return keys, nil
 }
 
 // GetSupervisionPolicy is the access-plane read (GET /v1/sessions/{id}/supervision).

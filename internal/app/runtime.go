@@ -354,6 +354,27 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		Classify:        cfg.SupervisionClassify,
 		ClassifyTimeout: cfg.SupervisionClassifyTimeout,
 		TokenSecret:     cfg.SupervisionTokenSecret,
+		// modules.notifiers may name a plugin registered as kind=notifier; the
+		// plugin table is the registry. A query failure rejects the policy write
+		// (fail closed) rather than accepting an unknown notifier.
+		NotifierKeys: func(ctx context.Context, env ports.EnvScope) ([]string, error) {
+			rows, err := database.QueryContext(ctx,
+				`SELECT key FROM plugin WHERE workspace_id = ? AND environment_id = ? AND kind = 'notifier' ORDER BY key`,
+				env.WorkspaceID, env.EnvironmentID)
+			if err != nil {
+				return nil, err
+			}
+			defer rows.Close()
+			var keys []string
+			for rows.Next() {
+				var key string
+				if err := rows.Scan(&key); err != nil {
+					return nil, err
+				}
+				keys = append(keys, key)
+			}
+			return keys, rows.Err()
+		},
 		Wake: func(ctx context.Context, sessionID, text string) error {
 			// source=supervision keeps the nudge/reply turn distinct from a fresh
 			// user episode; Reply() resets the episode explicitly.
@@ -682,6 +703,17 @@ func (r *Runtime) ApplyConfig(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// plugins.json projects first: a supervision policy in the same bundle may
+	// name a notifier plugin it installs, and module validation consults the
+	// plugin registry. Iterating the map directly would make that order random.
+	for name, raw := range snap.Files {
+		if filepath.Base(name) != "plugins.json" {
+			continue
+		}
+		if err := r.applyPluginsFile(ctx, raw); err != nil {
+			return err
+		}
+	}
 	for name, raw := range snap.Files {
 		switch filepath.Base(name) {
 		case "triggers.json":
@@ -702,10 +734,6 @@ func (r *Runtime) ApplyConfig(ctx context.Context) error {
 			}
 		case "bindings.json":
 			if err := r.applyBindingsFile(ctx, name, raw); err != nil {
-				return err
-			}
-		case "plugins.json":
-			if err := r.applyPluginsFile(ctx, raw); err != nil {
 				return err
 			}
 		}
@@ -840,6 +868,25 @@ func (r *Runtime) applySupervisionFile(ctx context.Context, raw []byte) error {
 	}
 	if err := json.Unmarshal(raw, &file); err != nil {
 		return fmt.Errorf("app: parse supervision.json: %w", err)
+	}
+	keys, err := r.registeredNotifierKeys(ctx)
+	if err != nil {
+		return fmt.Errorf("app: read notifier registry: %w", err)
+	}
+	// Validate the file's policies even when a session does not exist yet: an
+	// invalid module must never be silently accepted into the projection.
+	if file.Defaults != nil {
+		if err := sentinolevaluator.ValidatePolicyBody(file.Defaults, keys); err != nil {
+			return fmt.Errorf("app: supervision defaults: %w", err)
+		}
+	}
+	for sessionID, override := range file.Sessions {
+		if override == nil {
+			return fmt.Errorf("app: supervision session %q: policy must be an object", sessionID)
+		}
+		if err := sentinolevaluator.ValidatePolicyBody(override, keys); err != nil {
+			return fmt.Errorf("app: supervision session %q: %w", sessionID, err)
+		}
 	}
 	for sessionID, override := range file.Sessions {
 		merged := make(map[string]any, len(file.Defaults)+len(override))

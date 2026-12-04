@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -282,6 +283,90 @@ func TestAppA3FilePolicy(t *testing.T) {
 	}
 	if n, _ := got["max_nudges"].(float64); int(n) != 2 {
 		t.Fatalf("file policy: max_nudges=%v want 2 (from session override)", got["max_nudges"])
+	}
+}
+
+// The supervision PUT and the supervision.json file face both reject unknown
+// modules and an unbounded/unknown-variable nudge_append with 422, leaving the
+// last valid policy untouched (FR-SEN12/FR-SEN16).
+func TestAppSupervisionPolicyValidation(t *testing.T) {
+	configDir := t.TempDir()
+	_, rt, srv := startA3RuntimeFull(t, filepath.Join(t.TempDir(), "a3v.db"), helperArgv("resume=1"), nil, configDir)
+	sid := createSession(t, srv)
+
+	put := func(body map[string]any) map[string]any {
+		return callJSON(t, authReq(t, "PUT", srv.URL+"/v1/sessions/"+sid+"/supervision", body), http.StatusUnprocessableEntity)
+	}
+	cases := []struct {
+		name    string
+		body    map[string]any
+		pointer string
+	}{
+		{"unknown detector", map[string]any{"modules": map[string]any{"detectors": []any{"made_up"}}}, "/modules/detectors/0"},
+		{"plugin classifier", map[string]any{"modules": map[string]any{"classifier": "acme.model"}}, "/modules/classifier"},
+		{"approval decide", map[string]any{"modules": map[string]any{"actions": []any{"approval.decide"}}}, "/modules/actions/0"},
+		{"unknown notifier", map[string]any{"modules": map[string]any{"notifiers": []any{"acme.ghost"}}}, "/modules/notifiers/0"},
+		{"unknown variable", map[string]any{"nudge_append": "continue {{goal}}"}, "/nudge_append"},
+		{"too long", map[string]any{"nudge_append": strings.Repeat("a", 2049)}, "/nudge_append"},
+	}
+	for _, tc := range cases {
+		out := put(tc.body)
+		if out["code"] != "validation_failed" {
+			t.Fatalf("%s: code=%v body=%v", tc.name, out["code"], out)
+		}
+		fields := problemFields(out)
+		if len(fields) != 1 || fields[0] != tc.pointer {
+			t.Fatalf("%s: pointers=%v want [%s]", tc.name, fields, tc.pointer)
+		}
+	}
+	// The rejected writes did not create a policy row.
+	got := callJSON(t, authReq(t, "GET", srv.URL+"/v1/sessions/"+sid+"/supervision", nil), http.StatusOK)
+	if got["enabled"] != false {
+		t.Fatalf("rejected PUT created policy: %v", got)
+	}
+
+	valid := map[string]any{
+		"enabled":      true,
+		"nudge_append": "continue {{wait_reason}}",
+		"modules": map[string]any{
+			"detectors":  []any{"response_timeout", "response_duplicate"},
+			"classifier": "builtin",
+			"notifiers":  []any{"inbox", "callback", "email", "channel"},
+			"actions":    []any{"nudge", "cancel", "escalate", "resolve"},
+		},
+	}
+	ok := callJSON(t, authReq(t, "PUT", srv.URL+"/v1/sessions/"+sid+"/supervision", valid), http.StatusOK)
+	if ok["nudge_append"] != "continue {{wait_reason}}" {
+		t.Fatalf("valid PUT projection=%v", ok)
+	}
+
+	// The file face is pre-write validated: a bad policy is config_invalid/422
+	// with a pointer under /files/supervision.json, and the stored policy is
+	// unchanged.
+	doc := `{"version":1,"sessions":{"` + sid + `":{"modules":{"detectors":["made_up"]}}}}`
+	_, err := rt.ConfigApply(context.Background(), map[string][]byte{"supervision.json": []byte(doc)}, "merge", false)
+	var pe *ports.Error
+	if !errors.As(err, &pe) || pe.Code != "config_invalid" || pe.HTTPStatus != 422 {
+		t.Fatalf("file apply err=%v want config_invalid/422", err)
+	}
+	wantPtr := "/files/supervision.json/sessions/" + sid + "/modules/detectors/0"
+	if len(pe.Pointers) != 1 || pe.Pointers[0] != wantPtr {
+		t.Fatalf("file apply pointers=%v want [%s]", pe.Pointers, wantPtr)
+	}
+	after := callJSON(t, authReq(t, "GET", srv.URL+"/v1/sessions/"+sid+"/supervision", nil), http.StatusOK)
+	if after["nudge_append"] != "continue {{wait_reason}}" || after["enabled"] != true {
+		t.Fatalf("failed file apply changed policy: %v", after)
+	}
+
+	// A defaults-only document has no session row to project, but ApplyConfig
+	// must still fail closed instead of accepting the invalid module silently.
+	badDefaults := `{"version":1,"defaults":{"modules":{"detectors":["made_up"]}},"sessions":{}}`
+	if err := os.WriteFile(filepath.Join(configDir, "supervision.json"), []byte(badDefaults), 0o644); err != nil {
+		t.Fatalf("write bad defaults: %v", err)
+	}
+	err = rt.ApplyConfig(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "supervision defaults") {
+		t.Fatalf("defaults-only invalid module: err=%v want supervision defaults rejection", err)
 	}
 }
 

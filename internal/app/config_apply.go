@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"acpprod/internal/ports"
+	sentinolevaluator "acpprod/internal/sentinel-evaluator"
 )
 
 const (
@@ -263,10 +264,18 @@ func (r *Runtime) planConfigChange(ctx context.Context, files map[string][]byte,
 // the SchemaRegistry does not cover, so they are parsed by the scheduler's own
 // rules before anything is written.
 func (r *Runtime) validateConfigCandidate(ctx context.Context, files map[string][]byte) error {
+	notifierPlugins := notifierKeysFromPluginsDoc(files)
+	if r != nil {
+		if keys, err := r.registeredNotifierKeys(ctx); err != nil {
+			return err
+		} else {
+			notifierPlugins = append(notifierPlugins, keys...)
+		}
+	}
 	resourceFiles := make(map[string][]byte, len(files))
 	for name, raw := range files {
 		if configProjectionOnlyFiles[filepath.Base(name)] {
-			if err := validateProjectionDocument(name, raw); err != nil {
+			if err := r.validateProjectionDocument(name, raw, notifierPlugins); err != nil {
 				return err
 			}
 			continue
@@ -340,7 +349,9 @@ func (r *Runtime) validateTriggerFile(name string, raw []byte) error {
 
 // validateProjectionDocument checks documents that never reach the generic
 // reconciler. The shapes mirror the projections in ApplyConfig and docs/14.
-func validateProjectionDocument(name string, raw []byte) error {
+// notifierPlugins is the union of already-registered kind=notifier keys and
+// plugins declared by the same candidate bundle.
+func (r *Runtime) validateProjectionDocument(name string, raw []byte, notifierPlugins []string) error {
 	switch filepath.Base(name) {
 	case "supervision.json":
 		var doc struct {
@@ -353,6 +364,21 @@ func validateProjectionDocument(name string, raw []byte) error {
 		}
 		if doc.Version == nil || *doc.Version != 1 {
 			return configDocumentInvalid(name, "version must be 1", "/version")
+		}
+		if doc.Defaults != nil {
+			if err := sentinolevaluator.ValidatePolicyBody(doc.Defaults, notifierPlugins); err != nil {
+				return prefixConfigInvalid(err, "/files/"+escapeJSONPointer(name)+"/defaults")
+			}
+		}
+		for sid, policy := range doc.Sessions {
+			if policy == nil {
+				return configDocumentInvalid(name, "session policy must be an object",
+					"/sessions/"+escapeJSONPointer(sid))
+			}
+			if err := sentinolevaluator.ValidatePolicyBody(policy, notifierPlugins); err != nil {
+				return prefixConfigInvalid(err,
+					"/files/"+escapeJSONPointer(name)+"/sessions/"+escapeJSONPointer(sid))
+			}
 		}
 		return nil
 	case "plugins.json":
@@ -433,6 +459,56 @@ func validateProjectionDocument(name string, raw []byte) error {
 		return nil
 	}
 	return nil
+}
+
+// notifierKeysFromPluginsDoc extracts kind=notifier keys declared by the
+// candidate plugins.json, so a bundle may reference a plugin it also installs.
+func notifierKeysFromPluginsDoc(files map[string][]byte) []string {
+	var keys []string
+	for name, raw := range files {
+		if filepath.Base(name) != "plugins.json" {
+			continue
+		}
+		var doc struct {
+			Plugins []map[string]any `json:"plugins"`
+		}
+		if json.Unmarshal(raw, &doc) != nil {
+			continue // the plugins document validator reports the syntax error
+		}
+		for _, plugin := range doc.Plugins {
+			if kind, _ := plugin["kind"].(string); kind != "notifier" {
+				continue
+			}
+			if key, _ := plugin["key"].(string); key != "" {
+				keys = append(keys, key)
+			}
+		}
+	}
+	return keys
+}
+
+// registeredNotifierKeys reads the installed kind=notifier plugin registry for
+// the runtime's own scope.
+func (r *Runtime) registeredNotifierKeys(ctx context.Context) ([]string, error) {
+	if r == nil || r.DB == nil {
+		return nil, nil
+	}
+	rows, err := r.DB.QueryContext(ctx,
+		`SELECT key FROM plugin WHERE workspace_id = ? AND environment_id = ? AND kind = 'notifier' ORDER BY key`,
+		r.configEnv.WorkspaceID, r.configEnv.EnvironmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		keys = append(keys, key)
+	}
+	return keys, rows.Err()
 }
 
 // configDocumentInvalid builds a config_invalid(422) with a JSON Pointer that

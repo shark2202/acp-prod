@@ -72,6 +72,20 @@ def _items(payload: Any) -> list[Any]:
     return []
 
 
+def _problem_fields(problem: Any) -> list[str]:
+    errors = problem.get("errors") if isinstance(problem, dict) else None
+    if not isinstance(errors, list):
+        return []
+    fields: list[str] = []
+    for entry in errors:
+        if not isinstance(entry, dict):
+            continue
+        field = entry.get("field")
+        if isinstance(field, str):
+            fields.append(field)
+    return fields
+
+
 def _create_session(ctx: CaseContext, name: str = "acceptance") -> tuple[str, dict[str, Any]]:
     body = {"agent": "fake", "name": name, "metadata": {"suite": "independent-acceptance"}}
     created = _json(ctx.http.post("/v1/sessions", body), 201, "create session")
@@ -1848,6 +1862,143 @@ def case_supervision_policy_gate(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_supervision_modules_validation(ctx: CaseContext) -> list[str]:
+    """FR-SEN12: Sentinel module selection is strict and fails closed.
+
+    A real PUT accepts the built-in detector/classifier/action vocabulary and a
+    registered kind=notifier plugin, while unknown detectors, a plugin
+    classifier, approval.decide, an unregistered notifier, an unknown
+    nudge_append variable, an over-2KiB append, and control-free UTF-8 rules are
+    rejected as validation_failed/422 with the exact JSON Pointer. The rejected
+    writes leave the last valid policy in place. The supervision.json file face
+    applies the same validator before writing.
+    """
+    sid, _ = _create_session(ctx, "acceptance-sen12")
+    valid_modules = {
+        "detectors": ["response_timeout", "response_duplicate"],
+        "classifier": "builtin",
+        "notifiers": ["inbox", "callback", "email", "channel"],
+        "actions": ["nudge", "cancel", "escalate", "resolve"],
+    }
+    valid = _json(
+        ctx.http.request(
+            "PUT",
+            f"/v1/sessions/{sid}/supervision",
+            {
+                "enabled": True,
+                "classify_after_seconds": 0,
+                "nudge_append": "continue {{wait_reason}}",
+                "modules": valid_modules,
+            },
+        ),
+        200,
+        "valid builtin modules",
+    )
+    require(valid.get("modules") == valid_modules, f"valid modules projection={valid}")
+    require(valid.get("nudge_append") == "continue {{wait_reason}}", f"valid append={valid}")
+
+    invalid: list[tuple[str, dict[str, Any], str]] = [
+        ("unknown detector", {"modules": {"detectors": ["response_timeout", "made_up"]}}, "/modules/detectors/1"),
+        ("plugin detector", {"modules": {"detectors": ["acme.oncall"]}}, "/modules/detectors/0"),
+        ("plugin classifier", {"modules": {"classifier": "acme.model"}}, "/modules/classifier"),
+        ("approval.decide action", {"modules": {"actions": ["nudge", "approval.decide"]}}, "/modules/actions/1"),
+        ("unknown notifier", {"modules": {"notifiers": ["inbox", "acme.ghost"]}}, "/modules/notifiers/1"),
+        ("unknown module group", {"modules": {"plugins": []}}, "/modules/plugins"),
+        ("goal variable", {"nudge_append": "continue {{goal}}"}, "/nudge_append"),
+        ("expression", {"nudge_append": "continue {{wait_reason|upper}}"}, "/nudge_append"),
+        ("over 2KiB", {"nudge_append": "a" * 2049}, "/nudge_append"),
+        ("control char", {"nudge_append": "continue\u0001now"}, "/nudge_append"),
+    ]
+    for label, body, pointer in invalid:
+        resp = ctx.http.request("PUT", f"/v1/sessions/{sid}/supervision", {"enabled": True, **body})
+        require(resp.status == 422, f"{label}: status={resp.status} body={resp.text[:400]}")
+        problem = resp.json()
+        require(problem.get("code") == "validation_failed", f"{label}: problem={problem}")
+        fields = _problem_fields(problem)
+        require(fields == [pointer], f"{label}: pointers={fields} want [{pointer}]")
+
+    unchanged = _json(ctx.http.get(f"/v1/sessions/{sid}/supervision"), 200, "policy after rejects")
+    require(unchanged.get("modules") == valid_modules, f"rejected PUT changed modules: {unchanged}")
+    require(unchanged.get("nudge_append") == "continue {{wait_reason}}", f"rejected PUT changed append: {unchanged}")
+
+    # A registered kind=notifier plugin is the only external module reference.
+    _json(
+        ctx.http.post(
+            "/v1/plugins",
+            {
+                "key": "acme.oncall",
+                "kind": "notifier",
+                "integration": "process",
+                "version": "1.0.0",
+                "entrypoint": ["/bin/true"],
+            },
+        ),
+        201,
+        "install notifier plugin",
+    )
+    with_plugin = _json(
+        ctx.http.request(
+            "PUT",
+            f"/v1/sessions/{sid}/supervision",
+            {"enabled": True, "modules": {"notifiers": ["inbox", "acme.oncall"]}},
+        ),
+        200,
+        "registered notifier plugin",
+    )
+    require(with_plugin.get("modules", {}).get("notifiers") == ["inbox", "acme.oncall"], f"plugin modules={with_plugin}")
+
+    # The supervision.json file face validates before writing: bad modules and a
+    # bad nudge_append are config_invalid/422 with a pointer under the file path,
+    # and the stored policy does not move.
+    bad_doc = json.dumps(
+        {"version": 1, "sessions": {sid: {"modules": {"detectors": ["made_up"]}}}},
+        separators=(",", ":"),
+    )
+    bad = ctx.http.post("/v1/config/apply", {"files": {"supervision.json": bad_doc}})
+    require(bad.status == 422, f"file module reject status={bad.status} body={bad.text[:400]}")
+    problem = bad.json()
+    require(problem.get("code") in ("config_invalid", "validation_failed"), f"file module problem={problem}")
+    want_ptr = f"/files/supervision.json/sessions/{sid}/modules/detectors/0"
+    require(_problem_fields(problem) == [want_ptr], f"file module pointers={_problem_fields(problem)} want [{want_ptr}]")
+
+    bad_append_doc = json.dumps(
+        {"version": 1, "sessions": {sid: {"nudge_append": "{{goal}}"}}},
+        separators=(",", ":"),
+    )
+    bad = ctx.http.post("/v1/config/apply", {"files": {"supervision.json": bad_append_doc}})
+    require(bad.status == 422, f"file append reject status={bad.status} body={bad.text[:400]}")
+    want_ptr = f"/files/supervision.json/sessions/{sid}/nudge_append"
+    require(_problem_fields(bad.json()) == [want_ptr], f"file append pointers={_problem_fields(bad.json())} want [{want_ptr}]")
+
+    after = _json(ctx.http.get(f"/v1/sessions/{sid}/supervision"), 200, "policy after bad files")
+    require(after.get("modules", {}).get("notifiers") == ["inbox", "acme.oncall"], f"bad file apply changed policy: {after}")
+
+    good_doc = json.dumps(
+        {
+            "version": 1,
+            "sessions": {
+                sid: {
+                    "enabled": True,
+                    "nudge_append": "continue {{reason}}",
+                    "modules": {"notifiers": ["inbox", "acme.oncall"]},
+                }
+            },
+        },
+        separators=(",", ":"),
+    )
+    _json(ctx.http.post("/v1/config/apply", {"files": {"supervision.json": good_doc}}), 200, "valid file apply")
+    applied = _json(ctx.http.get(f"/v1/sessions/{sid}/supervision"), 200, "policy after valid file")
+    require(applied.get("nudge_append") == "continue {{reason}}", f"valid file append={applied}")
+    require(applied.get("modules", {}).get("notifiers") == ["inbox", "acme.oncall"], f"valid file modules={applied}")
+
+    return [
+        f"valid builtin modules accepted on {sid}",
+        f"{len(invalid)} invalid PUTs -> 422 validation_failed with exact pointers",
+        "registered notifier plugin acme.oncall accepted; unknown acme.ghost rejected",
+        "file apply module/append rejects -> 422 config_invalid; valid file applied",
+    ]
+
+
 def case_config_multi_file_atomicity(ctx: CaseContext) -> list[str]:
     """FR-CFG5: a multi-file candidate is all-or-nothing.
 
@@ -3009,6 +3160,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN11", "FR-SEN3"),
         description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
         fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-49",
+        title="Sentinel modules and nudge_append validation fail closed",
+        requirements=("FR-SEN12",),
+        description="A real PUT accepts the built-in detector/classifier/action vocabulary and a registered kind=notifier plugin, while unknown detectors, a plugin classifier, approval.decide, an unregistered notifier, an unknown nudge_append variable, an over-2KiB append and a control character are rejected as validation_failed/422 with exact JSON Pointers and no policy write. The supervision.json file face applies the same validator before writing and accepts a valid document.",
+        fn=case_supervision_modules_validation,
     ),
     Case(
         id="ACC-48",

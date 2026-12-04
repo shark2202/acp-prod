@@ -72,6 +72,10 @@ type Options struct {
 	// Wake injects a reply turn back into the same session. It is called after
 	// the escalation state is committed; agent I/O never runs in a DB tx.
 	Wake func(ctx context.Context, sessionID, text string) error
+	// NotifierKeys returns the registered kind=notifier plugin keys visible to
+	// env. It is consulted when a policy names a notifier outside the built-in
+	// set; nil means only built-ins are known. An error fails the write closed.
+	NotifierKeys func(ctx context.Context, env ports.EnvScope) ([]string, error)
 	// TokenSecret seeds the HMAC reply token. Empty uses a per-process random
 	// secret (tokens then do not survive a restart, which is acceptable: the
 	// /v1 reply path addresses an escalation by id).
