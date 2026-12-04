@@ -2,6 +2,9 @@
 //
 // It exists so tests and local smoke checks can exercise the ACP round-trip
 // (initialize → session/new → session/prompt) without a real agent binary.
+// The probe/fault flags are explicit black-box acceptance modes: they make the
+// agent record what the supervisor sends on the wire and inject controlled
+// stdio faults without importing any product package.
 package main
 
 import (
@@ -15,9 +18,22 @@ import (
 
 func main() {
 	delay := flag.Duration("delay", 0, "delay before each session/prompt response (acceptance timeout/cancel probes)")
+	captureFrames := flag.String("capture-frames", "", "append every inbound frame as one JSON line (requires --require-ndjson)")
+	probeClient := flag.String("probe-client", "", "on the first session/prompt, probe unsupported client methods and record each -32601 reply")
+	requireNDJSON := flag.Bool("require-ndjson", false, "accept only newline-delimited JSON frames (one JSON value per line)")
+	stderrFlood := flag.Int("stderr-flood-bytes", 0, "on a prompt containing STDERR_FLOOD, write this many bytes to stderr before answering")
+	faultOnPrompt := flag.String("fault-on-prompt", "", "on a prompt containing FAULT, inject a wire fault: malformed|oversized")
+	oversizedBytes := flag.Int("oversized-bytes", 0, "oversized fault notification payload size in bytes (default 4MiB)")
 	flag.Parse()
 	srv := fakeagent.New()
 	srv.PromptDelay = *delay
+	srv.CaptureFramesPath = *captureFrames
+	srv.ProbeClientPath = *probeClient
+	srv.RequireNDJSON = *requireNDJSON
+	srv.Stderr = os.Stderr
+	srv.StderrFloodBytes = *stderrFlood
+	srv.FaultOnPrompt = *faultOnPrompt
+	srv.OversizedBytes = *oversizedBytes
 	// The standalone acceptance fixture models an ACP agent that accepts the
 	// standard mcpServers field on resume/load, so explicit resume can be tested
 	// through the real server with MCP injection enabled.

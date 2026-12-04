@@ -10,9 +10,11 @@ package fakeagent
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -94,9 +96,46 @@ type Server struct {
 	// marker crash, so a resumed process can still serve later turns.
 	CrashOnPrompt bool
 
+	// CaptureFramesPath, when set, appends every inbound request frame as one
+	// JSON line: {"pid":N,"method":"...","bytes":N,"newline":true,"raw":"..."}.
+	// raw is the exact wire line without its trailing newline, so acceptance
+	// can prove newline-delimited JSON framing rather than infer it.
+	CaptureFramesPath string
+
+	// RequireNDJSON makes Serve read newline-delimited JSON: every inbound
+	// message must be exactly one JSON value on its own newline-terminated line.
+	RequireNDJSON bool
+
+	// ProbeClientPath, when set, makes the agent issue unsupported client
+	// method requests on the first session/prompt (inside a live turn) and
+	// record each JSON-RPC response as one JSON line. It proves the client
+	// advertises no fs/*, terminal/* or auth capabilities and rejects them
+	// with -32601 without disturbing the turn in flight.
+	ProbeClientPath string
+
+	// ProbeMethods overrides the default unsupported client-method list.
+	ProbeMethods []string
+
+	// Stderr receives simulated agent log output. Nil discards it.
+	Stderr io.Writer
+
+	// StderrFloodBytes, when > 0, makes a prompt containing stderrFloodMarker
+	// write that many bytes to Stderr before answering, so a supervisor's
+	// bounded stderr drain can be exercised without blocking the frame stream.
+	StderrFloodBytes int
+
+	// FaultOnPrompt injects a wire fault when a prompt contains faultMarker:
+	// "malformed" writes a truncated JSON object and exits; "oversized" writes
+	// one large valid notification before answering normally.
+	FaultOnPrompt string
+
+	// OversizedBytes is the oversized notification payload size (default 4MiB).
+	OversizedBytes int
+
 	mu        sync.Mutex
 	promptIdx int
 	sessionNo int
+	probed    bool
 }
 
 // New returns a fake agent with a deterministic default script.
@@ -163,22 +202,81 @@ func (s *Server) captureParams(path string, params json.RawMessage) {
 	_, _ = f.Write(line)
 }
 
+// frameSource reads one inbound message and, in NDJSON mode, the exact raw line
+// (without its trailing newline) plus whether the frame was newline terminated.
+type frameSource func() (rpcMessage, []byte, bool, error)
+
 // Serve reads requests until EOF or ctx cancellation, writing responses.
 func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
-	dec := json.NewDecoder(r)
 	enc := json.NewEncoder(w)
+	var next frameSource
+	if s.RequireNDJSON {
+		br := bufio.NewReader(r)
+		next = func() (rpcMessage, []byte, bool, error) {
+			line, err := br.ReadBytes('\n')
+			if err != nil {
+				if len(line) == 0 {
+					return rpcMessage{}, nil, false, err
+				}
+				return rpcMessage{}, line, false, err
+			}
+			trimmed := bytes.TrimSpace(line)
+			if len(trimmed) == 0 {
+				return rpcMessage{}, line, true, fmt.Errorf("fake agent: empty NDJSON frame")
+			}
+			var msg rpcMessage
+			if err := json.Unmarshal(trimmed, &msg); err != nil {
+				return rpcMessage{}, line, true, fmt.Errorf("fake agent: invalid NDJSON frame: %w", err)
+			}
+			return msg, bytes.TrimSuffix(line, []byte("\n")), true, nil
+		}
+	} else {
+		dec := json.NewDecoder(r)
+		next = func() (rpcMessage, []byte, bool, error) {
+			var msg rpcMessage
+			err := dec.Decode(&msg)
+			return msg, nil, false, err
+		}
+	}
+	return s.serve(ctx, enc, w, next)
+}
+
+func (s *Server) serve(ctx context.Context, enc *json.Encoder, w io.Writer, next frameSource) error {
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
 		}
-		var msg rpcMessage
-		if err := dec.Decode(&msg); err != nil {
+		msg, raw, newline, err := next()
+		if err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			return err
+		}
+		if s.CaptureFramesPath != "" && raw != nil {
+			s.captureFrame(msg.Method, raw, newline)
+		}
+		if s.ProbeClientPath != "" && msg.Method == "session/prompt" && !s.probed {
+			s.probed = true
+			s.probeClient(enc, next)
+		}
+		if s.FaultOnPrompt != "" && msg.Method == "session/prompt" && promptContains(msg.Params, faultMarker) {
+			switch s.FaultOnPrompt {
+			case "malformed":
+				_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":`)
+				return nil
+			case "oversized":
+				if err := s.writeOversized(enc, msg.Params); err != nil {
+					return err
+				}
+			}
+		}
+		if s.StderrFloodBytes > 0 && msg.Method == "session/prompt" && promptContains(msg.Params, stderrFloodMarker) {
+			if err := writeFlood(s.Stderr, s.StderrFloodBytes); err != nil {
+				return err
+			}
 		}
 		if s.CrashOnPrompt && msg.Method == "session/prompt" && promptHasMarker(msg.Params) {
 			return ErrCrashed
@@ -195,6 +293,149 @@ func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 			}
 		}
 	}
+}
+
+// captureFrame appends one inbound frame with its exact wire bytes so
+// acceptance can assert one JSON value per newline-terminated line.
+func (s *Server) captureFrame(method string, raw []byte, newline bool) {
+	record, err := json.Marshal(map[string]any{
+		"pid":     os.Getpid(),
+		"method":  method,
+		"bytes":   len(raw),
+		"newline": newline,
+		"raw":     string(raw),
+	})
+	if err != nil {
+		return
+	}
+	s.appendLine(s.CaptureFramesPath, record)
+}
+
+// probeClient sends unsupported client-method requests to the supervisor and
+// records each JSON-RPC error response. It runs before the initialize reply so
+// no session/new request can interleave with the probes.
+func (s *Server) probeClient(enc *json.Encoder, next frameSource) {
+	methods := s.ProbeMethods
+	if len(methods) == 0 {
+		methods = []string{
+			"fs/read_text_file", "fs/write_text_file",
+			"terminal/create", "terminal/output", "terminal/kill",
+			"auth/login", "authenticate", "logout", "auth/logout",
+		}
+	}
+	pending := make(map[string]string, len(methods))
+	for i, method := range methods {
+		id := "probe-" + strconv.Itoa(i+1)
+		pending[id] = method
+		req := map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": map[string]any{}}
+		if err := enc.Encode(req); err != nil {
+			s.recordProbe(method, id, err.Error())
+			return
+		}
+	}
+	for len(pending) > 0 {
+		msg, _, _, err := next()
+		if err != nil {
+			for id, method := range pending {
+				s.recordProbe(method, id, err.Error())
+			}
+			return
+		}
+		if msg.Method != "" {
+			continue
+		}
+		key := strings.Trim(string(msg.ID), `"`)
+		method, ok := pending[key]
+		if !ok {
+			continue
+		}
+		delete(pending, key)
+		probe := &probeResult{pid: os.Getpid(), method: method, requestID: key}
+		if msg.Error != nil {
+			probe.error = msg.Error
+		} else if len(msg.Result) > 0 {
+			probe.result = json.RawMessage(msg.Result)
+		}
+		s.appendProbe(probe)
+	}
+}
+
+type probeResult struct {
+	pid       int
+	method    string
+	requestID string
+	result    json.RawMessage
+	error     *RPCError
+}
+
+func (s *Server) recordProbe(method, id, readErr string) {
+	s.appendProbe(&probeResult{pid: os.Getpid(), method: method, requestID: id, error: &RPCError{Code: 0, Message: readErr}})
+}
+
+func (s *Server) appendProbe(p *probeResult) {
+	record := map[string]any{"pid": p.pid, "method": p.method, "request_id": p.requestID}
+	if p.error != nil {
+		record["error"] = p.error
+	} else if len(p.result) > 0 {
+		record["result"] = p.result
+	} else {
+		record["result"] = nil
+	}
+	line, err := json.Marshal(record)
+	if err != nil {
+		return
+	}
+	s.appendLine(s.ProbeClientPath, line)
+}
+
+func (s *Server) writeOversized(enc *json.Encoder, raw json.RawMessage) error {
+	size := s.OversizedBytes
+	if size <= 0 {
+		size = 4 << 20
+	}
+	sessionID := paramsString(raw, "sessionId")
+	text := strings.Repeat("x", size)
+	return enc.Encode(map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "session/update",
+		"params": map[string]any{
+			"sessionId": sessionID,
+			"update": map[string]any{
+				"sessionUpdate": "agent_message_chunk",
+				"content":       map[string]any{"type": "text", "text": text},
+			},
+		},
+	})
+}
+
+func (s *Server) appendLine(path string, line []byte) {
+	if path == "" {
+		return
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	_, _ = f.Write(append(line, '\n'))
+}
+
+func writeFlood(w io.Writer, n int) error {
+	if w == nil || n <= 0 {
+		return nil
+	}
+	chunk := bytes.Repeat([]byte("agent-stderr-line\n"), 64)
+	for n > 0 {
+		size := len(chunk)
+		if n < size {
+			size = n
+		}
+		if _, err := w.Write(chunk[:size]); err != nil {
+			return err
+		}
+		n -= size
+	}
+	return nil
 }
 
 func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
@@ -322,9 +563,20 @@ func errResp(id json.RawMessage, e *RPCError) *rpcResponse {
 // crashMarker is the substring a prompt must contain to trigger CrashOnPrompt.
 const crashMarker = "CRASH"
 
+// faultMarker / stderrFloodMarker select explicit acceptance fault modes.
+const (
+	faultMarker       = "FAULT"
+	stderrFloodMarker = "STDERR_FLOOD"
+)
+
 // promptHasMarker reports whether a session/prompt's text contains crashMarker.
 // Params shape: {"prompt":[{"type":"text","text":"..."}], ...}.
 func promptHasMarker(raw json.RawMessage) bool {
+	return promptContains(raw, crashMarker)
+}
+
+// promptContains reports whether any text part contains marker.
+func promptContains(raw json.RawMessage, marker string) bool {
 	if len(raw) == 0 {
 		return false
 	}
@@ -337,7 +589,7 @@ func promptHasMarker(raw json.RawMessage) bool {
 		return false
 	}
 	for _, part := range p.Prompt {
-		if strings.Contains(part.Text, crashMarker) {
+		if strings.Contains(part.Text, marker) {
 			return true
 		}
 	}
