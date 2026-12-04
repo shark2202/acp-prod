@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-04（ACP wire S2/S9 验收）
+
+* **S9**：ACC-55 真实捕获 initialize，clientCapabilities 无 fs/terminal/auth；回合内 9 个客户端方法全部 -32601，后续回合成功。
+* **S2**：ACC-56/57 覆盖严格 NDJSON、256KiB stderr flood、4MiB frame、坏帧恢复；修复 supervisor stderr drain 在 cap 后停止导致 agent 阻塞。
+* **基线**：55/55 PASS、FR 85/116、31 GAP；S7 仍缺每连接 v1/v2 选择。
+
 ## 2026-12-04（ACP session config option）
 
 * **S8**：P37 增加 `Supervisor.SetConfigOption` 与 `PATCH /v1/sessions/{id}/config`；无 capability/非法选项返回结构化 422，会话保持可用。

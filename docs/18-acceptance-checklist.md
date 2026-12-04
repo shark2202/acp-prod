@@ -385,6 +385,13 @@ FR 域计数（供 §1 行校验）：
 - [x] 路由 `PATCH /v1/sessions/{id}/config`，body `{config_id,value}`；成功返回 agent `configOptions` 投影。
 - [x] agent 无 `configOptions` 能力 → 422 `agent_capability_missing`；agent `-32602` → 422 `config_option_unsupported`；拒绝不关闭会话。
 - [x] fake-agent 支持 `model`/`thought_level` 及 capability-absent 模式；`ACC-52` 覆盖成功、未知选项、无能力三路径；全量 **52/52 PASS**，FR **83/116**、33 GAP，FR-S8 PASS。
+### P38 ACP wire 黑盒验收（S2/S9） — **已交付（本轮）**
+
+- [x] `ACC-55`（FR-S9）：真实 server + 外部 fake ACP；`initialize.clientCapabilities={}`，无 `fs`/`terminal`/`auth` 键；回合内 `fs/read_text_file|write_text_file`、`terminal/create|output|kill`、`auth/login`、`authenticate`、`logout`、`auth/logout` 全部 `-32601`；后续回合仍成功。
+- [x] `ACC-56`（FR-S2）：严格 NDJSON 捕获一行一个 JSON；256 KiB stderr flood + 4 MiB 合法 frame 不破坏回合、不污染日志；发现并修复 supervisor 在 `StderrLimit` 后停止 drain 导致 agent 阻塞的问题（继续丢弃到 EOF）。
+- [x] `ACC-57`（FR-S2）：截断 frame 快速失败而非 `turn_timeout`；healthz/readyz 200，server 存活，新会话正常。
+- [x] 全量 **55/55 PASS**，FR **85/116**、31 GAP；S2/S9 PASS。
+- [ ] `FR-S7` 仍为 GAP：`Negotiate` 固定发送 `protocolVersion: 1`，`SupportedProtocolVersions={1,2}` 仅校验 agent 回复，缺少每连接 v1/v2 选择与双契约路径。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -396,7 +403,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（52 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**52 PASS / 0 FAIL**；FR 已映射 83/116，其余 33 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（55 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**55 PASS / 0 FAIL**；FR 已映射 85/116，其余 31 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
