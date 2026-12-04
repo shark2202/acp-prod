@@ -319,7 +319,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `FileProvider` 记住已加载的配置文档；文档从 media 删除后 `MissingFiles` 返回缺失路径。
 - [x] `GET /v1/config/status.file_missing` 不再固定空数组，而是报告已删除的 `triggers.json` 等文档；投影保留上一版，避免静默丢失。
 - [x] 单元 `TestFileProviderReportsMissingFiles`；独立 `ACC-43` 真实创建/删除配置文档并检查 status。
-- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；测试 **369 internal / 372 internal+cmd**。
+- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 将测试基线更新为 **371/374**。
 - 未做：CFG8 的 trigger 本体 `file_missing` 标记、config resolve、P6/P7。
 ### P28 CLI 备份/DB 完整性独立验收 — **已交付（本轮）**
 
