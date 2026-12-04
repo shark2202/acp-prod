@@ -21,13 +21,15 @@ type ConfigReader interface {
 	ConfigExport(ctx context.Context) (map[string]any, error)
 }
 
-// ConfigWriter is the config validate/apply/rollback surface. Documents are raw
-// config text (never resolved secrets); the runtime validates them with the same
-// schema/reconciler path the file provider uses. nil degrades closed with 501.
+// ConfigWriter is the config validate/apply/rollback/resolve surface. Documents
+// are raw config text (never resolved secrets); the runtime validates them with
+// the same schema/reconciler path the file provider uses. nil degrades closed
+// with 501.
 type ConfigWriter interface {
 	ConfigValidate(ctx context.Context, files map[string][]byte, mode string) (map[string]any, error)
 	ConfigApply(ctx context.Context, files map[string][]byte, mode string, dryRun bool) (map[string]any, error)
 	ConfigRollback(ctx context.Context, toGeneration *uint64) (map[string]any, error)
+	ConfigResolve(ctx context.Context, key, strategy string) (map[string]any, error)
 }
 
 func (s *Server) handleConfigInventory(w http.ResponseWriter, r *http.Request) {
@@ -155,6 +157,66 @@ func (s *Server) handleConfigRollback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// handleConfigResolve settles one preserved file/API conflict. It is a config
+// write: take_file rewrites the authoritative media and re-projects it, while
+// take_api keeps the committed store state (with best-effort writeback when the
+// provider advertises it).
+func (s *Server) handleConfigResolve(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "config:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "config"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ConfigWriter == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	key, strategy, err := decodeConfigResolve(r)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	out, err := s.deps.ConfigWriter.ConfigResolve(r.Context(), key, strategy)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// decodeConfigResolve parses {key, strategy}. Both fields are required; an
+// unknown strategy is a 422 with a pointer rather than a silent default.
+func decodeConfigResolve(r *http.Request) (string, string, error) {
+	var body struct {
+		Key      json.RawMessage `json:"key"`
+		Strategy json.RawMessage `json:"strategy"`
+	}
+	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
+	if err := dec.Decode(&body); err != nil {
+		return "", "", invalidRequest("invalid JSON body")
+	}
+	if body.Key == nil {
+		return "", "", validationFailed("key is required", "/key")
+	}
+	var key string
+	if err := json.Unmarshal(body.Key, &key); err != nil || key == "" {
+		return "", "", validationFailed("key must be a non-empty string", "/key")
+	}
+	if body.Strategy == nil {
+		return "", "", validationFailed("strategy is required", "/strategy")
+	}
+	var strategy string
+	if err := json.Unmarshal(body.Strategy, &strategy); err != nil {
+		return "", "", validationFailed("strategy must be a string", "/strategy")
+	}
+	switch strategy {
+	case "take_file", "take_api":
+	default:
+		return "", "", validationFailed("strategy must be take_file or take_api", "/strategy")
+	}
+	return key, strategy, nil
 }
 
 // decodeConfigRollback accepts an optional {to_generation} body. An absent,
