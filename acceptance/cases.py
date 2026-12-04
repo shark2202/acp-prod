@@ -2575,6 +2575,42 @@ def _wait_turn_http(api: HTTP, turn_id: str, timeout: float = 25.0) -> dict[str,
     raise AcceptanceFailure(f"quota turn {turn_id} did not finish: {last}")
 
 
+def case_turn_cancel_timeout(ctx: CaseContext) -> list[str]:
+    """FR-T4: cancel a running turn and enforce a configured prompt timeout."""
+    cancel_srv = ServerFixture(ctx.server.repo_root)
+    cancel_srv.start(agent_args=["--delay=2s"])
+    cancel_api = HTTP(cancel_srv.base_url)
+    try:
+        created = _json(cancel_api.post("/v1/sessions", {"agent": "fake", "name": "cancel-probe"}), 201, "cancel session")
+        sid = created["session_id"]
+        submitted = _json(cancel_api.post(f"/v1/sessions/{sid}/turns", {"text": "slow cancel probe"}), 202, "cancel turn")
+        tid = str(submitted.get("turn_id") or submitted.get("id"))
+        time.sleep(0.2)
+        cancelled = cancel_api.post(f"/v1/turns/{tid}/cancel", {})
+        require(cancelled.status == 200, f"cancel status={cancelled.status}: {cancelled.text[:300]}")
+        final = _wait_turn_http(cancel_api, tid, timeout=15)
+        require(final.get("status") == "cancelled", f"cancelled turn={final}")
+        cancel_evidence = f"turn={tid} status=cancelled"
+    finally:
+        cancel_srv.cleanup()
+
+    timeout_srv = ServerFixture(ctx.server.repo_root)
+    timeout_srv.start(agent_args=["--delay=2s"], env_overrides={"ACP_PROD_TURN_TIMEOUT": "1s"})
+    timeout_api = HTTP(timeout_srv.base_url)
+    try:
+        created = _json(timeout_api.post("/v1/sessions", {"agent": "fake", "name": "timeout-probe"}), 201, "timeout session")
+        sid = created["session_id"]
+        submitted = _json(timeout_api.post(f"/v1/sessions/{sid}/turns", {"text": "slow timeout probe"}), 202, "timeout turn")
+        tid = str(submitted.get("turn_id") or submitted.get("id"))
+        final = _wait_turn_http(timeout_api, tid, timeout=15)
+        require(final.get("status") == "failed", f"timeout turn={final}")
+        require(final.get("error") == "turn_timeout", f"timeout error={final}")
+        timeout_evidence = f"turn={tid} status=failed error=turn_timeout"
+    finally:
+        timeout_srv.cleanup()
+    return [cancel_evidence, timeout_evidence]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2806,6 +2842,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN11", "FR-SEN3"),
         description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
         fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-46",
+        title="Turn cancellation and configured prompt timeout",
+        requirements=("FR-T4",),
+        description="A delayed real fake-agent turn can be cancelled; ACP_PROD_TURN_TIMEOUT cancels an overlong prompt as turn_timeout.",
+        fn=case_turn_cancel_timeout,
     ),
     Case(
         id="ACC-45",

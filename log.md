@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-04（turn cancel/timeout）
+
+* **FR-T4**：新增 `--turn-timeout` / `ACP_PROD_TURN_TIMEOUT`；prompt deadline 明确映射 `turn_timeout`，不再落 `internal_error`。
+* **验收**：fake-agent 支持 `--delay`；ACC-46 真实 cancel 与 timeout 独立验证；全量 46/46、FR 77/116、39 GAP。
+
 ## 2026-12-04（配置冲突 / workspace 配额）
 
 * **FR-CFG7**：CAS 冲突落盘 `.acp-prod/conflicts/`，`GET /v1/config/status` 暴露 open 冲突，`POST /v1/config/resolve` 支持 take_file/take_api；无跨子系统原子声称。

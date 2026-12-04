@@ -347,6 +347,13 @@ FR 域计数（供 §1 行校验）：
 - [x] API 在 session create / turn enqueue 前 fail-closed 检查；429 `quota_exceeded` + `Retry-After` + `retry_after` body；检查器错误 503，不静默放行。
 - [x] `ACP_PROD_WORKSPACE_MAX_SESSIONS` / `ACP_PROD_WORKSPACE_DAILY_TURNS`（0 关闭）；测试 `TestQuotaSessionsUnderAtOverAndIsolated`、`TestQuotaDailyTurnsUnderAtOverIsolated`、`TestEnforceQuotaDenialContract` 等；独立 `ACC-45` 真实 server 覆盖双维度 429、Retry-After 与无副作用。
 - 未做：workspace 级每日邮件配额（sender 仅有 per-sender daily_limit）；检查与 session/turn 写入非共事务，瞬时并发可短暂超出（顺序硬限制已验）。
+### P32 Turn cancel/timeout 独立验收 — **已交付（本轮）**
+
+- [x] 增加服务端 `--turn-timeout` / `ACP_PROD_TURN_TIMEOUT`（默认 30m），并接入 `Supervisor.TurnTimeout`。
+- [x] 修复 `sendPrompt` 在 prompt deadline 时返回 `turn_timeout` typed error（此前被归类为 `internal_error`）。
+- [x] fake-agent 支持 `--delay`；独立 `ACC-46` 用真实 server 验证运行中 cancel→`cancelled`，以及 `ACP_PROD_TURN_TIMEOUT=1s` + 2s agent delay→`failed` + `turn_timeout`。
+- [x] 全量 **46/46 PASS**，FR **77/116**、39 GAP；超时/取消语义有独立黑盒证据。
+- 未做：配置热更新中的 timeout 变更、真实 agent 长流式首 token 超时（当前按整个 prompt 计时）。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -358,7 +365,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（45 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**45 PASS / 0 FAIL**；FR 已映射 76/116，其余 40 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（46 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**46 PASS / 0 FAIL**；FR 已映射 77/116，其余 39 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

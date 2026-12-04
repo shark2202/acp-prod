@@ -171,7 +171,7 @@ class ServerFixture:
             if proc.returncode != 0:
                 raise RuntimeError(f"build {name} failed ({proc.returncode}):\n{proc.stdout}")
 
-    def start(self, env_overrides: dict[str, str] | None = None) -> None:
+    def start(self, env_overrides: dict[str, str] | None = None, agent_args: list[str] | None = None) -> None:
         self.build()
         self.port = free_port()
         self.base_url = f"http://127.0.0.1:{self.port}"
@@ -199,6 +199,7 @@ class ServerFixture:
                 "--config-root", str(self.config_dir),
                 "--agent-key", "fake",
                 "--agent-cmd", str(self.bin_dir / "fake-agent"),
+                "--agent-args", " ".join(agent_args or []),
             ],
             cwd=self.repo_root,
             env=env,

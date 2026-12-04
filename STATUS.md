@@ -9,7 +9,7 @@
 | 指标 | 实测 |
 |---|---|
 | 代码/证据 HEAD | `e14a746` |
-| 独立验收 | **45/45 PASS**，FR **76/116**，40 GAP |
+| 独立验收 | **46/46 PASS**，FR **77/116**，39 GAP |
 | 测试函数 | **391 internal / 394 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **103 / 49 paths · 68 ops（68/68）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
@@ -659,6 +659,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-04T06:54Z **P29：真实 ACP 兼容性**：API 缺省 workdir 使用绝对 cwd；ACP `-32603` 归类 `provider_error`；`scripts/real_acp_smoke.py` 真实 `hermes-acp` turn **succeeded**；`codex-acp` wire 通过 initialize/session-new，prompt 因账号无模型权限为 provider 403。测试 **371/374**，验收 44/44、FR 75/116、41 GAP。
 
 - 2026-12-04T07:27Z **P30/P31：配置冲突 resolve + workspace 配额**：`POST /v1/config/resolve`（take_file/take_api）、冲突落盘/status；workspace 会话/日回合硬配额 429 `quota_exceeded` + `Retry-After`。独立 `ACC-45` 覆盖配额；全量 **45/45 PASS**，FR **76/116**、40 GAP。
+
+- 2026-12-04T10:09Z **P32：turn cancel/timeout 独立验收**：新增 `--turn-timeout`/`ACP_PROD_TURN_TIMEOUT`；prompt deadline 返回 `turn_timeout`；fake-agent `--delay`；ACC-46 真实 cancel→cancelled、timeout→failed/turn_timeout。全量 **46/46 PASS**，FR **77/116**、39 GAP。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

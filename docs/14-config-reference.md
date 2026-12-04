@@ -558,6 +558,7 @@ stdio 传输无监听地址：由 TUI/IDE 作为 agent 条目拉起 `acp-prod ga
 | `ACP_PROD_RECLAIM_INTERVAL` | `30s` | 空闲/常驻回收扫描周期（`--reclaim-interval`） |
 | `ACP_PROD_WORKSPACE_MAX_SESSIONS` | `0` | workspace 最大非终态会话数（FR-OPS3；0 关闭） |
 | `ACP_PROD_WORKSPACE_DAILY_TURNS` | `0` | workspace 每 UTC 日最大回合数（FR-OPS3；0 关闭，超限 429 `quota_exceeded` + `Retry-After`） |
+| `ACP_PROD_TURN_TIMEOUT` | `30m` | 单次 session/prompt 上限；到点 cancel 并标记 `turn_timeout`（FR-T4） |
 | `ACP_PROD_CONFIG_WATCH` | `true` | 文件配置热 reload（`--config-watch`；0 禁用）；仅 CLI/env，不读 `acp_prod.json` 的 hot_reload 字段 |
 | `ACP_PROD_CONFIG_DEBOUNCE` | `500ms` | 文件配置稳定防抖（`--config-debounce`） |
 | `ACP_PROD_MAX_QUEUE_DEPTH` | `32` | 会话队列上限 |
