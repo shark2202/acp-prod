@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 50 / 69 |
 | OpenAPI 已路由 | 69 / 69（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 421（internal）/ 428（internal+cmd） |
+| 测试函数 | 425（internal）/ 432（internal+cmd） |
 | CLI case 标签（含嵌套） | 87 |
 | docs（00–18） | 19 |
 
@@ -397,6 +397,12 @@ FR 域计数（供 §1 行校验）：
 - [x] `ConfigApplyIf`：`expected_generation` 或 `If-Match` 乐观写；generation 不匹配返回 409 `config_conflict`，不覆盖已提交版本。
 - [x] 冲突记录保存落败文件快照 + 当前文档元数据；`GET /v1/config/status.conflicts` 不泄露文档体；`take_file` / `take_api` 都可收敛。
 - [x] `ACC-58` 真实双写者并发注入：一个 2xx、一个 409；take_file 重放落败版本，take_api 保留 API 胜者并回写；全量 **56/56 PASS**，FR **86/116**、30 GAP，FR-CFG7 PASS。
+### P40 nudge_append 渲染/MCP 字段拒绝 — **部分交付（FR-SEN16 仍 GAP）**
+
+- [x] `nudge_append` 注入时按白名单单次替换：wait_reason、stop_reason、recent_input、last_error、reason 来自真实 session/turn/event；无表达式。
+- [x] MCP `acp_supervision_set`（含 self）对 `nudge_append` 字段级 422；admin API/文件面仍可写。
+- [x] ACC-59 真实覆盖渲染与 MCP 拒绝；全量 **57/57 PASS**。
+- [ ] **FR-SEN16 仍为 GAP**：`plan` 无 acp_prod 存储、`last_assistant` 无真实写入者；不伪造覆盖。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -408,7 +414,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（56 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**56 PASS / 0 FAIL**；FR 已映射 86/116，其余 30 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（57 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**57 PASS / 0 FAIL**；FR 已映射 86/116，其余 30 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

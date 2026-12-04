@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-04（nudge_append 渲染）
+
+* **SEN16 部分**：P40 渲染 wait_reason/stop_reason/recent_input/last_error/reason；MCP `acp_supervision_set` 字段级拒绝；admin API/文件面可写。
+* **验收**：ACC-59 通过；全量 57/57 PASS，FR 86/116，30 GAP。FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP。
+* **未做**：plan/last_assistant 数据源；不伪造覆盖。
+
 ## 2026-12-04（配置条件写/冲突）
 
 * **CFG7**：P39 增加 `ConfigApplyIf` 的 `expected_generation`/`If-Match` 乐观写；冲突返回 409，保存落败快照与当前文档元数据；take_file/take_api 收敛。
