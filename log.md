@@ -1,5 +1,10 @@
 # 目录更新日志
 
+## 2026-12-04（Sentinel escalation/reply 验收）
+
+* **SEN5/SEN7**：ACC-47 escalation 唯一 open/superseded/重启持久；ACC-48 reply 注入 supervision、重复 412、会话关闭 502；重启用例放最后。
+* **基线**：48/48 PASS、FR 79/116、37 GAP；SEN4/10/12/13/16 仍为 GAP。
+
 ## 2026-12-04（turn cancel/timeout）
 
 * **FR-T4**：新增 `--turn-timeout` / `ACP_PROD_TURN_TIMEOUT`；prompt deadline 明确映射 `turn_timeout`，不再落 `internal_error`。

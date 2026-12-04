@@ -64,7 +64,7 @@ FR 域计数（供 §1 行校验）：
 | MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio + Streamable HTTP、25 工具 | `TestMCPStdioTransportRealWire`、`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、C3b | 25/25 路由；HTTP/scope 过滤/`surface=mcp` 审计已落；`mcp_token` 签发/撤销与动态鉴权已接；`session/new`/`resume` 注入已接（P12） |
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
-| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp（87 个 case 标签，含嵌套）`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay`、`TestCLI_ConfigValidateApply`、`TestCLI_MCPTokens` | 87 个 CLI case 标签（含嵌套）；`agents probe/catalog`、`config get/export/status/validate/apply/rollback`、`messages replay`、`mcp tokens` 已接 |
+| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp（87 个 case 标签，含嵌套）`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay`、`TestCLI_ConfigValidateApply`、`TestCLI_MCPTokens` | 87 个 CLI case 标签（含嵌套）；`agents probe/catalog`、`config get/export/status/validate/apply/resolve/rollback`、`messages replay`、`mcp tokens` 已接 |
 | 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | `TestD4_MetricsCoverageAndFailureLocatable`、`TestD7_GracefulDrainConvergesInFlight`、`TestP5_TurnStatusProjectionAndUsageBackfill` | 机制已落；usage 回填与 turn 状态投影已于 P5 补齐 |
 
 ## 2. 业务线清单矩阵
@@ -354,6 +354,12 @@ FR 域计数（供 §1 行校验）：
 - [x] fake-agent 支持 `--delay`；独立 `ACC-46` 用真实 server 验证运行中 cancel→`cancelled`，以及 `ACP_PROD_TURN_TIMEOUT=1s` + 2s agent delay→`failed` + `turn_timeout`。
 - [x] 全量 **46/46 PASS**，FR **77/116**、39 GAP；超时/取消语义有独立黑盒证据。
 - 未做：配置热更新中的 timeout 变更、真实 agent 长流式首 token 超时（当前按整个 prompt 计时）。
+### P33 Sentinel escalation/reply 独立验收 — **已交付（本轮）**
+
+- [x] `ACC-47`（FR-SEN5）：真实 blocker escalation → 再 park 为 permission，验证同会话唯一 open-like escalation，旧记录 `superseded`；重启真实 server 复用同一 SQLite 后 escalation id/kind/status/created_at 持久。该用例放最后，避免重启共享 fixture 影响其他用例。
+- [x] `ACC-48`（FR-SEN7）：`POST /v1/escalations/{id}/reply` 解决目标 escalation 并向同会话注入一条 `source=supervision` 回合；重复回复 412；会话关闭后回复 502 `reply_failed`，escalation 保持 open、无新会话。
+- [x] 全量 **48/48 PASS**，FR **79/116**、37 GAP；SEN5/SEN7 从 GAP 转为 PASS。
+- 未做：SEN5 token 公共读/按 token 回复未暴露；SEN7 token→唯一 open→thread→丢弃优先级与 allowlist 无公共入口；SEN4/10/12/13/16 仍为 GAP（分类器未接 server、无 response_duplicate、模块非法值未拒绝、nudge_append 未校验等）。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -365,7 +371,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（46 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**46 PASS / 0 FAIL**；FR 已映射 77/116，其余 39 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（48 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**48 PASS / 0 FAIL**；FR 已映射 79/116，其余 37 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

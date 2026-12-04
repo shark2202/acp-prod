@@ -9,12 +9,12 @@
 | 指标 | 实测 |
 |---|---|
 | 代码/证据 HEAD | `edd76a2` |
-| 独立验收 | **46/46 PASS**，FR **77/116**，39 GAP |
+| 独立验收 | **48/48 PASS**，FR **79/116**，37 GAP |
 | 测试函数 | **391 internal / 394 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **103 / 49 paths · 68 ops（68/68）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P25–P32 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；P6/P7 仍为 GAP。
+P25–P33 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；P6/P7 仍为 GAP。
 
 ## 1. 目标
 
@@ -661,6 +661,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-04T07:27Z **P30/P31：配置冲突 resolve + workspace 配额**：`POST /v1/config/resolve`（take_file/take_api）、冲突落盘/status；workspace 会话/日回合硬配额 429 `quota_exceeded` + `Retry-After`。独立 `ACC-45` 覆盖配额；全量 **45/45 PASS**，FR **76/116**、40 GAP。
 
 - 2026-12-04T10:09Z **P32：turn cancel/timeout 独立验收**：新增 `--turn-timeout`/`ACP_PROD_TURN_TIMEOUT`；prompt deadline 返回 `turn_timeout`；fake-agent `--delay`；ACC-46 真实 cancel→cancelled、timeout→failed/turn_timeout。全量 **46/46 PASS**，FR **77/116**、39 GAP。
+
+- 2026-12-04T12:05Z **P33：Sentinel escalation/reply 独立验收**：ACC-47 覆盖 SEN5（唯一 open/superseded/重启持久）；ACC-48 覆盖 SEN7（reply 注入 supervision、重复 412、关闭后 502）。全量 **48/48 PASS**，FR **79/116**、37 GAP；SEN4/10/12/13/16 仍未闭环。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```
