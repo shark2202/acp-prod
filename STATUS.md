@@ -4,13 +4,13 @@
 - 范围：按 `architecture/implementation-plan.md` 交付 ACP Prod，逐门推进 A0 → A1 → A2 → A3 → B/C → D；每门由独立验证者（默认 FAIL）复验通过才关闭。
 - 本文件为运行状态快照，非 OKF concept（无 frontmatter，校验脚本按规则跳过）。每次快照在「变更记录」追加一条，保持可追溯。
 
-## 0. 当前快照（2026-12-03）
+## 0. 当前快照（2026-12-04）
 
 | 指标 | 实测 |
 |---|---|
 | 代码/证据 HEAD | `e14a746` |
 | 独立验收 | **45/45 PASS**，FR **76/116**，40 GAP |
-| 测试函数 | **TODO** |
+| 测试函数 | **391 internal / 394 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **103 / 49 paths · 68 ops（68/68）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
