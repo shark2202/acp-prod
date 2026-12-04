@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-04（Sentinel modules/nudge_append 校验）
+
+* **SEN12**：P34 增加严格 modules 校验（detector/classifier/action/notifier 白名单，`approval.decide` 拒绝）；HTTP 与 config apply 422；ACC-49 通过。
+* **SEN16**：`nudge_append` 增加 UTF-8/控制字符/2 KiB/变量白名单校验；仍缺变量渲染与 MCP 工具字段级拒绝，保持 GAP。
+* **基线**：49/49 PASS、FR 80/116、36 GAP。
+
 ## 2026-12-04（Sentinel escalation/reply 验收）
 
 * **SEN5/SEN7**：ACC-47 escalation 唯一 open/superseded/重启持久；ACC-48 reply 注入 supervision、重复 412、会话关闭 502；重启用例放最后。

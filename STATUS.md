@@ -8,13 +8,13 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `edd76a2` |
-| 独立验收 | **48/48 PASS**，FR **79/116**，37 GAP |
-| 测试函数 | **391 internal / 394 internal+cmd** |
+| 代码/证据 HEAD | `7838428` |
+| 独立验收 | **49/49 PASS**，FR **80/116**，36 GAP |
+| 测试函数 | **398 internal / 401 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **103 / 49 paths · 68 ops（68/68）** |
-| 门禁 | `make a0` PASS；claims/closure/consistency PASS；`release_gate` 最近一次在宿主 load 10–22 下 W4 p99 `367.805ms` FAIL，W4 单测复跑 `40.077ms` PASS（阈值未放宽） |
+| 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P25–P33 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；P6/P7 仍为 GAP。
+P25–P34 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN12 已过独立验收，SEN16 仍缺渲染/工具字段级拒绝）；P6/P7 仍为 GAP。
 
 ## 1. 目标
 
@@ -663,6 +663,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-04T10:09Z **P32：turn cancel/timeout 独立验收**：新增 `--turn-timeout`/`ACP_PROD_TURN_TIMEOUT`；prompt deadline 返回 `turn_timeout`；fake-agent `--delay`；ACC-46 真实 cancel→cancelled、timeout→failed/turn_timeout。全量 **46/46 PASS**，FR **77/116**、39 GAP。
 
 - 2026-12-04T12:05Z **P33：Sentinel escalation/reply 独立验收**：ACC-47 覆盖 SEN5（唯一 open/superseded/重启持久）；ACC-48 覆盖 SEN7（reply 注入 supervision、重复 412、关闭后 502）。全量 **48/48 PASS**，FR **79/116**、37 GAP；SEN4/10/12/13/16 仍未闭环。
+
+- 2026-12-04T12:55Z **P34：Sentinel modules/nudge_append 写入校验**：未知 detector/classifier/action（含 `approval.decide`）与非法 notifier fail-closed；`nudge_append` ≤2 KiB、合法 UTF-8/控制字符/变量白名单校验；HTTP 与配置 apply 均 422。ACC-49 真实覆盖，`go test ./...` PASS，全量 **49/49 PASS**、FR **80/116**、36 GAP；FR-SEN16 仍因未做变量渲染/工具字段级拒绝保持 GAP。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

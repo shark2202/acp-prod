@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 49 / 68 |
 | OpenAPI 已路由 | 68 / 68（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 391（internal）/ 394（internal+cmd） |
+| 测试函数 | 398（internal）/ 401（internal+cmd） |
 | CLI case 标签（含嵌套） | 87 |
 | docs（00–18） | 19 |
 
@@ -360,6 +360,12 @@ FR 域计数（供 §1 行校验）：
 - [x] `ACC-48`（FR-SEN7）：`POST /v1/escalations/{id}/reply` 解决目标 escalation 并向同会话注入一条 `source=supervision` 回合；重复回复 412；会话关闭后回复 502 `reply_failed`，escalation 保持 open、无新会话。
 - [x] 全量 **48/48 PASS**，FR **79/116**、37 GAP；SEN5/SEN7 从 GAP 转为 PASS。
 - 未做：SEN5 token 公共读/按 token 回复未暴露；SEN7 token→唯一 open→thread→丢弃优先级与 allowlist 无公共入口；SEN4/10/12/13/16 仍为 GAP（分类器未接 server、无 response_duplicate、模块非法值未拒绝、nudge_append 未校验等）。
+### P34 Sentinel modules/nudge_append 写入校验 — **已交付（本轮）**
+
+- [x] `internal/sentinel-evaluator/validate.go`：detector 仅 `response_timeout`/`response_duplicate`；classifier 仅 `builtin`；action 仅 `nudge/cancel/escalate/resolve`，显式拒绝 `approval.decide`；notifier 白名单/插件 key；未知或非法模块整份拒绝。
+- [x] `nudge_append`：≤2 KiB、合法 UTF-8、禁止控制字符（`\n`/`\t` 例外）、变量白名单且禁止 `goal`；运行时不再静默截断。
+- [x] HTTP `PUT /v1/sessions/{id}/supervision` 与配置文件 apply 都返回 422 `validation_failed`/`config_invalid`，带 JSON Pointer。
+- [x] `ACC-49` 真实覆盖；全量 **49/49 PASS**，FR **80/116**、36 GAP；SEN12 PASS，SEN16 仍因变量渲染/MCP 工具字段级拒绝保持 GAP。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -371,7 +377,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（48 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**48 PASS / 0 FAIL**；FR 已映射 79/116，其余 37 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（49 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**49 PASS / 0 FAIL**；FR 已映射 80/116，其余 36 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

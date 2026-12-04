@@ -292,7 +292,8 @@ Agent 是注册项，不是进程；文件用统一 `ItemsFile` 信封，`Item.k
 | `max_nudges` | integer ≥0 | `5` | 最大提醒次数 |
 | `escalate_on_hard_blocker` | boolean | `true` | 硬阻塞是否立即升级 |
 | `notify_order` | string[]（内置名或 `kind=notifier` key） | `["inbox","callback"]` | 通知路由顺序；未知项 apply 拒绝 |
-| `modules` | object | 内置 | Sentinel 模块选择：`detectors[]` / `classifier` / `actions[]` 仅内置，`notifiers[]` 可含插件（见 §10.2） |
+| `modules` | object | 内置 | Sentinel 模块选择：`detectors[]` / `classifier` / `actions[]` 仅内置，`notifiers[]` 可含插件（见 §10.2）；未知或非法模块整份拒绝 |
+| `nudge_append` | string | 空 | 固定信封后追加文本；仅白名单变量纯替换、无表达式/代码、UTF-8 ≤2 KiB；未知变量/超长/控制字符写入拒绝 |
 | `classifier_enabled` | boolean | `true` | 是否允许 LLM 分类（关闭则模糊停车一律 NOOP） |
 | `classifier_model` | string | 继承 | 可选独立小模型；缺省复用会话模型 |
 | `allow_resume_from_reply` | boolean | `true` | 人的回复是否唤醒会话 |
