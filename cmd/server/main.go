@@ -31,6 +31,7 @@ func main() {
 	configRoot := flag.String("config-root", envOr("ACP_PROD_CONFIG_ROOT", ""), "authoritative config directory (empty disables config validate/apply)")
 	configWatch := flag.Bool("config-watch", envBool("ACP_PROD_CONFIG_WATCH", true), "hot-reload the file config on change (0 disables)")
 	configDebounce := flag.Duration("config-debounce", envDuration("ACP_PROD_CONFIG_DEBOUNCE", 500*time.Millisecond), "how long a changed config file set must stay stable before it is applied")
+	configPoll := flag.Duration("config-poll", envDuration("ACP_PROD_CONFIG_POLL", 500*time.Millisecond), "file config watcher scan cadence")
 	agentKey := flag.String("agent-key", envOr("ACP_PROD_AGENT_KEY", "claude-acp"), "adapter key sessions are created under")
 	agentCmd := flag.String("agent-cmd", envOr("ACP_PROD_AGENT_CMD", ""), "agent executable (empty uses the adapter's builtin template)")
 	agentArgs := flag.String("agent-args", envOr("ACP_PROD_AGENT_ARGS", ""), "space-separated extra agent arguments")
@@ -47,6 +48,40 @@ func main() {
 	turnTimeout := flag.Duration("turn-timeout", envDuration("ACP_PROD_TURN_TIMEOUT", 30*time.Minute), "bound on one session/prompt before cancel/fail (FR-T4)")
 	reclaimInterval := flag.Duration("reclaim-interval", envDuration("ACP_PROD_RECLAIM_INTERVAL", 30*time.Second), "idle/max-resident reclaim scan cadence")
 	flag.Parse()
+
+	// FR-CFG12: hot_reload may be supplied by acp_prod.json. Precedence is
+	// CLI flag > environment > file > built-in default; flag.Visit keeps an
+	// explicit --config-watch=false distinguishable from an unset flag, and
+	// the file parser returns pointers so an omitted field falls through.
+	fileReload, err := app.LoadGlobalHotReload(*configRoot)
+	if err != nil {
+		log.Fatalf("server: %v", err)
+	}
+	explicitFlags := make(map[string]bool)
+	flag.Visit(func(f *flag.Flag) { explicitFlags[f.Name] = true })
+	watchSetting := resolveHotReloadBool(
+		explicitFlags["config-watch"], *configWatch,
+		lookupEnvBool("ACP_PROD_CONFIG_WATCH"),
+		fileReload.Enabled, true,
+	)
+	debounceSetting := resolveHotReloadDuration(
+		explicitFlags["config-debounce"], *configDebounce,
+		lookupEnvDuration("ACP_PROD_CONFIG_DEBOUNCE"),
+		hotReloadDuration(fileReload.DebounceMS, time.Millisecond),
+		500*time.Millisecond,
+	)
+	pollSetting := resolveHotReloadDuration(
+		explicitFlags["config-poll"], *configPoll,
+		lookupEnvDuration("ACP_PROD_CONFIG_POLL"),
+		hotReloadDuration(fileReload.PollIntervalSeconds, time.Second),
+		500*time.Millisecond,
+	)
+	if *configRoot != "" {
+		// Redacted startup summary (docs/14 §16): no secrets, only the
+		// effective watch policy an operator needs to verify precedence.
+		log.Printf("server: config hot_reload enabled=%t debounce=%s poll=%s writeback=atomic",
+			watchSetting, debounceSetting, pollSetting)
+	}
 
 	// D2 layered limiting, one env var per dimension (requests/minute; 0 disables
 	// that layer). The token layer stays at 600/min unless overridden.
@@ -87,8 +122,9 @@ func main() {
 	runtime, err := app.NewRuntime(startCtx, app.RuntimeConfig{
 		DBPath:              *dbPath,
 		ConfigDir:           *configRoot,
-		ConfigWatch:         configWatch,
-		ConfigWatchDebounce: *configDebounce,
+		ConfigWatch:         &watchSetting,
+		ConfigWatchDebounce: debounceSetting,
+		ConfigWatchPoll:     pollSetting,
 		AgentKey:            *agentKey,
 		AgentArgv:           agentArgv,
 		AgentEnv:            agentEnv,
@@ -246,6 +282,76 @@ func envDuration(key string, def time.Duration) time.Duration {
 		if d, err := time.ParseDuration(strings.TrimSpace(v)); err == nil {
 			return d
 		}
+	}
+	return def
+}
+
+// lookupEnvBool reports an explicitly set boolean env var. Unset, empty or
+// unparseable values return nil so the next precedence layer applies; a
+// present false (0/false) is preserved as an explicit override.
+func lookupEnvBool(key string) *bool {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return nil
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return nil
+	}
+	return &b
+}
+
+// lookupEnvDuration reports an explicitly set duration env var, nil when the
+// variable is absent or invalid.
+func lookupEnvDuration(key string) *time.Duration {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return nil
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		return nil
+	}
+	return &d
+}
+
+// hotReloadDuration converts an optional numeric acp_prod.json hot_reload
+// value to a duration, preserving absence as nil.
+func hotReloadDuration(value *int, unit time.Duration) *time.Duration {
+	if value == nil {
+		return nil
+	}
+	d := time.Duration(*value) * unit
+	return &d
+}
+
+// resolveHotReloadBool applies the documented precedence for one boolean:
+// CLI flag > environment > acp_prod.json > built-in default.
+func resolveHotReloadBool(cliSet, cliValue bool, envValue, fileValue *bool, def bool) bool {
+	if cliSet {
+		return cliValue
+	}
+	if envValue != nil {
+		return *envValue
+	}
+	if fileValue != nil {
+		return *fileValue
+	}
+	return def
+}
+
+// resolveHotReloadDuration applies the same precedence for one duration. A nil
+// file value means the field was absent; an explicit zero is returned as zero
+// and left to the runtime/provider's documented clamping.
+func resolveHotReloadDuration(cliSet bool, cliValue time.Duration, envValue, fileValue *time.Duration, def time.Duration) time.Duration {
+	if cliSet {
+		return cliValue
+	}
+	if envValue != nil {
+		return *envValue
+	}
+	if fileValue != nil {
+		return *fileValue
 	}
 	return def
 }
