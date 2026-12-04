@@ -8,7 +8,7 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `840dacc` |
+| 代码/证据 HEAD | `edd76a2` |
 | 独立验收 | **46/46 PASS**，FR **77/116**，39 GAP |
 | 测试函数 | **391 internal / 394 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **103 / 49 paths · 68 ops（68/68）** |
