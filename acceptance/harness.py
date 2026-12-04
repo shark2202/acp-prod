@@ -171,7 +171,7 @@ class ServerFixture:
             if proc.returncode != 0:
                 raise RuntimeError(f"build {name} failed ({proc.returncode}):\n{proc.stdout}")
 
-    def start(self) -> None:
+    def start(self, env_overrides: dict[str, str] | None = None) -> None:
         self.build()
         self.port = free_port()
         self.base_url = f"http://127.0.0.1:{self.port}"
@@ -187,6 +187,8 @@ class ServerFixture:
                 "ACCEPTANCE_WEBHOOK_SECRET": "acceptance-webhook-secret",
             }
         )
+        if env_overrides:
+            env.update(env_overrides)
         self._log_handle = self.log_path.open("wb")
         self.proc = subprocess.Popen(
             [

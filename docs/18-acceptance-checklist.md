@@ -16,11 +16,11 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 102 |
-| OpenAPI path / op | 48 / 67 |
-| OpenAPI 已路由 | 67 / 67（缺 0） |
+| `/v1` 路由 | 103 |
+| OpenAPI path / op | 49 / 68 |
+| OpenAPI 已路由 | 68 / 68（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 371（internal）/ 374（internal+cmd） |
+| 测试函数 | 391（internal）/ 394（internal+cmd） |
 | CLI case 标签（含嵌套） | 84 |
 | docs（00–18） | 19 |
 
@@ -84,7 +84,7 @@ FR 域计数（供 §1 行校验）：
 
 | 产品面 | 入口 | 实现范围 | 验证 | 缺口 |
 |---|---|---|---|---|
-| HTTP `/v1` API | `cmd/server` | 102 条 `/v1` 路由；OpenAPI 67 op 中 67 已路由 | 门禁 + app/api 测试 | session PATCH 支持 policy/supervision；agent DELETE 为软删（保留历史会话） |
+| HTTP `/v1` API | `cmd/server` | 103 条 `/v1` 路由；OpenAPI 68 op 中 68 已路由 | 门禁 + app/api 测试 | session PATCH 支持 policy/supervision；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
 | MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new`/`resume`/`load` 注入已接 |
 | CLI | `cmd/acp` | 84 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read/write、mcp tokens，含 agents catalog/messages replay/config rollback） | CLI 测试 | config resolve 暂无 CLI case |
@@ -319,7 +319,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `FileProvider` 记住已加载的配置文档；文档从 media 删除后 `MissingFiles` 返回缺失路径。
 - [x] `GET /v1/config/status.file_missing` 不再固定空数组，而是报告已删除的 `triggers.json` 等文档；投影保留上一版，避免静默丢失。
 - [x] 单元 `TestFileProviderReportsMissingFiles`；独立 `ACC-43` 真实创建/删除配置文档并检查 status。
-- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 将测试基线更新为 **371/374**。
+- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 将测试基线更新为 **391/394**。
 - 未做：CFG8 的 trigger 本体 `file_missing` 标记、config resolve、P6/P7。
 ### P28 CLI 备份/DB 完整性独立验收 — **已交付（本轮）**
 
@@ -333,8 +333,20 @@ FR 域计数（供 §1 行校验）：
 - [x] `codeOfError` 将 ACP JSON-RPC `-32603` 归类为 `provider_error`（不再把所有 agent provider 失败伪装成 `internal_error`）；`-32601` 归类为 `agent_method_not_found`。新增 `TestCodeOfErrorProviderFailure`。
 - [x] 新增 `scripts/real_acp_smoke.py`：真实 `hermes-acp` 二进制 + 临时 SQLite，创建会话→提交 turn→断言 `succeeded`；实跑 **REAL ACP SMOKE: PASS**。
 - [x] `codex-acp` 真实 wire 验证：initialize + session/new（绝对 cwd）成功；prompt 因该账号无模型权限返回 provider 403，归类为 `provider_error`，不是产品 502/internal_error。
-- [x] 全量测试 **371 internal / 374 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
+- [x] 全量测试 **391 internal / 394 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
 - 未做：OPCTEAM 专用 `acp-link` 未安装（本机没有该二进制）；P6/P7、config resolve 仍未关闭。
+### P30 配置冲突持久化 / resolve — **已交付（本轮）**
+
+- [x] Reconciler 在 CAS 冲突时保存落败文件快照 + 当前已提交文档到 `<config_root>/.acp-prod/conflicts/`（0600、原子写、dot dir 不参与配置扫描）。
+- [x] `GET /v1/config/status.conflicts` 返回 open 冲突元数据；`POST /v1/config/resolve {key,strategy}` 支持 `take_file` / `take_api`，未知 404、非法 422、stale 409。
+- [x] 测试 `TestReconcilerConflictPreservesBothVersions`、`TestConfigResolveTakeFileReappliesFileVersion`、`TestConfigResolveTakeAPIKeepsCommittedStoreState`、`TestConfigResolveStaleConflictIs409` 等。
+- 未做：独立黑盒冲突注入（单写者 SQLite 下需要故障存储注入）；`resolve` 无 CLI；版本/媒体/冲突文件非跨子系统原子，已在代码注释中如实声明。
+### P31 Workspace 硬配额 — **已交付（本轮）**
+
+- [x] `ports.WorkspaceQuota` + `resource-store.QuotaStore`：从 `agent_session`/`turn` 派生 workspace 并发会话与 UTC 日回合用量，不新增第二计数器。
+- [x] API 在 session create / turn enqueue 前 fail-closed 检查；429 `quota_exceeded` + `Retry-After` + `retry_after` body；检查器错误 503，不静默放行。
+- [x] `ACP_PROD_WORKSPACE_MAX_SESSIONS` / `ACP_PROD_WORKSPACE_DAILY_TURNS`（0 关闭）；测试 `TestQuotaSessionsUnderAtOverAndIsolated`、`TestQuotaDailyTurnsUnderAtOverIsolated`、`TestEnforceQuotaDenialContract` 等；独立 `ACC-45` 真实 server 覆盖双维度 429、Retry-After 与无副作用。
+- 未做：workspace 级每日邮件配额（sender 仅有 per-sender daily_limit）；检查与 session/turn 写入非共事务，瞬时并发可短暂超出（顺序硬限制已验）。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -346,7 +358,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（44 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**44 PASS / 0 FAIL**；FR 已映射 75/116，其余 41 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（45 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**45 PASS / 0 FAIL**；FR 已映射 76/116，其余 40 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

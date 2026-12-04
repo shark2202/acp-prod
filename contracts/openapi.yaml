@@ -1198,6 +1198,27 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/config/resolve:
+    post:
+      tags: [Config]
+      operationId: resolveConfigConflict
+      summary: Resolve one preserved file/API config conflict
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigResolveRequest'
+      responses:
+        '200':
+          description: Conflict resolved (take_file reapplies the file; take_api keeps committed state)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigResolveResult'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/mcp-tokens:
     get:
       tags: [MCPTokens]
@@ -2318,6 +2339,30 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MCPToken'
+
+    ConfigResolveRequest:
+      type: object
+      required: [key, strategy]
+      properties:
+        key: {type: string, minLength: 1}
+        strategy:
+          type: string
+          enum: [take_file, take_api]
+
+    ConfigResolveResult:
+      type: object
+      required: [resolved, key, strategy, writeback]
+      properties:
+        resolved: {type: boolean}
+        key: {type: string}
+        strategy:
+          type: string
+          enum: [take_file, take_api]
+        writeback: {type: boolean}
+        applied: {type: boolean}
+        generation: {type: integer, format: int64}
+        hash: {type: string}
+        changed: {type: boolean}
 
     ConfigRollbackRequest:
       type: object

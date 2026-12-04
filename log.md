@@ -1,5 +1,17 @@
 # 目录更新日志
 
+## 2026-12-04（配置冲突 / workspace 配额）
+
+* **FR-CFG7**：CAS 冲突落盘 `.acp-prod/conflicts/`，`GET /v1/config/status` 暴露 open 冲突，`POST /v1/config/resolve` 支持 take_file/take_api；无跨子系统原子声称。
+* **FR-OPS3**：workspace 最大会话/日回合硬限制，429 `quota_exceeded` + `Retry-After`；0 关闭；fail-closed 503；`ACC-45` 真实 server 覆盖。
+* **路由**：103；OpenAPI 49 paths/68 ops；测试 391/394；验收 45/45、FR 76/116、40 GAP。
+
+## 2026-12-04（配置冲突 / workspace 配额）
+
+* **FR-CFG7**：CAS 冲突落盘 `.acp-prod/conflicts/`，`GET /v1/config/status` 暴露 open 冲突，`POST /v1/config/resolve` 支持 take_file/take_api；无跨子系统原子声称。
+* **FR-OPS3**：workspace 最大会话/日回合硬限制，429 `quota_exceeded` + `Retry-After`；0 关闭；fail-closed 503。
+* **路由**：103；OpenAPI 49 paths/68 ops；测试数由生成器重算。
+
 ## 2026-12-04（真实 ACP 兼容性）
 
 * **ACP**：API 会话缺省 workdir 改为服务进程绝对 cwd；真实 codex-acp 的 session/new 不再因空 cwd 502。

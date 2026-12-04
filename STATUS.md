@@ -8,13 +8,13 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `eef3d69` |
-| 独立验收 | **44/44 PASS**，FR **75/116**，41 GAP |
-| 测试函数 | **371 internal / 374 internal+cmd** |
-| `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
+| 代码/证据 HEAD | `e14a746` |
+| 独立验收 | **45/45 PASS**，FR **76/116**，40 GAP |
+| 测试函数 | **TODO** |
+| `/v1` 路由 / OpenAPI | **103 / 49 paths · 68 ops（68/68）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P25–P29 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve、P6/P7 仍为 GAP。
+P25–P31 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；P6/P7 仍为 GAP。
 
 ## 1. 目标
 
@@ -657,6 +657,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-03T15:03Z **P28：CLI 备份/DB 完整性验收**：ACC-44 真实 `acp db backup` + `acp db check`；全量 **44/44 PASS**，FR **75/116**、41 GAP。ACC-38 验收等待调至 45s，产品 10-run 上限不变。
 
 - 2026-12-04T06:54Z **P29：真实 ACP 兼容性**：API 缺省 workdir 使用绝对 cwd；ACP `-32603` 归类 `provider_error`；`scripts/real_acp_smoke.py` 真实 `hermes-acp` turn **succeeded**；`codex-acp` wire 通过 initialize/session-new，prompt 因账号无模型权限为 provider 403。测试 **371/374**，验收 44/44、FR 75/116、41 GAP。
+
+- 2026-12-04T07:27Z **P30/P31：配置冲突 resolve + workspace 配额**：`POST /v1/config/resolve`（take_file/take_api）、冲突落盘/status；workspace 会话/日回合硬配额 429 `quota_exceeded` + `Retry-After`。独立 `ACC-45` 覆盖配额；全量 **45/45 PASS**，FR **76/116**、40 GAP。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

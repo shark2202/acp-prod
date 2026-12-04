@@ -28,6 +28,7 @@ from .harness import (
     Case,
     CaseContext,
     HTTP,
+    ServerFixture,
     require,
     wait_until,
 )
@@ -2522,6 +2523,58 @@ def case_db_backup_restore(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_workspace_quota(ctx: CaseContext) -> list[str]:
+    """FR-OPS3: workspace session/turn hard limits return 429 quota_exceeded."""
+    other = ServerFixture(ctx.server.repo_root)
+    other.start(env_overrides={
+        "ACP_PROD_WORKSPACE_MAX_SESSIONS": "1",
+        "ACP_PROD_WORKSPACE_DAILY_TURNS": "2",
+    })
+    api = HTTP(other.base_url)
+    try:
+        created = _json(api.post("/v1/sessions", {"agent": "fake", "name": "quota-a"}), 201, "create quota session")
+        sid = created.get("session_id")
+        require(bool(sid), f"quota session={created}")
+        denied = api.post("/v1/sessions", {"agent": "fake", "name": "quota-b"})
+        require(denied.status == 429, f"max sessions status={denied.status}: {denied.text[:300]}")
+        problem = _json(denied, 429, "max sessions quota")
+        require(problem.get("code") == "quota_exceeded", f"max sessions problem={problem}")
+        require(int(problem.get("retry_after") or 0) > 0, f"max sessions retry_after={problem}")
+        require(denied.headers.get("retry-after", "").isdigit(), f"missing Retry-After: {denied.headers}")
+
+        turns: list[str] = []
+        for i in range(2):
+            resp = api.post(f"/v1/sessions/{sid}/turns", {"text": f"quota-turn-{i}"})
+            require(resp.status == 202, f"turn {i} status={resp.status}: {resp.text[:300]}")
+            row = _json(resp, 202, f"turn {i}")
+            turns.append(str(row.get("turn_id") or row.get("id")))
+            _wait_turn_http(api, turns[-1])
+        over = api.post(f"/v1/sessions/{sid}/turns", {"text": "quota-over"})
+        require(over.status == 429, f"daily turns status={over.status}: {over.text[:300]}")
+        over_problem = _json(over, 429, "daily turns quota")
+        require(over_problem.get("code") == "quota_exceeded", f"daily turns problem={over_problem}")
+        listed = _json(api.get(f"/v1/sessions/{sid}/turns?limit=10"), 200, "list quota turns")
+        require(len(_items(listed)) == 2, f"quota side effect: {listed}")
+        return [
+            "workspace max sessions=1: second create 429 quota_exceeded",
+            "workspace daily turns=2: third turn 429 quota_exceeded, no third row",
+            f"turns={turns}",
+        ]
+    finally:
+        other.cleanup()
+
+
+def _wait_turn_http(api: HTTP, turn_id: str, timeout: float = 25.0) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    last: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        last = _json(api.get(f"/v1/turns/{turn_id}"), 200, "get quota turn")
+        if last.get("status") in ("succeeded", "failed", "cancelled"):
+            return last
+        time.sleep(0.15)
+    raise AcceptanceFailure(f"quota turn {turn_id} did not finish: {last}")
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -2753,6 +2806,13 @@ CASES: list[Case] = [
         requirements=("FR-SEN11", "FR-SEN3"),
         description="enabled=false and escalate_on_hard_blocker=false leave parks untouched; max_nudges=0 escalates heartbeat before the wait_reason map, with no injected turn.",
         fn=case_supervision_policy_gate,
+    ),
+    Case(
+        id="ACC-45",
+        title="Workspace session and daily-turn hard quota",
+        requirements=("FR-OPS3",),
+        description="A real server with workspace quotas rejects over-limit session create and turn enqueue with 429 quota_exceeded and no side effect.",
+        fn=case_workspace_quota,
     ),
     Case(
         id="ACC-44",
