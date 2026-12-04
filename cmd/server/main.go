@@ -107,10 +107,15 @@ func main() {
 		// Outbound event callbacks are HTTPS-only by default; local deployments
 		// may explicitly allow private targets (never in production).
 		EventCallbackAllowPrivate: os.Getenv("ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE") == "1",
-		// A3: poll parked sessions on a fixed cadence. No classifier is wired in
-		// the MVP, so only the deterministic paths (hard blocker / budget /
-		// wait_reason map) act; a missing classifier is fail-safe by design.
-		SupervisionTickInterval: 5 * time.Second,
+		// A3: the optional bounded HTTP classifier (FR-SEN4). URL absent keeps
+		// the historical nil classifier: ambiguous parks stay NOOP. The API key
+		// is an env:/file: reference, never a flag or log line.
+		SupervisionClassifierURL:          os.Getenv("ACP_PROD_CLASSIFIER_URL"),
+		SupervisionClassifierModel:        os.Getenv("ACP_PROD_CLASSIFIER_MODEL"),
+		SupervisionClassifierAPIKeyRef:    os.Getenv("ACP_PROD_CLASSIFIER_API_KEY"),
+		SupervisionClassifierTimeout:      envDuration("ACP_PROD_CLASSIFIER_TIMEOUT", 5*time.Second),
+		SupervisionClassifierAllowPrivate: envBool("ACP_PROD_CLASSIFIER_ALLOW_PRIVATE", false),
+		SupervisionTickInterval:           5 * time.Second,
 		// A3: deny approvals past their deadline on a fixed cadence (fail-closed).
 		ApprovalExpireInterval: 30 * time.Second,
 		// D2: per-sender outbound dispatch budget (0 disables).
