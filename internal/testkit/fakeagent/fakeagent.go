@@ -74,6 +74,14 @@ type Server struct {
 	SupportLoad bool
 	// SupportLoadMCP is the session/load equivalent of SupportResumeMCP.
 	SupportLoadMCP bool
+	// SupportConfigOptions advertises agentCapabilities.configOptions and answers
+	// session/set_config_option. When false, both the capability and the method
+	// are absent (the request replies -32601), matching an agent without config
+	// options.
+	SupportConfigOptions bool
+	// ConfigCapturePath, when set, appends every accepted
+	// session/set_config_option params object as one JSON line.
+	ConfigCapturePath string
 	// PromptDelay simulates work inside session/prompt before responding, so a
 	// supervisor can exercise cancel/timeout/kill paths deterministically.
 	PromptDelay time.Duration
@@ -94,9 +102,10 @@ type Server struct {
 	// marker crash, so a resumed process can still serve later turns.
 	CrashOnPrompt bool
 
-	mu        sync.Mutex
-	promptIdx int
-	sessionNo int
+	mu           sync.Mutex
+	promptIdx    int
+	sessionNo    int
+	configValues map[string]any
 }
 
 // New returns a fake agent with a deterministic default script.
@@ -105,6 +114,7 @@ func New() *Server {
 		Script: []PromptResult{
 			{StopReason: "end_turn", OutputText: "fake reply", InputTokens: 1, OutputTokens: 2},
 		},
+		configValues: map[string]any{},
 	}
 }
 
@@ -209,7 +219,8 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 		return okResp(id, map[string]any{
 			"protocolVersion": protocolVersion,
 			"agentCapabilities": map[string]any{
-				"loadSession": false,
+				"loadSession":   false,
+				"configOptions": s.SupportConfigOptions,
 				"promptCapabilities": map[string]any{
 					"image": false, "audio": false, "embeddedContext": false,
 				},
@@ -246,6 +257,16 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 		}
 		s.captureParams(s.CaptureLoadPath, msg.Params)
 		return okResp(id, map[string]any{"sessionId": paramsString(msg.Params, "sessionId")}), nil
+
+	case msg.Method == "session/set_config_option":
+		if !s.SupportConfigOptions {
+			return errResp(id, ErrMethodNotFound), nil
+		}
+		res, rpcErr := s.setConfigOption(msg.Params)
+		if rpcErr != nil {
+			return errResp(id, rpcErr), nil
+		}
+		return okResp(id, res), nil
 
 	case msg.Method == "session/cancel":
 		// Cancellation is best-effort for the fake; a supervisor enforces the
@@ -286,6 +307,90 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 		// fs/*, terminal/*, authenticate, and any unknown method are unsupported.
 		return &rpcResponse{JSONRPC: "2.0", ID: id, Error: ErrMethodNotFound}, nil
 	}
+}
+
+// configOptionDef is one fake agent config option. Values are ACP select
+// options; the first is the default.
+type configOptionDef struct {
+	id     string
+	name   string
+	values []string
+}
+
+var configOptionDefs = []configOptionDef{
+	{id: "model", name: "Model", values: []string{"fake-small", "fake-large"}},
+	{id: "thought_level", name: "Thought level", values: []string{"low", "medium", "high"}},
+}
+
+// setConfigOption validates and applies one session/set_config_option request.
+// An unknown id or an out-of-catalog value is -32602, the same error a real
+// agent returns for a configuration it cannot accept; the session stays usable.
+func (s *Server) setConfigOption(raw json.RawMessage) (map[string]any, *RPCError) {
+	var p struct {
+		SessionID string          `json:"sessionId"`
+		ConfigID  string          `json:"configId"`
+		Value     json.RawMessage `json:"value"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &p) != nil || p.SessionID == "" || p.ConfigID == "" || len(p.Value) == 0 {
+		return nil, ErrInvalidParams
+	}
+	defIdx := -1
+	for i := range configOptionDefs {
+		if configOptionDefs[i].id == p.ConfigID {
+			defIdx = i
+			break
+		}
+	}
+	if defIdx < 0 {
+		return nil, &RPCError{Code: -32602, Message: "unknown config option"}
+	}
+	var value string
+	if err := json.Unmarshal(p.Value, &value); err != nil {
+		return nil, ErrInvalidParams
+	}
+	allowed := false
+	for _, candidate := range configOptionDefs[defIdx].values {
+		if candidate == value {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return nil, &RPCError{Code: -32602, Message: "invalid config option value"}
+	}
+	s.mu.Lock()
+	if s.configValues == nil {
+		s.configValues = map[string]any{}
+	}
+	s.configValues[p.ConfigID] = value
+	options := s.configOptionsLocked()
+	s.mu.Unlock()
+	s.captureParams(s.ConfigCapturePath, raw)
+	return map[string]any{"configOptions": options}, nil
+}
+
+// configOptionsLocked renders the catalog with each option's current value. The
+// caller must hold s.mu.
+func (s *Server) configOptionsLocked() []map[string]any {
+	out := make([]map[string]any, 0, len(configOptionDefs))
+	for _, def := range configOptionDefs {
+		current, ok := s.configValues[def.id]
+		if !ok {
+			current = def.values[0]
+		}
+		values := make([]map[string]any, 0, len(def.values))
+		for _, v := range def.values {
+			values = append(values, map[string]any{"value": v, "name": v})
+		}
+		out = append(out, map[string]any{
+			"configId":     def.id,
+			"name":         def.name,
+			"type":         "select",
+			"currentValue": current,
+			"options":      values,
+		})
+	}
+	return out
 }
 
 // permissionRequest builds an agent→client session/request_permission request

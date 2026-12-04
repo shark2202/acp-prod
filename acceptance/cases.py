@@ -2124,6 +2124,77 @@ def case_session_suspend_resume(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_session_config_option(ctx: CaseContext) -> list[str]:
+    """FR-S8: a real PATCH applies a supported option; rejections keep the session alive."""
+    evidence: list[str] = []
+
+    def turn_ok(case_ctx: CaseContext, sid: str, text: str, label: str) -> str:
+        created = case_ctx.http.post(f"/v1/sessions/{sid}/turns", {"text": text})
+        require(created.status == 202, f"{label}: turn status={created.status} body={created.text[:300]}")
+        payload = created.json()
+        tid = payload.get("turn_id") or payload.get("id")
+        require(bool(tid), f"{label}: no turn id in {payload}")
+        done = _wait_turn(case_ctx, tid)
+        require(done.get("status") == "succeeded", f"{label}: turn={done}")
+        return str(tid)
+
+    sid, _ = _create_session(ctx, "acceptance-config-option")
+    applied = _json(
+        ctx.http.patch(f"/v1/sessions/{sid}/config", {"config_id": "model", "value": "fake-large"}),
+        200,
+        "apply supported config option",
+    )
+    require(applied.get("config_id") == "model", f"applied={applied}")
+    require(applied.get("value") == "fake-large", f"applied={applied}")
+    model = next(
+        (o for o in applied.get("config_options") or [] if isinstance(o, dict) and o.get("configId") == "model"),
+        None,
+    )
+    require(
+        isinstance(model, dict) and model.get("currentValue") == "fake-large",
+        f"agent did not report the applied currentValue: {applied}",
+    )
+    first_turn = turn_ok(ctx, sid, "after supported config", "supported config")
+    evidence.append(f"model=fake-large applied on {sid}; agent currentValue echoed; turn={first_turn} succeeded")
+
+    rejected = ctx.http.patch(
+        f"/v1/sessions/{sid}/config", {"config_id": "acceptance_unknown_option", "value": "x"}
+    )
+    require(rejected.status == 422, f"unsupported option status={rejected.status}: {rejected.text[:300]}")
+    problem = rejected.json()
+    require(problem.get("code") == "config_option_unsupported", f"unsupported option problem={problem}")
+    detail = _json(ctx.http.get(f"/v1/sessions/{sid}"), 200, "session after rejected option")
+    require(detail.get("status") == "idle", f"rejected option changed session: {detail}")
+    second_turn = turn_ok(ctx, sid, "after rejected config", "rejected config")
+    evidence.append(
+        "unsupported option=422 config_option_unsupported; session stayed idle and "
+        f"turn={second_turn} succeeded"
+    )
+
+    # Capability gate: the same route must fail closed with a typed 422 when the
+    # agent never advertised configOptions, and that session must still work.
+    disabled = ServerFixture(ctx.server.repo_root, ctx.server.work_root / "config-options-disabled")
+    try:
+        disabled.start(agent_args=["-config-options=false"])
+        dctx = CaseContext(ctx.server.repo_root, disabled, HTTP(disabled.base_url))
+        dsid, _ = _create_session(dctx, "acceptance-config-disabled")
+        no_cap = dctx.http.patch(f"/v1/sessions/{dsid}/config", {"config_id": "model", "value": "fake-large"})
+        require(no_cap.status == 422, f"no-capability status={no_cap.status}: {no_cap.text[:300]}")
+        no_cap_problem = no_cap.json()
+        require(
+            no_cap_problem.get("code") == "agent_capability_missing",
+            f"no-capability problem={no_cap_problem}",
+        )
+        dturn = turn_ok(dctx, dsid, "agent without config options", "no-capability session")
+        evidence.append(
+            f"configOptions absent=422 agent_capability_missing; session turn={dturn} succeeded"
+        )
+    finally:
+        disabled.cleanup()
+
+    return evidence
+
+
 def _trigger_runs(ctx: CaseContext, trigger_id: str, limit: int = 100) -> list[dict[str, Any]]:
     deadline = time.monotonic() + 10
     while True:
@@ -3649,6 +3720,19 @@ CASES: list[Case] = [
         requirements=("FR-CFG12",),
         description="A real server started with --config-root reads hot_reload.enabled/debounce_ms/poll_interval_seconds/writeback=atomic from acp_prod.json: a triggers.json edit is projected only after the configured 1500ms debounce / 2s poll (not the built-in 500ms/500ms), the startup summary shows the parsed values, and enabled=false yields capabilities.watch=false with the same edit unprojected. An illegal writeback=rename fails startup closed naming the field; explicit enabled=false is not confused with the absent default.",
         fn=case_config_file_hot_reload_parameters,
+    ),
+    Case(
+        id="ACC-52",
+        title="Session config option applies and rejected options keep the session usable",
+        requirements=("FR-S8",),
+        description=(
+            "A real PATCH /v1/sessions/{id}/config drives ACP session/set_config_option: the fake agent "
+            "advertises configOptions, applies model=fake-large, and echoes the new currentValue. An unknown "
+            "option returns a structured 422 config_option_unsupported, and a second server whose agent "
+            "omits configOptions returns 422 agent_capability_missing. In every case the session accepts a "
+            "subsequent prompt turn, proving an unsupported option never breaks the session."
+        ),
+        fn=case_session_config_option,
     ),
     Case(
         id="ACC-47",

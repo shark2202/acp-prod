@@ -198,6 +198,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/sessions/{id}", s.handleGetSession)
 	s.mux.HandleFunc("DELETE /v1/sessions/{id}", s.handleDeleteSession)
 	s.mux.HandleFunc("PATCH /v1/sessions/{id}", s.handlePatchSession)
+	s.mux.HandleFunc("PATCH /v1/sessions/{id}/config", s.handleSetSessionConfig)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/suspend", s.handleSuspendSession)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/resume", s.handleResumeSession)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/snapshot", s.handleSnapshot)
@@ -797,6 +798,69 @@ func (s *Server) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// handleSetSessionConfig serves PATCH /v1/sessions/{id}/config. It forwards one
+// ACP session/set_config_option to the session's resident agent and returns the
+// agent's applied projection. The option catalog belongs to the agent: acp_prod
+// validates only the request envelope, so an agent-rejected option is a
+// structured 422 while the session remains usable.
+func (s *Server) handleSetSessionConfig(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "sessions:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "session", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.Supervisor == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if !s.sessionInScope(r.Context(), p, id) || (mcpSelfScoped(p) && p.SessionID != id) {
+		writeProblem(w, r, ports.ErrNotFound)
+		return
+	}
+	var req struct {
+		ConfigID string          `json:"config_id"`
+		Value    json.RawMessage `json:"value"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	if strings.TrimSpace(req.ConfigID) == "" {
+		writeProblem(w, r, validationFailed("config_id is required", "/config_id"))
+		return
+	}
+	if len(req.Value) == 0 || string(req.Value) == "null" {
+		writeProblem(w, r, validationFailed("value is required", "/value"))
+		return
+	}
+	var value any
+	if err := json.Unmarshal(req.Value, &value); err != nil {
+		writeProblem(w, r, validationFailed("value must be valid JSON", "/value"))
+		return
+	}
+	switch value.(type) {
+	case string, bool, float64:
+	default:
+		writeProblem(w, r, validationFailed("value must be a string, boolean, or number", "/value"))
+		return
+	}
+	res, err := s.deps.Supervisor.SetConfigOption(r.Context(), id, req.ConfigID, value)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if res.ConfigOptions == nil {
+		res.ConfigOptions = []map[string]any{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"session_id":     id,
+		"config_id":      req.ConfigID,
+		"value":          value,
+		"config_options": res.ConfigOptions,
+	})
 }
 
 // handleSuspendSession reclaims the agent process while preserving the

@@ -355,6 +355,51 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/sessions/{session_id}/config:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    patch:
+      tags: [Sessions]
+      operationId: setSessionConfigOption
+      summary: Apply one ACP session config option
+      x-acp-risk: medium
+      description: >-
+        Forwards one ACP `session/set_config_option` to the session's agent and
+        returns the agent's applied `configOptions` projection. The option
+        catalog belongs to the agent; acp_prod validates only the envelope. An
+        agent without the `configOptions` capability returns 422
+        `agent_capability_missing`; an option or value the agent rejects returns
+        422 `config_option_unsupported`. A rejected option never closes the
+        session or kills its process, so the session remains usable. A closed
+        session returns 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionConfigUpdate'
+      responses:
+        '200':
+          description: Config option applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionConfigResult'
+        '409':
+          description: Session is closed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Agent lacks configOptions or rejected the option/value
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/sessions/{session_id}/park:
     parameters:
       - $ref: '#/components/parameters/SessionId'
@@ -1794,6 +1839,41 @@ components:
       properties:
         session_id: {type: string}
         status: {type: string, enum: [idle, suspended]}
+
+    SessionConfigUpdate:
+      type: object
+      required: [config_id, value]
+      additionalProperties: false
+      properties:
+        config_id:
+          type: string
+          description: ACP `configId` advertised by the agent's `configOptions`.
+        value:
+          description: >-
+            New option value. Only scalar ACP values (select strings, booleans,
+            numbers) are accepted; the agent validates membership in its catalog.
+          oneOf:
+            - type: string
+            - type: boolean
+            - type: number
+
+    SessionConfigResult:
+      type: object
+      required: [session_id, config_id, value]
+      properties:
+        session_id: {type: string}
+        config_id: {type: string}
+        value:
+          oneOf:
+            - type: string
+            - type: boolean
+            - type: number
+        config_options:
+          type: array
+          description: Agent's full configOptions projection after the change.
+          items:
+            type: object
+            additionalProperties: true
 
     SessionParkRequest:
       type: object

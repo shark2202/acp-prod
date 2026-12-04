@@ -36,6 +36,8 @@ func TestHelperProcess(t *testing.T) {
 			srv.SupportLoad = true
 		case a == "load-mcp=1":
 			srv.SupportLoadMCP = true
+		case a == "config=1":
+			srv.SupportConfigOptions = true
 		case strings.HasPrefix(a, "delay="):
 			if d, err := time.ParseDuration(strings.TrimPrefix(a, "delay=")); err == nil {
 				srv.PromptDelay = d

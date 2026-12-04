@@ -39,6 +39,11 @@ type Supervisor interface {
 	Prompt(ctx context.Context, sessionID string, in TurnInput) (TurnID, error)
 	Cancel(ctx context.Context, turnID string) error
 	Resume(ctx context.Context, sessionID string) error
+	// SetConfigOption sends ACP session/set_config_option for a resident (or
+	// resumable) session. An agent without the configOptions capability, or one
+	// that rejects the option, yields a structured 422; the failure never
+	// changes the session's status or closes its process.
+	SetConfigOption(ctx context.Context, sessionID, configID string, value any) (ConfigOptionResult, error)
 	// Suspend reclaims the agent process while keeping the session resumable
 	// (idle reclaim). It refuses while a turn is active.
 	Suspend(ctx context.Context, sessionID string) error
