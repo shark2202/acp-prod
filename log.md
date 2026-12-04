@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-04（ACP session config option）
+
+* **S8**：P37 增加 `Supervisor.SetConfigOption` 与 `PATCH /v1/sessions/{id}/config`；无 capability/非法选项返回结构化 422，会话保持可用。
+* **验收**：ACC-52 覆盖成功、未知选项、capability-absent；全量 52/52 PASS，FR 83/116，33 GAP。
+* **同步**：OpenAPI 50 paths/69 ops，`/v1` 路由 104；docs/04 补路由。
+
 ## 2026-12-04（hot_reload 文件配置）
 
 * **CFG12**：P36 解析 `acp_prod.json` 的 `hot_reload`，优先级 CLI > env > file > default；非法/未知字段与非法 writeback 启动拒绝；`acp_prod.json` 不再进入资源 reconciler。

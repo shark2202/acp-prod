@@ -120,6 +120,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | DELETE | `/v1/sessions/{session_id}` | 关闭并回收进程 |
 | POST | `/v1/sessions/{session_id}/suspend` | 回收 agent 进程，会话保持可恢复；运行中回合 409 |
 | POST | `/v1/sessions/{session_id}/resume` | 显式恢复被回收/失败的会话；不创建新 ACP 会话 |
+| PATCH | `/v1/sessions/{session_id}/config` | 设置 ACP session config option（body `{config_id,value}`）；不支持/非法选项 422，不关闭会话 |
 | GET | `/v1/sessions/{session_id}/snapshot` | 客户端首屏快照：状态、最近回合、待审批、usage |
 | GET | `/v1/sessions/{session_id}/events` | SSE 实时事件 |
 | GET | `/v1/sessions/{session_id}/events/history` | 历史事件（分页） |
