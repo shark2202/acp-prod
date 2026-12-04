@@ -19,6 +19,14 @@ type candidate struct {
 	WaitReason    string
 	WaitSince     time.Time
 
+	// Observable signals for nudge_append rendering (FR-SEN16), read from the
+	// real session/turn/event columns. Values the runtime never exposes stay
+	// empty; they are never inferred from agent-side state.
+	StopReason    string // last completed turn's stop_reason (session.parked/turn.completed event)
+	LastAssistant string // last persisted assistant text (turn.output), empty when never written
+	RecentInput   string // text of the latest non-supervision turn (turn.input)
+	LastError     string // most recent failed turn's error code (turn.error)
+
 	Enabled               bool
 	ClassifyAfter         int
 	MaxNudges             int
@@ -104,11 +112,25 @@ func dedupe(in []string) []string {
 }
 
 // candidateSelect is shared by Tick and Evaluate so both read one snapshot shape.
+// The trailing correlated subqueries source the FR-SEN16 nudge_append signals
+// from the real turn/event rows; a missing row yields NULL and renders empty.
 const candidateSelect = `
 SELECT s.id, s.workspace_id, s.environment_id, COALESCE(s.wait_reason, ''), s.updated_at,
        p.enabled, p.classify_after_seconds, p.max_nudges, p.escalate_on_hard_blocker,
        COALESCE(p.modules, ''), COALESCE(p.notify_order, ''), COALESCE(p.nudge_append, ''),
-       p.classifier_enabled
+       p.classifier_enabled,
+       (SELECT e.data FROM event e
+         WHERE e.session_id = s.id AND e.type IN ('session.parked', 'turn.completed')
+         ORDER BY e.seq DESC LIMIT 1),
+       (SELECT t.output FROM turn t
+         WHERE t.session_id = s.id AND COALESCE(t.output, '') <> ''
+         ORDER BY t.rowid DESC LIMIT 1),
+       (SELECT t.input FROM turn t
+         WHERE t.session_id = s.id AND t.source NOT LIKE 'supervision%' AND t.input IS NOT NULL
+         ORDER BY t.rowid DESC LIMIT 1),
+       (SELECT t.error FROM turn t
+         WHERE t.session_id = s.id AND COALESCE(t.error, '') <> ''
+         ORDER BY t.rowid DESC LIMIT 1)
   FROM agent_session s
   JOIN supervision_policy p ON p.session_id = s.id
  WHERE s.status = 'waiting'`
@@ -148,24 +170,64 @@ type scanner interface {
 
 func scanCandidate(sc scanner) (candidate, error) {
 	var (
-		c        candidate
-		updated  string
-		enabled  int
-		escBlock int
-		clfEnab  int
+		c           candidate
+		updated     string
+		enabled     int
+		escBlock    int
+		clfEnab     int
+		stopData    sql.NullString
+		lastAssist  sql.NullString
+		recentInput sql.NullString
+		lastError   sql.NullString
 	)
 	if err := sc.Scan(&c.SessionID, &c.WorkspaceID, &c.EnvironmentID, &c.WaitReason, &updated,
 		&enabled, &c.ClassifyAfter, &c.MaxNudges, &escBlock,
-		&c.modulesRaw, &c.notifyOrderRaw, &c.NudgeAppend, &clfEnab); err != nil {
+		&c.modulesRaw, &c.notifyOrderRaw, &c.NudgeAppend, &clfEnab,
+		&stopData, &lastAssist, &recentInput, &lastError); err != nil {
 		return candidate{}, err
 	}
 	c.Enabled = enabled != 0
 	c.EscalateOnHardBlocker = escBlock != 0
 	c.ClassifierEnabled = clfEnab != 0
+	c.StopReason = stopReasonFromEvent(stopData.String)
+	c.LastAssistant = lastAssist.String
+	c.RecentInput = turnInputText(recentInput.String)
+	c.LastError = lastError.String
 	if t, err := time.Parse(time.RFC3339, updated); err == nil {
 		c.WaitSince = t.UTC()
 	}
 	return c, nil
+}
+
+// stopReasonFromEvent extracts stop_reason from a session.parked/turn.completed
+// event body. A malformed body (never written by this build) yields empty rather
+// than a guessed value.
+func stopReasonFromEvent(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	var data struct {
+		StopReason string `json:"stop_reason"`
+	}
+	if err := json.Unmarshal([]byte(raw), &data); err != nil {
+		return ""
+	}
+	return data.StopReason
+}
+
+// turnInputText extracts the prompt text from the persisted TurnInput JSON. A
+// non-JSON legacy row is returned verbatim; an absent text field is empty.
+func turnInputText(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	var in struct {
+		Text string
+	}
+	if err := json.Unmarshal([]byte(raw), &in); err != nil {
+		return raw
+	}
+	return in.Text
 }
 
 // ensureState returns the session's episode state, creating it (with a fresh

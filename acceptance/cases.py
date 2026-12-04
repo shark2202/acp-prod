@@ -3607,6 +3607,169 @@ class _FakeClassifier:
         self._thread.join(timeout=5)
 
 
+def case_sen16_nudge_append_render(ctx: CaseContext) -> list[str]:
+    """FR-SEN16: nudge_append renders real signals; MCP cannot set the field.
+
+    A real supervised session parks at turn end with wait_reason=supervision and
+    a local fake classifier returns continue, so the Sentinel injects a
+    source=supervision turn.  The configured append is rendered from observable
+    acp_prod storage: wait_reason from the session row, reason from the decision,
+    stop_reason from the session.parked/turn.completed event, and recent_input
+    from the newest non-supervision turn.  A real operator acp-mcp process then
+    calls acp_supervision_set with nudge_append: the API rejects it at the field
+    level (422 validation_failed + /nudge_append, no Approval, no write), the
+    self token gets the same field answer, and a direct human API write remains
+    allowed.  No FR is claimed: {{plan}} has no acp_prod storage and
+    {{last_assistant}} has no writer in this build, so FR-SEN16 stays GAP.
+    """
+    fake = _FakeClassifier()
+    other = ServerFixture(ctx.server.repo_root)
+    try:
+        other.start(
+            env_overrides={
+                "ACP_PROD_CLASSIFIER_URL": f"http://127.0.0.1:{fake.port}/classify",
+                "ACP_PROD_CLASSIFIER_MODEL": "acceptance-small",
+                "ACP_PROD_CLASSIFIER_API_KEY": "env:ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY",
+                "ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY": "acceptance-sen16-key",
+                "ACP_PROD_CLASSIFIER_TIMEOUT": "500ms",
+                "ACP_PROD_CLASSIFIER_ALLOW_PRIVATE": "1",
+            },
+            agent_args=["resume=1"],
+        )
+        api = HTTP(other.base_url)
+        local = CaseContext(ctx.repo_root, other, api)
+
+        created = _json(
+            api.post(
+                "/v1/sessions",
+                {"agent": "fake", "name": "acceptance-sen16-render", "supervision_enabled": True},
+            ),
+            201,
+            "create sen16 session",
+        )
+        sid = str(created.get("session_id") or "")
+        require(bool(sid), f"sen16 session create: {created}")
+        append = "wait={{wait_reason}} why={{reason}} stop={{stop_reason}} input={{recent_input}}"
+        _set_supervision_policy(local, sid, nudge_append=append)
+        fake.plan(sid, verdict="continue")
+        _json(api.post(f"/v1/sessions/{sid}/turns", {"text": "sen16 probe input"}), 202, "sen16 probe turn")
+
+        require(
+            wait_until(
+                lambda: (
+                    _json(api.get(f"/v1/sessions/{sid}"), 200, "sen16 session").get("wait_reason")
+                    == "supervision"
+                ),
+                timeout=25,
+            ),
+            f"sen16 session did not park at turn end: {_json(api.get(f'/v1/sessions/{sid}'), 200, 'sen16 session')}",
+        )
+        require(
+            wait_until(
+                lambda: any(t.get("source") == "supervision" for t in _session_turns(local, sid)),
+                timeout=25,
+            ),
+            f"sen16 nudge not injected: {_session_turns(local, sid)}",
+        )
+        nudges = [t for t in _session_turns(local, sid) if t.get("source") == "supervision"]
+        text = _turn_text(nudges[0])
+        for needle in (
+            "wait=supervision",
+            "why=classifier_continue",
+            "stop=end_turn",
+            "input=sen16 probe input",
+        ):
+            require(needle in text, f"nudge text missing {needle!r}: {text!r}")
+        require("{{" not in text and "}}" not in text, f"nudge text kept an unrendered token: {text!r}")
+
+        # Real MCP operator call: acp_supervision_set must reject the field.
+        operator = _json(
+            api.post("/v1/mcp-tokens", {"session_id": sid, "scope": "operator"}),
+            201,
+            "create sen16 operator token",
+        )
+        self_token = _json(
+            api.post("/v1/mcp-tokens", {"session_id": sid, "scope": "self"}),
+            201,
+            "create sen16 self token",
+        )
+        spec = str(ctx.repo_root / "contracts" / "openapi.yaml")
+        requests = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "acceptance-sen16", "version": "1"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "acp_supervision_set",
+                    "arguments": {"session_id": sid, "enabled": True, "nudge_append": "mcp {{wait_reason}}"},
+                },
+            },
+        ]
+        env = dict(os.environ)
+        env.update({"ACP_PROD_MCP_TOKEN": str(operator.get("token")), "ACP_PROD_API_URL": other.base_url})
+        proc = subprocess.run(
+            [str(other.bin("acp-mcp")), "--spec", spec, "--url", other.base_url],
+            cwd=ctx.repo_root,
+            env=env,
+            input="\n".join(json.dumps(r) for r in requests) + "\n",
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=40,
+        )
+        require(proc.returncode == 0, f"sen16 acp-mcp exit={proc.returncode} stderr={proc.stderr[:500]}")
+        responses = {r.get("id"): r for r in (json.loads(line) for line in proc.stdout.splitlines() if line.strip())}
+        denied = responses.get(2, {}).get("result", {})
+        denied_text = str((denied.get("content") or [{}])[0].get("text", ""))
+        require(denied.get("isError") is True, f"mcp nudge_append was not rejected: {responses.get(2)}")
+        require("validation_failed" in denied_text, f"mcp reject code: {denied_text[:300]}")
+        require("/nudge_append" in denied_text, f"mcp reject lost the JSON Pointer: {denied_text[:300]}")
+
+        approvals = _json(api.get(f"/v1/approvals?session_id={sid}&limit=20"), 200, "sen16 approvals")
+        require(not _items(approvals), f"mcp nudge_append opened an approval: {approvals}")
+        policy = _json(api.get(f"/v1/sessions/{sid}/supervision"), 200, "sen16 policy")
+        require(policy.get("nudge_append") == append, f"mcp reject changed policy: {policy}")
+
+        # mcp:self is refused policy writes entirely, but the field is still
+        # rejected with the same structured pointer (not a generic scope error).
+        self_denied = local.http.request(
+            "PUT",
+            f"/v1/sessions/{sid}/supervision",
+            {"nudge_append": "self {{reason}}"},
+            token=str(self_token.get("token")),
+            headers={"X-ACP-Surface": "mcp"},
+        )
+        require(self_denied.status == 422, f"self nudge_append status={self_denied.status} body={self_denied.text[:300]}")
+        self_problem = self_denied.json()
+        require(self_problem.get("code") == "validation_failed", f"self nudge_append problem={self_problem}")
+        require(_problem_fields(self_problem) == ["/nudge_append"], f"self nudge_append pointers={_problem_fields(self_problem)}")
+
+        # The administrator API write stays allowed.
+        admin = _json(
+            api.request("PUT", f"/v1/sessions/{sid}/supervision", {"enabled": True, "nudge_append": "admin {{wait_reason}}"}),
+            200,
+            "admin nudge_append write",
+        )
+        require(admin.get("nudge_append") == "admin {{wait_reason}}", f"admin append not stored: {admin}")
+
+        for row in (operator, self_token):
+            if row.get("id"):
+                api.delete(f"/v1/mcp-tokens/{row.get('id')}")
+
+        return [
+            f"session={sid} nudge rendered wait=supervision why=classifier_continue stop=end_turn input=<probe>",
+            f"append={append!r} -> {text[:160]!r}",
+            "acp_supervision_set nudge_append => 422 validation_failed /nudge_append (no approval, no write)",
+            "self token field reject=/nudge_append; direct admin API write=200 (file/API surface stays writable)",
+            "FR-SEN16 stays GAP: {{plan}} has no acp_prod storage; {{last_assistant}} has no writer in this build",
+        ]
+    finally:
+        fake.stop()
+        other.cleanup()
+
+
 def case_acp_client_capability_denial(ctx: CaseContext) -> list[str]:
     """FR-S9: the ACP client advertises no fs/terminal/auth capability and
     rejects every inbound request for one with JSON-RPC -32601."""
@@ -4172,6 +4335,21 @@ CASES: list[Case] = [
             "silently overwriting a newer write."
         ),
         fn=case_config_conflict_public_injection,
+    ),
+    Case(
+        id="ACC-59",
+        title="nudge_append renders observable signals; MCP cannot set the field",
+        requirements=(),
+        description=(
+            "A real supervised session parks at turn end with wait_reason=supervision and a local fake "
+            "classifier returns continue; the injected source=supervision turn renders wait_reason, reason, "
+            "stop_reason and recent_input from observable acp_prod storage with no unrendered token. A real "
+            "operator acp-mcp acp_supervision_set call carrying nudge_append is rejected field-level "
+            "(422 validation_failed + /nudge_append, no Approval, no policy write); a self token gets the same "
+            "field pointer; a direct human API write still succeeds. No FR is claimed: {{plan}} has no "
+            "acp_prod storage and {{last_assistant}} has no writer in this build, so FR-SEN16 stays GAP."
+        ),
+        fn=case_sen16_nudge_append_render,
     ),
     Case(
         id="ACC-47",

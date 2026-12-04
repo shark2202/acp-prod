@@ -206,9 +206,10 @@ func TestPutSupervisionPolicyRegistryFailure(t *testing.T) {
 	}
 }
 
-// SEN16: a stored 2 KiB append is emitted verbatim — the runtime no longer
-// truncates silently.
-func TestNudgeAppendEmittedVerbatim(t *testing.T) {
+// SEN16: a stored 2 KiB append is emitted after the fixed envelope without
+// truncation; rendering only substitutes whitelisted variables, so a literal
+// append survives verbatim (FR-SEN16 e: wording only, same nudge action).
+func TestNudgeAppendEmittedAfterEnvelope(t *testing.T) {
 	d, _ := newTestDB(t)
 	var got string
 	e := New(d, Options{
@@ -227,7 +228,8 @@ func TestNudgeAppendEmittedVerbatim(t *testing.T) {
 	if res := mustTick(t, e, "verbatim"); res.Action != ActionNudge {
 		t.Fatalf("action=%q want nudge", res.Action)
 	}
-	if got != appendText {
-		t.Fatalf("injected %d bytes, want %d verbatim", len(got), len(appendText))
+	want := defaultNudgeText + nudgeAppendSeparator + appendText
+	if got != want {
+		t.Fatalf("injected %d bytes, want envelope + %d-byte append", len(got), len(appendText))
 	}
 }

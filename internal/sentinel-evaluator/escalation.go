@@ -62,21 +62,10 @@ func (e *Evaluator) actNudge(ctx context.Context, c candidate, sig string, d dec
 	}})
 	if e.opt.Wake != nil {
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		_ = e.opt.Wake(wctx, c.SessionID, nudgeText(c))
+		_ = e.opt.Wake(wctx, c.SessionID, nudgeText(c, d.reason))
 		cancel()
 	}
 	return ports.EvaluationResult{SessionID: c.SessionID, Action: ActionNudge, Reason: d.reason}, nil
-}
-
-// nudgeText returns the stored append verbatim. ValidateNudgeAppend bounds it at
-// write time (<=2 KiB, valid UTF-8, whitelisted variables), so the runtime never
-// truncates silently. Expansion of the whitelisted variables belongs to the
-// fixed-envelope renderer (FR-SEN15); this stage only carries the text.
-func nudgeText(c candidate) string {
-	if c.NudgeAppend != "" {
-		return c.NudgeAppend
-	}
-	return defaultNudgeText
 }
 
 // actEscalate opens (or supersedes and re-opens) the single open escalation for
