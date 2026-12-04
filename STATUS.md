@@ -14,7 +14,7 @@
 | `/v1` 路由 / OpenAPI | **102 / 48 paths · 67 ops（67/67）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P22–P25 已交付：MCP self trigger 默认预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制、MCP high-risk supervision approval；config resolve、P6/P7 仍为 GAP。
+P25–P28 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve、P6/P7 仍为 GAP。
 
 ## 1. 目标
 
