@@ -10,11 +10,23 @@ import (
 	"acpprod/internal/ports"
 )
 
-// codeOfError returns the stable port error code, or internal_error.
+// codeOfError returns the stable port error code, or a classified JSON-RPC
+// error. Provider failures are not acp_prod internal errors: a real ACP agent
+// returning -32603 (for example a 403 from its model provider) must be visible
+// as provider_error so operators can distinguish auth/quota from a runtime bug.
 func codeOfError(err error) string {
 	var pe *ports.Error
 	if errors.As(err, &pe) && pe.Code != "" {
 		return pe.Code
+	}
+	var rpc *rpcError
+	if errors.As(err, &rpc) {
+		switch rpc.Code {
+		case -32603:
+			return "provider_error"
+		case -32601:
+			return "agent_method_not_found"
+		}
 	}
 	return "internal_error"
 }

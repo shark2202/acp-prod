@@ -13,6 +13,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -572,6 +573,18 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	if req.Agent == "" {
 		writeProblem(w, r, validationFailed("agent is required", "/agent"))
 		return
+	}
+	// ACP session/new requires an absolute cwd. The public contract makes
+	// workdir optional (defaulting to the agent cwd); for a managed session
+	// the runtime's cwd is the only stable default, and real agents such as
+	// codex-acp reject an empty cwd.
+	if strings.TrimSpace(req.Workdir) == "" {
+		wd, err := os.Getwd()
+		if err != nil {
+			writeProblem(w, r, &ports.Error{Code: "internal_error", Message: "resolve default workdir", HTTPStatus: 500})
+			return
+		}
+		req.Workdir = wd
 	}
 	if req.EnvironmentID != "" && p.EnvironmentID != "" && req.EnvironmentID != p.EnvironmentID {
 		writeProblem(w, r, ports.ErrNotFound)
