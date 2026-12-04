@@ -228,6 +228,9 @@ func (a *Access) depsFor(rt *Runtime) api.Deps {
 				MaxSessions: a.maxSessions,
 				DailyTurns:  a.dailyTurns,
 			})
+			// FR-OPS3 must cover scheduler/webhook/sentinel creation paths too,
+			// not only the HTTP handlers that see api.Deps.
+			rt.SetQuota(d.Quota)
 		}
 		d.Supervisor = rt.Supervisor
 		d.Sessions = rt

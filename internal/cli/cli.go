@@ -337,6 +337,8 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 	case "config apply":
 		return c.configBundle(ctx, g, p, "/v1/config/apply",
 			"usage: config apply --file <path> [--dry-run] [--mode merge|replace] [--yes]", true, stdout, stderr)
+	case "config resolve":
+		return c.configResolve(ctx, g, p, stdout, stderr)
 	case "config rollback":
 		return c.configRollback(ctx, g, p, stdout, stderr)
 
@@ -778,6 +780,30 @@ func (c *Runner) configBundle(ctx context.Context, g globalOpts, p *parsed, path
 		body["dry_run"] = p.flags["dry-run"] == "true"
 	}
 	return c.write(ctx, g, p, http.MethodPost, path, body, stdout, stderr)
+}
+
+// configResolve settles one preserved file/API conflict. The CLI maps the
+// operator-friendly --take file|api to the API's take_file|take_api; it is a
+// thin POST and never chooses a side without an explicit key.
+func (c *Runner) configResolve(ctx context.Context, g globalOpts, p *parsed, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	key := p.flags["key"]
+	if key == "" && len(p.pos) > 2 {
+		key = p.pos[2]
+	}
+	take := p.flags["take"]
+	strategy := ""
+	switch take {
+	case "file":
+		strategy = "take_file"
+	case "api":
+		strategy = "take_api"
+	default:
+		return usageErr(stderr, "usage: config resolve --key <k> --take file|api [--yes]")
+	}
+	if key == "" {
+		return usageErr(stderr, "usage: config resolve --key <k> --take file|api [--yes]")
+	}
+	return c.write(ctx, g, p, http.MethodPost, "/v1/config/resolve", map[string]any{"key": key, "strategy": strategy}, stdout, stderr)
 }
 
 // configRollback rewinds the live file config to a recorded generation. The

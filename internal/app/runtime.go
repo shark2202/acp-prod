@@ -906,6 +906,14 @@ func (h hideFilesProvider) Export(ctx context.Context, opts ports.ExportOptions)
 	return b, nil
 }
 
+// SetQuota attaches the FR-OPS3 checker to the persisting supervisor so every
+// creation path (API, scheduler, webhook, sentinel) observes the same hard limit.
+func (r *Runtime) SetQuota(q ports.WorkspaceQuota) {
+	if ps, ok := r.Supervisor.(*persistingSupervisor); ok {
+		ps.quota = q
+	}
+}
+
 // Close stops the config watcher first (so no new projection can start), then
 // the scheduler loop, kills every resident agent process and closes the
 // database.
@@ -984,12 +992,33 @@ type persistingSupervisor struct {
 	ports.Supervisor
 	store *supervisor.Store
 	repo  *sessionRepo
+	// quota is the FR-OPS3 workspace hard-limit checker. It is attached by the
+	// access assembly after runtime construction so scheduler/webhook/sentinel
+	// paths, not only public HTTP handlers, are covered.
+	quota ports.WorkspaceQuota
 	// onExternalInput opens a new supervision episode for a user-originated
 	// turn (A3-4). The evaluator's own supervision* turns do not trigger it.
 	onExternalInput func(ctx context.Context, sessionID string)
 }
 
+func (p *persistingSupervisor) checkQuota(ctx context.Context, env ports.EnvScope, scope ports.QuotaScope) error {
+	if p.quota == nil {
+		return nil
+	}
+	d, err := p.quota.Check(ctx, env, scope)
+	if err != nil {
+		return &ports.Error{Code: "service_unavailable", Message: "quota check unavailable", HTTPStatus: 503}
+	}
+	if d.Allowed {
+		return nil
+	}
+	return &ports.Error{Code: "quota_exceeded", Message: "workspace " + string(scope) + " quota exceeded", HTTPStatus: 429}
+}
+
 func (p *persistingSupervisor) Ensure(ctx context.Context, spec ports.SessionSpec) (ports.SessionHandle, error) {
+	if err := p.checkQuota(ctx, ports.EnvScope{WorkspaceID: spec.WorkspaceID, EnvironmentID: spec.EnvironmentID}, ports.QuotaSessions); err != nil {
+		return ports.SessionHandle{}, err
+	}
 	h, err := p.Supervisor.Ensure(ctx, spec)
 	if err != nil {
 		return h, err
@@ -1009,6 +1038,11 @@ func (p *persistingSupervisor) Ensure(ctx context.Context, spec ports.SessionSpe
 // The row's UNIQUE(session_id, idempotency_key) is the cross-restart proof that
 // a logical run was already enqueued (A2-3 recovery links instead of re-running).
 func (p *persistingSupervisor) Prompt(ctx context.Context, sessionID string, in ports.TurnInput) (ports.TurnID, error) {
+	if rec, ok := p.store.Get(sessionID); ok {
+		if err := p.checkQuota(ctx, ports.EnvScope{WorkspaceID: rec.WorkspaceID, EnvironmentID: rec.EnvironmentID}, ports.QuotaDailyTurns); err != nil {
+			return "", err
+		}
+	}
 	tid, err := p.Supervisor.Prompt(ctx, sessionID, in)
 	if err != nil {
 		return tid, err
