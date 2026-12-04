@@ -319,7 +319,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `FileProvider` 记住已加载的配置文档；文档从 media 删除后 `MissingFiles` 返回缺失路径。
 - [x] `GET /v1/config/status.file_missing` 不再固定空数组，而是报告已删除的 `triggers.json` 等文档；投影保留上一版，避免静默丢失。
 - [x] 单元 `TestFileProviderReportsMissingFiles`；独立 `ACC-43` 真实创建/删除配置文档并检查 status。
-- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 将测试基线更新为 **391/394**。
+- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 将测试基线更新为 **398/401**。
 - 未做：CFG8 的 trigger 本体 `file_missing` 标记、config resolve 独立黑盒注入、P6/P7。
 ### P28 CLI 备份/DB 完整性独立验收 — **已交付（本轮）**
 
@@ -333,7 +333,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `codeOfError` 将 ACP JSON-RPC `-32603` 归类为 `provider_error`（不再把所有 agent provider 失败伪装成 `internal_error`）；`-32601` 归类为 `agent_method_not_found`。新增 `TestCodeOfErrorProviderFailure`。
 - [x] 新增 `scripts/real_acp_smoke.py`：真实 `hermes-acp` 二进制 + 临时 SQLite，创建会话→提交 turn→断言 `succeeded`；实跑 **REAL ACP SMOKE: PASS**。
 - [x] `codex-acp` 真实 wire 验证：initialize + session/new（绝对 cwd）成功；prompt 因该账号无模型权限返回 provider 403，归类为 `provider_error`，不是产品 502/internal_error。
-- [x] 全量测试 **391 internal / 394 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
+- [x] 全量测试 **398 internal / 401 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
 - 未做：OPCTEAM 专用 `acp-link` 未安装（本机没有该二进制）；P6/P7、config resolve 独立黑盒注入仍未关闭。
 ### P30 配置冲突持久化 / resolve — **已交付（本轮）**
 
