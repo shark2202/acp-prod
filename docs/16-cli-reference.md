@@ -164,6 +164,7 @@ acp-prod serve [flags]
 | `--log-format <json\|text>` | `json` | `ACP_PROD_LOG_FORMAT` | 日志格式 |
 | `--pid-file <path>` | 无 | `ACP_PROD_PID_FILE` | 守护 PID 文件 |
 | `--graceful-shutdown <dur>` | `30s` | `ACP_PROD_GRACEFUL_SHUTDOWN_SECONDS` | 排空等待 |
+| `--turn-timeout <dur>` | `30m` | `ACP_PROD_TURN_TIMEOUT` | 单次 session/prompt 上限；到点 cancel 并标记 `turn_timeout`（FR-T4） |
 | `--no-watch` | false | — | 关闭文件面热更新（[09 §3](09-config-and-mcp.md)） |
 | `--check` | false | — | 只做配置校验后退出，不常驻 |
 | `--boot-token-stdin` | false | — | 从 stdin 读引导 token（`ACP_PROD_BOOTSTRAP_ADMIN_TOKEN`），避免 argv 泄露 |
@@ -304,7 +305,7 @@ acp-prod config rollback [--to <generation>] [--yes]
 
 约束：`validate` 的本地模式只校验语法与 Schema；引用存在性、cron 合法性等需 `--via-api` 或 `apply --dry-run` 才能完整验证。`apply` 在 `file` provider 下成功后回写文件（[09 §3.1](09-config-and-mcp.md)）。
 
-> **v1 状态**：CLI 已接线 `config get/export/status/validate/apply/rollback`（CLI 共 84 个 case 标签，含嵌套）；`resolve` 与 stdin `-` 仍未实现。
+> **v1 状态**：CLI 已接线 `config get/export/status/validate/apply/rollback`（CLI 共 87 个 case 标签，含嵌套）；`resolve` 已接线；stdin `-` 仍未实现。
 
 ## 8. 会话与回合
 
@@ -781,7 +782,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 | `whoami`† | `/v1/whoami`†（身份面） | token 自省 |
 | `config get/export/status` | `GET /v1/config`、`/export`、`/status` | `admin:*` |
 | `config validate/apply` | `POST /v1/config/validate`、`POST /v1/config/apply` | `admin:*` |
-| `config resolve` | `POST /v1/config/resolve`（规划） | `admin:*` |
+| `config resolve` | `POST /v1/config/resolve` | `admin:*` |
 | `config rollback` | `POST /v1/config/rollback` | `admin:*` |
 | `sessions ls/get/snapshot` | `GET /v1/sessions`、`/{id}`、`/snapshot` | `sessions:read` |
 | `sessions create/delete/resume` | `POST/DELETE /v1/sessions`、`POST /resume` | `sessions:write` |

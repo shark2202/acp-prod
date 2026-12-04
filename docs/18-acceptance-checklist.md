@@ -21,7 +21,7 @@ status: living
 | OpenAPI 已路由 | 68 / 68（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
 | 测试函数 | 391（internal）/ 394（internal+cmd） |
-| CLI case 标签（含嵌套） | 84 |
+| CLI case 标签（含嵌套） | 87 |
 | docs（00–18） | 19 |
 
 缺口（OpenAPI op 无实现路由）：
@@ -64,7 +64,7 @@ FR 域计数（供 §1 行校验）：
 | MCP 面 | FR-MCP1–MCP7（7） | `mcp-adapter`、`mcp-transport` | stdio + Streamable HTTP、25 工具 | `TestMCPStdioTransportRealWire`、`TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering`、C3b | 25/25 路由；HTTP/scope 过滤/`surface=mcp` 审计已落；`mcp_token` 签发/撤销与动态鉴权已接；`session/new`/`resume` 注入已接（P12） |
 | 访问控制与限流 | FR-ACC1–ACC6（6） | `authn-authz`、`resource-store` | `/v1/keys`、`/v1/whoami`、429 | `TestD2_RealTokenLayerStillLimits`、`TestTenantIsolation` | 机制已落 |
 | 环境与隔离 | FR-ENV1–ENV5（5） | `authn-authz`、`netpolicy` | env scope、SSRF 策略 | `TestTenantIsolation`、`TestD6_ForbiddenIPMappedAndSpecialForms` | 机制已落 |
-| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp（84 个 case 标签，含嵌套）`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay`、`TestCLI_ConfigValidateApply`、`TestCLI_MCPTokens` | 84 个 CLI case 标签（含嵌套）；`agents probe/catalog`、`config get/export/status/validate/apply/rollback`、`messages replay`、`mcp tokens` 已接 |
+| CLI | FR-CLI1–CLI6（6） | `cli`、`cmd/acp`、`cmd/acp-mcp` | `acp（87 个 case 标签，含嵌套）`、`acp-mcp` | `TestAcceptance_CLI5_FollowCursorResume`、`TestCLI4RetryReusesKeyOnServerError`、`TestCLI_UsageAndAuditExport`、`TestCLI_AgentsCatalog`、`TestCLI_MessagesReplay`、`TestCLI_ConfigValidateApply`、`TestCLI_MCPTokens` | 87 个 CLI case 标签（含嵌套）；`agents probe/catalog`、`config get/export/status/validate/apply/rollback`、`messages replay`、`mcp tokens` 已接 |
 | 可观测与运维 | FR-OPS1–OPS5（5） | `observer`、`object-store` | `/metrics`、`/healthz`、`/readyz` | `TestD4_MetricsCoverageAndFailureLocatable`、`TestD7_GracefulDrainConvergesInFlight`、`TestP5_TurnStatusProjectionAndUsageBackfill` | 机制已落；usage 回填与 turn 状态投影已于 P5 补齐 |
 
 ## 2. 业务线清单矩阵
@@ -77,7 +77,7 @@ FR 域计数（供 §1 行校验）：
 | 双向通道接入 | 入站消息→回合→有序出站 | C | HTTP + in-process | B、C1–C8 | 机制已落；真实平台 E2E 延后 |
 | 人机监督与审批 | park→升级→回复→续跑；审批不可自批 | SEN/A | HTTP + inbox/callback | A3、D5、K1–K6 | 机制已落 |
 | 平台治理 | 租户/环境隔离、限流、审计、用量、计费 | ACC/ENV/OPS | HTTP + metrics | D1–D4、release gate | 机制已落；审计 best-effort |
-| 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 84 case 标签（probe/catalog/config read/write/rollback/replay、mcp tokens 可用）；`session/new`/`resume` 注入已接（P12） |
+| 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 87 case 标签（probe/catalog/config read/write/rollback/replay、mcp tokens 可用）；`session/new`/`resume` 注入已接（P12） |
 | 运维与发布 | 健康、指标、告警、drain、发布门 | OPS | HTTP + scripts | D4/D7、9 步门 | 机制已落；独立 VERDICT 未成立 |
 
 ## 3. 产品面清单矩阵
@@ -87,7 +87,7 @@ FR 域计数（供 §1 行校验）：
 | HTTP `/v1` API | `cmd/server` | 103 条 `/v1` 路由；OpenAPI 68 op 中 68 已路由 | 门禁 + app/api 测试 | session PATCH 支持 policy/supervision；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
 | MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new`/`resume`/`load` 注入已接 |
-| CLI | `cmd/acp` | 84 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read/write、mcp tokens，含 agents catalog/messages replay/config rollback） | CLI 测试 | config resolve 暂无 CLI case |
+| CLI | `cmd/acp` | 87 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read/write、mcp tokens，含 agents catalog/messages replay/config rollback/resolve） | CLI 测试 | `config resolve` 可用 |
 | ACP gateway | `access_mode=gateway` | 配置/契约预留 | — | 真实 ACP server/client wire 未实现 |
 | 配置文件面 | `*.json` + `ApplyConfig` | triggers/senders/channels 投影 | A2/CFG 测试 | bindings/supervision 投影待核 |
 | Web UI | — | **无（headless）** | — | 无 |
@@ -113,7 +113,7 @@ FR 域计数（供 §1 行校验）：
 | 4 | 安全：依赖/注入/权限/SSRF/隔离 | ENV、SND 行 + `netpolicy` | 已验（D6 14 测 + govulncheck） |
 | 5 | 可观测：新端点/worker 有指标/告警 | OPS 行 | 已验（D4 12 指标 + 9 告警） |
 | 6 | 文档：API/迁移/runbook 更新 | 本文件 + 19 docs + C11/C21/C22 | 已验（closure C11/C21/C22） |
-| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio/HTTP/scope 已验；CLI 84 case 标签（probe/catalog/config read/write/rollback/replay、mcp tokens 可用）；无 SDK |
+| 7 | 客户端：CLI/SDK 与 API 共用 fixture | CLI、MCP 行 | **部分**：MCP stdio/HTTP/scope 已验；CLI 87 case 标签（probe/catalog/config read/write/rollback/replay、mcp tokens 可用）；无 SDK |
 | 8 | 回滚：迁移可回滚、旧 API 可读新数据 | `release_gate` 第 8 步 | 迁移 up/down/up 已验；数据回滚演练未做 |
 
 ### 4.2 PRD §12.2 GA 端到端验收（11 条）
@@ -183,10 +183,10 @@ FR 域计数（供 §1 行校验）：
 
 - [x] `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`；未配置 ConfigDir 稳定返回 `configured=false`。
 - [x] `GET /v1/agent-catalog`、`POST /v1/agents/{id}/probe`；probe 只检查可执行文件，不启动进程、不冒充 ACP 握手。
-- [x] CLI `config get/export/status`、`agents probe` 接线；当时 case 计数见对应提交，当前为 84（§7）。
+- [x] CLI `config get/export/status`、`agents probe` 接线；当时 case 计数见对应提交，当前为 85（§7）。
 - [x] 当时 `acceptance/` 17 个黑盒场景 17/17；当前基线已扩展到 19/44（见 §7）。
 - [x] 测试：`TestConfigStatusSurface`、`TestAgentCRUDAndSessionUsesRegisteredAdapter`；门禁 closure 37/37、consistency 35/35、claims PASS。
-- 未做：config resolve；MCP `session/new` 自动注入（后续 P11 已补）。
+- 未做：MCP `session/new` 自动注入（后续 P11 已补）。
 
 ### P9 Message/Event replay + Agent catalog CLI — **已交付（本轮）**
 
@@ -204,7 +204,7 @@ FR 域计数（供 §1 行校验）：
 - [x] 动态 Bearer authenticator：静态 API key 不受影响；`mcp:self` 绑定自身会话，不能枚举 token、不能修改 supervision policy。
 - [x] 独立验收：`ACC-18` 真实 server 验证 token 生命周期；`ACC-19` 真实 server + `--config-root` 验证 validate/dry-run/apply 与文件落盘；全套 **19/19**，FR **44/116**、72 GAP。
 - [x] 测试：`TestMCPTokenLifecycleAndDynamicAuth`、`TestMCPTokenExpiryValidationAndCrossEnv`、`TestConfigValidateAndApply`、`TestConfigApplyMergeAndReplace`、`TestConfigApplyRestoresOnProjectionFailure`、`TestMCPTokenSecretMigration`；目标包 PASS。
-- 未做：`resume` 重新注入（后续 P12 已补）；config `resolve`/`rollback`（rollback 后续 P13 已补）；config apply 的跨子系统 projection 不是单事务（文件会恢复，已提交 resource-store 行不自动回滚）。
+- 未做：`resume` 重新注入（后续 P12 已补）；config `resolve`（后续 P30 已补）/`rollback`（后续 P13 已补）；config apply 的跨子系统 projection 不是单事务（文件会恢复，已提交 resource-store 行不自动回滚）。
 - P11 补齐：`session/new` 自动注入 + Close/failed/Shutdown 撤销；CLI config validate/apply 与 mcp tokens ls/create/revoke；事件/错误文本不含明文 token。
 
 ### P11 session/new MCP 注入 + CLI 管理面 — **已交付（本轮）**
@@ -213,7 +213,7 @@ FR 域计数（供 §1 行校验）：
 - [x] Close、turn failed、provisioning failure、Shutdown 撤销 token；mint/注入失败 fail closed，不启动进程。
 - [x] CLI `config validate --file`、`config apply --file`（`--dry-run`/`--mode`/`--yes`）；`mcp tokens ls/create/revoke`。
 - [x] 真实 app/supervisor 测试捕获 `session/new.mcpServers`，验证 token 可鉴权、关闭后撤销、无明文事件；CLI 当时 83 case；独立验收当时 20/20，FR 44/116、72 GAP（当前基线见 §7）。
-- 未做：resume 的第三方 gateway server 合并；`mcp tokens` 的 TTL 上限/分页；CLI `config resolve`。
+- 未做：resume 的第三方 gateway server 合并；`mcp tokens` 的 TTL 上限/分页。
 
 ### P12 resume MCP 注入 + session PATCH 策略 — **已交付（本轮）**
 
@@ -227,10 +227,10 @@ FR 域计数（供 §1 行校验）：
 
 - [x] `config_snapshot` 持久化结构 + migration 0006；成功 apply 记录文档快照，重启后恢复 generation floor。
 - [x] `POST /v1/config/rollback` 默认上一代、可选 `to_generation`；经同一 validate/write/projection 路径，生成新可审计 generation；未知/无历史 404/409。
-- [x] CLI `config rollback [--to <generation>] [--yes]`；`config resolve` 仍规划。
+- [x] CLI `config rollback [--to <generation>] [--yes]`；`config resolve` 已由 P30 落地。
 - [x] 测试：`TestConfigRollbackGenerations`、`TestConfigRollbackErrors`、`TestConfigRollbackHistorySurvivesRestart`（真实 ConfigDir/SQLite、历史/默认/未知/未配置/文件还原）；`config` 目标包 PASS。
 - [x] 独立验收 `ACC-27`：真实 HTTP 两次 apply 后 rollback，文件内容恢复到上一代，旧 generation 不可变；未知 generation 404。
-- 未做：config `resolve` 冲突裁决；rollback 仍是补偿式跨存储，不是单 SQL 事务。
+- 未做：config `resolve` 的独立黑盒冲突注入；rollback 仍是补偿式跨存储，不是单 SQL 事务。
 
 ### P14 mcp:self trigger/webhook 边界 — **已交付（本轮）**
 
@@ -296,37 +296,37 @@ FR 域计数（供 §1 行校验）：
 - [x] Runtime 默认装配 outbound webhook `SenderTransport`（安全 client + redirect/dial SSRF 策略）；`UpsertSender` 在持久化前调用 `Verify`，HTTP/私网策略错误返回 4xx，不再静默保存不可投递 sender。
 - [x] `ACC-40` 真实 API：`http://127.0.0.1` webhook sender 被拒；`https://example.com` 创建/列出/删除；映射 `FR-SND3`。
 - [x] 全量 **40/40 PASS**，FR **70/116**、46 GAP；`make a0`/`release_gate` PASS。
-- 未做：每会话自触发速率限制、MCP4 高风险审批；config `resolve`、P6/D VERDICT、P7 GA 仍未闭环。
+- 未做：每会话自触发速率限制、MCP4 高风险审批；config `resolve` 独立黑盒冲突注入、P6/D VERDICT、P7 GA 仍未闭环。
 ### P24 MCP self trigger-run rate limit — **已交付（本轮）**
 
 - [x] `handleRunTrigger` 对 `mcp:self` 增加独立每会话窗口限流（默认 30 次/分钟）；超限返回 429 `rate_limited` + `Retry-After: 1`，不受可选全局 limiter 是否启用影响。
 - [x] 测试 `TestSelfTriggerRunBudget`：窗口内 30 次允许、第 31 次拒绝、其他会话独立、非 self 不受影响、窗口后恢复。
-- 未做：MCP4 高风险审批、config `resolve`、P6/D 外部 VERDICT、P7 GA。
+- 未做：MCP4 高风险审批、config `resolve` 独立黑盒冲突注入、P6/D 外部 VERDICT、P7 GA。
 ### P25 MCP high-risk supervision approval — **已交付（本轮）**
 
 - [x] MCP operator 的 `PUT /v1/sessions/{id}/supervision`（`X-ACP-Surface: mcp`）不再直接写策略，而是创建 `supervision_policy` Approval 并返回 202 `pending_approval`；human 决策后由 runtime `OnDecide` 回调应用策略。
 - [x] `mcp:self` 仍在更早的 scope gate 403；MCP operator 自己也不能 decide（无工具/无 decide 授权）。
 - [x] 独立 `ACC-41` 真实 operator token 验证 202、pending approval、agent decide 被拒、human approve 后策略生效。
 - [x] 全量 **41/41 PASS**，FR **71/116**、45 GAP；`make a0`/`release_gate` PASS。
-- 未做：config `resolve`、P6/D 外部 VERDICT、P7 GA；直接 human API 仍可即时写策略（安全边界保持）。
+- 未做：config `resolve` 独立黑盒冲突注入、P6/D 外部 VERDICT、P7 GA；直接 human API 仍可即时写策略（安全边界保持）。
 ### P26 File hot-reload 独立验收 — **已交付（本轮）**
 
 - [x] `ACC-42` 直接写入临时 config dir 的 `triggers.json`，运行中的 server 由 watcher 自动投影 trigger；写入非法 JSON 后上一版 trigger 仍存在；清理文件与资源。
 - [x] 覆盖 `FR-CFG4`（500ms 监听/防抖）与 `FR-CFG6`（热更新不撕裂）；全量 **42/42 PASS**，FR **73/116**、43 GAP。
-- 未做：`acp_prod.json` hot_reload 文件字段、CFG8 file_missing、config resolve、P6/P7。
+- 未做：`acp_prod.json` hot_reload 文件字段、CFG8 file_missing、P6/P7。
 ### P27 Config file_missing 可见性 — **已交付（本轮）**
 
 - [x] `FileProvider` 记住已加载的配置文档；文档从 media 删除后 `MissingFiles` 返回缺失路径。
 - [x] `GET /v1/config/status.file_missing` 不再固定空数组，而是报告已删除的 `triggers.json` 等文档；投影保留上一版，避免静默丢失。
 - [x] 单元 `TestFileProviderReportsMissingFiles`；独立 `ACC-43` 真实创建/删除配置文档并检查 status。
 - [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 将测试基线更新为 **391/394**。
-- 未做：CFG8 的 trigger 本体 `file_missing` 标记、config resolve、P6/P7。
+- 未做：CFG8 的 trigger 本体 `file_missing` 标记、config resolve 独立黑盒注入、P6/P7。
 ### P28 CLI 备份/DB 完整性独立验收 — **已交付（本轮）**
 
 - [x] `ACC-44` 用真实 `acp db backup --to` 对运行中的 SQLite 执行备份，校验备份文件非空；`acp db check` 退出 0。
 - [x] 覆盖 `FR-OPS5` 的单机备份与完整性检查；全量 **44/44 PASS**，FR **75/116**、41 GAP。
 - [x] `ACC-38` 的 catch-up 回合等待从 25s 调到 45s（仅验收等待，产品 10-run 硬上限不变），消除宿主高负载下的假失败。
-- 未做：RPO/RTO 达标、对象/配置目录整体恢复、config resolve、P6/P7。
+- 未做：RPO/RTO 达标、对象/配置目录整体恢复、config resolve 独立黑盒注入、P6/P7。
 ### P29 真实 ACP 兼容性 — **已交付（本轮）**
 
 - [x] `POST /v1/sessions` 及所有 `Supervisor.Ensure` 创建路径（API、sessions.json reconciler、ephemeral trigger、gateway）缺省 `workdir` 时统一使用服务进程绝对 cwd；真实 `codex-acp` 的 `session/new` 要求非空绝对 cwd，空值会 502。
@@ -334,17 +334,17 @@ FR 域计数（供 §1 行校验）：
 - [x] 新增 `scripts/real_acp_smoke.py`：真实 `hermes-acp` 二进制 + 临时 SQLite，创建会话→提交 turn→断言 `succeeded`；实跑 **REAL ACP SMOKE: PASS**。
 - [x] `codex-acp` 真实 wire 验证：initialize + session/new（绝对 cwd）成功；prompt 因该账号无模型权限返回 provider 403，归类为 `provider_error`，不是产品 502/internal_error。
 - [x] 全量测试 **391 internal / 394 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
-- 未做：OPCTEAM 专用 `acp-link` 未安装（本机没有该二进制）；P6/P7、config resolve 仍未关闭。
+- 未做：OPCTEAM 专用 `acp-link` 未安装（本机没有该二进制）；P6/P7、config resolve 独立黑盒注入仍未关闭。
 ### P30 配置冲突持久化 / resolve — **已交付（本轮）**
 
 - [x] Reconciler 在 CAS 冲突时保存落败文件快照 + 当前已提交文档到 `<config_root>/.acp-prod/conflicts/`（0600、原子写、dot dir 不参与配置扫描）。
 - [x] `GET /v1/config/status.conflicts` 返回 open 冲突元数据；`POST /v1/config/resolve {key,strategy}` 支持 `take_file` / `take_api`，未知 404、非法 422、stale 409。
 - [x] 测试 `TestReconcilerConflictPreservesBothVersions`、`TestConfigResolveTakeFileReappliesFileVersion`、`TestConfigResolveTakeAPIKeepsCommittedStoreState`、`TestConfigResolveStaleConflictIs409` 等。
-- 未做：独立黑盒冲突注入（单写者 SQLite 下需要故障存储注入）；`resolve` 无 CLI；版本/媒体/冲突文件非跨子系统原子，已在代码注释中如实声明。
+- 未做：独立黑盒冲突注入（单写者 SQLite 下需要故障存储注入）；版本/媒体/冲突文件非跨子系统原子，已在代码注释中如实声明。CLI `config resolve` 已接线。
 ### P31 Workspace 硬配额 — **已交付（本轮）**
 
 - [x] `ports.WorkspaceQuota` + `resource-store.QuotaStore`：从 `agent_session`/`turn` 派生 workspace 并发会话与 UTC 日回合用量，不新增第二计数器。
-- [x] API 在 session create / turn enqueue 前 fail-closed 检查；429 `quota_exceeded` + `Retry-After` + `retry_after` body；检查器错误 503，不静默放行。
+- [x] `persistingSupervisor` 在 API、scheduler、webhook、sentinel 的所有 session/turn 创建路径前 fail-closed 检查；429 `quota_exceeded` + `Retry-After` + `retry_after` body；检查器错误 503，不静默放行。
 - [x] `ACP_PROD_WORKSPACE_MAX_SESSIONS` / `ACP_PROD_WORKSPACE_DAILY_TURNS`（0 关闭）；测试 `TestQuotaSessionsUnderAtOverAndIsolated`、`TestQuotaDailyTurnsUnderAtOverIsolated`、`TestEnforceQuotaDenialContract` 等；独立 `ACC-45` 真实 server 覆盖双维度 429、Retry-After 与无副作用。
 - 未做：workspace 级每日邮件配额（sender 仅有 per-sender daily_limit）；检查与 session/turn 写入非共事务，瞬时并发可短暂超出（顺序硬限制已验）。
 ### P32 Turn cancel/timeout 独立验收 — **已交付（本轮）**

@@ -548,13 +548,13 @@ flowchart LR
 | POST | `/v1/config/validate` | 校验候选 files/bundle，不写盘 |
 | POST | `/v1/config/apply` | 应用 files/bundle；支持 `dry_run`、`mode=merge\|replace`；未配置 ConfigDir 返回 501 |
 | GET | `/v1/config/status` | capabilities、generation、冲突/`file_missing`/`writeback_pending` 的有界投影（v1 列表为空，未伪造） |
-| POST | `/v1/config/resolve` | 规划：解决冲突：`take_file` / `take_api` |
+| POST | `/v1/config/resolve` | 解决冲突：`take_file` / `take_api`（P30） |
 | POST | `/v1/config/rollback` | 回滚到已提交 generation（默认上一代）；持久化快照经同一 apply 校验/投影 |
 | POST | `/v1/mcp-tokens` | 创建 MCP token（scope、绑定 session、过期） |
 | GET | `/v1/mcp-tokens` | 列表（不返回明文） |
 | DELETE | `/v1/mcp-tokens/{id}` | 撤销；立即失效 |
 
-> v1 实际已接线 `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`、`POST /v1/config/validate`、`POST /v1/config/apply`、`POST /v1/config/rollback`；resolve 仍未注册路由，独立验收不会把它算作通过。
+> v1 实际已接线 `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`、`POST /v1/config/validate`、`POST /v1/config/apply`、`POST /v1/config/resolve`、`POST /v1/config/rollback`；resolve 已有路由，但独立黑盒冲突注入仍未建立，验收不会把它算作通过。
 
 > **v1 已接线**：`/v1/mcp-tokens` create/list/revoke、动态 Bearer 鉴权，以及 `session/new`/`resume`/`load` 的 `acp_prod` 注入与自动签发/撤销（[18 §3.1](18-acceptance-checklist.md)）。
 
