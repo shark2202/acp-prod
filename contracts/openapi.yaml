@@ -2349,6 +2349,11 @@ components:
         - type: object
           properties:
             dry_run: {type: boolean, default: false}
+            expected_generation:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Optimistic-write generation; stale values return 409 config_conflict and preserve the losing snapshot. May also be supplied as If-Match.
 
     ConfigValidationResult:
       type: object

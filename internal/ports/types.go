@@ -348,9 +348,13 @@ type ConfigConflict struct {
 	// candidate was based on. Zero means unknown (older records); resolution
 	// then skips the media-staleness check.
 	ProviderGeneration uint64
-	LosingFiles        map[string][]byte
-	CurrentDocument    []byte
-	CreatedAt          time.Time
+	// Conditional marks a conflict created by an optimistic config apply
+	// (expected_generation/If-Match), whose stale check is against the provider
+	// snapshot rather than the per-resource row.
+	Conditional     bool
+	LosingFiles     map[string][]byte
+	CurrentDocument []byte
+	CreatedAt       time.Time
 }
 
 // Document is a schema-validated config/API/MCP document.

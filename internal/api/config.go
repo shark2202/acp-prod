@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 
 	"acpprod/internal/ports"
@@ -28,6 +29,7 @@ type ConfigReader interface {
 type ConfigWriter interface {
 	ConfigValidate(ctx context.Context, files map[string][]byte, mode string) (map[string]any, error)
 	ConfigApply(ctx context.Context, files map[string][]byte, mode string, dryRun bool) (map[string]any, error)
+	ConfigApplyIf(ctx context.Context, files map[string][]byte, mode string, dryRun bool, expectedGeneration *uint64) (map[string]any, error)
 	ConfigRollback(ctx context.Context, toGeneration *uint64) (map[string]any, error)
 	ConfigResolve(ctx context.Context, key, strategy string) (map[string]any, error)
 }
@@ -126,7 +128,7 @@ func (s *Server) handleConfigApply(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
-	out, err := s.deps.ConfigWriter.ConfigApply(r.Context(), req.files, req.mode, req.dryRun)
+	out, err := s.deps.ConfigWriter.ConfigApplyIf(r.Context(), req.files, req.mode, req.dryRun, req.expected)
 	if err != nil {
 		writeProblem(w, r, err)
 		return
@@ -247,19 +249,23 @@ func decodeConfigRollback(r *http.Request) (*uint64, error) {
 }
 
 type configBundleRequest struct {
-	files  map[string][]byte
-	mode   string
-	dryRun bool
+	files    map[string][]byte
+	mode     string
+	dryRun   bool
+	expected *uint64
 }
 
-// decodeConfigBundle parses {files, mode?, dry_run?} strictly enough to reject
-// a malformed bundle before it reaches the runtime. Documents are strings of
-// raw config text; secret values are never accepted or resolved here.
+// decodeConfigBundle parses {files, mode?, dry_run?, expected_generation?}
+// strictly enough to reject a malformed bundle before it reaches the runtime.
+// Documents are strings of raw config text; secret values are never accepted or
+// resolved here. An optional If-Match header carries the same optimistic-write
+// generation; both surfaces must agree when both are present.
 func decodeConfigBundle(r *http.Request, allowDryRun bool) (configBundleRequest, error) {
 	var body struct {
-		Files  json.RawMessage `json:"files"`
-		Mode   json.RawMessage `json:"mode"`
-		DryRun json.RawMessage `json:"dry_run"`
+		Files              json.RawMessage `json:"files"`
+		Mode               json.RawMessage `json:"mode"`
+		DryRun             json.RawMessage `json:"dry_run"`
+		ExpectedGeneration json.RawMessage `json:"expected_generation"`
 	}
 	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
 	if err := dec.Decode(&body); err != nil {
@@ -300,7 +306,43 @@ func decodeConfigBundle(r *http.Request, allowDryRun bool) (configBundleRequest,
 		}
 		out.dryRun = dryRun
 	}
+	if body.ExpectedGeneration != nil {
+		var generation uint64
+		_ = json.Unmarshal(body.ExpectedGeneration, &generation)
+		out.expected = &generation
+	}
+	if header := strings.TrimSpace(r.Header.Get("If-Match")); header != "" {
+		headerGeneration, err := parseIfMatchGeneration(header)
+		if err != nil {
+			return configBundleRequest{}, validationFailed(err.Error(), "/expected_generation")
+		}
+		if out.expected != nil && *out.expected != headerGeneration {
+			return configBundleRequest{}, validationFailed("expected_generation and If-Match disagree", "/expected_generation")
+		}
+		out.expected = &headerGeneration
+	}
 	return out, nil
+}
+
+// parseIfMatchGeneration accepts the generation forms this API emits: a bare
+// decimal, "N", or W/"N". It intentionally rejects "*" and lists, because a
+// wildcard would turn an optimistic write into an unconditional one.
+func parseIfMatchGeneration(raw string) (uint64, error) {
+	value := strings.TrimSpace(raw)
+	if strings.HasPrefix(value, "W/") {
+		value = strings.TrimSpace(strings.TrimPrefix(value, "W/"))
+	}
+	if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
+		value = value[1 : len(value)-1]
+	}
+	if value == "" || value == "*" {
+		return 0, errors.New("If-Match must name one generation")
+	}
+	generation, err := strconv.ParseUint(value, 10, 64)
+	if err != nil {
+		return 0, errors.New("If-Match must be a non-negative generation number")
+	}
+	return generation, nil
 }
 
 // validateConfigDocumentPath requires a relative slash-separated *.json path

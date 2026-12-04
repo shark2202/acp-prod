@@ -58,6 +58,7 @@ type configConflictRecord struct {
 	ExpectedGeneration uint64            `json:"expected_generation"`
 	CurrentGeneration  uint64            `json:"current_generation"`
 	ProviderGeneration uint64            `json:"provider_generation,omitempty"`
+	Conditional        bool              `json:"conditional,omitempty"`
 	LosingFiles        map[string]string `json:"losing_files"`
 	CurrentDocument    json.RawMessage   `json:"current_document,omitempty"`
 	CreatedAt          string            `json:"created_at"`
@@ -101,6 +102,7 @@ func (r *Runtime) RecordConfigConflict(ctx context.Context, c ports.ConfigConfli
 		ExpectedGeneration: c.ExpectedGeneration,
 		CurrentGeneration:  c.CurrentGeneration,
 		ProviderGeneration: c.ProviderGeneration,
+		Conditional:        c.Conditional,
 		LosingFiles:        losing,
 		CurrentDocument:    json.RawMessage(c.CurrentDocument),
 		CreatedAt:          created.UTC().Format(time.RFC3339Nano),
@@ -241,15 +243,17 @@ func (r *Runtime) ConfigResolve(ctx context.Context, key, strategy string) (map[
 			Message: "no open config conflict for key " + key,
 		}
 	}
-	currentGen, err := r.resourceGeneration(ctx, conflict.Kind, conflict.Key)
-	if err != nil {
-		return nil, err
-	}
-	if currentGen != conflict.CurrentGeneration {
-		return nil, &ports.Error{
-			Code: "config_conflict", HTTPStatus: 409,
-			Message: fmt.Sprintf("conflict is stale: resource %s/%s is at generation %d, recorded %d; apply or reopen before resolving",
-				conflict.Kind, conflict.Key, currentGen, conflict.CurrentGeneration),
+	if !conflict.Conditional {
+		currentGen, err := r.resourceGeneration(ctx, conflict.Kind, conflict.Key)
+		if err != nil {
+			return nil, err
+		}
+		if currentGen != conflict.CurrentGeneration {
+			return nil, &ports.Error{
+				Code: "config_conflict", HTTPStatus: 409,
+				Message: fmt.Sprintf("conflict is stale: resource %s/%s is at generation %d, recorded %d; apply or reopen before resolving",
+					conflict.Kind, conflict.Key, currentGen, conflict.CurrentGeneration),
+			}
 		}
 	}
 	if conflict.ProviderGeneration > 0 {

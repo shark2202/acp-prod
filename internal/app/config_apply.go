@@ -3,8 +3,11 @@ package app
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -100,18 +103,40 @@ func (r *Runtime) ConfigValidate(ctx context.Context, files map[string][]byte, m
 // written before the generation is minted, so every live generation has a
 // rollback point.
 func (r *Runtime) ConfigApply(ctx context.Context, files map[string][]byte, mode string, dryRun bool) (map[string]any, error) {
+	return r.ConfigApplyIf(ctx, files, mode, dryRun, nil)
+}
+
+// ConfigApplyIf is ConfigApply with an optional optimistic-write generation.
+// The generation is checked under configApplyMu after the candidate snapshot is
+// loaded, so a concurrent writer that already advanced the snapshot loses with
+// a preserved config_conflict instead of silently overwriting it.
+func (r *Runtime) ConfigApplyIf(ctx context.Context, files map[string][]byte, mode string, dryRun bool, expectedGeneration *uint64) (map[string]any, error) {
 	r.configApplyMu.Lock()
 	defer r.configApplyMu.Unlock()
-	return r.configApplyLocked(ctx, files, mode, dryRun)
+	return r.configApplyLockedIf(ctx, files, mode, dryRun, expectedGeneration)
 }
 
 // configApplyLocked is ConfigApply under an already-held configApplyMu. The
 // rollback path uses it so selecting a source generation and applying it are
 // one critical section.
 func (r *Runtime) configApplyLocked(ctx context.Context, files map[string][]byte, mode string, dryRun bool) (map[string]any, error) {
+	return r.configApplyLockedIf(ctx, files, mode, dryRun, nil)
+}
+
+func (r *Runtime) configApplyLockedIf(ctx context.Context, files map[string][]byte, mode string, dryRun bool, expectedGeneration *uint64) (map[string]any, error) {
 	plan, err := r.planConfigChange(ctx, files, mode)
 	if err != nil {
 		return nil, err
+	}
+	if expectedGeneration != nil && plan.current.Generation != *expectedGeneration {
+		if err := r.recordGenerationConflict(ctx, plan, *expectedGeneration); err != nil {
+			return nil, err
+		}
+		return nil, &ports.Error{
+			Code:       "config_conflict",
+			Message:    fmt.Sprintf("config generation is %d, expected %d", plan.current.Generation, *expectedGeneration),
+			HTTPStatus: 409,
+		}
 	}
 	preview := map[string]any{
 		"valid":        true,
@@ -575,4 +600,135 @@ func diffConfigFiles(current, candidate map[string][]byte) configChanges {
 	sort.Strings(changes.updated)
 	sort.Strings(changes.removed)
 	return changes
+}
+
+// configKindForFile mirrors the reconciler's file-kind mapping for the
+// optimistic-write conflict record. The record is written only after the
+// conditional apply has been rejected, so it can never make the rejected
+// candidate visible.
+var configKindForFile = map[string]string{
+	"agents.json":       "agent",
+	"senders.json":      "sender",
+	"sender-pools.json": "sender_pool",
+	"triggers.json":     "trigger",
+	"webhooks.json":     "webhook",
+	"channels.json":     "channel",
+	"bindings.json":     "binding",
+	"sessions.json":     "session",
+}
+
+func (r *Runtime) recordGenerationConflict(ctx context.Context, plan *configPlan, expected uint64) error {
+	changed := append(append([]string{}, plan.changes.added...), plan.changes.updated...)
+	for _, name := range changed {
+		candidateRaw := plan.candidate[name]
+		kind := configKindForFile[filepath.Base(name)]
+		if kind == "" {
+			continue
+		}
+		keys := configItemKeys(candidateRaw)
+		if len(keys) == 0 {
+			// Legacy single-document files carry their key at the top level.
+			if key := configTopLevelKey(candidateRaw); key != "" {
+				keys = []string{key}
+			}
+		}
+		for _, key := range keys {
+			currentRaw := configItemRaw(plan.current.Files[name], key)
+			hash := sha256.Sum256(candidateRaw)
+			if err := r.RecordConfigConflict(ctx, ports.ConfigConflict{
+				Key:                key,
+				Kind:               kind,
+				FilePath:           name,
+				FileHash:           hex.EncodeToString(hash[:]),
+				ExpectedGeneration: expected,
+				CurrentGeneration:  plan.current.Generation,
+				ProviderGeneration: plan.current.Generation,
+				Conditional:        true,
+				LosingFiles:        cloneConfigFiles(plan.candidate),
+				CurrentDocument:    currentRaw,
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// configPlanResourceGeneration returns the resource-level generation for the
+// first changed key in a plan. The provider snapshot generation is global and
+// is intentionally not used as the optimistic-write token: resource rows are
+// the unit exposed by the config API.
+func (r *Runtime) configPlanResourceGeneration(ctx context.Context, plan *configPlan) (uint64, error) {
+	changed := append(append([]string{}, plan.changes.added...), plan.changes.updated...)
+	for _, name := range changed {
+		kind := configKindForFile[filepath.Base(name)]
+		if kind == "" {
+			continue
+		}
+		keys := configItemKeys(plan.candidate[name])
+		if len(keys) == 0 {
+			if key := configTopLevelKey(plan.candidate[name]); key != "" {
+				keys = []string{key}
+			}
+		}
+		if len(keys) > 0 {
+			return r.resourceGeneration(ctx, kind, keys[0])
+		}
+	}
+	return plan.current.Generation, nil
+}
+
+func configTopLevelKey(raw []byte) string {
+	var doc struct {
+		Key string `json:"key"`
+	}
+	if json.Unmarshal(raw, &doc) != nil {
+		return ""
+	}
+	return doc.Key
+}
+
+func configItemKeys(raw []byte) []string {
+	var doc struct {
+		Items []json.RawMessage `json:"items"`
+	}
+	if json.Unmarshal(raw, &doc) != nil || doc.Items == nil {
+		return nil
+	}
+	keys := make([]string, 0, len(doc.Items))
+	for _, item := range doc.Items {
+		var row struct {
+			Key string `json:"key"`
+		}
+		if json.Unmarshal(item, &row) == nil && row.Key != "" {
+			keys = append(keys, row.Key)
+		}
+	}
+	return keys
+}
+
+func configItemRaw(raw []byte, key string) []byte {
+	var doc struct {
+		Items []json.RawMessage `json:"items"`
+	}
+	if json.Unmarshal(raw, &doc) != nil {
+		return nil
+	}
+	for _, item := range doc.Items {
+		var row struct {
+			Key string `json:"key"`
+		}
+		if json.Unmarshal(item, &row) == nil && row.Key == key {
+			return item
+		}
+	}
+	return nil
+}
+
+func cloneConfigFiles(files map[string][]byte) map[string][]byte {
+	out := make(map[string][]byte, len(files))
+	for name, raw := range files {
+		out[name] = append([]byte(nil), raw...)
+	}
+	return out
 }

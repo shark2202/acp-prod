@@ -3137,7 +3137,7 @@ def case_config_conflict_public_injection(ctx: CaseContext) -> list[str]:
                 return str((sender.get("spec") or {}).get("from_email") or "")
         return ""
 
-    def race(key: str, generation: int, first_email: str, second_email: str) -> dict[str, Any]:
+    def race(key: str, generation: int, first_email: str, second_email: str) -> tuple[dict[str, Any], dict[str, str]]:
         barrier = threading.Barrier(3)
         results: dict[str, Any] = {}
         emails = {"a": first_email, "b": second_email}
@@ -3171,7 +3171,7 @@ def case_config_conflict_public_injection(ctx: CaseContext) -> list[str]:
         require(set(results) == {"a", "b"}, f"cfg7 writer results={results}")
         for label, result in results.items():
             require(not isinstance(result, BaseException), f"cfg7 writer {label} failed: {result}")
-        return results
+        return results, emails
 
     def conflict_projection(status: dict[str, Any], key: str) -> dict[str, Any]:
         conflicts = status.get("conflicts") or []
@@ -3211,7 +3211,7 @@ def case_config_conflict_public_injection(ctx: CaseContext) -> list[str]:
         for strategy in ("take_file", "take_api")
     }
 
-    writes = race(file_key, generation, "cfg7-file-winning@acme.test", "cfg7-file-losing@acme.test")
+    writes, emails = race(file_key, generation, "cfg7-file-winning@acme.test", "cfg7-file-losing@acme.test")
     statuses = {label: result.status for label, result in writes.items()}
     after = config_status()
     probe_codes = {strategy: response.status for strategy, response in clean_resolve.items()}
@@ -3226,15 +3226,15 @@ def case_config_conflict_public_injection(ctx: CaseContext) -> list[str]:
     if not (len(successes) == 1 and len(conflicts) == 1 and all(code == "config_conflict" for code in conflict_codes.values())):
         bodies = {label: result.text[:240] for label, result in writes.items()}
         raise AcceptanceFailure(
-            "FR-CFG7 gap: public config writes are unconditional; no config_conflict can be injected. "
+            "FR-CFG7 conditional write did not produce one 200 and one config_conflict. "
             f"capabilities.cas={capabilities.get('cas')!r}; two clients sent the same "
             f"expected_generation={generation} (and If-Match): statuses={statuses} bodies={bodies}; "
             f"generation {generation}->{after.get('generation')}; conflicts={after.get('conflicts')}; "
-            f"clean resolve probes before the race={probe_codes}. Both writes committed without a "
-            "conditional check; one silently overwrote the other and no losing version was preserved. "
-            "FR-CFG7 stays GAP."
+            f"clean resolve probes before the race={probe_codes}."
         )
 
+    file_winner = emails[successes[0]]
+    file_loser = emails[conflicts[0]]
     conflict = assert_conflict_metadata(after, file_key, generation)
     resolved_file = _json(
         ctx.http.post("/v1/config/resolve", {"key": file_key, "strategy": "take_file"}),
@@ -3244,9 +3244,9 @@ def case_config_conflict_public_injection(ctx: CaseContext) -> list[str]:
     require(resolved_file.get("resolved") is True and resolved_file.get("strategy") == "take_file", f"take_file={resolved_file}")
     require(not conflict_projection(config_status(), file_key), "take_file left the conflict open")
     file_export = export_senders()
-    require("cfg7-file-losing@acme.test" in file_export, "take_file did not reapply the preserved file version")
-    require("cfg7-file-winning@acme.test" not in file_export, "take_file kept the API winner")
-    require(projected_sender_email(file_key) == "cfg7-file-losing@acme.test", "take_file did not project the file winner")
+    require(file_loser in file_export, "take_file did not reapply the preserved file version")
+    require(file_winner not in file_export, "take_file kept the API winner")
+    require(projected_sender_email(file_key) == file_loser, "take_file did not project the file winner")
 
     api_baseline = _json(
         ctx.http.post(
@@ -3258,13 +3258,17 @@ def case_config_conflict_public_injection(ctx: CaseContext) -> list[str]:
     )
     api_generation = int(api_baseline.get("generation") or 0)
     require(api_generation >= 1, f"cfg7 api baseline generation={api_generation}")
-    api_writes = race(api_key, api_generation, "cfg7-api-winning@acme.test", "cfg7-api-losing@acme.test")
+    api_writes, api_emails = race(api_key, api_generation, "cfg7-api-winning@acme.test", "cfg7-api-losing@acme.test")
     api_statuses = {label: result.status for label, result in api_writes.items()}
     api_after = config_status()
     require(
         sorted(api_statuses.values()) == [200, 409],
         f"FR-CFG7 take_api injection statuses={api_statuses} conflicts={api_after.get('conflicts')}",
     )
+    api_success = [label for label, status in api_statuses.items() if 200 <= status < 300]
+    api_conflict = [label for label, status in api_statuses.items() if status == 409]
+    api_winner = api_emails[api_success[0]]
+    api_loser = api_emails[api_conflict[0]]
     assert_conflict_metadata(api_after, api_key, api_generation)
     resolved_api = _json(
         ctx.http.post("/v1/config/resolve", {"key": api_key, "strategy": "take_api"}),
@@ -3275,9 +3279,9 @@ def case_config_conflict_public_injection(ctx: CaseContext) -> list[str]:
     require(resolved_api.get("writeback") is True, f"take_api did not converge the file media: {resolved_api}")
     require(not conflict_projection(config_status(), api_key), "take_api left the conflict open")
     api_export = export_senders()
-    require("cfg7-api-winning@acme.test" in api_export, "take_api did not keep the committed API winner in the file")
-    require("cfg7-api-losing@acme.test" not in api_export, "take_api wrote the losing file version back")
-    require(projected_sender_email(api_key) == "cfg7-api-winning@acme.test", "take_api changed the committed store row")
+    require(api_winner in api_export, "take_api did not keep the committed API winner in the file")
+    require(api_loser not in api_export, "take_api wrote the losing file version back")
+    require(projected_sender_email(api_key) == api_winner, "take_api changed the committed store row")
 
     return [
         f"two stale writers: one 2xx, one 409 config_conflict (expected generation {generation})",
@@ -4158,17 +4162,15 @@ CASES: list[Case] = [
     ),
     Case(
         id="ACC-58",
-        title="Public config conflict injection is unavailable (FR-CFG7 gap)",
-        requirements=(),
+        title="Public config conflict injection preserves and resolves both sides",
+        requirements=("FR-CFG7",),
         description=(
             "Two clients read the same committed generation and send it back as both the "
             "expected_generation body field and If-Match while writing the same senders.json item. "
-            "The public API has no conditional write (capabilities.cas=false): both applies return 200, "
-            "the later write silently overwrites the first, GET /v1/config/status reports no conflict, "
-            "and POST /v1/config/resolve returns 404 for both strategies. The case fails with that "
-            "evidence instead of seeding the conflict store out of band; FR-CFG7 stays GAP and no FR "
-            "is claimed. Replace this probe with the full one-409 + take_file/take_api assertions when "
-            "a public expected-generation/If-Match surface lands."
+            "Exactly one apply succeeds and the other returns 409 config_conflict; GET /v1/config/status "
+            "exposes the losing snapshot and committed winner metadata without document bodies; "
+            "POST /v1/config/resolve take_file and take_api converge the file media/projection without "
+            "silently overwriting a newer write."
         ),
         fn=case_config_conflict_public_injection,
     ),
