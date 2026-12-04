@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-04（真实 ACP 兼容性）
+
+* **ACP**：API 会话缺省 workdir 改为服务进程绝对 cwd；真实 codex-acp 的 session/new 不再因空 cwd 502。
+* **错误分类**：JSON-RPC -32603 → provider_error，-32601 → agent_method_not_found。
+* **真实 smoke**：`scripts/real_acp_smoke.py` 用 hermes-acp 完成 create→turn→succeeded；codex-acp 的 provider 403 已归类为 provider_error。
+* **验收**：测试 371/374；独立验收 44/44、FR 75/116、41 GAP。
+
 ## 2026-12-03（CLI 备份/DB 完整性验收）
 
 * **OPS5（部分）**：ACC-44 真实 CLI 备份运行中 SQLite，备份非空；`acp db check` 退出 0。

@@ -45,7 +45,7 @@ status: stable
 | 字段 | 类型 / 枚举 | 默认 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
 | `agent` | Key | — | 是 | 绑定的 Agent key（须已注册） |
-| `workdir` | string | — | 否 | 工作目录；缺省取 agent `cwd` |
+| `workdir` | string | — | 否 | 工作目录；API 缺省取服务进程绝对 cwd（真实 ACP 要求非空绝对路径） |
 | `permission_policy` | `approve-all` \| `approve-reads` \| `deny-all` | `approve-reads` | 否 | 会话权限**基线**；per-tool 细规则经 API 设置，不在声明式文件里 |
 | `supervision.enabled` | boolean | `false` | 否 | 是否纳入 Sentinel（默认关）；生效需与 `supervision.json` 的 `enabled` 同时为 true |
 | `supervision.policy_ref` | Key | — | 否 | 引用 `supervision.json` 的 per-session key；缺省用 `defaults` |

@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 48 / 67 |
 | OpenAPI 已路由 | 67 / 67（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 369（internal）/ 372（internal+cmd） |
+| 测试函数 | 371（internal）/ 374（internal+cmd） |
 | CLI case 标签（含嵌套） | 84 |
 | docs（00–18） | 19 |
 
@@ -327,6 +327,14 @@ FR 域计数（供 §1 行校验）：
 - [x] 覆盖 `FR-OPS5` 的单机备份与完整性检查；全量 **44/44 PASS**，FR **75/116**、41 GAP。
 - [x] `ACC-38` 的 catch-up 回合等待从 25s 调到 45s（仅验收等待，产品 10-run 硬上限不变），消除宿主高负载下的假失败。
 - 未做：RPO/RTO 达标、对象/配置目录整体恢复、config resolve、P6/P7。
+### P29 真实 ACP 兼容性 — **已交付（本轮）**
+
+- [x] `POST /v1/sessions` 缺省 `workdir` 时使用服务进程绝对 cwd；真实 `codex-acp` 的 `session/new` 要求非空绝对 cwd，空值会 502。
+- [x] `codeOfError` 将 ACP JSON-RPC `-32603` 归类为 `provider_error`（不再把所有 agent provider 失败伪装成 `internal_error`）；`-32601` 归类为 `agent_method_not_found`。新增 `TestCodeOfErrorProviderFailure`。
+- [x] 新增 `scripts/real_acp_smoke.py`：真实 `hermes-acp` 二进制 + 临时 SQLite，创建会话→提交 turn→断言 `succeeded`；实跑 **REAL ACP SMOKE: PASS**。
+- [x] `codex-acp` 真实 wire 验证：initialize + session/new（绝对 cwd）成功；prompt 因该账号无模型权限返回 provider 403，归类为 `provider_error`，不是产品 502/internal_error。
+- [x] 全量测试 **371 internal / 374 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
+- 未做：OPCTEAM 专用 `acp-link` 未安装（本机没有该二进制）；P6/P7、config resolve 仍未关闭。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
