@@ -65,6 +65,20 @@ type Server struct {
 	// exhausted, a default end_turn response is used.
 	Script []PromptResult
 
+	// RepeatScript repeats the last scripted prompt result once the script is
+	// exhausted, so acceptance can observe consecutive identical responses.
+	RepeatScript bool
+
+	// EchoPrompt answers with the prompt text (instead of the scripted output).
+	// Combined with ToolSequence it produces distinct assistant texts over an
+	// identical tool-call sequence, isolating the tool loop-breaker path.
+	EchoPrompt bool
+
+	// ToolSequence, when non-empty, emits one ACP tool_call session/update per
+	// entry before the assistant message, so the runtime can persist the
+	// per-turn tool-call sequence.
+	ToolSequence []string
+
 	// SupportResume enables session/resume; when false the method replies
 	// JSON-RPC -32601 exactly like an agent without resume support.
 	SupportResume bool
@@ -181,7 +195,51 @@ func (s *Server) nextPrompt() PromptResult {
 		s.promptIdx++
 		return r
 	}
+	if s.RepeatScript && len(s.Script) > 0 {
+		return s.Script[len(s.Script)-1]
+	}
 	return PromptResult{StopReason: "end_turn", OutputText: "", InputTokens: 0, OutputTokens: 0}
+}
+
+// promptText flattens the ACP text parts of one session/prompt.
+func promptText(raw json.RawMessage) string {
+	var p struct {
+		Prompt []struct {
+			Text string `json:"text"`
+		} `json:"prompt"`
+	}
+	if json.Unmarshal(raw, &p) != nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, part := range p.Prompt {
+		b.WriteString(part.Text)
+	}
+	return b.String()
+}
+
+// toolCallUpdates builds one tool_call session/update per configured tool.
+func toolCallUpdates(sessionID string, tools []string) []any {
+	out := make([]any, 0, len(tools))
+	for i, name := range tools {
+		out = append(out, map[string]any{
+			"jsonrpc": "2.0",
+			"method":  "session/update",
+			"params": map[string]any{
+				"sessionId": sessionID,
+				"update": map[string]any{
+					"sessionUpdate": "tool_call",
+					"toolCall": map[string]any{
+						"toolCallId": "tc_" + strconv.Itoa(i+1),
+						"title":      name,
+						"kind":       "other",
+						"status":     "pending",
+					},
+				},
+			},
+		})
+	}
+	return out
 }
 
 func (s *Server) newSessionID() string {
@@ -520,6 +578,10 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 		}
 		pr := s.nextPrompt()
 		sessionID := paramsString(msg.Params, "sessionId")
+		if s.EchoPrompt {
+			pr.OutputText = promptText(msg.Params)
+		}
+		notifs := toolCallUpdates(sessionID, s.ToolSequence)
 		update := map[string]any{
 			"jsonrpc": "2.0",
 			"method":  "session/update",
@@ -531,7 +593,7 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 				},
 			},
 		}
-		notifs := []any{update}
+		notifs = append(notifs, update)
 		if pr.PermissionKind != "" {
 			notifs = append(notifs, permissionRequest(sessionID, pr.PermissionKind))
 		}

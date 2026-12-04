@@ -227,7 +227,11 @@ type TurnResult struct {
 	StopReason    string // end_turn|max_tokens|max_turn_requests|refusal|cancelled|error
 	Usage         Usage
 	OutputSummary string
-	Err           *TypedError
+	// ToolSequence is the ordered tool identifiers invoked inside this turn
+	// (bounded, no raw arguments). It lets the deterministic response_duplicate
+	// detector compare tool-call loops without reading agent-side state.
+	ToolSequence []string
+	Err          *TypedError
 }
 
 // CompletionDecl is an explicit completion declaration (agent or human).
