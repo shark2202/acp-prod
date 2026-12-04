@@ -1575,6 +1575,173 @@ def _wait_escalation_kind(ctx: CaseContext, sid: str, kind: str, timeout: float 
     raise AcceptanceFailure(f"session {sid} produced no {kind} escalation: {last}")
 
 
+OPEN_ESCALATION_STATUS = ("open", "notifying", "awaiting_reply", "nudged")
+
+
+def _open_escalations(ctx: CaseContext, sid: str) -> list[dict[str, Any]]:
+    return [e for e in _escalations_for(ctx, sid) if e.get("status") in OPEN_ESCALATION_STATUS]
+
+
+def _escalation_by_id(ctx: CaseContext, sid: str, esc_id: str) -> dict[str, Any]:
+    for esc in _escalations_for(ctx, sid):
+        if esc.get("id") == esc_id:
+            return esc
+    raise AcceptanceFailure(f"session {sid} has no escalation {esc_id}: {_escalations_for(ctx, sid)}")
+
+
+def _restart_server(ctx: CaseContext) -> None:
+    """Restart the real server against the same data dir (black-box restart)."""
+    ctx.server.stop()
+    ctx.server.start()
+    ctx.http.base_url = ctx.server.base_url
+
+
+def case_escalation_persistence_supersede(ctx: CaseContext) -> list[str]:
+    """FR-SEN5: escalation persistence, unique open, state and superseded.
+
+    A real hard-blocker park opens one escalation.  Re-parking the same waiting
+    session with a different observable reason supersedes it and leaves exactly
+    one open-like escalation.  The server is then restarted against the same
+    SQLite file: the unresolved escalation must still be there with the same id,
+    kind and created_at.  The escalation token has no public read or
+    reply-by-token endpoint in this build, so only the persisted state machine
+    is asserted; token semantics are reported as not observable.
+    """
+    sid, _ = _create_session(ctx, "acceptance-sen5")
+    _set_supervision_policy(ctx, sid, classify_after_seconds=0)
+
+    _park(ctx, sid, "error")
+    first = _wait_escalation_kind(ctx, sid, "blocker")
+    first_id = str(first.get("id"))
+    require(bool(first_id), f"blocker escalation missing id: {first}")
+    require(first.get("status") in OPEN_ESCALATION_STATUS, f"first escalation status={first}")
+    require(bool(first.get("created_at")), f"first escalation has no created_at: {first}")
+
+    opened = _open_escalations(ctx, sid)
+    require(len(opened) == 1 and opened[0].get("id") == first_id, f"unique open before supersede: {opened}")
+
+    # A changed observable reason changes the report signature: the old
+    # escalation must be closed as superseded, not left open next to a new one.
+    _park(ctx, sid, "permission")
+    second = _wait_escalation_kind(ctx, sid, "permission")
+    second_id = str(second.get("id"))
+    require(bool(second_id) and second_id != first_id, f"second escalation={second}")
+
+    old = _escalation_by_id(ctx, sid, first_id)
+    require(old.get("status") == "resolved", f"old escalation status={old}")
+    require(old.get("resolution") == "superseded", f"old escalation resolution={old}")
+    require(bool(old.get("resolved_at")), f"old escalation missing resolved_at: {old}")
+    opened = _open_escalations(ctx, sid)
+    require(len(opened) == 1 and opened[0].get("id") == second_id, f"unique open after supersede: {opened}")
+    require(second.get("reason") == "waiting_for_permission", f"second escalation={second}")
+
+    created_at = second.get("created_at")
+    _restart_server(ctx)
+
+    persisted = _escalation_by_id(ctx, sid, second_id)
+    require(persisted.get("kind") == "permission", f"persisted kind={persisted}")
+    require(persisted.get("status") == second.get("status"), f"persisted status={persisted}")
+    require(persisted.get("created_at") == created_at, f"persisted created_at changed: {persisted}")
+    require(persisted.get("reason") == "waiting_for_permission", f"persisted reason={persisted}")
+    still_old = _escalation_by_id(ctx, sid, first_id)
+    require(
+        still_old.get("resolution") == "superseded",
+        f"superseded history lost across restart: {still_old}",
+    )
+    opened_after = _open_escalations(ctx, sid)
+    require(
+        len(opened_after) == 1 and opened_after[0].get("id") == second_id,
+        f"open set changed across restart: {opened_after}",
+    )
+
+    ctx.http.delete(f"/v1/sessions/{sid}")
+    return [
+        f"session={sid} blocker={first_id} superseded by permission={second_id}",
+        "exactly one open-like escalation before and after supersede",
+        f"restart kept {second_id} kind=permission status={persisted.get('status')} created_at={created_at}",
+        "token not observable: no public escalation token read/reply-by-token surface",
+    ]
+
+
+def case_escalation_reply_resume(ctx: CaseContext) -> list[str]:
+    """FR-SEN7: reply resolves the addressed escalation and wakes the session.
+
+    A question escalation is answered through POST /v1/escalations/{id}/reply;
+    the reply must resolve that escalation and inject one source=supervision
+    turn with the human text into the same session.  A second reply to the
+    resolved escalation is an explicit 412.  A reply whose wake fails (closed
+    session) is an explicit 502 reply_failed that leaves the escalation open
+    and creates no replacement session.  The token/thread/allowlist routing
+    priority documented for inbound replies has no public ingress in this
+    build and is therefore not asserted here.
+    """
+    sid, _ = _create_session(ctx, "acceptance-sen7-reply")
+    _set_supervision_policy(ctx, sid, classify_after_seconds=0)
+    _park(ctx, sid, "ask_user")
+    esc = _wait_escalation_kind(ctx, sid, "question")
+    esc_id = str(esc.get("id"))
+    require(bool(esc_id), f"question escalation missing id: {esc}")
+
+    text = "Human answer: continue with option B."
+    reply = _json(
+        ctx.http.post(f"/v1/escalations/{esc_id}/reply", {"text": text}),
+        200,
+        "reply to escalation",
+    )
+    require(reply.get("id") == esc_id, f"reply returned another escalation: {reply}")
+    require(reply.get("status") == "resolved", f"reply status={reply}")
+    require(reply.get("resolution") == "resolved", f"reply resolution={reply}")
+    require(reply.get("reply") == text, f"reply text not persisted: {reply}")
+    require(bool(reply.get("resolved_at")), f"reply missing resolved_at: {reply}")
+
+    require(not _open_escalations(ctx, sid), f"reply left an open escalation: {_open_escalations(ctx, sid)}")
+
+    turns = _wait_session_turns(ctx, sid, 1)
+    injected = [
+        t for t in turns
+        if t.get("source") == "supervision" and _turn_text(t) == text
+    ]
+    require(len(injected) == 1, f"reply did not inject exactly one supervision turn: {turns}")
+    require(injected[0].get("status") == "succeeded", f"reply turn={injected[0]}")
+
+    repeat = ctx.http.post(f"/v1/escalations/{esc_id}/reply", {"text": "again"})
+    require(repeat.status == 412, f"second reply status={repeat.status} body={repeat.text[:300]}")
+    require(repeat.json().get("code") == "precondition_failed", f"second reply={repeat.text[:300]}")
+    after_repeat = [t for t in _session_turns(ctx, sid) if t.get("source") == "supervision"]
+    require(len(after_repeat) == 1, f"second reply injected another turn: {after_repeat}")
+
+    # Wake failure: the session is closed between escalation and reply.  The
+    # reply must fail loudly, keep the escalation open, and never mint a new
+    # session.
+    fail_sid, _ = _create_session(ctx, "acceptance-sen7-fail")
+    _set_supervision_policy(ctx, fail_sid, classify_after_seconds=0)
+    _park(ctx, fail_sid, "error")
+    fail_esc = _wait_escalation_kind(ctx, fail_sid, "blocker")
+    fail_id = str(fail_esc.get("id"))
+    before_ids = {s.get("id") for s in _items(_json(ctx.http.get("/v1/sessions?limit=100"), 200, "sessions before"))}
+    closed = ctx.http.delete(f"/v1/sessions/{fail_sid}")
+    require(closed.status == 204, f"close session status={closed.status} body={closed.text[:300]}")
+
+    late = ctx.http.post(f"/v1/escalations/{fail_id}/reply", {"text": "late answer"})
+    require(late.status == 502, f"late reply status={late.status} body={late.text[:300]}")
+    require(late.json().get("code") == "reply_failed", f"late reply={late.text[:300]}")
+    fail_row = _escalation_by_id(ctx, fail_sid, fail_id)
+    require(fail_row.get("status") in OPEN_ESCALATION_STATUS, f"failed reply closed the escalation: {fail_row}")
+    require("reply" not in fail_row, f"failed reply persisted text: {fail_row}")
+
+    after_ids = {s.get("id") for s in _items(_json(ctx.http.get("/v1/sessions?limit=100"), 200, "sessions after"))}
+    require(not (after_ids - before_ids), f"failed reply created a session: {after_ids - before_ids}")
+
+    ctx.http.delete(f"/v1/sessions/{sid}")
+    return [
+        f"session={sid} reply resolved {esc_id} and injected source=supervision turn={injected[0].get('id')}",
+        "second reply to the resolved escalation=412 precondition_failed (no extra turn)",
+        f"closed session reply=502 reply_failed; {fail_id} stayed {fail_row.get('status')}; no new session",
+        "token/thread/allowlist inbound routing has no public ingress in this build (not asserted)",
+    ]
+
+
+
 def case_supervision_wait_reason_map(ctx: CaseContext) -> list[str]:
     """FR-SEN17/FR-SEN3/FR-SEN8: observable park reasons select the action.
 
@@ -2844,6 +3011,13 @@ CASES: list[Case] = [
         fn=case_supervision_policy_gate,
     ),
     Case(
+        id="ACC-48",
+        title="Escalation reply resolves, wakes a supervision turn and fails loudly",
+        requirements=("FR-SEN7",),
+        description="POST /v1/escalations/{id}/reply resolves the addressed escalation and injects one source=supervision turn into the same session; a second reply is 412; a wake failure on a closed session is 502 reply_failed while the escalation stays open and no replacement session is created. Token/thread/allowlist routing has no public ingress and is not asserted.",
+        fn=case_escalation_reply_resume,
+    ),
+    Case(
         id="ACC-46",
         title="Turn cancellation and configured prompt timeout",
         requirements=("FR-T4",),
@@ -2933,5 +3107,12 @@ CASES: list[Case] = [
         requirements=("FR-TR3",),
         description="at/delay reject run_all and unknown concurrency values with 422; a busy session skips a skip-policy run; run_all catch-up bursts at most ten runs with catch-up markers.",
         fn=case_trigger_concurrency_misfire,
+    ),
+    Case(
+        id="ACC-47",
+        title="Escalation survives restart with unique open and superseded history",
+        requirements=("FR-SEN5",),
+        description="A real blocker escalation is superseded by a changed park reason (one open-like row, old resolution=superseded), then the server restarts on the same SQLite file and the unresolved escalation keeps its id/kind/status/created_at. The escalation token has no public read or reply-by-token endpoint, so token semantics are not asserted. Runs last because it restarts the shared fixture.",
+        fn=case_escalation_persistence_supersede,
     ),
 ]
