@@ -75,6 +75,9 @@ type RuntimeConfig struct {
 	// Supervisor overrides lifecycle timings and the AgentSpec mapping. Tests
 	// use it to launch a fixture subprocess with a short cancel grace.
 	Supervisor supervisor.Options
+	// TurnTimeout bounds one session/prompt (FR-T4/SEN9). Zero keeps the
+	// supervisor's 30m default; an explicit value is applied before defaults.
+	TurnTimeout time.Duration
 
 	// IdleTTL, MaxResidentSessions and ReclaimInterval enable automatic idle
 	// reclaim in the core supervisor (FR-S4). Zero values keep it disabled.
@@ -275,6 +278,9 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	}
 
 	opts := cfg.Supervisor
+	if cfg.TurnTimeout > 0 {
+		opts.TurnTimeout = cfg.TurnTimeout
+	}
 	opts.AgentSpec = agents.specFor
 	opts.AdapterFor = agents.adapterFor
 	// Automatic idle reclaim (FR-S4): disabled unless configured. Reclaim goes

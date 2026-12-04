@@ -782,7 +782,7 @@ func (s *Supervisor) sendPrompt(ctx context.Context, proc *process, sessionID st
 			return ports.TurnResult{}, ctx.Err()
 		}
 		if pctx.Err() != nil {
-			return ports.TurnResult{}, pctx.Err()
+			return ports.TurnResult{}, typedErr("turn_timeout", 504, "turn exceeded timeout")
 		}
 		return ports.TurnResult{}, err
 	}

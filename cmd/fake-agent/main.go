@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"os"
 
@@ -13,7 +14,10 @@ import (
 )
 
 func main() {
+	delay := flag.Duration("delay", 0, "delay before each session/prompt response (acceptance timeout/cancel probes)")
+	flag.Parse()
 	srv := fakeagent.New()
+	srv.PromptDelay = *delay
 	// The standalone acceptance fixture models an ACP agent that accepts the
 	// standard mcpServers field on resume/load, so explicit resume can be tested
 	// through the real server with MCP injection enabled.

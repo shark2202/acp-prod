@@ -44,6 +44,7 @@ func main() {
 	// (disabled), preserving prior behavior.
 	idleTTL := flag.Duration("idle-ttl", envDuration("ACP_PROD_IDLE_TTL", 15*time.Minute), "suspend an idle session's agent process after this duration (0 disables)")
 	maxResident := flag.Int("max-resident-sessions", envInt("ACP_PROD_MAX_RESIDENT_SESSIONS", 0), "max resident agent processes; least-recently-used idle sessions are suspended (0 disables)")
+	turnTimeout := flag.Duration("turn-timeout", envDuration("ACP_PROD_TURN_TIMEOUT", 30*time.Minute), "bound on one session/prompt before cancel/fail (FR-T4)")
 	reclaimInterval := flag.Duration("reclaim-interval", envDuration("ACP_PROD_RECLAIM_INTERVAL", 30*time.Second), "idle/max-resident reclaim scan cadence")
 	flag.Parse()
 
@@ -102,6 +103,7 @@ func main() {
 		IdleTTL:             *idleTTL,
 		MaxResidentSessions: *maxResident,
 		ReclaimInterval:     *reclaimInterval,
+		TurnTimeout:         *turnTimeout,
 		// Outbound event callbacks are HTTPS-only by default; local deployments
 		// may explicitly allow private targets (never in production).
 		EventCallbackAllowPrivate: os.Getenv("ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE") == "1",
