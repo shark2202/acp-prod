@@ -88,13 +88,51 @@ def _problem_fields(problem: Any) -> list[str]:
 
 
 def _create_session(ctx: CaseContext, name: str = "acceptance") -> tuple[str, dict[str, Any]]:
+    return _create_session_http(ctx.http, name)
+
+
+def _create_session_http(http: HTTP, name: str = "acceptance") -> tuple[str, dict[str, Any]]:
     body = {"agent": "fake", "name": name, "metadata": {"suite": "independent-acceptance"}}
-    created = _json(ctx.http.post("/v1/sessions", body), 201, "create session")
+    created = _json(http.post("/v1/sessions", body), 201, "create session")
     sid = created.get("session_id")
     require(bool(sid), f"create session: no session_id in {created}")
-    detail = _json(ctx.http.get(f"/v1/sessions/{sid}"), 200, "get session")
+    detail = _json(http.get(f"/v1/sessions/{sid}"), 200, "get session")
     require(detail.get("id") == sid, f"session id mismatch: {detail}")
     return sid, detail
+
+
+def _jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    out: list[dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            out.append(json.loads(line))
+    return out
+
+
+def _frame_records(path: Path, method: str) -> list[dict[str, Any]]:
+    return [rec for rec in _jsonl(path) if rec.get("method") == method]
+
+
+def _walk_keys(node: Any) -> list[str]:
+    keys: list[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if isinstance(key, str):
+                keys.append(key)
+            keys.extend(_walk_keys(value))
+    elif isinstance(node, list):
+        for value in node:
+            keys.extend(_walk_keys(value))
+    return keys
+
+
+def _run_prompt(http: HTTP, sid: str, text: str) -> tuple[str, dict[str, Any]]:
+    turn = _json(http.post(f"/v1/sessions/{sid}/turns", {"text": text}), 202, "create turn")
+    tid = turn.get("turn_id")
+    require(bool(tid), f"turn response missing turn_id: {turn}")
+    return str(tid), _wait_turn_http(http, str(tid))
 
 
 def _wait_turn(ctx: CaseContext, turn_id: str, timeout: float = 25.0) -> dict[str, Any]:
@@ -3370,6 +3408,173 @@ class _FakeClassifier:
         self._thread.join(timeout=5)
 
 
+def case_acp_client_capability_denial(ctx: CaseContext) -> list[str]:
+    """FR-S9: the ACP client advertises no fs/terminal/auth capability and
+    rejects every inbound request for one with JSON-RPC -32601."""
+    fixture = ServerFixture(ctx.server.repo_root)
+    frames_path = fixture.work_root / "agent-frames.jsonl"
+    probes_path = fixture.work_root / "agent-probes.jsonl"
+    fixture.start(
+        agent_args=[
+            "--require-ndjson",
+            f"--capture-frames={frames_path}",
+            f"--probe-client={probes_path}",
+        ],
+        env_overrides={"ACP_PROD_TURN_TIMEOUT": "20s"},
+    )
+    api = HTTP(fixture.base_url)
+    try:
+        sid, _ = _create_session_http(api, "acceptance-acp-s9")
+        require(
+            wait_until(lambda: bool(_frame_records(frames_path, "initialize")), timeout=10),
+            "fake agent did not capture the initialize frame",
+        )
+
+        init_records = _frame_records(frames_path, "initialize")
+        require(bool(init_records), f"no initialize frame captured: {_jsonl(frames_path)}")
+        params = {}
+        for rec in init_records:
+            params = json.loads(rec["raw"])["params"]
+            require(params.get("clientCapabilities") == {}, f"clientCapabilities not empty: {params}")
+            require(params.get("protocolVersion") == 1, f"initialize protocolVersion={params.get('protocolVersion')}")
+            keys = _walk_keys(params)
+            forbidden = [
+                key
+                for key in keys
+                if key in {"fs", "terminal", "auth.terminal"}
+                or key.startswith(("fs/", "terminal/", "auth/"))
+            ]
+            require(not forbidden, f"initialize advertises forbidden capabilities: {sorted(set(forbidden))} in {params}")
+
+        probed_turn_id, probed_turn = _run_prompt(api, sid, "live turn with capability probes")
+        require(probed_turn.get("status") == "succeeded", f"probed turn={probed_turn}")
+        require(wait_until(probes_path.exists, timeout=10), "fake agent did not record probe replies")
+
+        probe_records = _jsonl(probes_path)
+        expected_methods = {
+            "fs/read_text_file",
+            "fs/write_text_file",
+            "terminal/create",
+            "terminal/output",
+            "terminal/kill",
+            "auth/login",
+            "authenticate",
+            "logout",
+            "auth/logout",
+        }
+        got = {rec.get("method"): rec for rec in probe_records if rec.get("method")}
+        require(expected_methods <= set(got), f"probe methods missing: {sorted(expected_methods - set(got))} got={sorted(got)}")
+        codes = {}
+        for method in sorted(expected_methods):
+            rec = got[method]
+            codes[method] = (rec.get("error") or {}).get("code")
+            require(codes[method] == -32601, f"{method} reply={rec} want -32601")
+            require("result" not in rec, f"{method} unexpectedly returned a result: {rec}")
+
+        health = api.get("/healthz")
+        ready = api.get("/readyz")
+        require(health.status == 200 and ready.status == 200, f"health={health.status} ready={ready.status}")
+        require(fixture.proc is not None and fixture.proc.poll() is None, "server exited during capability denial")
+        _, done = _run_prompt(api, sid, "after capability probes")
+        require(done.get("status") == "succeeded", f"post-probe turn={done}")
+        return [
+            f"initialize clientCapabilities={params.get('clientCapabilities')} protocolVersion=1, no fs/terminal/auth keys",
+            f"inbound {', '.join(sorted(expected_methods))} => -32601 ({len(expected_methods)}/{len(expected_methods)})",
+            f"server alive healthz={health.status} readyz={ready.status}; probed turn={probed_turn_id} succeeded; session={sid} post-probe turn=succeeded",
+        ]
+    finally:
+        fixture.cleanup()
+
+
+def case_acp_ndjson_bounded_stderr_oversized(ctx: CaseContext) -> list[str]:
+    """FR-S2: NDJSON framing survives a stderr flood and an oversized valid frame."""
+    fixture = ServerFixture(ctx.server.repo_root)
+    frames_path = fixture.work_root / "agent-frames.jsonl"
+    stderr_bytes = 256 << 10
+    oversized_bytes = 4 << 20
+    fixture.start(
+        agent_args=[
+            "--require-ndjson",
+            f"--capture-frames={frames_path}",
+            f"--stderr-flood-bytes={stderr_bytes}",
+            "--fault-on-prompt=oversized",
+            f"--oversized-bytes={oversized_bytes}",
+        ],
+        env_overrides={"ACP_PROD_TURN_TIMEOUT": "20s"},
+    )
+    api = HTTP(fixture.base_url)
+    try:
+        sid, _ = _create_session_http(api, "acceptance-acp-s2-frames")
+        prompt_text = "STDERR_FLOOD FAULT oversized-frame acceptance"
+        _, done = _run_prompt(api, sid, prompt_text)
+        require(done.get("status") == "succeeded", f"chatty/oversized turn={done}")
+
+        require(wait_until(lambda: bool(_frame_records(frames_path, "session/prompt")), timeout=10), "prompt frame not captured")
+        methods = ["initialize", "session/new", "session/prompt"]
+        for method in methods:
+            records = _frame_records(frames_path, method)
+            require(bool(records), f"missing {method} frame: {_jsonl(frames_path)}")
+            for rec in records:
+                require(rec.get("newline") is True, f"{method} frame was not newline terminated: {rec}")
+                require("\n" not in rec.get("raw", ""), f"{method} raw frame embeds a newline: {rec}")
+                require(isinstance(json.loads(rec["raw"]), dict), f"{method} raw frame is not one JSON object: {rec}")
+        prompt_params = json.loads(_frame_records(frames_path, "session/prompt")[-1]["raw"])["params"]
+        require(
+            any(part.get("text") == prompt_text for part in prompt_params.get("prompt", [])),
+            f"prompt frame params={prompt_params}",
+        )
+
+        log_text = fixture.log_path.read_text(encoding="utf-8", errors="replace")
+        require("agent-stderr-line" not in log_text, "agent stderr polluted the server log")
+        health = api.get("/healthz")
+        ready = api.get("/readyz")
+        require(health.status == 200 and ready.status == 200, f"health={health.status} ready={ready.status}")
+        require(fixture.proc is not None and fixture.proc.poll() is None, "server exited during stderr/oversized frame")
+        _, after = _run_prompt(api, sid, "post-flood normal turn")
+        require(after.get("status") == "succeeded", f"post-flood turn={after}")
+        return [
+            f"NDJSON frames initialize/session/new/session/prompt each one newline-terminated JSON object",
+            f"stderr flood={stderr_bytes} bytes: no agent sentinel in server log; turn=succeeded",
+            f"oversized valid frame={oversized_bytes} bytes accepted; healthz={health.status} readyz={ready.status}",
+            f"session={sid} remains usable: post-flood turn=succeeded",
+        ]
+    finally:
+        fixture.cleanup()
+
+
+def case_acp_malformed_frame_survives(ctx: CaseContext) -> list[str]:
+    """FR-S2: a malformed (truncated) agent frame fails the turn, not the server."""
+    fixture = ServerFixture(ctx.server.repo_root)
+    fixture.start(
+        agent_args=["--require-ndjson", "--fault-on-prompt=malformed"],
+        env_overrides={"ACP_PROD_TURN_TIMEOUT": "10s"},
+    )
+    api = HTTP(fixture.base_url)
+    try:
+        sid, _ = _create_session_http(api, "acceptance-acp-s2-malformed")
+        started = time.monotonic()
+        _, done = _run_prompt(api, sid, "FAULT malformed-frame acceptance")
+        elapsed = time.monotonic() - started
+        require(done.get("status") == "failed", f"malformed turn={done} want failed")
+        require(elapsed < 5.0, f"malformed frame took {elapsed:.1f}s; looks like a timeout, not a framing failure: {done}")
+        require("turn_timeout" not in json.dumps(done), f"malformed frame surfaced as timeout: {done}")
+
+        health = api.get("/healthz")
+        ready = api.get("/readyz")
+        require(health.status == 200 and ready.status == 200, f"health={health.status} ready={ready.status}")
+        require(fixture.proc is not None and fixture.proc.poll() is None, "server exited on malformed frame")
+        sid2, _ = _create_session_http(api, "acceptance-acp-s2-recovery")
+        _, recovered = _run_prompt(api, sid2, "normal turn after malformed frame")
+        require(recovered.get("status") == "succeeded", f"recovery turn={recovered}")
+        return [
+            f"malformed frame => turn={done.get('status')} in {elapsed:.2f}s (not turn_timeout)",
+            f"server alive healthz={health.status} readyz={ready.status}",
+            f"fresh session={sid2} normal turn=succeeded",
+        ]
+    finally:
+        fixture.cleanup()
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -3733,6 +3938,27 @@ CASES: list[Case] = [
             "subsequent prompt turn, proving an unsupported option never breaks the session."
         ),
         fn=case_session_config_option,
+    ),
+    Case(
+        id="ACC-55",
+        title="ACP client advertises no fs/terminal/auth and rejects them with -32601",
+        requirements=("FR-S9",),
+        description="A real server launches a fake ACP agent that captures the initialize request and, during a live turn, sends fs/read_text_file, fs/write_text_file, terminal/create, terminal/output, terminal/kill, auth/login, authenticate, logout and auth/logout. The captured clientCapabilities is {} with no fs/terminal/auth key, every inbound request receives JSON-RPC -32601, the turn succeeds, the server stays live, and a later turn still succeeds. Credential env/secret_ref injection and auth-required-agent failure are not exercised by this case.",
+        fn=case_acp_client_capability_denial,
+    ),
+    Case(
+        id="ACC-56",
+        title="NDJSON framing survives a stderr flood and an oversized frame",
+        requirements=("FR-S2",),
+        description="A fake ACP agent in strict NDJSON mode captures initialize/session/new/session/prompt raw frames: each is exactly one newline-terminated JSON object. During a prompt it writes 256 KiB to stderr and emits a 4 MiB valid session/update frame; the turn still succeeds, the stderr sentinel never reaches the server log, health stays 200, and a later turn on the same session succeeds.",
+        fn=case_acp_ndjson_bounded_stderr_oversized,
+    ),
+    Case(
+        id="ACC-57",
+        title="Malformed agent frame fails the turn but not the server",
+        requirements=("FR-S2",),
+        description="A fake ACP agent emits a truncated JSON frame during a prompt. The turn fails quickly (not as turn_timeout), healthz/readyz stay 200, the server process remains alive, and a fresh session completes a normal turn.",
+        fn=case_acp_malformed_frame_survives,
     ),
     Case(
         id="ACC-47",

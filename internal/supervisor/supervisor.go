@@ -496,7 +496,12 @@ func (s *Supervisor) launch(ctx context.Context, sessionID string, spec ports.Ag
 	pr.conn.start()
 	// Drain stderr so a chatty agent never blocks on a full pipe. Content is
 	// discarded (bounded); it must not pollute the stdout protocol stream (A1).
-	go func() { _, _ = io.Copy(io.Discard, io.LimitReader(stderr, int64(s.opts.StderrLimit))) }()
+	// Keep draining past the retained cap: stopping at StderrLimit would leave
+	// the pipe full and block an agent that logs more than the cap.
+	go func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(stderr, int64(s.opts.StderrLimit)))
+		_, _ = io.Copy(io.Discard, stderr)
+	}()
 	return pr, nil
 }
 
