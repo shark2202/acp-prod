@@ -2787,6 +2787,176 @@ def case_config_file_hot_reload(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_config_file_hot_reload_parameters(ctx: CaseContext) -> list[str]:
+    """FR-CFG12: acp_prod.json hot_reload controls watch, cadence and writeback."""
+    base = ctx.server.work_root / "hot-reload-params"
+    # Empty env values are treated as unset by the server (trimmed before
+    # parsing), so the file is the operative source in this case even when the
+    # surrounding shell happens to define ACP_PROD_CONFIG_*.
+    no_env = {
+        "ACP_PROD_CONFIG_WATCH": "",
+        "ACP_PROD_CONFIG_DEBOUNCE": "",
+        "ACP_PROD_CONFIG_POLL": "",
+    }
+    evidence: list[str] = []
+
+    def trigger_doc(case_ctx: CaseContext) -> dict[str, Any]:
+        sid, _ = _create_session(case_ctx, "acceptance-hot-reload-params")
+        return {
+            "version": 1,
+            "items": [
+                {
+                    "key": "acceptance-hot-reload-params",
+                    "name": "acceptance-hot-reload-params",
+                    "spec": {
+                        "type": "manual",
+                        "target": {"kind": "session", "session": sid},
+                        "prompt_template": "config-hot-reload-params",
+                    },
+                }
+            ],
+        }
+
+    def wait_for_trigger(http: HTTP, key: str, deadline: float) -> dict[str, Any]:
+        found: dict[str, Any] = {}
+        while time.monotonic() < deadline:
+            listed = _json(http.get("/v1/triggers?limit=100"), 200, "list hot reload parameter triggers")
+            for row in _items(listed):
+                if isinstance(row, dict) and row.get("key") == key:
+                    return row
+            time.sleep(0.1)
+        return found
+
+    # 1) enabled=true plus an explicit slow cadence. The historical built-in
+    # 500ms poll + 500ms debounce would project in about one second; a file
+    # setting of debounce_ms=1500 and poll_interval_seconds=2 cannot.
+    enabled = ServerFixture(ctx.server.repo_root, base / "enabled")
+    enabled.config_dir.mkdir(parents=True, exist_ok=True)
+    (enabled.config_dir / "acp_prod.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "hot_reload": {
+                    "enabled": True,
+                    "debounce_ms": 1500,
+                    "poll_interval_seconds": 2,
+                    "writeback": "atomic",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    try:
+        enabled.start(env_overrides=no_env)
+        ectx = CaseContext(ctx.server.repo_root, enabled, HTTP(enabled.base_url))
+        path = enabled.config_dir / "triggers.json"
+        doc = trigger_doc(ectx)
+        started = time.monotonic()
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        found = wait_for_trigger(ectx.http, "acceptance-hot-reload-params", started + 12)
+        elapsed = time.monotonic() - started
+        require(
+            bool(found),
+            f"watcher did not project triggers.json within 12s (log: {enabled.log_tail(30)})",
+        )
+        require(
+            elapsed >= 1.5,
+            f"watcher applied after {elapsed:.2f}s; acp_prod.json debounce_ms=1500 "
+            "poll_interval_seconds=2 was not honored (built-in 500/500 applies near 1s)",
+        )
+        log_tail = enabled.log_tail(80)
+        require(
+            "hot_reload enabled=true debounce=1.5s poll=2s writeback=atomic" in log_tail,
+            f"startup summary does not expose the file hot_reload values: {log_tail[-800:]}",
+        )
+        ectx.http.delete(f"/v1/triggers/{found.get('id')}")
+        evidence.append(
+            f"enabled=true debounce_ms=1500 poll_interval_seconds=2 writeback=atomic: "
+            f"trigger applied after {elapsed:.2f}s; startup summary matched"
+        )
+    finally:
+        enabled.cleanup()
+
+    # 2) enabled=false must disable the watcher entirely: the capability is
+    # false and a real edit is not projected even after the default cadence.
+    disabled = ServerFixture(ctx.server.repo_root, base / "disabled")
+    disabled.config_dir.mkdir(parents=True, exist_ok=True)
+    (disabled.config_dir / "acp_prod.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "hot_reload": {
+                    "enabled": False,
+                    "debounce_ms": 50,
+                    "poll_interval_seconds": 1,
+                    "writeback": "atomic",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    try:
+        disabled.start(env_overrides=no_env)
+        dctx = CaseContext(ctx.server.repo_root, disabled, HTTP(disabled.base_url))
+        status = _json(dctx.http.get("/v1/config/status"), 200, "config status for disabled watch")
+        caps = status.get("capabilities") if isinstance(status, dict) else {}
+        require(
+            isinstance(caps, dict) and caps.get("watch") is False,
+            f"hot_reload.enabled=false did not disable watch: {status}",
+        )
+        path = disabled.config_dir / "triggers.json"
+        path.write_text(json.dumps(trigger_doc(dctx)), encoding="utf-8")
+        time.sleep(3.5)
+        listed = _json(dctx.http.get("/v1/triggers?limit=100"), 200, "list disabled-watch triggers")
+        require(
+            not any(isinstance(r, dict) and r.get("key") == "acceptance-hot-reload-params" for r in _items(listed)),
+            "hot_reload.enabled=false still projected a file edit",
+        )
+        evidence.append("enabled=false: capabilities.watch=false and a 3.5s file edit stayed unprojected")
+    finally:
+        disabled.cleanup()
+
+    # 3) writeback is const atomic in the schema: an illegal strategy fails
+    # startup closed instead of silently falling back.
+    bad_root = base / "bad-writeback"
+    bad_config = bad_root / "config"
+    bad_config.mkdir(parents=True, exist_ok=True)
+    (bad_config / "acp_prod.json").write_text(
+        json.dumps({"version": 1, "hot_reload": {"writeback": "rename"}}),
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    env["ACP_PROD_TOKEN"] = ctx.token
+    rejected = subprocess.run(
+        [
+            str(ctx.server.bin("acp-prod")),
+            "--listen", "127.0.0.1:0",
+            "--db", str(bad_root / "acp.db"),
+            "--object-root", str(bad_root / "objects"),
+            "--config-root", str(bad_config),
+            "--agent-key", "fake",
+            "--agent-cmd", str(ctx.server.bin("fake-agent")),
+        ],
+        cwd=ctx.repo_root,
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=30,
+    )
+    require(
+        rejected.returncode != 0,
+        f"server accepted hot_reload.writeback=rename (exit={rejected.returncode}): {rejected.stdout[-500:]}",
+    )
+    require(
+        "hot_reload.writeback" in rejected.stdout,
+        f"writeback rejection did not name the field: {rejected.stdout[-500:]}",
+    )
+    evidence.append("writeback=atomic accepted; writeback=rename rejected at startup with a named field")
+
+    return evidence
+
+
 def case_config_file_missing(ctx: CaseContext) -> list[str]:
     """FR-CFG8: deleting a known config document is reported, not silently dropped."""
     path = ctx.server.config_dir / "triggers.json"
@@ -3472,6 +3642,13 @@ CASES: list[Case] = [
         requirements=("FR-TR3",),
         description="at/delay reject run_all and unknown concurrency values with 422; a busy session skips a skip-policy run; run_all catch-up bursts at most ten runs with catch-up markers.",
         fn=case_trigger_concurrency_misfire,
+    ),
+    Case(
+        id="ACC-51",
+        title="acp_prod.json hot_reload drives watch cadence and writeback policy",
+        requirements=("FR-CFG12",),
+        description="A real server started with --config-root reads hot_reload.enabled/debounce_ms/poll_interval_seconds/writeback=atomic from acp_prod.json: a triggers.json edit is projected only after the configured 1500ms debounce / 2s poll (not the built-in 500ms/500ms), the startup summary shows the parsed values, and enabled=false yields capabilities.watch=false with the same edit unprojected. An illegal writeback=rename fails startup closed naming the field; explicit enabled=false is not confused with the absent default.",
+        fn=case_config_file_hot_reload_parameters,
     ),
     Case(
         id="ACC-47",

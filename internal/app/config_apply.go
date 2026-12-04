@@ -274,7 +274,13 @@ func (r *Runtime) validateConfigCandidate(ctx context.Context, files map[string]
 	}
 	resourceFiles := make(map[string][]byte, len(files))
 	for name, raw := range files {
-		if configProjectionOnlyFiles[filepath.Base(name)] {
+		base := filepath.Base(name)
+		if configGlobalFiles[base] {
+			// Startup-only global settings (FR-CFG12) are not resources and
+			// are parsed by cmd/server before the runtime exists.
+			continue
+		}
+		if configProjectionOnlyFiles[base] {
 			if err := r.validateProjectionDocument(name, raw, notifierPlugins); err != nil {
 				return err
 			}

@@ -561,7 +561,7 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		// The generic reconciler only understands resource-envelope files;
 		// projection-only documents (supervision/plugins/bindings) are
 		// projected directly by ApplyConfig.
-		filtered := hideFilesProvider{ConfigProvider: p, hide: configProjectionOnlyFiles}
+		filtered := hideFilesProvider{ConfigProvider: p, hide: configReconcilerHiddenFiles}
 		rt.configRec = config.NewReconciler(filtered, config.NewSchemaRegistry(),
 			envScopedStore{ResourceStore: resourceStore, env: rt.configEnv})
 		// FR-CFG7: preserve the losing file version and the committed winner
@@ -958,6 +958,24 @@ func (r *Runtime) applySupervisionFile(ctx context.Context, raw []byte) error {
 // hidden from the generic reconciler (bindings.json references operational
 // agent_session ids, not config session resources).
 var configProjectionOnlyFiles = map[string]bool{
+	"supervision.json": true,
+	"plugins.json":     true,
+	"bindings.json":    true,
+}
+
+// configGlobalFiles are startup-only global settings (acp_prod.json). They are
+// parsed by cmd/server before the runtime is built (FR-CFG12) and must never
+// be expanded by the generic resource reconciler or the apply validator, which
+// only understand resource envelopes.
+var configGlobalFiles = map[string]bool{
+	"acp_prod.json": true,
+}
+
+// configReconcilerHiddenFiles is the union of documents the generic reconciler
+// must not see: projection-only resources (handled by ApplyConfig) and global
+// process settings.
+var configReconcilerHiddenFiles = map[string]bool{
+	"acp_prod.json":    true,
 	"supervision.json": true,
 	"plugins.json":     true,
 	"bindings.json":    true,

@@ -3,6 +3,7 @@ package main
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 // TestParseEnvJSON pins the ACP_PROD_AGENT_ENV_JSON contract: a JSON object of
@@ -61,5 +62,101 @@ func TestSplitPatterns(t *testing.T) {
 		if got := splitPatterns(tc.raw); !reflect.DeepEqual(got, tc.want) {
 			t.Fatalf("splitPatterns(%q) = %v, want %v", tc.raw, got, tc.want)
 		}
+	}
+}
+
+func boolPtr(v bool) *bool                  { return &v }
+func durPtr(v time.Duration) *time.Duration { return &v }
+func intPtr(v int) *int                     { return &v }
+
+func TestResolveHotReloadBoolPrecedence(t *testing.T) {
+	cases := []struct {
+		name   string
+		cliSet bool
+		cli    bool
+		env    *bool
+		file   *bool
+		def    bool
+		want   bool
+	}{
+		{"built-in default", false, true, nil, nil, true, true},
+		{"file false is explicit", false, true, nil, boolPtr(false), true, false},
+		{"env wins over file", false, true, boolPtr(true), boolPtr(false), true, true},
+		{"cli wins over env and file", true, false, boolPtr(true), boolPtr(true), true, false},
+		{"explicit cli false beats built-in true", true, false, nil, nil, true, false},
+		{"file true", false, false, nil, boolPtr(true), true, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolveHotReloadBool(tc.cliSet, tc.cli, tc.env, tc.file, tc.def); got != tc.want {
+				t.Fatalf("resolveHotReloadBool()=%v want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestResolveHotReloadDurationPrecedence(t *testing.T) {
+	cases := []struct {
+		name   string
+		cliSet bool
+		cli    time.Duration
+		env    *time.Duration
+		file   *time.Duration
+		def    time.Duration
+		want   time.Duration
+	}{
+		{"built-in default", false, time.Second, nil, nil, 500 * time.Millisecond, 500 * time.Millisecond},
+		{"file wins over default", false, time.Second, nil, durPtr(1500 * time.Millisecond), 500 * time.Millisecond, 1500 * time.Millisecond},
+		{"env wins over file", false, time.Second, durPtr(2 * time.Second), durPtr(1500 * time.Millisecond), 500 * time.Millisecond, 2 * time.Second},
+		{"cli wins over env and file", true, 3 * time.Second, durPtr(2 * time.Second), durPtr(1500 * time.Millisecond), 500 * time.Millisecond, 3 * time.Second},
+		{"explicit cli zero is preserved", true, 0, durPtr(2 * time.Second), durPtr(1500 * time.Millisecond), 500 * time.Millisecond, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolveHotReloadDuration(tc.cliSet, tc.cli, tc.env, tc.file, tc.def); got != tc.want {
+				t.Fatalf("resolveHotReloadDuration()=%v want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHotReloadDurationConversion(t *testing.T) {
+	if got := hotReloadDuration(nil, time.Second); got != nil {
+		t.Fatalf("nil value must stay nil, got %v", got)
+	}
+	if got := hotReloadDuration(intPtr(2), time.Second); got == nil || *got != 2*time.Second {
+		t.Fatalf("2 seconds = %v", got)
+	}
+	if got := hotReloadDuration(intPtr(1500), time.Millisecond); got == nil || *got != 1500*time.Millisecond {
+		t.Fatalf("1500 ms = %v", got)
+	}
+}
+
+func TestLookupEnvHelpers(t *testing.T) {
+	const (
+		boolKey = "ACP_PROD_TEST_HOT_RELOAD_BOOL"
+		durKey  = "ACP_PROD_TEST_HOT_RELOAD_DURATION"
+	)
+	if got := lookupEnvBool("ACP_PROD_TEST_HOT_RELOAD_UNSET"); got != nil {
+		t.Fatalf("unset bool=%v want nil", got)
+	}
+	if got := lookupEnvDuration("ACP_PROD_TEST_HOT_RELOAD_UNSET"); got != nil {
+		t.Fatalf("unset duration=%v want nil", got)
+	}
+	t.Setenv(boolKey, "0")
+	if got := lookupEnvBool(boolKey); got == nil || *got {
+		t.Fatalf("explicit 0 env=%v want false", got)
+	}
+	t.Setenv(boolKey, "not-a-bool")
+	if got := lookupEnvBool(boolKey); got != nil {
+		t.Fatalf("invalid bool env=%v want nil", got)
+	}
+	t.Setenv(durKey, "2500ms")
+	if got := lookupEnvDuration(durKey); got == nil || *got != 2500*time.Millisecond {
+		t.Fatalf("duration env=%v want 2.5s", got)
+	}
+	t.Setenv(durKey, "not-a-duration")
+	if got := lookupEnvDuration(durKey); got != nil {
+		t.Fatalf("invalid duration env=%v want nil", got)
 	}
 }
