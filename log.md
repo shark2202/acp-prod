@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-04（配置条件写/冲突）
+
+* **CFG7**：P39 增加 `ConfigApplyIf` 的 `expected_generation`/`If-Match` 乐观写；冲突返回 409，保存落败快照与当前文档元数据；take_file/take_api 收敛。
+* **验收**：ACC-58 真实双写者覆盖一 2xx/一 409、无文档体泄露、两种 resolve；全量 56/56 PASS，FR 86/116，30 GAP。
+* **边界**：条件写按 provider snapshot generation 校验；资源级冲突记录仍保留旧路径。
+
 ## 2026-12-04（ACP wire S2/S9 验收）
 
 * **S9**：ACC-55 真实捕获 initialize，clientCapabilities 无 fs/terminal/auth；回合内 9 个客户端方法全部 -32601，后续回合成功。

@@ -8,13 +8,13 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `ecb182a` |
-| 独立验收 | **55/55 PASS**，FR **85/116**，31 GAP |
+| 代码/证据 HEAD | `c057c8d` |
+| 独立验收 | **56/56 PASS**，FR **86/116**，30 GAP |
 | 测试函数 | **421 internal / 428 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 50 paths · 69 ops（69/69）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P25–P38 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN12 已过独立验收，SEN16 仍缺渲染/工具字段级拒绝）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞），S7 仍缺 v1/v2 双契约；P6/P7 仍为 GAP。
+P25–P39 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN12 已过独立验收，SEN16 仍缺渲染/工具字段级拒绝）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 仍缺 v1/v2 双契约；P6/P7 仍为 GAP。
 
 ## 1. 目标
 
@@ -673,6 +673,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-04T14:02Z **P37：ACP session/set_config_option**：公共 `PATCH /v1/sessions/{id}/config`；capability/unsupported 都结构化 422 且不关闭会话；fake-agent 支持 model/thought_level 与 capability-absent；ACC-52 覆盖三路径。全量 **52/52 PASS**、FR **83/116**、33 GAP；S8 PASS。
 
 - 2026-12-04T14:10Z **P38：ACP wire S2/S9 黑盒验收**：ACC-55 证明 clientCapabilities 不含 fs/terminal/auth 且全部 -32601；ACC-56/57 证明 NDJSON、256KiB stderr flood、4MiB frame、坏帧恢复；修复 stderr drain 超过上限后停止导致 agent 阻塞。全量 **55/55 PASS**、FR **85/116**、31 GAP；S7 仍缺每连接 v1/v2 选择。
+
+- 2026-12-04T15:49Z **P39：公共配置条件写/冲突注入**：ConfigApplyIf 支持 expected_generation/If-Match；并发双写者一个 2xx、一个 409，冲突快照不泄露文档体；take_file/take_api 收敛。ACC-58 真实覆盖；全量 **56/56 PASS**、FR **86/116**、30 GAP；CFG7 PASS。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```
