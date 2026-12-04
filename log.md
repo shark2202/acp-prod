@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-04（hot_reload 文件配置）
+
+* **CFG12**：P36 解析 `acp_prod.json` 的 `hot_reload`，优先级 CLI > env > file > default；非法/未知字段与非法 writeback 启动拒绝；`acp_prod.json` 不再进入资源 reconciler。
+* **验收**：ACC-51 用三个真实 server 覆盖配置 cadence、disabled、writeback 拒绝；全量 51/51 PASS，FR 82/116，34 GAP。
+* **边界**：省略 hot_reload 子字段回落 watcher 内置 500ms poll，未套用 schema 30s；writeback 仅 atomic。
+
 ## 2026-12-04（Sentinel 分类器接线）
 
 * **SEN4**：P35 新增有界 HTTP classifier（严格枚举、超时/坏 JSON/未知 verdict fail-safe），仅 `ACP_PROD_CLASSIFIER_URL` 配置时启用；key 仅 env/file 引用。

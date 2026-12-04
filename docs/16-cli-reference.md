@@ -152,6 +152,9 @@ acp-prod serve [flags]
 | 参数 | 默认 | 环境变量 | 说明 |
 | --- | --- | --- | --- |
 | `--config-root <dir>` | 空（未配置） | `ACP_PROD_CONFIG_ROOT` | 配置目录（`*.json` 与 `.acp-prod/`）；空时配置读取 `configured=false`，validate/apply 返回 501 |
+| `--config-watch <bool>` | `true` | `ACP_PROD_CONFIG_WATCH` | 文件面热更新；CLI/env 优先于 `acp_prod.json` `hot_reload.enabled` |
+| `--config-debounce <dur>` | `500ms` | `ACP_PROD_CONFIG_DEBOUNCE` | 变更稳定防抖；CLI/env 优先于 `hot_reload.debounce_ms` |
+| `--config-poll <dur>` | `500ms` | `ACP_PROD_CONFIG_POLL` | watcher 扫描周期；CLI/env 优先于 `hot_reload.poll_interval_seconds` |
 | `--listen <addr>` | `127.0.0.1:8080` | `ACP_PROD_LISTEN` | API / WS 监听（单机默认只回环） |
 | `--environment <env>` | 取配置 | `ACP_PROD_ENV` | `dev`/`test`/`uat`/`prod` |
 | `--workspace <id>` | 取配置 | `ACP_PROD_WORKSPACE` | 工作区 |

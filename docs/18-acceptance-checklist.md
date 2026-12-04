@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 49 / 68 |
 | OpenAPI 已路由 | 68 / 68（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 410（internal）/ 413（internal+cmd） |
+| 测试函数 | 415（internal）/ 422（internal+cmd） |
 | CLI case 标签（含嵌套） | 87 |
 | docs（00–18） | 19 |
 
@@ -319,7 +319,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `FileProvider` 记住已加载的配置文档；文档从 media 删除后 `MissingFiles` 返回缺失路径。
 - [x] `GET /v1/config/status.file_missing` 不再固定空数组，而是报告已删除的 `triggers.json` 等文档；投影保留上一版，避免静默丢失。
 - [x] 单元 `TestFileProviderReportsMissingFiles`；独立 `ACC-43` 真实创建/删除配置文档并检查 status。
-- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 将测试基线更新为 **410/413**。
+- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 将测试基线更新为 **415/422**。
 - 未做：CFG8 的 trigger 本体 `file_missing` 标记、config resolve 独立黑盒注入、P6/P7。
 ### P28 CLI 备份/DB 完整性独立验收 — **已交付（本轮）**
 
@@ -333,7 +333,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `codeOfError` 将 ACP JSON-RPC `-32603` 归类为 `provider_error`（不再把所有 agent provider 失败伪装成 `internal_error`）；`-32601` 归类为 `agent_method_not_found`。新增 `TestCodeOfErrorProviderFailure`。
 - [x] 新增 `scripts/real_acp_smoke.py`：真实 `hermes-acp` 二进制 + 临时 SQLite，创建会话→提交 turn→断言 `succeeded`；实跑 **REAL ACP SMOKE: PASS**。
 - [x] `codex-acp` 真实 wire 验证：initialize + session/new（绝对 cwd）成功；prompt 因该账号无模型权限返回 provider 403，归类为 `provider_error`，不是产品 502/internal_error。
-- [x] 全量测试 **410 internal / 413 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
+- [x] 全量测试 **415 internal / 422 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
 - 未做：OPCTEAM 专用 `acp-link` 未安装（本机没有该二进制）；P6/P7、config resolve 独立黑盒注入仍未关闭。
 ### P30 配置冲突持久化 / resolve — **已交付（本轮）**
 
@@ -372,6 +372,13 @@ FR 域计数（供 §1 行校验）：
 - [x] `ACP_PROD_CLASSIFIER_URL` 存在才装配；缺失时保持 nil classifier；API key 仅 `env:`/`file:` 引用，明文拒绝；默认仅 HTTPS 公网，loopback 明文需显式 allow-private。
 - [x] `RuntimeConfig` 接入，`cmd/server` 仅 env 配置；per-session `classifier_model` 尚未接线（全局模型生效）。
 - [x] `ACC-50` 真实黑盒覆盖 continue/needs_human/done/坏 JSON/500/timeout；全量 **50/50 PASS**，FR **81/116**、35 GAP，FR-SEN4 PASS。
+### P36 `acp_prod.json` hot_reload 文件配置 — **已交付（本轮）**
+
+- [x] `internal/app/config_global.go` 严格解析 `hot_reload.{enabled,debounce_ms,poll_interval_seconds,writeback}`；类型/范围/未知字段/非 `atomic` writeback 启动失败。
+- [x] 优先级 **CLI flag > 环境变量 > `acp_prod.json` > 内置默认**；显式 `--config-watch=false` 可保留。
+- [x] `acp_prod.json` 从通用资源 reconciler/apply 校验中排除，作为启动期全局配置。
+- [x] `ACC-51` 三个真实 server 覆盖配置 cadence、`enabled=false` 不 watch、非法 writeback 启动拒绝；全量 **51/51 PASS**，FR **82/116**、34 GAP，FR-CFG12 PASS。
+- [ ] 诚实边界：`hot_reload` 子字段省略时回落到既有 watcher 内置值（500ms poll），不套用 schema 的 30s 规模化兜底默认；`writeback` 仅支持 `atomic`。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -383,7 +390,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（50 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**50 PASS / 0 FAIL**；FR 已映射 81/116，其余 35 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（51 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**51 PASS / 0 FAIL**；FR 已映射 82/116，其余 34 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
