@@ -230,7 +230,7 @@ FR 域计数（供 §1 行校验）：
 - [x] CLI `config rollback [--to <generation>] [--yes]`；`config resolve` 已由 P30 落地。
 - [x] 测试：`TestConfigRollbackGenerations`、`TestConfigRollbackErrors`、`TestConfigRollbackHistorySurvivesRestart`（真实 ConfigDir/SQLite、历史/默认/未知/未配置/文件还原）；`config` 目标包 PASS。
 - [x] 独立验收 `ACC-27`：真实 HTTP 两次 apply 后 rollback，文件内容恢复到上一代，旧 generation 不可变；未知 generation 404。
-- 未做：config `resolve` 的独立黑盒冲突注入；rollback 仍是补偿式跨存储，不是单 SQL 事务。
+- 未做（P13 时）：config `resolve` 的独立黑盒冲突注入（后续 P39 已由 ACC-58 覆盖）；rollback 仍是补偿式跨存储，不是单 SQL 事务。
 
 ### P14 mcp:self trigger/webhook 边界 — **已交付（本轮）**
 
@@ -296,19 +296,19 @@ FR 域计数（供 §1 行校验）：
 - [x] Runtime 默认装配 outbound webhook `SenderTransport`（安全 client + redirect/dial SSRF 策略）；`UpsertSender` 在持久化前调用 `Verify`，HTTP/私网策略错误返回 4xx，不再静默保存不可投递 sender。
 - [x] `ACC-40` 真实 API：`http://127.0.0.1` webhook sender 被拒；`https://example.com` 创建/列出/删除；映射 `FR-SND3`。
 - [x] 全量 **40/40 PASS**，FR **70/116**、46 GAP；`make a0`/`release_gate` PASS。
-- 未做：每会话自触发速率限制、MCP4 高风险审批；config `resolve` 独立黑盒冲突注入、P6/D VERDICT、P7 GA 仍未闭环。
+- 未做（P23 时）：每会话自触发速率限制、MCP4 高风险审批（已由 P24/P25 落地）；config `resolve` 独立黑盒冲突注入（已由 P39/ACC-58 覆盖）；P6/D VERDICT、P7 GA 仍未闭环。
 ### P24 MCP self trigger-run rate limit — **已交付（本轮）**
 
 - [x] `handleRunTrigger` 对 `mcp:self` 增加独立每会话窗口限流（默认 30 次/分钟）；超限返回 429 `rate_limited` + `Retry-After: 1`，不受可选全局 limiter 是否启用影响。
 - [x] 测试 `TestSelfTriggerRunBudget`：窗口内 30 次允许、第 31 次拒绝、其他会话独立、非 self 不受影响、窗口后恢复。
-- 未做：MCP4 高风险审批、config `resolve` 独立黑盒冲突注入、P6/D 外部 VERDICT、P7 GA。
+- 未做（P24 时）：MCP4 高风险审批（已由 P25 落地）、config `resolve` 独立黑盒冲突注入（已由 P39/ACC-58 覆盖）、P6/D 外部 VERDICT、P7 GA。
 ### P25 MCP high-risk supervision approval — **已交付（本轮）**
 
 - [x] MCP operator 的 `PUT /v1/sessions/{id}/supervision`（`X-ACP-Surface: mcp`）不再直接写策略，而是创建 `supervision_policy` Approval 并返回 202 `pending_approval`；human 决策后由 runtime `OnDecide` 回调应用策略。
 - [x] `mcp:self` 仍在更早的 scope gate 403；MCP operator 自己也不能 decide（无工具/无 decide 授权）。
 - [x] 独立 `ACC-41` 真实 operator token 验证 202、pending approval、agent decide 被拒、human approve 后策略生效。
 - [x] 全量 **41/41 PASS**，FR **71/116**、45 GAP；`make a0`/`release_gate` PASS。
-- 未做：config `resolve` 独立黑盒冲突注入、P6/D 外部 VERDICT、P7 GA；直接 human API 仍可即时写策略（安全边界保持）。
+- 未做（P25 时）：config `resolve` 独立黑盒冲突注入（已由 P39/ACC-58 覆盖）、P6/D 外部 VERDICT、P7 GA；直接 human API 仍可即时写策略（安全边界保持）。
 ### P26 File hot-reload 独立验收 — **已交付（本轮）**
 
 - [x] `ACC-42` 直接写入临时 config dir 的 `triggers.json`，运行中的 server 由 watcher 自动投影 trigger；写入非法 JSON 后上一版 trigger 仍存在；清理文件与资源。
@@ -334,13 +334,13 @@ FR 域计数（供 §1 行校验）：
 - [x] 新增 `scripts/real_acp_smoke.py`：真实 `hermes-acp` 二进制 + 临时 SQLite，创建会话→提交 turn→断言 `succeeded`；实跑 **REAL ACP SMOKE: PASS**。
 - [x] `codex-acp` 真实 wire 验证：initialize + session/new（绝对 cwd）成功；prompt 因该账号无模型权限返回 provider 403，归类为 `provider_error`，不是产品 502/internal_error。
 - [x] 全量测试 **421 internal / 428 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
-- 未做：OPCTEAM 专用 `acp-link` 未安装（本机没有该二进制）；P6/P7、config resolve 独立黑盒注入仍未关闭。
+- 未做（P29 时）：OPCTEAM 专用 `acp-link` 未安装（本机没有该二进制）；P6/P7、config resolve 独立黑盒注入（已由 P39/ACC-58 覆盖）仍未关闭。
 ### P30 配置冲突持久化 / resolve — **已交付（本轮）**
 
 - [x] Reconciler 在 CAS 冲突时保存落败文件快照 + 当前已提交文档到 `<config_root>/.acp-prod/conflicts/`（0600、原子写、dot dir 不参与配置扫描）。
 - [x] `GET /v1/config/status.conflicts` 返回 open 冲突元数据；`POST /v1/config/resolve {key,strategy}` 支持 `take_file` / `take_api`，未知 404、非法 422、stale 409。
 - [x] 测试 `TestReconcilerConflictPreservesBothVersions`、`TestConfigResolveTakeFileReappliesFileVersion`、`TestConfigResolveTakeAPIKeepsCommittedStoreState`、`TestConfigResolveStaleConflictIs409` 等。
-- 未做：独立黑盒冲突注入（单写者 SQLite 下需要故障存储注入）；版本/媒体/冲突文件非跨子系统原子，已在代码注释中如实声明。CLI `config resolve` 已接线。
+- 未做（P30 时）：独立黑盒冲突注入（已由 P39/ACC-58 覆盖）；版本/媒体/冲突文件非跨子系统原子，已在代码注释中如实声明。CLI `config resolve` 已接线。
 ### P31 Workspace 硬配额 — **已交付（本轮）**
 
 - [x] `ports.WorkspaceQuota` + `resource-store.QuotaStore`：从 `agent_session`/`turn` 派生 workspace 并发会话与 UTC 日回合用量，不新增第二计数器。

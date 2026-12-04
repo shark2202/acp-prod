@@ -654,30 +654,6 @@ func (r *Runtime) recordGenerationConflict(ctx context.Context, plan *configPlan
 	return nil
 }
 
-// configPlanResourceGeneration returns the resource-level generation for the
-// first changed key in a plan. The provider snapshot generation is global and
-// is intentionally not used as the optimistic-write token: resource rows are
-// the unit exposed by the config API.
-func (r *Runtime) configPlanResourceGeneration(ctx context.Context, plan *configPlan) (uint64, error) {
-	changed := append(append([]string{}, plan.changes.added...), plan.changes.updated...)
-	for _, name := range changed {
-		kind := configKindForFile[filepath.Base(name)]
-		if kind == "" {
-			continue
-		}
-		keys := configItemKeys(plan.candidate[name])
-		if len(keys) == 0 {
-			if key := configTopLevelKey(plan.candidate[name]); key != "" {
-				keys = []string{key}
-			}
-		}
-		if len(keys) > 0 {
-			return r.resourceGeneration(ctx, kind, keys[0])
-		}
-	}
-	return plan.current.Generation, nil
-}
-
 func configTopLevelKey(raw []byte) string {
 	var doc struct {
 		Key string `json:"key"`

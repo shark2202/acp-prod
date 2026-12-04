@@ -3100,9 +3100,8 @@ def case_config_conflict_public_injection(ctx: CaseContext) -> list[str]:
     2xx and one ``config_conflict`` 409, status metadata without document
     bodies, and convergence through both resolve strategies.
 
-    If the public surface has no conditional write, the case fails with the
-    observed evidence instead of seeding ``.acp-prod/conflicts`` out of band:
-    FR-CFG7 stays GAP until the product exposes a real path.
+    P39 made the public conditional-write surface real; this case now asserts
+    the full green path (FR-CFG7) rather than recording an unavailable gap.
     """
 
     file_key = "acceptance-cfg7-take-file"

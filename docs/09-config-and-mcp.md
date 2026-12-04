@@ -554,7 +554,7 @@ flowchart LR
 | GET | `/v1/mcp-tokens` | 列表（不返回明文） |
 | DELETE | `/v1/mcp-tokens/{id}` | 撤销；立即失效 |
 
-> v1 实际已接线 `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`、`POST /v1/config/validate`、`POST /v1/config/apply`、`POST /v1/config/resolve`、`POST /v1/config/rollback`；resolve 已有路由，但独立黑盒冲突注入仍未建立，验收不会把它算作通过。
+> v1 实际已接线 `GET /v1/config`、`GET /v1/config/export`、`GET /v1/config/status`、`POST /v1/config/validate`、`POST /v1/config/apply`、`POST /v1/config/resolve`、`POST /v1/config/rollback`；`apply` 支持 `expected_generation`/`If-Match` 条件写，冲突由 ACC-58 独立黑盒覆盖并通过。
 
 > **v1 已接线**：`/v1/mcp-tokens` create/list/revoke、动态 Bearer 鉴权，以及 `session/new`/`resume`/`load` 的 `acp_prod` 注入与自动签发/撤销（[18 §3.1](18-acceptance-checklist.md)）。
 
