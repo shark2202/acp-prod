@@ -84,7 +84,7 @@ FR 域计数（供 §1 行校验）：
 
 | 产品面 | 入口 | 实现范围 | 验证 | 缺口 |
 |---|---|---|---|---|
-| HTTP `/v1` API | `cmd/server` | 103 条 `/v1` 路由；OpenAPI 68 op 中 68 已路由 | 门禁 + app/api 测试 | session PATCH 支持 policy/supervision；agent DELETE 为软删（保留历史会话） |
+| HTTP `/v1` API | `cmd/server` | 104 条 `/v1` 路由；OpenAPI 69 op 中 69 已路由 | 门禁 + app/api 测试 | session PATCH 支持 policy/supervision；`PATCH /v1/sessions/{id}/config` 转发 ACP config option；agent DELETE 为软删（保留历史会话） |
 | MCP stdio | `cmd/acp-mcp` | 25/25 工具；JSON-RPC 2.0；bridge 到 `/v1` | `TestMCPStdioTransportRealWire`（9 调用） | 无 |
 | MCP Streamable HTTP | `cmd/acp-mcp --http` | `/mcp` POST/GET SSE/DELETE；Bearer + `Mcp-Session-Id`；scope 过滤；`surface=mcp` 审计 | `TestMCPHTTPTransportRealWire`、`TestHTTPTransportAndScopeFiltering` | `session/new`/`resume`/`load` 注入已接 |
 | CLI | `cmd/acp` | 87 个 CLI case 标签（含嵌套；db + sessions/turns/triggers/senders/channels/webhooks/plugins/approvals/escalations/messages/bindings/suppressions/supervision/webhook-deliveries/usage/audit/events-subscriptions/agents/config read/write、mcp tokens，含 agents catalog/messages replay/config rollback/resolve） | CLI 测试 | `config resolve` 可用 |
@@ -255,7 +255,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `ACC-33` Supervision 策略门控（enabled=false 不动作、escalate_on_hard_blocker=false、max_nudges=0→heartbeat）；映射 `FR-SEN11/SEN3`。
 - [x] `ACC-34` 多文件 config 全有或全无（合法 senders + 悬空 sessions 整体 422，generation/hash/files/projection 不变）；映射 `FR-CFG5`。
 - [x] 全量 **34/34 PASS**，FR **64/116**、52 GAP；连续两次全量复跑无 flake；`--case` 不覆盖 latest.*。
-- 未做：S4/S5 无公开 suspend/resume 入口；S7/S8/S9 需要能协商不同 ACP 版本/声明 configOptions/发起 fs/terminal/auth 的 fixture；CFG4/6/8/12 v1 file provider 未暴露 watch/hot_reload/file_missing 公共面。
+- 未做（P17 当时）：S4/S5 无公开 suspend/resume 入口；S7/S8/S9 需要能协商不同 ACP 版本/声明 configOptions/发起 fs/terminal/auth 的 fixture；CFG4/6/8/12 v1 file provider 未暴露 watch/hot_reload/file_missing 公共面。后续 **P37/P38 已覆盖 S8/S9、S2**，**P36 已覆盖 CFG12**；S7、CFG4/6/8 仍为 GAP。
 ### P18 Session suspend/resume public lifecycle — **已交付（本轮）**
 
 - [x] `POST /v1/sessions/{id}/suspend`：回收 agent 进程、会话保持可恢复；运行中回合/已关闭 409；mcp:self 只能操作自身会话。
