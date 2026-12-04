@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-04（Sentinel 分类器接线）
+
+* **SEN4**：P35 新增有界 HTTP classifier（严格枚举、超时/坏 JSON/未知 verdict fail-safe），仅 `ACP_PROD_CLASSIFIER_URL` 配置时启用；key 仅 env/file 引用。
+* **验收**：ACC-50 覆盖 continue/needs_human/done/坏 JSON/500/timeout；全量 50/50 PASS，FR 81/116，35 GAP。
+* **未做**：per-session `classifier_model` 尚未接线。
+
 ## 2026-12-04（Sentinel modules/nudge_append 校验）
 
 * **SEN12**：P34 增加严格 modules 校验（detector/classifier/action/notifier 白名单，`approval.decide` 拒绝）；HTTP 与 config apply 422；ACC-49 通过。

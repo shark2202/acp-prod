@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 49 / 68 |
 | OpenAPI 已路由 | 68 / 68（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 398（internal）/ 401（internal+cmd） |
+| 测试函数 | 410（internal）/ 413（internal+cmd） |
 | CLI case 标签（含嵌套） | 87 |
 | docs（00–18） | 19 |
 
@@ -366,6 +366,12 @@ FR 域计数（供 §1 行校验）：
 - [x] `nudge_append`：≤2 KiB、合法 UTF-8、禁止控制字符（`\n`/`\t` 例外）、变量白名单且禁止 `goal`；运行时不再静默截断。
 - [x] HTTP `PUT /v1/sessions/{id}/supervision` 与配置文件 apply 都返回 422 `validation_failed`/`config_invalid`，带 JSON Pointer。
 - [x] `ACC-49` 真实覆盖；全量 **49/49 PASS**，FR **80/116**、36 GAP；SEN12 PASS，SEN16 仍因变量渲染/MCP 工具字段级拒绝保持 GAP。
+### P35 Sentinel 分类器接线 — **已交付（本轮）**
+
+- [x] `internal/classifier`：严格 JSON `continue/needs_human/errored`，`done`/未知字段/坏 JSON/非 2xx/超时/传输错误全部 fail-safe `errored`。
+- [x] `ACP_PROD_CLASSIFIER_URL` 存在才装配；缺失时保持 nil classifier；API key 仅 `env:`/`file:` 引用，明文拒绝；默认仅 HTTPS 公网，loopback 明文需显式 allow-private。
+- [x] `RuntimeConfig` 接入，`cmd/server` 仅 env 配置；per-session `classifier_model` 尚未接线（全局模型生效）。
+- [x] `ACC-50` 真实黑盒覆盖 continue/needs_human/done/坏 JSON/500/timeout；全量 **50/50 PASS**，FR **81/116**、35 GAP，FR-SEN4 PASS。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -377,7 +383,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（49 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**49 PASS / 0 FAIL**；FR 已映射 80/116，其余 36 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（50 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**50 PASS / 0 FAIL**；FR 已映射 81/116，其余 35 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

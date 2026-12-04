@@ -92,8 +92,8 @@ HTML 包含：
 
 ## 当前基线
 
-- 49 个黑盒用例：**49 PASS / 0 FAIL**。`GET /v1/config`、`/v1/config/export`、`/v1/config/status` 与 `POST /v1/config/validate|apply|rollback` 已接线；本工程用临时 `--config-root` 启动 server，未配置 `ConfigDir` 时读取端点返回稳定的 `configured=false`。
-- FR 覆盖为**已映射子集**（80/116），其余 36 条明确列为 GAP。本轮新增 `at`/`delay` 终态调度（TR4）、`max_runs`/`expires_at` 停用（TR4）与并发 skip/misfire 校验/补跑上限（TR3）；确定性 park 原因映射（SEN17）、同签名去重（SEN3 SEN8）、Supervision 策略门控（SEN11）与多文件 Config 原子性（CFG5）继续由既有用例覆盖。SEN12 模块/`nudge_append` 写入校验由 ACC-49 覆盖；S4/S5 已由 ACC-35 覆盖（manual suspend/resume），S7/S8/S9 与 CFG4/CFG6/CFG8/CFG12 仍为 GAP：公开面没有 config-option 入口，stock fake-agent 不声明 configOptions、不发起 fs/terminal/auth 请求，v1 file provider 也未暴露 watch/hot_reload/file_missing。MCP7 自触发预算已由 ACC-39 覆盖默认 `max_runs`/`expires_at` 与 `trigger.paused_budget`，且 P24 已加每会话速率限制；SND3 webhook HTTPS/SSRF 由 ACC-40 覆盖；MCP4 高风险审批由 ACC-41 覆盖；文件 hot reload 由 ACC-42 覆盖；文件删除可见性由 ACC-43 覆盖；CLI 备份/DB 完整性由 ACC-44 覆盖；workspace 配额由 ACC-45 覆盖；turn cancel/timeout 由 ACC-46 覆盖；SEN5/SEN7 由 ACC-47/48 覆盖；SEN12 由 ACC-49 覆盖。未配置真实 transport，因此 reserve/suppressed/quota/verify 投递路径与 channel replace/模块路径未断言，ACC-29 不声明 FR。
+- 50 个黑盒用例：**50 PASS / 0 FAIL**。`GET /v1/config`、`/v1/config/export`、`/v1/config/status` 与 `POST /v1/config/validate|apply|rollback` 已接线；本工程用临时 `--config-root` 启动 server，未配置 `ConfigDir` 时读取端点返回稳定的 `configured=false`。
+- FR 覆盖为**已映射子集**（81/116），其余 35 条明确列为 GAP。本轮新增 `at`/`delay` 终态调度（TR4）、`max_runs`/`expires_at` 停用（TR4）与并发 skip/misfire 校验/补跑上限（TR3）；确定性 park 原因映射（SEN17）、同签名去重（SEN3 SEN8）、Supervision 策略门控（SEN11）与多文件 Config 原子性（CFG5）继续由既有用例覆盖。SEN12 模块/`nudge_append` 写入校验由 ACC-49 覆盖；S4/S5 已由 ACC-35 覆盖（manual suspend/resume），S7/S8/S9 与 CFG4/CFG6/CFG8/CFG12 仍为 GAP：公开面没有 config-option 入口，stock fake-agent 不声明 configOptions、不发起 fs/terminal/auth 请求，v1 file provider 也未暴露 watch/hot_reload/file_missing。MCP7 自触发预算已由 ACC-39 覆盖默认 `max_runs`/`expires_at` 与 `trigger.paused_budget`，且 P24 已加每会话速率限制；SND3 webhook HTTPS/SSRF 由 ACC-40 覆盖；MCP4 高风险审批由 ACC-41 覆盖；文件 hot reload 由 ACC-42 覆盖；文件删除可见性由 ACC-43 覆盖；CLI 备份/DB 完整性由 ACC-44 覆盖；workspace 配额由 ACC-45 覆盖；turn cancel/timeout 由 ACC-46 覆盖；SEN5/SEN7 由 ACC-47/48 覆盖；SEN12 由 ACC-49 覆盖；SEN4 分类器由 ACC-50 覆盖。未配置真实 transport，因此 reserve/suppressed/quota/verify 投递路径与 channel replace/模块路径未断言，ACC-29 不声明 FR。
 - 运行使用临时 SQLite、真实 `acp-prod`/`fake-agent`/`acp-mcp`/`acp` 二进制；不修改仓库数据。
 
 ## 目录
@@ -103,7 +103,7 @@ acceptance/
 ├── run.py            # CLI、夹具生命周期、报告落盘（finally 保证）
 ├── requirements.py   # 从 PRD + traceability 解析 116 条 FR，漂移即失败
 ├── harness.py        # 真实二进制、HTTP/stdio/CLI 黑盒夹具
-├── cases.py          # 49 个验收场景与 FR 映射
+├── cases.py          # 50 个验收场景与 FR 映射
 ├── report.py         # 自包含 HTML/JSON 报告
 └── reports/          # 每次运行的报告（latest + 时间戳）
 ```
