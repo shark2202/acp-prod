@@ -16,6 +16,7 @@ import (
 	"acpprod/internal/observer"
 	"acpprod/internal/platform/db"
 	"acpprod/internal/ports"
+	resource "acpprod/internal/resource-store"
 )
 
 // AccessConfig configures the access-plane assembly. The composition root is
@@ -40,7 +41,10 @@ type AccessConfig struct {
 	WorkspaceRate ports.RateSpec
 	EndpointRate  ports.RateSpec
 	SessionRate   ports.RateSpec
-	LogWriter     io.Writer
+	// FR-OPS3 workspace hard limits. Zero disables a dimension.
+	MaxSessions int
+	DailyTurns  int
+	LogWriter   io.Writer
 	// Keys binds additional API tokens to their own (workspace, environment)
 	// principals so one process can serve multiple tenants (D1 isolation). The
 	// primary Token above is always loaded; Keys is additive.
@@ -71,6 +75,8 @@ type Access struct {
 	workspaceRate ports.RateSpec
 	endpointRate  ports.RateSpec
 	sessionRate   ports.RateSpec
+	maxSessions   int
+	dailyTurns    int
 
 	// runtime, when attached, supplies the runtime-core ports (supervisor,
 	// event log/bus) that the access plane delegates to.
@@ -163,6 +169,8 @@ func NewAccess(cfg AccessConfig) (*Access, error) {
 		workspaceRate: cfg.WorkspaceRate,
 		endpointRate:  cfg.EndpointRate,
 		sessionRate:   cfg.SessionRate,
+		maxSessions:   cfg.MaxSessions,
+		dailyTurns:    cfg.DailyTurns,
 	}, nil
 }
 
@@ -213,6 +221,14 @@ func (a *Access) depsFor(rt *Runtime) api.Deps {
 		SessionRate:   a.sessionRate,
 	}
 	if rt != nil {
+		// FR-OPS3: derive quota usage from the runtime's durable tables. Only
+		// wire the checker when at least one dimension is enabled.
+		if rt.DB != nil && (a.maxSessions > 0 || a.dailyTurns > 0) {
+			d.Quota = resource.NewQuota(rt.DB, ports.QuotaLimits{
+				MaxSessions: a.maxSessions,
+				DailyTurns:  a.dailyTurns,
+			})
+		}
 		d.Supervisor = rt.Supervisor
 		d.Sessions = rt
 		d.Reads = rt

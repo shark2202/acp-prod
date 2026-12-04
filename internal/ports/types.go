@@ -383,7 +383,7 @@ type RateKey struct {
 	Window        time.Duration
 }
 
-// Decision is a rate-limit outcome.
+// Decision is a rate-limit / quota outcome.
 type Decision struct {
 	Allowed    bool
 	RetryAfter time.Duration
@@ -394,6 +394,23 @@ type Decision struct {
 type RateSpec struct {
 	Limit  int
 	Window time.Duration
+}
+
+// QuotaScope names one workspace hard-limit dimension (FR-OPS3).
+type QuotaScope string
+
+const (
+	// QuotaSessions caps open (non-terminal) sessions per workspace.
+	QuotaSessions QuotaScope = "sessions"
+	// QuotaDailyTurns caps turns accepted per UTC day per workspace.
+	QuotaDailyTurns QuotaScope = "turns"
+)
+
+// QuotaLimits configures the workspace hard limits. A zero limit disables
+// that dimension.
+type QuotaLimits struct {
+	MaxSessions int
+	DailyTurns  int
 }
 
 // Message is a sender-transport payload (email/webhook share it).

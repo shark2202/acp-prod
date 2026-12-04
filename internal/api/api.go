@@ -62,7 +62,10 @@ type Deps struct {
 	Authenticator ports.Authenticator
 	Authorizer    ports.Authorizer
 	RateLimiter   ports.RateLimiter
-	Observer      ports.Observer
+	// Quota is the FR-OPS3 workspace hard-limit checker. nil disables quota
+	// enforcement (bounded deployments opt in via config).
+	Quota    ports.WorkspaceQuota
+	Observer ports.Observer
 
 	// Scheduler is the automation core (read diagnostics / API seam).
 	Scheduler ports.Scheduler
@@ -599,6 +602,11 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, ports.ErrUnsupported)
 		return
 	}
+	// FR-OPS3: enforce the workspace hard limit before a session process or
+	// row is created. A storage error fails closed (503), never admits.
+	if s.enforceQuota(w, r, p, ports.QuotaSessions) {
+		return
+	}
 	h, err := s.deps.Supervisor.Ensure(r.Context(), ports.SessionSpec{
 		WorkspaceID:        p.WorkspaceID,
 		EnvironmentID:      p.EnvironmentID,
@@ -915,6 +923,11 @@ func (s *Server) handleCreateTurn(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, ports.ErrNotFound)
 		return
 	}
+	// FR-OPS3: the daily turn quota is checked before enqueue, so a rejected
+	// turn has no durable row, event, or supervisor side effect.
+	if s.enforceQuota(w, r, p, ports.QuotaDailyTurns) {
+		return
+	}
 	idem := r.Header.Get("Idempotency-Key")
 	if idem == "" {
 		idem = req.IdempotencyKey
@@ -1061,6 +1074,44 @@ func writeRateLimited(w http.ResponseWriter, r *http.Request, d ports.Decision) 
 		RequestID:  requestIDFrom(r),
 		RetryAfter: &secs,
 	})
+}
+
+// enforceQuota checks one workspace hard limit (FR-OPS3) before the handler
+// performs its side effect. It writes the denial itself and reports true when
+// the caller must stop. Nil quota disables enforcement; a checker error fails
+// closed with 503 rather than admitting the request.
+func (s *Server) enforceQuota(w http.ResponseWriter, r *http.Request, p ports.Principal, scope ports.QuotaScope) bool {
+	if s.deps.Quota == nil {
+		return false
+	}
+	d, err := s.deps.Quota.Check(r.Context(), envScope(p), scope)
+	if err != nil {
+		writeProblem(w, r, &ports.Error{Code: "service_unavailable", Message: "quota check unavailable", HTTPStatus: http.StatusServiceUnavailable})
+		return true
+	}
+	if d.Allowed {
+		return false
+	}
+	if s.deps.Observer != nil {
+		s.deps.Observer.Metric(r.Context(), "acp_quota_exceeded_total", 1, map[string]string{"scope": string(scope)})
+	}
+	secs := int((d.RetryAfter + time.Second - 1) / time.Second)
+	if secs < 1 {
+		secs = 1
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(secs))
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(http.StatusTooManyRequests)
+	_ = json.NewEncoder(w).Encode(problemDoc{
+		Type:       "https://acp.prod/errors/quota_exceeded",
+		Title:      "Quota exceeded",
+		Status:     http.StatusTooManyRequests,
+		Detail:     "workspace " + string(scope) + " quota exceeded",
+		Code:       "quota_exceeded",
+		RequestID:  requestIDFrom(r),
+		RetryAfter: &secs,
+	})
+	return true
 }
 
 func invalidRequest(msg string) *ports.Error {
