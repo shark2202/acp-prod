@@ -24,6 +24,12 @@ func TestBridgePathsQueryBodyAuthAndError(t *testing.T) {
 			_, _ = w.Write([]byte(`{"code":"validation_failed"}`))
 			return
 		}
+		if r.URL.Path == "/v1/things/badfield" {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"code":"validation_failed","errors":[{"field":"/nudge_append","code":"invalid"}]}`))
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	}))
@@ -64,6 +70,16 @@ func TestBridgePathsQueryBodyAuthAndError(t *testing.T) {
 	}
 	if !isErr || string(content) != `{"error":"validation_failed"}` {
 		t.Fatalf("bad isErr=%v content=%s", isErr, content)
+	}
+
+	// A field-level rejection keeps its JSON Pointer in the tool result so the
+	// MCP caller can see which argument was refused (FR-SEN16).
+	content, isErr, err = b.Call(ctx, "acp_thing_get", map[string]any{"thing_id": "badfield"})
+	if err != nil {
+		t.Fatalf("badfield: %v", err)
+	}
+	if !isErr || string(content) != `{"error":"validation_failed","fields":["/nudge_append"]}` {
+		t.Fatalf("badfield isErr=%v content=%s", isErr, content)
 	}
 
 	if _, _, err := b.Call(ctx, "acp_nope", nil); err == nil || !strings.Contains(err.Error(), "unknown tool") {

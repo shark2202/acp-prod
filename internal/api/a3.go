@@ -66,13 +66,6 @@ func (s *Server) handlePutSupervision(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
-	// An mcp:self token may declare its own session complete, but it must never
-	// change supervision policy (docs/09 §5.4). The coarse REST scope set grants
-	// supervision:write for completion only, so this is the policy gate.
-	if mcpSelfScoped(p) {
-		writeProblem(w, r, insufficientScope("supervision:policy"))
-		return
-	}
 	if s.deps.Supervision == nil {
 		writeProblem(w, r, ports.ErrUnsupported)
 		return
@@ -84,6 +77,23 @@ func (s *Server) handlePutSupervision(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
 	if err := decodeJSON(r, &body); err != nil {
 		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	// FR-SEN16: nudge_append is an administrator-only field. It is writable from
+	// the supervision.json file face and a direct human API call, but never
+	// through the MCP acp_supervision_set tool (including mcp:self, which is
+	// refused policy writes entirely). The field-level rejection runs before the
+	// Approval branch so a rejected request cannot open an approval or write a
+	// policy row; self is checked next so a self token always gets the structured
+	// field error rather than a bare scope error for this field.
+	if rejectMCPNudgeAppend(w, r, body) {
+		return
+	}
+	// An mcp:self token may declare its own session complete, but it must never
+	// change supervision policy (docs/09 §5.4). The coarse REST scope set grants
+	// supervision:write for completion only, so this is the policy gate.
+	if mcpSelfScoped(p) {
+		writeProblem(w, r, insufficientScope("supervision:policy"))
 		return
 	}
 	// A high-risk MCP action must enter Approval (FR-MCP4). The operator MCP
@@ -115,6 +125,35 @@ func (s *Server) handlePutSupervision(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// rejectMCPNudgeAppend enforces FR-SEN16's surface split at the MCP boundary:
+// nudge_append may be written from the supervision.json file face and a direct
+// human API call, but never through the acp_supervision_set tool. The MCP bridge
+// marks every bridged request with X-ACP-Surface: mcp, so a body field is
+// rejected here with the same validation_failed/422 + JSON Pointer shape used
+// by the admin validator, before Approval or any policy write. The nested
+// `policy` form is checked too because the tool catalog documents that argument
+// wrapper.
+func rejectMCPNudgeAppend(w http.ResponseWriter, r *http.Request, body map[string]any) bool {
+	if !strings.EqualFold(r.Header.Get("X-ACP-Surface"), "mcp") {
+		return false
+	}
+	if _, ok := body["nudge_append"]; ok {
+		writeProblem(w, r, validationFailed(
+			"nudge_append is administrator-only and cannot be set through acp_supervision_set; use the API or supervision.json",
+			"/nudge_append"))
+		return true
+	}
+	if policy, ok := body["policy"].(map[string]any); ok {
+		if _, ok := policy["nudge_append"]; ok {
+			writeProblem(w, r, validationFailed(
+				"nudge_append is administrator-only and cannot be set through acp_supervision_set; use the API or supervision.json",
+				"/policy/nudge_append"))
+			return true
+		}
+	}
+	return false
 }
 
 // handleParkSession moves an idle session to status=waiting with a park reason.

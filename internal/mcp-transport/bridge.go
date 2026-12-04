@@ -124,12 +124,28 @@ func (b *Bridge) Call(ctx context.Context, tool string, args map[string]any) ([]
 	}
 	code := "http_" + resp.Status
 	var problem struct {
-		Code string `json:"code"`
+		Code   string `json:"code"`
+		Errors []struct {
+			Field string `json:"field"`
+		} `json:"errors"`
 	}
 	if json.Unmarshal(raw, &problem) == nil && problem.Code != "" {
 		code = problem.Code
 	}
-	out, _ := json.Marshal(map[string]string{"error": code})
+	payload := map[string]any{"error": code}
+	// Carry the structured JSON Pointers of a field-level rejection through the
+	// tool result, so an MCP caller sees which argument was refused instead of
+	// only the problem code (FR-SEN16 acp_supervision_set field rejection).
+	var fields []string
+	for _, e := range problem.Errors {
+		if e.Field != "" {
+			fields = append(fields, e.Field)
+		}
+	}
+	if len(fields) > 0 {
+		payload["fields"] = fields
+	}
+	out, _ := json.Marshal(payload)
 	return out, true, nil
 }
 
