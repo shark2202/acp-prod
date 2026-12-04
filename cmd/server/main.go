@@ -62,7 +62,10 @@ func main() {
 		WorkspaceRate: ratePerMinute(envInt("ACP_PROD_WORKSPACE_RATE", 0)),
 		EndpointRate:  ratePerMinute(envInt("ACP_PROD_ENDPOINT_RATE", 0)),
 		SessionRate:   ratePerMinute(envInt("ACP_PROD_SESSION_RATE", 0)),
-		LogWriter:     os.Stderr,
+		// FR-OPS3 workspace hard limits (0 disables each dimension).
+		MaxSessions: envInt("ACP_PROD_WORKSPACE_MAX_SESSIONS", 0),
+		DailyTurns:  envInt("ACP_PROD_WORKSPACE_DAILY_TURNS", 0),
+		LogWriter:   os.Stderr,
 	})
 	if err != nil {
 		log.Fatalf("server: %v", err)

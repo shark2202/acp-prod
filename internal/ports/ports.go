@@ -177,6 +177,14 @@ type RateLimiter interface {
 	Allow(ctx context.Context, key RateKey) (Decision, error)
 }
 
+// 3.12b WorkspaceQuota enforces FR-OPS3 workspace hard limits. The public API
+// boundary calls Check before a quota-bearing side effect (session create,
+// turn enqueue). A denial returns Allowed=false with a positive RetryAfter; an
+// error fails the request closed (503) rather than admitting it.
+type WorkspaceQuota interface {
+	Check(ctx context.Context, env EnvScope, scope QuotaScope) (Decision, error)
+}
+
 // 3.13 SenderTransport delivers messages over email/webhook.
 type SenderTransport interface {
 	Type() string
