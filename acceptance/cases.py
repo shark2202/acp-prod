@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .harness import (
     AcceptanceFailure,
@@ -32,6 +32,14 @@ from .harness import (
     ServerFixture,
     require,
     wait_until,
+)
+from .proxy import ResumeCutProxy
+from .wsclient import (
+    OP_CLOSE,
+    OP_PONG,
+    WSClient,
+    WSConnectionClosed,
+    WSHandshakeError,
 )
 
 
@@ -233,6 +241,36 @@ def _sse_read_until_turn_completed(resp: Any, timeout: float = 12.0) -> list[dic
         elif field == "data":
             data_lines.append(value)
     return frames
+
+
+def _sse_event_view(frame: dict[str, Any]) -> dict[str, Any]:
+    """Normalize the SSE projection's Go field names to the WS/event envelope.
+
+    SSE marshals ``ports.Event`` directly, so its data payload carries
+    ``SessionID``/``TurnID``/``Type``, while the WS binding projects
+    ``session_id``/``turn_id``/``type``.  Acceptance assertions use the latter
+    names for both bindings.
+    """
+    raw = frame.get("data")
+    if not isinstance(raw, dict):
+        return {}
+    view = dict(raw)
+    for snake, go_name in (
+        ("id", "ID"),
+        ("seq", "Seq"),
+        ("workspace_id", "WorkspaceID"),
+        ("environment_id", "EnvironmentID"),
+        ("session_id", "SessionID"),
+        ("turn_id", "TurnID"),
+        ("type", "Type"),
+        ("data", "Data"),
+        ("occurred_at", "OccurredAt"),
+        ("trace_id", "TraceID"),
+        ("storage_ref", "StorageRef"),
+    ):
+        if go_name in raw and snake not in view:
+            view[snake] = raw[go_name]
+    return view
 
 
 def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
@@ -4266,6 +4304,622 @@ def case_acp_malformed_frame_survives(ctx: CaseContext) -> list[str]:
         fixture.cleanup()
 
 
+# --- FR-ACC3: WebSocket realtime binding -------------------------------------
+
+
+def _ws_host_port(ctx: CaseContext) -> tuple[str, int]:
+    host = ctx.server.base_url.split("://", 1)[1]
+    hostname, port_s = host.rsplit(":", 1)
+    return hostname, int(port_s)
+
+
+def _ws_raw_handshake(host: str, port: int, headers: list[str]) -> tuple[int, bytes]:
+    request = "\r\n".join(["GET /v1/ws HTTP/1.1", f"Host: {host}:{port}", *headers]) + "\r\n\r\n"
+    with socket.create_connection((host, port), timeout=5) as sock:
+        sock.sendall(request.encode("latin-1"))
+        data = b""
+        while b"\r\n\r\n" not in data:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+        head, _, rest = data.partition(b"\r\n\r\n")
+        first = head.split(b"\r\n", 1)[0].decode("latin-1").split()
+        status = int(first[1]) if len(first) > 1 else 0
+        length = 0
+        for line in head.decode("latin-1").split("\r\n")[1:]:
+            name, sep, value = line.partition(":")
+            if sep and name.strip().lower() == "content-length":
+                try:
+                    length = int(value.strip())
+                except ValueError:
+                    length = 0
+        body = rest
+        while len(body) < length:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            body += chunk
+    return status, body[:length] if length else body
+
+
+def _ws_send_hello(c: WSClient, resume_from: int | None = None) -> dict[str, Any]:
+    payload: dict[str, Any] = {}
+    if resume_from is not None:
+        payload["resume_from"] = resume_from
+    c.send_json({"type": "hello", "id": "hello-1", "payload": payload})
+    frame = c.read_json(timeout=5)
+    require(frame.get("type") == "welcome", f"ws hello: got {frame.get('type')} payload={frame.get('payload')}")
+    return frame.get("payload") or {}
+
+
+def _ws_subscribe(c: WSClient, session_id: str, types: list[str] | None = None, sub_id: str = "sub-main") -> dict[str, Any]:
+    subscription: dict[str, Any] = {"id": sub_id, "filters": {"session_id": session_id}}
+    if types is not None:
+        subscription["filters"]["types"] = types
+    c.send_json({"type": "subscribe", "id": "sub-request", "payload": {"subscriptions": [subscription]}})
+    frame = c.read_json(timeout=5)
+    require(
+        frame.get("type") == "subscribed",
+        f"ws subscribe {sub_id}: got {frame.get('type')} payload={frame.get('payload')}",
+    )
+    return frame.get("payload") or {}
+
+
+def _ws_event(frame: dict[str, Any]) -> dict[str, Any] | None:
+    if frame.get("type") != "event":
+        return None
+    event = (frame.get("payload") or {}).get("event")
+    return event if isinstance(event, dict) else None
+
+
+def _ws_collect(
+    c: WSClient,
+    predicate: "Callable[[dict[str, Any]], bool]",
+    timeout: float,
+    label: str,
+) -> list[dict[str, Any]]:
+    frames: list[dict[str, Any]] = []
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        remaining = max(0.2, min(5.0, deadline - time.monotonic()))
+        try:
+            frame = c.read_json(timeout=remaining)
+        except (TimeoutError, socket.timeout):
+            continue
+        except WSConnectionClosed:
+            break
+        frames.append(frame)
+        if predicate(frame):
+            return frames
+    summary = [frame.get("type") for frame in frames]
+    raise AcceptanceFailure(f"{label}: no matching frame within {timeout}s; frames={summary}")
+
+
+def _is_completed_turn(turn_id: str) -> "Callable[[dict[str, Any]], bool]":
+    def match(frame: dict[str, Any]) -> bool:
+        event = _ws_event(frame)
+        return bool(event and event.get("type") == "turn.completed" and event.get("turn_id") == turn_id)
+
+    return match
+
+
+def case_ws_realtime(ctx: CaseContext) -> list[str]:
+    """FR-ACC3: drive /v1/ws over a real RFC 6455 connection.
+
+    Verified here: upgrade handshake (including bad-token/wrong-subprotocol/
+    missing-key rejection), hello/welcome, subscribe/subscribed, ack silence,
+    JSON and control-frame heartbeat, session and type-prefix filtering, a real
+    turn's event delivery, resume from ``hello.resume_from`` and future-cursor
+    resync.  Two documented behaviours are probed as gaps: a normal close frame
+    must echo close code 1000, and ``subscriptions[]`` must establish every
+    subscription (the multi-session multiplexing acceptance note).  A stalled
+    subscriber is also checked for writer blocking; explicit lag/overflow
+    resync remains FR-E4 territory and is not claimed here.
+    """
+
+    host, port = _ws_host_port(ctx)
+    checks: list[str] = []
+    gaps: list[str] = []
+
+    # --- handshake negatives -------------------------------------------------
+    plain = ctx.http.get("/v1/ws")
+    require(
+        plain.status == 400 and "expected websocket upgrade" in plain.text,
+        f"plain GET /v1/ws: status={plain.status} body={plain.text[:300]}",
+    )
+    checks.append("plain GET /v1/ws=400 invalid_request")
+
+    status, body = _ws_raw_handshake(
+        host,
+        port,
+        [
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            "Sec-WebSocket-Key: MDEyMzQ1Njc4OWFiY2RlZg==",
+            "Sec-WebSocket-Version: 13",
+            "Sec-WebSocket-Protocol: not-acp",
+            "Authorization: Bearer " + ctx.token,
+        ],
+    )
+    require(status == 400 and b"subprotocol acp.realtime.v1 required" in body, f"wrong subprotocol: {status} {body[:300]!r}")
+    checks.append("wrong subprotocol=400")
+
+    status, body = _ws_raw_handshake(
+        host,
+        port,
+        [
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            "Sec-WebSocket-Version: 13",
+            "Authorization: Bearer " + ctx.token,
+        ],
+    )
+    require(status == 400 and b"missing Sec-WebSocket-Key" in body, f"missing key: {status} {body[:300]!r}")
+    checks.append("missing Sec-WebSocket-Key=400")
+
+    try:
+        WSClient(host, port, "wrong-token").connect()
+        raise AcceptanceFailure("bad bearer token unexpectedly completed the WS handshake")
+    except WSHandshakeError as exc:
+        require(exc.status == 401, f"bad token WS handshake status={exc.status} want 401")
+    checks.append("bad token=401")
+
+    sid_a, _ = _create_session(ctx, "acceptance-ws-a")
+    sid_b, _ = _create_session(ctx, "acceptance-ws-b")
+
+    c = WSClient(host, port, ctx.token).connect()
+    require(c.status == 101, f"WS handshake status={c.status} want 101")
+    require(c.response_headers.get("upgrade", "").lower() == "websocket", f"upgrade header={c.response_headers}")
+    require(c.response_headers.get("sec-websocket-protocol") == "acp.realtime.v1", f"subprotocol={c.response_headers}")
+    checks.append("101 upgrade + RFC6455 accept + acp.realtime.v1")
+
+    welcome = _ws_send_hello(c)
+    require(int(welcome.get("protocol_version") or 0) == 1, f"welcome={welcome}")
+    require(int(welcome.get("heartbeat_interval_ms") or 0) > 0, f"welcome={welcome}")
+    require(welcome.get("resume_supported") is True, f"welcome={welcome}")
+    require(int(welcome.get("max_buffer") or 0) > 0, f"welcome={welcome}")
+    checks.append(f"welcome protocol_version=1 heartbeat={welcome.get('heartbeat_interval_ms')}")
+
+    # --- heartbeat and ack ---------------------------------------------------
+    c.send_json({"type": "ping", "id": "ping-json", "ts": "2026-01-01T00:00:00Z"})
+    pong = c.read_json(timeout=5)
+    require(pong.get("type") == "pong" and pong.get("ts") == "2026-01-01T00:00:00Z", f"json ping response={pong}")
+    c.send_ping(b"acceptance-heartbeat")
+    opcode, payload = c.read_frame()
+    require(opcode == OP_PONG and payload == b"acceptance-heartbeat", f"control ping opcode={opcode} payload={payload!r}")
+    checks.append("JSON ping/pong + control-frame ping/pong")
+
+    c.send_json({"type": "ack", "id": "ack-1", "payload": {"subscription_id": "sub-main", "seq": 1}})
+    require(c.expect_no_frame(0.4), "ack produced an error/event frame instead of being advisory")
+    checks.append("ack accepted silently")
+
+    # --- subscribe, filtering, real events ----------------------------------
+    subscribed = _ws_subscribe(c, sid_a, sub_id="sub-main")
+    cursor = int(subscribed.get("cursor") or 0)
+    require(cursor > 0 and subscribed.get("id") == "sub-main", f"subscribed={subscribed}")
+
+    # Another session's turn must not leak through the session filter.
+    tid_b, _ = _run_prompt(ctx.http, sid_b, "ws filter other session")
+    tid_a, _ = _run_prompt(ctx.http, sid_a, "ws filter target session")
+    frames = _ws_collect(c, _is_completed_turn(tid_a), timeout=20, label="ws session stream")
+    events = [_ws_event(frame) for frame in frames]
+    require(all(event is not None for event in events), f"non-event frames on stream: {frames}")
+    typed = [event for event in events if event is not None]
+    require(all(int(event.get("seq") or 0) >= cursor for event in typed), f"event below subscribed cursor={cursor}: {typed}")
+    require(all(event.get("session_id") == sid_a for event in typed), f"foreign session event leaked: {typed}")
+    require(all(event.get("turn_id") != tid_b for event in typed), f"other-session turn leaked: {typed}")
+    seqs = [int(event["seq"]) for event in typed]
+    require(seqs == sorted(seqs) and len(seqs) == len(set(seqs)), f"ws seq order/duplicates={seqs}")
+    types = [event.get("type") for event in typed]
+    require("turn.queued" in types and "turn.started" in types and "turn.completed" in types, f"ws turn types={types}")
+    checks.append(f"session filter: {len(typed)} ordered events, no session-b leak")
+    cursor = max(seqs)
+
+    # Type-prefix filter on a second connection: only completed events.
+    c_type = WSClient(host, port, ctx.token).connect()
+    _ws_send_hello(c_type)
+    _ws_subscribe(c_type, sid_a, types=["turn.completed"], sub_id="sub-type")
+    tid_type, _ = _run_prompt(ctx.http, sid_a, "ws type filter")
+    type_frames = _ws_collect(c_type, _is_completed_turn(tid_type), timeout=15, label="ws type filter")
+    type_events = [event for event in (_ws_event(frame) for frame in type_frames) if event is not None]
+    require(bool(type_events), f"type filter returned no events: {type_frames}")
+    require(
+        all(event.get("type") == "turn.completed" and event.get("turn_id") == tid_type for event in type_events),
+        f"type filter delivered non-matching events: {type_events}",
+    )
+    checks.append("types=[turn.completed] delivered only the completed event")
+    cursor = max(int(event["seq"]) for event in type_events)
+    c_type.close()
+
+    # --- resume from hello.resume_from --------------------------------------
+    c.close()
+    tid_resume, _ = _run_prompt(ctx.http, sid_a, "ws resume turn")
+    c_resume = WSClient(host, port, ctx.token).connect()
+    _ws_send_hello(c_resume, resume_from=cursor)
+    resumed = _ws_subscribe(c_resume, sid_a, sub_id="sub-resume")
+    resume_cursor = int(resumed.get("cursor") or 0)
+    require(resume_cursor > cursor, f"resume cursor={resume_cursor} did not advance past {cursor}")
+    resume_frames = _ws_collect(c_resume, _is_completed_turn(tid_resume), timeout=20, label="ws resume stream")
+    resume_events = [event for event in (_ws_event(frame) for frame in resume_frames) if event is not None]
+    resume_seqs = [int(event["seq"]) for event in resume_events]
+    require(all(seq > cursor for seq in resume_seqs), f"resume replayed seq <= {cursor}: {resume_seqs}")
+    require(len(resume_seqs) == len(set(resume_seqs)), f"resume duplicated seqs: {resume_seqs}")
+    resume_types = [event.get("type") for event in resume_events]
+    require(
+        "turn.queued" in resume_types and "turn.started" in resume_types and "turn.completed" in resume_types,
+        f"resume missed turn events: {resume_types}",
+    )
+    checks.append(f"resume_from={cursor} replayed {len(resume_seqs)} events without gaps/duplicates")
+    c_resume.close()
+
+    # --- rejected cursor -----------------------------------------------------
+    c_future = WSClient(host, port, ctx.token).connect()
+    _ws_send_hello(c_future, resume_from=cursor + 10_000_000)
+    c_future.send_json({"type": "subscribe", "id": "sub-future", "payload": {"subscriptions": [{"id": "sub-future"}]}})
+    future = c_future.read_json(timeout=5)
+    require(future.get("type") == "resync", f"future cursor frame={future}")
+    future_payload = future.get("payload") or {}
+    require(future_payload.get("reason") == "future_cursor", f"future resync={future_payload}")
+    require(int(future_payload.get("last_seq") or 0) == cursor + 10_000_000, f"future resync={future_payload}")
+    checks.append("future cursor -> resync future_cursor before subscribed")
+    c_future.close()
+
+    # --- close code ----------------------------------------------------------
+    c_close = WSClient(host, port, ctx.token).connect()
+    _ws_send_hello(c_close)
+    c_close.send_close(1000, "normal")
+    try:
+        opcode, payload = c_close.read_frame()
+        if opcode == OP_CLOSE and len(payload) >= 2:
+            code = int.from_bytes(payload[:2], "big")
+            if code == 1000:
+                checks.append("client close 1000 echoed by server close 1000")
+            else:
+                gaps.append(f"server close code={code} want 1000")
+        else:
+            gaps.append(f"close response opcode={opcode} payload={payload[:80]!r}, want close code 1000")
+    except WSConnectionClosed:
+        gaps.append("client close frame 1000 got bare TCP EOF; server sent no close frame/code")
+    c_close.close()
+
+    # --- multi-session multiplexing -----------------------------------------
+    c_multi = WSClient(host, port, ctx.token).connect()
+    _ws_send_hello(c_multi)
+    c_multi.send_json(
+        {
+            "type": "subscribe",
+            "id": "sub-multi",
+            "payload": {
+                "subscriptions": [
+                    {"id": "sub-a", "filters": {"session_id": sid_a}},
+                    {"id": "sub-b", "filters": {"session_id": sid_b}},
+                ]
+            },
+        }
+    )
+    first = c_multi.read_json(timeout=5)
+    require(first.get("type") == "subscribed", f"first subscription frame={first}")
+    try:
+        second = c_multi.read_json(timeout=0.8)
+    except (TimeoutError, socket.timeout):
+        second = None
+    if second is None:
+        gaps.append("subscriptions[1] got no subscribed frame; multi-session multiplexing is not implemented")
+    elif second.get("type") != "subscribed":
+        gaps.append(f"second subscription frame={second}")
+    else:
+        tid_multi, _ = _run_prompt(ctx.http, sid_b, "ws multiplex second subscription")
+        multi_frames = _ws_collect(
+            c_multi,
+            lambda frame: bool(
+                frame.get("type") == "event"
+                and (frame.get("payload") or {}).get("subscription_id") == "sub-b"
+                and (_ws_event(frame) or {}).get("turn_id") == tid_multi
+            ),
+            timeout=15,
+            label="ws second subscription event",
+        )
+        require(bool(multi_frames), "second subscription produced no event")
+        checks.append("two subscriptions multiplexed on one connection")
+    c_multi.close()
+
+    # --- slow consumer must not block the writer ----------------------------
+    c_slow = WSClient(host, port, ctx.token).connect()
+    _ws_send_hello(c_slow)
+    _ws_subscribe(c_slow, sid_b, sub_id="sub-slow")
+    durations: list[float] = []
+    for index in range(2):
+        started = time.monotonic()
+        _run_prompt(ctx.http, sid_b, f"ws slow consumer {index}")
+        durations.append(time.monotonic() - started)
+    require(max(durations) < 8.0, f"unread WS subscriber blocked turn writes: durations={durations}")
+    checks.append(f"unread subscriber did not block 2 turns (max {max(durations):.2f}s)")
+    c_slow.close()
+
+    if gaps:
+        raise AcceptanceFailure(
+            "FR-ACC3 not fully met: " + "; ".join(gaps) + " | verified: " + "; ".join(checks)
+        )
+    return checks
+
+
+# --- FR-E5: filtering and redaction ------------------------------------------
+
+
+def _sse_open_query(ctx: CaseContext, path: str) -> tuple[http.client.HTTPConnection, Any]:
+    host = ctx.server.base_url.split("://", 1)[1]
+    hostname, port_s = host.rsplit(":", 1)
+    conn = http.client.HTTPConnection(hostname, int(port_s), timeout=5)
+    conn.request(
+        "GET",
+        path,
+        headers={"Authorization": "Bearer " + ctx.token, "Accept": "text/event-stream"},
+    )
+    resp = conn.getresponse()
+    require(resp.status == 200, f"SSE {path} status={resp.status}")
+    return conn, resp
+
+
+def case_event_filters_redaction(ctx: CaseContext) -> list[str]:
+    """FR-E5: type/session filters, admin-only debug and event redaction."""
+
+    checks: list[str] = []
+    sid_a, _ = _create_session(ctx, "acceptance-e5-a")
+    sid_b, _ = _create_session(ctx, "acceptance-e5-b")
+
+    # Session filter: events from B are emitted after A is subscribed and must
+    # never appear on A's stream.
+    conn, resp = _sse_open(ctx, sid_a)
+    tid_b, _ = _run_prompt(ctx.http, sid_b, "e5 foreign session")
+    tid_a, _ = _run_prompt(ctx.http, sid_a, "e5 target session")
+    frames = _sse_read_until_turn_completed(resp)
+    conn.close()
+    events = [view for view in (_sse_event_view(frame) for frame in frames) if view]
+    require(bool(events), "session-filtered SSE returned no events")
+    require(all(event.get("session_id") == sid_a for event in events), f"foreign session leaked: {events}")
+    require(all(event.get("turn_id") != tid_b for event in events), f"foreign turn leaked: {events}")
+    require(
+        any(event.get("turn_id") == tid_a and event.get("type") == "turn.completed" for event in events),
+        f"target turn missing from stream: {[event.get('type') for event in events]}",
+    )
+    checks.append(f"session_id filter: {len(events)} events, no session-b leak")
+
+    # Type-prefix filter: only exact-prefix matches are delivered.
+    conn, resp = _sse_open_query(ctx, f"/v1/events?session_id={sid_a}&types=turn.completed")
+    tid_type, _ = _run_prompt(ctx.http, sid_a, "e5 type prefix")
+    frames = _sse_read_until_turn_completed(resp)
+    conn.close()
+    require(bool(frames), "type-filtered SSE returned no frames")
+    require(
+        all(frame.get("event") == "turn.completed" for frame in frames),
+        f"types=turn.completed delivered other event names: {[frame.get('event') for frame in frames]}",
+    )
+    require(
+        all(_sse_event_view(frame).get("type") == "turn.completed" for frame in frames),
+        f"types=turn.completed delivered other payload types: {frames}",
+    )
+    checks.append("types=turn.completed filtered out queued/started frames")
+
+    # debug=true is administrator-only; an mcp:self token is not an admin.
+    created = _json(
+        ctx.http.post("/v1/mcp-tokens", {"session_id": sid_a, "scope": "self"}),
+        201,
+        "e5 self token",
+    )
+    self_token = created.get("token")
+    require(bool(self_token), f"mcp token response={created}")
+    self_http = HTTP(ctx.http.base_url, token=self_token)
+    denied = self_http.get("/v1/events?debug=1")
+    require(denied.status == 403, f"non-admin debug SSE status={denied.status} want 403 body={denied.text[:300]}")
+    problem = denied.json() if denied.body else {}
+    require(problem.get("code") == "insufficient_scope", f"debug denial problem={problem}")
+    cross = self_http.get(f"/v1/events?session_id={sid_b}", timeout=3)
+    require(cross.status == 404, f"self token foreign session SSE status={cross.status} want 404")
+    ctx.http.delete(f"/v1/mcp-tokens/{created.get('id')}")
+    checks.append("debug=1 non-admin=403 insufficient_scope; foreign session=404")
+
+    # Redaction: a canary in prompt text and session metadata must not appear in
+    # event envelopes, and no full environment map may be projected.
+    canary = f"acceptance-e5-canary-{int(time.time() * 1000)}"
+    secret_session = _json(
+        ctx.http.post(
+            "/v1/sessions",
+            {
+                "agent": "fake",
+                "name": "acceptance-e5-secret",
+                "metadata": {"canary": canary, "env": {"PATH": canary, "HOME": canary}},
+            },
+        ),
+        201,
+        "e5 secret session",
+    )
+    sid_secret = secret_session.get("session_id")
+    require(bool(sid_secret), f"secret session response={secret_session}")
+    conn, resp = _sse_open_query(ctx, f"/v1/events?session_id={sid_secret}&debug=1")
+    tid_secret, _ = _run_prompt(ctx.http, sid_secret, f"prompt carries {canary}")
+    secret_frames = _sse_read_until_turn_completed(resp)
+    conn.close()
+    require(bool(secret_frames), "redaction stream returned no frames")
+    serialized = json.dumps(secret_frames)
+    require(canary not in serialized, "event stream leaked the prompt/metadata canary")
+    for needle in ("PATH=", "HOME=", "env_vars", "environment_variables"):
+        require(needle not in serialized, f"event stream leaked environment detail {needle!r}")
+    for frame in secret_frames:
+        event = _sse_event_view(frame)
+        raw_data = event.get("data")
+        data = dict(raw_data) if isinstance(raw_data, dict) else {}
+        forbidden = set(data) & {"text", "prompt", "env", "env_vars", "environment_variables", "metadata"}
+        require(not forbidden, f"event data projects sensitive keys {forbidden}: {data}")
+    require(
+        any(_sse_event_view(frame).get("turn_id") == tid_secret for frame in secret_frames),
+        "redaction stream did not carry the target turn",
+    )
+    checks.append("canary redacted; no env map/prompt text projected into events")
+
+    return checks
+
+
+# --- FR-CLI5: events tail --follow resume ------------------------------------
+
+
+def _cli_tail_events_until(
+    tail_queue: "queue.Queue[str]",
+    predicate: "Callable[[dict[str, Any]], bool]",
+    timeout: float,
+    label: str,
+) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            line = tail_queue.get(timeout=0.2)
+        except queue.Empty:
+            continue
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(value, dict):
+            continue
+        value = _sse_event_view({"data": value})
+        events.append(value)
+        if predicate(value):
+            return events
+    raise AcceptanceFailure(f"{label}: no matching CLI event within {timeout}s; got={events}")
+
+
+def case_cli_events_tail_follow(ctx: CaseContext) -> list[str]:
+    """FR-CLI5: a real acp CLI tail survives an SSE break and resumes by seq."""
+
+    host, port = _ws_host_port(ctx)
+    sid, _ = _create_session(ctx, "acceptance-cli5")
+    proxy = ResumeCutProxy(host, port).start()
+    proc = subprocess.Popen(
+        [
+            str(ctx.server.bin("acp")),
+            "events",
+            "tail",
+            "--session",
+            sid,
+            "--follow",
+            "--limit",
+            "1000",
+        ],
+        cwd=ctx.repo_root,
+        env={**os.environ, "ACP_PROD_API_URL": f"http://127.0.0.1:{proxy.port}", "ACP_PROD_TOKEN": ctx.token},
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=1,
+    )
+    tail_queue: "queue.Queue[str]" = queue.Queue()
+
+    def read_stdout() -> None:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            tail_queue.put(line)
+
+    threading.Thread(target=read_stdout, daemon=True).start()
+    try:
+        require(proxy.first_ready.wait(10), "CLI did not establish the first SSE stream")
+        require(bool(proxy.requests), "proxy saw no request")
+        first_target = proxy.requests[0]
+        require(
+            first_target.startswith(f"/v1/sessions/{sid}/events"),
+            f"events tail hit {first_target!r}, want the session SSE path",
+        )
+
+        tid_one, _ = _run_prompt(ctx.http, sid, "cli follow one")
+        first_events = _cli_tail_events_until(
+            tail_queue,
+            lambda value: value.get("type") == "turn.completed" and value.get("turn_id") == tid_one,
+            timeout=20,
+            label="CLI first turn",
+        )
+        first_seqs = [int(event["seq"]) for event in first_events if event.get("turn_id") == tid_one]
+        require(bool(first_seqs), f"CLI emitted no seq for turn {tid_one}: {first_events}")
+        cursor = max(first_seqs)
+
+        proxy.cut_current()
+        require(proxy.second_seen.wait(10), "CLI did not reconnect after the transport break")
+
+        tid_two, _ = _run_prompt(ctx.http, sid, "cli follow two")
+        proxy.release_second.set()
+        second_events = _cli_tail_events_until(
+            tail_queue,
+            lambda value: value.get("type") == "turn.completed" and value.get("turn_id") == tid_two,
+            timeout=20,
+            label="CLI resumed turn",
+        )
+        require(proc.poll() is None, "events tail --follow exited before the resumed turn completed")
+
+        require(len(proxy.requests) >= 2, f"proxy requests={proxy.requests}")
+        second_target = proxy.requests[1]
+        match = re.search(r"[?&]last_event_id=([^&]+)", second_target)
+        require(bool(match), f"reconnect target has no last_event_id: {second_target!r}")
+        assert match is not None
+        require(
+            match.group(1) == str(cursor),
+            f"reconnect cursor={match.group(1)!r} want {cursor} (target={second_target!r})",
+        )
+
+        all_events = first_events + second_events
+        for turn_id, label in ((tid_one, "first"), (tid_two, "resumed")):
+            turn_events = [event for event in all_events if event.get("turn_id") == turn_id]
+            types = [event.get("type") for event in turn_events]
+            seqs = [int(event["seq"]) for event in turn_events]
+            require(
+                "turn.queued" in types and "turn.started" in types and "turn.completed" in types,
+                f"{label} turn missing events: {types}",
+            )
+            require(len(seqs) == len(set(seqs)), f"{label} turn delivered duplicate seqs: {seqs}")
+        all_seqs = [int(event["seq"]) for event in all_events]
+        require(len(all_seqs) == len(set(all_seqs)), f"CLI re-delivered seqs across resume: {all_seqs}")
+        checks = [
+            f"first stream {first_target} delivered turn {tid_one} through seq {cursor}",
+            f"reconnect {second_target} resumed at last_event_id={cursor}",
+            f"turn {tid_two} emitted while disconnected replayed exactly once ({len(second_events)} CLI events)",
+        ]
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+        proxy.stop()
+        if proc.stderr is not None:
+            stderr = proc.stderr.read()
+        else:
+            stderr = ""
+    require("stream ended" not in stderr, f"follow reported a terminal stream error: {stderr[:400]}")
+
+    future = ctx.cli(
+        ["events", "tail", "--session", sid, "--resume-from", str(cursor + 10_000_000), "--limit", "1"],
+        timeout=20,
+    )
+    require(future.returncode == 1, f"future cursor exit={future.returncode} stderr={future.stderr[:300]}")
+    require(
+        "resync" in future.stderr.lower() and "future_cursor" in future.stderr,
+        f"future cursor stderr={future.stderr[:300]!r}",
+    )
+    checks.append("bad future cursor -> CLI resync exit 1")
+
+    malformed = ctx.cli(
+        ["events", "tail", "--session", sid, "--resume-from", "not-a-number", "--limit", "1"],
+        timeout=20,
+    )
+    require(malformed.returncode == 2, f"malformed cursor exit={malformed.returncode} stderr={malformed.stderr[:300]}")
+    require("invalid Last-Event-ID" in malformed.stderr, f"malformed cursor stderr={malformed.stderr[:300]!r}")
+    checks.append("malformed cursor -> usage exit 2")
+    return checks
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -4712,6 +5366,47 @@ CASES: list[Case] = [
             "of supervision_state.last_report_sig."
         ),
         fn=case_sen10_response_duplicate,
+    ),
+    Case(
+        id="ACC-62",
+        title="WebSocket /v1/ws handshake, subscription, heartbeat, ack and resume",
+        requirements=("FR-ACC3",),
+        description=(
+            "A real RFC 6455 client upgrades /v1/ws with acp.realtime.v1 and a bearer token "
+            "(bad token=401, wrong subprotocol/missing key/no upgrade=400), exchanges hello/welcome, "
+            "JSON and control-frame ping/pong, an advisory ack, subscribe/subscribed, a real turn's "
+            "session- and type-prefix-filtered events, hello.resume_from replay with no gaps or "
+            "duplicates, and future-cursor resync. The case also probes the documented close-code "
+            "echo and multi-subscription multiplexing; a failure there means FR-ACC3 is not fully "
+            "met (the WS event-stream subset itself is verified). Explicit slow-consumer lag/overflow "
+            "resync is FR-E4 and remains GAP."
+        ),
+        fn=case_ws_realtime,
+    ),
+    Case(
+        id="ACC-63",
+        title="Event filtering, admin-only debug and secret redaction",
+        requirements=("FR-E5",),
+        description=(
+            "SSE /v1/events filters by session_id and types=turn.completed while a foreign session's "
+            "turn is emitted; debug=1 with a non-admin mcp:self token is 403 insufficient_scope and a "
+            "foreign session is 404; a canary placed in prompt text and session metadata never appears "
+            "in event envelopes, and no prompt text or environment map is projected."
+        ),
+        fn=case_event_filters_redaction,
+    ),
+    Case(
+        id="ACC-64",
+        title="CLI events tail --follow resumes from the last seq after a transport break",
+        requirements=("FR-CLI5",),
+        description=(
+            "A real acp events tail --follow process streams /v1/sessions/{id}/events through a "
+            "loopback proxy. The proxy cuts the first SSE connection after turn one is rendered, "
+            "holds the reconnect while turn two is emitted, then verifies the reconnect carries "
+            "last_event_id=<last seq> and replays queued/started/completed exactly once. A future "
+            "cursor produces resync exit 1 and a malformed cursor is a usage exit 2."
+        ),
+        fn=case_cli_events_tail_follow,
     ),
     Case(
         id="ACC-47",
