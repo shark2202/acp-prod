@@ -385,8 +385,8 @@ acp-prod
 
 ### 6.4 配置与凭据
 
-- Profile 文件：`~/.config/acp-prod/config.json`（0600）；结构 `profiles.<name>.{api_url, workspace, env, token_ref}`。
-- Token：存系统 keychain 或 0600 文件；不写 argv、不写日志、不写 shell history；`login` 用设备码/loopback PKCE。
+- Profile 文件：`~/.config/acp-prod/config.json`（建议 0600，无 token）；结构 `profiles.<name>.{api_url, workspace, env, token_file}`。
+- Token：当前构建只支持 0600 token_file（强制）；不写 argv、不写日志、不写 shell history；keychain/OIDC login 未实现。
 - 环境切换：`--env` 必须与 token 绑定环境一致，否则 404；不存在“一把 key 跨环境”。
 - 对应的 CLI 环境变量（`ACP_PROD_API_URL` / `ACP_PROD_PROFILE` / `ACP_PROD_TOKEN` 等）与优先级见 [14-config-reference.md §13.12](14-config-reference.md)。
 
@@ -479,7 +479,7 @@ sequenceDiagram
 | WS | Bearer 或一次性 ticket | workspace+env | 同 HTTP | 到期 `4401` |
 | JSON 文件 | 文件系统权限（0600/0750） | config root 属环境 | 无网络 scope | 读不到即失败 |
 | SQLite | 文件系统权限（0600）+ 本机 | 单环境 | 仅 runtime | 非本进程不可写 |
-| CLI | keychain/0600 token | profile（env） | 同 token | 同 HTTP |
+| CLI | 0600 token_file（keychain 未实现） | profile（env） | 同 token | 同 HTTP |
 | Webhook 入口 | endpoint HMAC secret | endpoint（env） | 无 | 错签 401 |
 | MCP | scoped token | ws+env+session | `mcp:self/operator/admin`；self 仅能操作 target.session=自身会话的 trigger，Webhook/投递全拒绝；不能 reply escalation / 改 supervision policy，只能声明本会话完成 | 撤销 → 401 |
 | ACP 网关 | 传输层 Bearer / mTLS | ws+env+scopes | `session:new` / `session:prompt` 等 | 撤销 → 连接拒绝 |
@@ -521,7 +521,7 @@ sequenceDiagram
 | API 不可用 | CLI/WS/第三方失败 | 快速失败 503 + `retry_after`；客户端退避 |
 | WS 断线 | 事件中断 | 客户端 `hello.resume_from` 续传；超窗 `resync` |
 | WS 慢消费者 | 缓冲溢出 | `lag` + `resync`；不阻塞写者 |
-| 认证过期 | 401 / `4401` | 重新 `login`/换票；WS 重新握手 |
+| 认证过期 | 401 / `4401` | 更换/重新读取 token；WS 重新握手（OIDC login 未实现） |
 | 文件非法 | apply 拒绝 | 保留最后良好配置；`config.rejected`；线上不变 |
 | 文件/API 并发 | 409/412 | 保留两版；`resolve` |
 | 回写失败 | DB 已提交、文件旧 | `writeback_pending` 重试；启动对账 |

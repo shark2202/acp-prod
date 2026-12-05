@@ -630,7 +630,7 @@ stdio 传输无监听地址：由 TUI/IDE 作为 agent 条目拉起 `acp-prod ga
 | `ACP_PROD_API_URL` | profile 中的 `api_url` | API 基址 |
 | `ACP_PROD_PROFILE` | `default` | profile 名 |
 | `ACP_PROD_CONFIG` | `~/.config/acp-prod/config.json` | profile 文件路径 |
-| `ACP_PROD_TOKEN` | 无 | 无交互/CI 用；不建议，优先 keychain |
+| `ACP_PROD_TOKEN` | 无 | 无交互/CI 用；不建议，优先 0600 token_file/profile |
 | `ACP_PROD_OUTPUT` | `json`（非 tty） | `json`/`table`/`yaml` |
 | `ACP_PROD_TIMEOUT` | `30s` | 请求超时 |
 

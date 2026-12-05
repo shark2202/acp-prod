@@ -745,7 +745,7 @@ acp-prod completion <bash|zsh|fish|powershell>
 
 ## 18. Profile 与凭据
 
-- 文件：`~/.config/acp-prod/config.json`（0600；`ACP_PROD_CONFIG` 可覆盖）。
+- 文件：`~/.config/acp-prod/config.json`（建议 0600；`ACP_PROD_CONFIG`/`ACP_PROD_CONFIG_DIR` 可覆盖）；配置本身不含 token。
 - 结构：
 
 ```json
@@ -755,15 +755,15 @@ acp-prod completion <bash|zsh|fish|powershell>
       "api_url": "https://acp.example.com",
       "workspace": "ws_01J...",
       "env": "prod",
-      "token_ref": "keychain://acp-prod/default"
+      "token_file": "~/.config/acp-prod/token"
     }
   }
 }
 ```
 
-- token 存系统 keychain 或 0600 文件；**不写 argv、不写日志、不写 shell history**；CI 用 `--token-stdin` 或 `ACP_PROD_TOKEN`（不推荐）。
+- 当前构建仅支持 **0600 token_file**（强制）；keychain/OIDC login 未实现。token **不写 argv、不写日志、不写 shell history**；CI 用 `--token-stdin` 或 `ACP_PROD_TOKEN`（不推荐）。
 - `--env` 必须与 token 绑定环境一致，否则 404；不存在“一把 key 跨环境”（[12 §6.4](12-access-plane.md)）。
-- 优先级（flag > env > profile）见 §1；`login` / `logout` / `whoami` 读写 profile。
+- 优先级（flag > env > profile）见 §1；当前构建未实现 `login`/`logout`，profile 直接由上述配置文件提供。
 
 ## 19. 输出与脚本
 
