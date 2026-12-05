@@ -10,7 +10,7 @@
 |---|---|
 | 代码/证据 HEAD | `9263a52` |
 | 独立验收 | **59/59 PASS**，FR **88/116**，28 GAP |
-| 测试函数 | **448 internal / 456 internal+cmd** |
+| 测试函数 | **450 internal / 451 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 50 paths · 69 ops（69/69）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
