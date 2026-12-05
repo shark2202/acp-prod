@@ -1,0 +1,35 @@
+{
+  "name": "acp-prod-webui",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Independent web console for ACP Prod (public /v1 API only)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "mkdir -p acceptance && vitest run --reporter=json --outputFile=acceptance/vitest.json",
+    "test:e2e": "mkdir -p acceptance && playwright test",
+    "acceptance": "node tools/acceptance.mjs"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.7",
+    "marked": "^17.0.1",
+    "pinia": "^3.0.4",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.10.2",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "@vue/test-utils": "^2.4.6",
+    "jsdom": "^25.0.1",
+    "typescript": "~5.6.2",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8",
+    "vue-tsc": "^2.1.10"
+  }
+}

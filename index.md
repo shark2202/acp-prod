@@ -15,3 +15,4 @@ Format (OKF) v0.3（见仓库根 [`SPEC.md`](SPEC.md)）；人类入口见 [`REA
 * [契约](contracts/index.md) - OpenAPI、配置 Schema、事件/错误/MCP 目录等机器契约与资产
 * [架构](architecture/index.md) - 分层与模块、端口契约、SQLite 数据 schema、FR 追溯（下推自 docs/02、03、17）
 * [详细设计](detailed-design/index.md) - 首轮 P0 核心 9 个模块的可实现详设（端口/DDL/算法/状态机/验收）
+* [WebUI（独立客户端）](webui/index.md) - 基于 acp-ui 的独立 Web UI；v1.0（P0）已验收交付，只消费公开 `/v1`

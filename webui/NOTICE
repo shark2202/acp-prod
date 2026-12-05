@@ -1,0 +1,43 @@
+ACP Prod WebUI
+==============
+
+This project is an independent web client for ACP Prod. Its interaction
+patterns and web architecture were informed by:
+
+  acp-ui
+  https://github.com/formulahendry/acp-ui
+  main @ cd9c3cb (v0.1.16)
+  Copyright (c) 2026 Jun Han
+  MIT License
+
+The WebUI transport, state model, permission handling, and resource surfaces
+are reimplemented for ACP Prod's public /v1 API. No Tauri, local stdio agent,
+or client-side agent configuration code is included.
+
+The following MIT license applies to the referenced acp-ui project and to any
+small structural patterns derived from it. The full MIT text is reproduced
+below as required by the license.
+
+-------------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2026 Jun Han
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-------------------------------------------------------------------------------

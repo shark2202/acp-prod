@@ -99,6 +99,7 @@ flowchart LR
 | [contracts/event-catalog.md](contracts/event-catalog.md) | 事件类型与信封契约 |
 | [contracts/error-catalog.md](contracts/error-catalog.md) | 错误码与 RFC 9457 映射 |
 | [contracts/README.md](contracts/README.md) | 契约治理与 CI 校验方式 |
+| [webui/README.md](webui/README.md) | **独立 WebUI 客户端**：基于 acp-ui，v1.0（P0）已验收交付；只消费公开 `/v1` |
 
 ## 架构与详细设计导航
 

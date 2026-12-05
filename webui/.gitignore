@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+acceptance/vitest.json
+acceptance/reports/
+playwright-report/
+test-results/
+*.local
+
+.npm-cache/
+acceptance/playwright.json
+acceptance/runtime-smoke.json
+acceptance/logs/
+delivery/
