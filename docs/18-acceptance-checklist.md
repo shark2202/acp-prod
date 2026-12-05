@@ -487,7 +487,7 @@ FR 域计数（供 §1 行校验）：
 - [ ] 边界：callback 目标是不可解析 HTTPS 主机，错误码为 `callback_url_blocked`；未验证真实 TLS 回调成功；SEN14（Notifier/Kernel 解耦三形态互换）仍 GAP。
 ### P54 ACC4 黑盒证据 — **FR 仍 GAP**
 
-- [x] `ACC-79` 真实 server：live SQLite 文件存在；`/acp.db`、`/data/acp.db`、`/v1/db`、`/v1/sqlite`、`/v1/debug/db` 与 5 种 traversal 均 404 且无 SQLite 字节；运行中 `db backup/check/shell --read-only` 通过，shell 写语句 exit 2 且不落库；`db migrate` 只在备份副本上幂等执行，live DB 不作为 migrate 目标。
+- [x] `ACC-79` 真实 server：live SQLite 文件存在；`/acp.db`、`/data/acp.db` 以及 db/sqlite/debug 探针与 5 种 traversal 均 404 且无 SQLite 字节；运行中 `db backup/check/shell --read-only` 通过，shell 写语句 exit 2 且不落库；`db migrate` 只在备份副本上幂等执行，live DB 不作为 migrate 目标。
 - [ ] **FR-ACC4 仍 GAP**：只有 runtime 写与 single-writer 是架构约束，黑盒无法证明；同用户外部 `sqlite3 BEGIN IMMEDIATE` 仍可写 live DB（文件 0644），不能宣称“外部进程不能写”。
 ### P6 独立 D 验收 — 待外部
 
