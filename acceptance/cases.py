@@ -4041,6 +4041,142 @@ def case_acp_client_capability_denial(ctx: CaseContext) -> list[str]:
         fixture.cleanup()
 
 
+def case_acp_protocol_version_negotiation(ctx: CaseContext) -> list[str]:
+    """FR-S7: ACP protocol version is selected per connection and negotiated on
+    the wire. The stable default is v1; ACP_PROD_ACP_PROTOCOL_VERSION=2 opts a
+    connection into the v2 Preview and the agent must echo the exact requested
+    version. Unknown initialize fields are ignored; an unsupported configured
+    version fails startup and an agent that replies with a different (or
+    unsupported) version fails the session cleanly without taking down the
+    server."""
+    fixture = ServerFixture(ctx.server.repo_root)
+    evidence: list[str] = []
+
+    def _initialize_params(path: Path) -> dict[str, Any]:
+        require(
+            wait_until(lambda: bool(_frame_records(path, "initialize")), timeout=10),
+            f"fake agent did not capture initialize: {_jsonl(path)}",
+        )
+        record = _frame_records(path, "initialize")[0]
+        frame = json.loads(record["raw"])
+        return frame.get("params") or {}
+
+    try:
+        # 1. Stable default: no protocol version configured, fake replies v1.
+        v1_frames = fixture.work_root / "v1-frames.jsonl"
+        fixture.start(
+            env_overrides={"ACP_PROD_ACP_PROTOCOL_VERSION": ""},
+            agent_args=["--require-ndjson", f"--capture-frames={v1_frames}"],
+        )
+        api = HTTP(fixture.base_url)
+        v1_sid, _ = _create_session_http(api, "acceptance-fr-s7-v1")
+        v1_params = _initialize_params(v1_frames)
+        require(v1_params.get("protocolVersion") == 1, f"default initialize protocolVersion={v1_params.get('protocolVersion')} want 1")
+        require(v1_params.get("clientCapabilities") == {}, f"v1 clientCapabilities={v1_params.get('clientCapabilities')}")
+        v1_turn_id, v1_turn = _run_prompt(api, v1_sid, "acceptance FR-S7 v1 turn")
+        require(v1_turn.get("status") == "succeeded", f"v1 turn={v1_turn}")
+        evidence.append(
+            f"default: initialize protocolVersion=1, session={v1_sid} turn={v1_turn_id} succeeded"
+        )
+        fixture.stop()
+
+        # 2. v2 Preview opt-in: the connection requests 2, the agent replies 2
+        # and adds unknown fields that a forward-compatible client must ignore.
+        v2_frames = fixture.work_root / "v2-frames.jsonl"
+        fixture.start(
+            env_overrides={"ACP_PROD_ACP_PROTOCOL_VERSION": "2"},
+            agent_args=[
+                "--require-ndjson",
+                "--protocol-version=2",
+                "--initialize-unknown-fields",
+                f"--capture-frames={v2_frames}",
+            ],
+        )
+        api = HTTP(fixture.base_url)
+        v2_sid, _ = _create_session_http(api, "acceptance-fr-s7-v2")
+        v2_params = _initialize_params(v2_frames)
+        require(v2_params.get("protocolVersion") == 2, f"v2 initialize protocolVersion={v2_params.get('protocolVersion')} want 2")
+        require(v2_params.get("clientCapabilities") == {}, f"v2 clientCapabilities={v2_params.get('clientCapabilities')}")
+        v2_turn_id, v2_turn = _run_prompt(api, v2_sid, "acceptance FR-S7 v2 turn")
+        require(v2_turn.get("status") == "succeeded", f"v2 turn={v2_turn}")
+        evidence.append(
+            f"ACP_PROD_ACP_PROTOCOL_VERSION=2: initialize protocolVersion=2 with unknown fields ignored, "
+            f"session={v2_sid} turn={v2_turn_id} succeeded"
+        )
+        fixture.stop()
+
+        # 3. An agent replying 99 to a requested 2 must fail the session with a
+        # typed mismatch; the server itself stays healthy.
+        mismatch_frames = fixture.work_root / "mismatch-frames.jsonl"
+        fixture.start(
+            env_overrides={"ACP_PROD_ACP_PROTOCOL_VERSION": "2"},
+            agent_args=[
+                "--require-ndjson",
+                "--protocol-version=99",
+                f"--capture-frames={mismatch_frames}",
+            ],
+        )
+        api = HTTP(fixture.base_url)
+        bad = api.post("/v1/sessions", {"agent": "fake", "name": "acceptance-fr-s7-mismatch"})
+        require(bad.status == 502, f"mismatched agent session status={bad.status} body={bad.text[:400]}")
+        problem = bad.json() or {}
+        require(problem.get("code") == "agent_protocol_mismatch", f"mismatched agent problem={problem}")
+        mismatch_params = _initialize_params(mismatch_frames)
+        require(mismatch_params.get("protocolVersion") == 2, f"mismatch initialize protocolVersion={mismatch_params.get('protocolVersion')} want 2")
+        health = api.get("/healthz")
+        ready = api.get("/readyz")
+        require(health.status == 200 and ready.status == 200, f"health={health.status} ready={ready.status}")
+        require(fixture.proc is not None and fixture.proc.poll() is None, "server exited on a protocol mismatch")
+        evidence.append(
+            "agent reply 99 to requested 2: session create 502 agent_protocol_mismatch; "
+            f"healthz={health.status} readyz={ready.status}"
+        )
+        fixture.stop()
+
+        # 4. An unsupported configured version is rejected at startup, before
+        # the listener is opened.
+        env = dict(os.environ)
+        env.update(
+            {
+                "ACP_PROD_TOKEN": "acceptance-fr-s7-token",
+                "ACP_PROD_LISTEN": f"127.0.0.1:{fixture.port}",
+                "ACP_PROD_DB": str(fixture.data_dir / "reject.db"),
+                "ACP_PROD_OBJECT_ROOT": str(fixture.data_dir / "reject-objects"),
+                "ACP_PROD_ACP_PROTOCOL_VERSION": "3",
+            }
+        )
+        rejected = subprocess.run(
+            [
+                str(fixture.bin("acp-prod")),
+                "--listen",
+                f"127.0.0.1:{fixture.port}",
+                "--db",
+                str(fixture.data_dir / "reject.db"),
+                "--object-root",
+                str(fixture.data_dir / "reject-objects"),
+                "--agent-key",
+                "fake",
+                "--agent-cmd",
+                str(fixture.bin("fake-agent")),
+            ],
+            cwd=fixture.repo_root,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=20,
+        )
+        require(rejected.returncode != 0, f"unsupported version 3 started anyway: rc={rejected.returncode}")
+        require(
+            "ACP_PROD_ACP_PROTOCOL_VERSION" in rejected.stdout,
+            f"startup rejection did not name the setting: {rejected.stdout[-800:]}",
+        )
+        evidence.append(f"ACP_PROD_ACP_PROTOCOL_VERSION=3: startup rc={rejected.returncode}, setting named")
+        return evidence
+    finally:
+        fixture.cleanup()
+
+
 def case_acp_ndjson_bounded_stderr_oversized(ctx: CaseContext) -> list[str]:
     """FR-S2: NDJSON framing survives a stderr flood and an oversized valid frame."""
     fixture = ServerFixture(ctx.server.repo_root)
@@ -4500,6 +4636,24 @@ CASES: list[Case] = [
         requirements=("FR-S9",),
         description="A real server launches a fake ACP agent that captures the initialize request and, during a live turn, sends fs/read_text_file, fs/write_text_file, terminal/create, terminal/output, terminal/kill, auth/login, authenticate, logout and auth/logout. The captured clientCapabilities is {} with no fs/terminal/auth key, every inbound request receives JSON-RPC -32601, the turn succeeds, the server stays live, and a later turn still succeeds. Credential env/secret_ref injection and auth-required-agent failure are not exercised by this case.",
         fn=case_acp_client_capability_denial,
+    ),
+    Case(
+        id="ACC-61",
+        title="ACP protocol version is selected per connection and negotiated on the wire",
+        requirements=("FR-S7",),
+        description=(
+            "A real server runs three times with a real fake-agent. With no version configured, "
+            "initialize carries protocolVersion=1 and a session turn succeeds. With "
+            "ACP_PROD_ACP_PROTOCOL_VERSION=2, initialize carries 2, the fake replies 2 with unknown "
+            "top-level/agentCapabilities fields (ignored), and a session turn succeeds. A fake replying "
+            "99 to requested 2 makes POST /v1/sessions return 502 agent_protocol_mismatch while "
+            "healthz/readyz stay 200 and the server stays alive. ACP_PROD_ACP_PROTOCOL_VERSION=3 is "
+            "rejected at startup. Caveat: v2 coverage is the initialize version negotiation plus the "
+            "shared session/new and session/prompt baseline; v2-only state_update prompt lifecycle, "
+            "idempotencyKey, subagent_update, tool_call/cancel and terminal/cancel semantics are not "
+            "exercised by this case."
+        ),
+        fn=case_acp_protocol_version_negotiation,
     ),
     Case(
         id="ACC-56",

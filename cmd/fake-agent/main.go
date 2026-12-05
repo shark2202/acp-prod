@@ -20,6 +20,8 @@ import (
 func main() {
 	delay := flag.Duration("delay", 0, "delay before each session/prompt response (acceptance timeout/cancel probes)")
 	configOptions := flag.Bool("config-options", true, "advertise and accept ACP session/set_config_option")
+	protocolVersion := flag.Int("protocol-version", fakeagent.DefaultProtocolVersion, "ACP protocolVersion reported in initialize (2 models a v2 Preview agent)")
+	initializeUnknownFields := flag.Bool("initialize-unknown-fields", false, "add unknown top-level/agentCapabilities fields to the initialize result (forward-compatibility probe)")
 	captureFrames := flag.String("capture-frames", "", "append every inbound frame as one JSON line (requires --require-ndjson)")
 	probeClient := flag.String("probe-client", "", "on the first session/prompt, probe unsupported client methods and record each -32601 reply")
 	requireNDJSON := flag.Bool("require-ndjson", false, "accept only newline-delimited JSON frames (one JSON value per line)")
@@ -33,6 +35,8 @@ func main() {
 	srv := fakeagent.New()
 	srv.PromptDelay = *delay
 	srv.SupportConfigOptions = *configOptions
+	srv.ProtocolVersion = *protocolVersion
+	srv.InitializeUnknownFields = *initializeUnknownFields
 	srv.CaptureFramesPath = *captureFrames
 	srv.ProbeClientPath = *probeClient
 	srv.RequireNDJSON = *requireNDJSON

@@ -229,6 +229,122 @@ func TestNegotiateProtocolMismatch(t *testing.T) {
 	}
 }
 
+// FR-S7: the default connection requests stable v1, and unknown result fields
+// (top-level and inside agentCapabilities) are ignored.
+func TestNegotiateV1DefaultIgnoresUnknownFields(t *testing.T) {
+	conn := newFakeConn()
+	conn.on("initialize", func(map[string]any) (any, error) {
+		return map[string]any{
+			"protocolVersion": 1,
+			"agentCapabilities": map[string]any{
+				"loadSession":      true,
+				"resumeSession":    true,
+				"futureCapability": map[string]any{"mode": "preview"},
+			},
+			"_meta":        map[string]any{"vendor": "future-agent"},
+			"unknownField": []any{"ignored"},
+		}, nil
+	})
+	a := NewAdapter("x", []string{"agent"})
+	caps, err := a.Negotiate(testCtx(t), conn)
+	if err != nil {
+		t.Fatalf("Negotiate v1: %v", err)
+	}
+	if caps.ProtocolVersion != "1" {
+		t.Fatalf("protocol version=%q want 1", caps.ProtocolVersion)
+	}
+	if !caps.LoadSession || !caps.Resume {
+		t.Fatalf("caps not parsed: %+v", caps)
+	}
+	if got := initializeParam(t, conn)["protocolVersion"]; got != 1 {
+		t.Fatalf("initialize protocolVersion=%v want 1", got)
+	}
+}
+
+// FR-S7: opting into v2 sends protocolVersion 2, accepts an exact v2 reply with
+// unknown fields, and records the negotiated version.
+func TestNegotiateV2ExactReply(t *testing.T) {
+	conn := newFakeConn()
+	conn.on("initialize", func(params map[string]any) (any, error) {
+		if params["protocolVersion"] != 2 {
+			t.Fatalf("initialize protocolVersion=%v want 2", params["protocolVersion"])
+		}
+		return map[string]any{
+			"protocolVersion": 2,
+			"agentCapabilities": map[string]any{
+				"loadSession":      false,
+				"resumeSession":    true,
+				"futureCapability": true,
+			},
+			"authMethods": []any{map[string]any{"id": "_future_auth", "name": "Future"}},
+		}, nil
+	})
+	a := NewAdapter("x", []string{"agent"}).WithProtocolVersion(2)
+	caps, err := a.Negotiate(testCtx(t), conn)
+	if err != nil {
+		t.Fatalf("Negotiate v2: %v", err)
+	}
+	if caps.ProtocolVersion != "2" {
+		t.Fatalf("protocol version=%q want 2", caps.ProtocolVersion)
+	}
+	if !caps.Resume {
+		t.Fatalf("v2 caps not parsed: %+v", caps)
+	}
+}
+
+// FR-S7: a different supported version is still a mismatch. The agent may not
+// silently downgrade a v2 connection to v1 (or vice versa).
+func TestNegotiateRejectsDowngrade(t *testing.T) {
+	conn := newFakeConn()
+	conn.on("initialize", func(map[string]any) (any, error) {
+		return map[string]any{"protocolVersion": 1}, nil
+	})
+	a := NewAdapter("x", []string{"agent"}).WithProtocolVersion(2)
+	_, err := a.Negotiate(testCtx(t), conn)
+	if codeOf(err) != "agent_protocol_mismatch" {
+		t.Fatalf("want agent_protocol_mismatch, got %v", err)
+	}
+	var pe *ports.Error
+	if !errors.As(err, &pe) || pe.HTTPStatus != 502 {
+		t.Fatalf("want typed 502 mismatch, got %#v", err)
+	}
+}
+
+// FR-S7 startup validation: only 1 and 2 are accepted, and a bad configured
+// value never reaches the wire.
+func TestProtocolVersionValidation(t *testing.T) {
+	for _, v := range []int{1, 2} {
+		if err := ValidateProtocolVersion(v); err != nil {
+			t.Fatalf("ValidateProtocolVersion(%d): %v", v, err)
+		}
+	}
+	for _, v := range []int{0, -1, 3, 99} {
+		if err := ValidateProtocolVersion(v); codeOf(err) != "agent_protocol_unsupported" {
+			t.Fatalf("ValidateProtocolVersion(%d)=%v want agent_protocol_unsupported", v, err)
+		}
+	}
+	conn := newFakeConn()
+	a := NewAdapter("x", []string{"agent"}).WithProtocolVersion(3)
+	if _, err := a.Negotiate(testCtx(t), conn); codeOf(err) != "agent_protocol_unsupported" {
+		t.Fatalf("Negotiate with unsupported version: %v", err)
+	}
+	if got := len(conn.methods()); got != 0 {
+		t.Fatalf("unsupported version must not reach the wire, calls=%v", conn.methods())
+	}
+}
+
+// initializeParam returns the recorded initialize params from a fakeConn.
+func initializeParam(t *testing.T, conn *fakeConn) map[string]any {
+	t.Helper()
+	for _, cl := range conn.calls {
+		if cl.method == "initialize" {
+			return cl.params
+		}
+	}
+	t.Fatal("initialize was not called")
+	return nil
+}
+
 // A3: resume is preferred; load is only a fallback; both missing → not resumable.
 func TestResumePrefersResume(t *testing.T) {
 	conn := newFakeConn()
