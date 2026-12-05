@@ -37,6 +37,9 @@ const (
 	ResyncGapTooOld ResyncReason = "gap_too_old"
 	// ResyncFutureCursor means the cursor is ahead of Head.
 	ResyncFutureCursor ResyncReason = "future_cursor"
+	// ResyncLag means the subscription buffer overflowed and the server skipped
+	// ahead; the client must pull a snapshot before continuing (FR-E4).
+	ResyncLag ResyncReason = "lag"
 )
 
 // Resync asks the client to pull a snapshot and resubscribe. LastSeq echoes the
@@ -132,6 +135,16 @@ func (s *Session) Next(ctx context.Context) (Item, error) {
 			if !ok {
 				return Item{}, io.EOF
 			}
+			if ev.Type == ports.EventTypeStreamLag {
+				// Synthetic gap marker: expose the explicit resync, never the
+				// marker itself, and report the client's last delivered seq.
+				from := lagUint64(ev.Data, "from_seq")
+				var last uint64
+				if from > 0 {
+					last = from - 1
+				}
+				return Item{Resync: &Resync{Reason: ResyncLag, LastSeq: last}}, nil
+			}
 			if s.match != nil && !s.match(ev.Type) {
 				continue
 			}
@@ -139,6 +152,32 @@ func (s *Session) Next(ctx context.Context) (Item, error) {
 			return Item{Event: &e}, nil
 		}
 	}
+}
+
+// lagUint64 reads one numeric lag field. Synthetic markers are in-process
+// uint64, but tests and future transports may hand back JSON numbers.
+func lagUint64(data map[string]any, key string) uint64 {
+	switch v := data[key].(type) {
+	case uint64:
+		return v
+	case int64:
+		if v > 0 {
+			return uint64(v)
+		}
+	case int:
+		if v > 0 {
+			return uint64(v)
+		}
+	case float64:
+		if v > 0 {
+			return uint64(v)
+		}
+	case json.Number:
+		if n, err := v.Int64(); err == nil && n > 0 {
+			return uint64(n)
+		}
+	}
+	return 0
 }
 
 // Close releases the underlying subscription.

@@ -62,6 +62,44 @@ func TestParseConfigEnvPrecedence(t *testing.T) {
 	}
 }
 
+func TestParseConfigEventSubBuffer(t *testing.T) {
+	cfg, err := ParseConfig(nil, envMap(nil))
+	if err != nil {
+		t.Fatalf("default: %v", err)
+	}
+	if cfg.EventSubBuffer != 1024 {
+		t.Fatalf("default event sub buffer=%d, want 1024", cfg.EventSubBuffer)
+	}
+
+	cfg, err = ParseConfig(nil, envMap(map[string]string{"ACP_PROD_EVENT_SUB_BUFFER": "4"}))
+	if err != nil {
+		t.Fatalf("env: %v", err)
+	}
+	if cfg.EventSubBuffer != 4 {
+		t.Fatalf("env event sub buffer=%d, want 4", cfg.EventSubBuffer)
+	}
+
+	cfg, err = ParseConfig(
+		[]string{"--event-sub-buffer", "8"},
+		envMap(map[string]string{"ACP_PROD_EVENT_SUB_BUFFER": "16"}),
+	)
+	if err != nil {
+		t.Fatalf("flag: %v", err)
+	}
+	if cfg.EventSubBuffer != 8 {
+		t.Fatalf("flag event sub buffer=%d, want 8 (flag outranks env)", cfg.EventSubBuffer)
+	}
+
+	for _, raw := range []string{"0", "-1", "3", "65537", "not-an-int"} {
+		if _, err := ParseConfig(nil, envMap(map[string]string{"ACP_PROD_EVENT_SUB_BUFFER": raw})); err == nil {
+			t.Fatalf("ACP_PROD_EVENT_SUB_BUFFER=%q accepted, want fail closed", raw)
+		}
+	}
+	if _, err := ParseConfig([]string{"--event-sub-buffer", "0"}, envMap(nil)); err == nil {
+		t.Fatal("--event-sub-buffer 0 accepted, want fail closed")
+	}
+}
+
 func TestParseConfigSenderEmailAddr(t *testing.T) {
 	cfg, err := ParseConfig(nil, envMap(map[string]string{
 		"ACP_PROD_SENDER_EMAIL_ADDR":    " 127.0.0.1:2525 ",

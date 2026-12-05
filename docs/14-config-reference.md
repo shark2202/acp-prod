@@ -514,6 +514,7 @@ API Key 本身在运行时经 API 管理，**不**由环境变量预置（引导
 | `ACP_PROD_SUPERVISION_CALLBACK_URL` | 空 | escalation callback 的 HTTPS 目标；空则 callback 渠道 `skipped`；必须通过 `netpolicy` SSRF 校验 |
 | `ACP_PROD_SENDER_EMAIL_ADDR` | 空 | email sender 的 SMTP `host:port`；空禁用 email transport；密码/凭据不在此变量 |
 | `ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE` | `0` | v1 `cmd/server` 实际读取：`1` 允许出站事件回调解析到私网/环回地址（仅本地/测试；生产保持 `0`） |
+| `ACP_PROD_EVENT_SUB_BUFFER` | `1024` | v1 `cmd/server` 实际读取：每个 EventLog 订阅通道的事件缓冲上限（4..65536）；慢消费者溢出时跳过缺口并发出 `resync{reason:"lag"}`，不阻塞写者；≤0 或越界启动失败 |
 
 > v1 服务端二进制读取 `ACP_PROD_AGENT_KEY` / `ACP_PROD_AGENT_CMD` / `ACP_PROD_AGENT_ARGS` / `ACP_PROD_AGENT_ENV_JSON` / `ACP_PROD_AGENT_ENV_ALLOW`；表中其余键是库级 `RuntimeConfig` / `Supervisor.Options` 的部署映射，由上层部署配置落实。
 

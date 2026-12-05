@@ -70,6 +70,10 @@ type RuntimeConfig struct {
 	// event subscriptions. Production keeps this false (HTTPS + public only);
 	// tests/local deployments may opt in explicitly.
 	EventCallbackAllowPrivate bool
+	// EventSubBuffer is the per-subscription event channel capacity (FR-E4).
+	// Zero uses the event default; an explicit value must be within [4,65536]
+	// or startup fails closed.
+	EventSubBuffer int
 	// EventCallbackClient overrides the HTTP client used to deliver outbound
 	// event subscriptions (tests inject a TLS-trusting client).
 	EventCallbackClient *http.Client
@@ -285,6 +289,9 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	if cfg.AgentKey == "" {
 		return nil, errors.New("app: RuntimeConfig.AgentKey is required")
 	}
+	if err := event.ValidateSubBuffer(cfg.EventSubBuffer); err != nil {
+		return nil, fmt.Errorf("app: %w", err)
+	}
 	// Resolve the optional classifier before opening storage so a bad
 	// endpoint/key reference fails startup closed without leaving a DB handle.
 	classify, err := buildSupervisionClassifier(ctx, cfg)
@@ -300,7 +307,7 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		return nil, fmt.Errorf("app: migrate: %w", err)
 	}
 
-	eventLog := event.NewLog(database)
+	eventLog := event.NewLog(database, event.WithSubBuffer(cfg.EventSubBuffer))
 	eventBus := event.NewBus(0)
 	resourceStore := resource.New(database)
 

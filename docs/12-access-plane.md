@@ -257,6 +257,7 @@ flowchart LR
 
 - 每连接独立有界缓冲（默认 2000 事件 / 4 MiB）；**绝不**让慢连接阻塞事件写入或其他连接。
 - 溢出策略：标记 `lag{dropped, from_seq, to_seq}`，随后发 `resync`；客户端必须拉快照再续订。
+- v1 的 EventLog 订阅缓冲由 `ACP_PROD_EVENT_SUB_BUFFER` 配置（默认 1024，范围 4..65536）；溢出时该订阅跳过缺口并向绑定发出 `resync{reason:"lag", last_seq:<最后已送达 seq>}`，不阻塞其他连接或写者。
 - 每连接入站命令限速（默认 50/s），超限 `error code=rate_limited`。
 - 服务端发送队列超过水位时优先保 `control` 帧（`error/resync/bye`），可丢事件帧但必给 `lag`。
 

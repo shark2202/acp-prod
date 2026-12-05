@@ -318,6 +318,115 @@ def _sse_event_view(frame: dict[str, Any]) -> dict[str, Any]:
     return view
 
 
+class _RawSSE:
+    """SSE reader over a raw socket with a deliberately small receive buffer.
+
+    ``SO_RCVBUF`` is set before connect so the server's writes block after a
+    small amount of in-flight data; that is what turns a non-reading client
+    into a real slow consumer instead of relying on a multi-megabyte kernel
+    buffer.  Reads tolerate short timeouts without discarding buffered bytes.
+    """
+
+    def __init__(self, sock: socket.socket):
+        self.sock = sock
+        self.buf = b""
+        self.eof = False
+
+    @classmethod
+    def open(cls, base_url: str, token: str, path: str, rcvbuf: int = 4096) -> "_RawSSE":
+        host = base_url.split("://", 1)[1]
+        hostname, port_s = host.split(":", 1)
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, rcvbuf)
+        sock.settimeout(0.2)
+        sock.connect((hostname, int(port_s)))
+        request = (
+            f"GET {path} HTTP/1.1\r\n"
+            f"Host: {host}\r\n"
+            f"Authorization: Bearer {token}\r\n"
+            "Accept: text/event-stream\r\n"
+            "Connection: keep-alive\r\n"
+            "\r\n"
+        )
+        sock.sendall(request.encode())
+        stream = cls(sock)
+        status = stream._readline(10.0)
+        require(status is not None and " 200 " in status, f"SSE status line {status!r}")
+        while True:
+            line = stream._readline(10.0)
+            require(line is not None, "SSE response headers truncated")
+            if line == "":
+                break
+        return stream
+
+    def close(self) -> None:
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+    def _fill(self) -> bool | None:
+        try:
+            data = self.sock.recv(65536)
+        except (socket.timeout, TimeoutError):
+            return None
+        if not data:
+            self.eof = True
+            return False
+        self.buf += data
+        return True
+
+    def _readline(self, timeout: float) -> str | None:
+        deadline = time.monotonic() + timeout
+        while b"\n" not in self.buf:
+            if self.eof:
+                return None
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            self.sock.settimeout(min(0.2, remaining))
+            self._fill()
+        idx = self.buf.index(b"\n")
+        line, self.buf = self.buf[:idx], self.buf[idx + 1 :]
+        return line.decode("utf-8", "replace").rstrip("\r")
+
+    def read_frame(self, timeout: float) -> dict[str, Any] | None:
+        deadline = time.monotonic() + timeout
+        event_type = ""
+        event_id: int | None = None
+        data_lines: list[str] = []
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            line = self._readline(remaining)
+            if line is None:
+                return None
+            if line == "":
+                if not event_type and not data_lines:
+                    continue
+                payload: Any = {}
+                if data_lines:
+                    try:
+                        payload = json.loads("\n".join(data_lines))
+                    except json.JSONDecodeError:
+                        payload = {"raw": "\n".join(data_lines)}
+                return {"id": event_id, "event": event_type, "data": payload}
+            if line.startswith(":"):
+                continue
+            field, _, value = line.partition(":")
+            value = value.lstrip(" ")
+            if field == "id":
+                try:
+                    event_id = int(value)
+                except ValueError:
+                    event_id = None
+            elif field == "event":
+                event_type = value
+            elif field == "data":
+                data_lines.append(value)
+
+
 def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
     sid, _ = _create_session(ctx, "acceptance-webhook-ingress")
     secret = "acceptance-hmac-secret"
@@ -8659,6 +8768,184 @@ def case_config_promotion_audit(ctx: CaseContext) -> list[str]:
         dev.cleanup()
 
 
+def _lag_turn_batch(http: HTTP, sid: str, start: int, count: int) -> tuple[list[str], list[float]]:
+    ids: list[str] = []
+    latencies: list[float] = []
+    for i in range(count):
+        begin = time.monotonic()
+        resp = http.post(f"/v1/sessions/{sid}/turns", {"text": f"lag load {start + i}"})
+        latencies.append((time.monotonic() - begin) * 1000.0)
+        turn = _json(resp, 202, "lag load turn")
+        tid = turn.get("turn_id")
+        require(bool(tid), f"lag load turn missing turn_id: {turn}")
+        ids.append(str(tid))
+    return ids, latencies
+
+
+def _wait_lag_queue(http: HTTP, sid: str, max_depth: int = 8, timeout: float = 30.0) -> None:
+    """Wait until the in-memory turn queue is shallow enough for the next batch.
+
+    Durable turn-row status is written through best-effort 2s hooks and can lag
+    under event-log load, so the queue snapshot (the same supervisor state that
+    enforces the depth bound) is the correct flow-control signal here.
+    """
+    deadline = time.monotonic() + timeout
+    last: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        last = _json(http.get(f"/v1/sessions/{sid}/snapshot"), 200, "lag snapshot")
+        if int(last.get("depth") or 0) <= max_depth:
+            return
+        time.sleep(0.02)
+    raise AcceptanceFailure(f"lag turn queue stayed deeper than {max_depth}: {last}")
+
+
+def case_event_subscriber_lag(ctx: CaseContext) -> list[str]:
+    """FR-E4: a slow SSE consumer gets an explicit lag resync; nobody blocks.
+
+    A real server runs with ACP_PROD_EVENT_SUB_BUFFER=4.  One SSE client
+    deliberately never reads while enough turn events are generated to fill both
+    the subscription channel and the kernel socket buffer; a second client
+    reads concurrently.  The slow client must later observe resync reason=lag
+    with a sequence jump to the next real event, the fast client must keep
+    receiving events, health must stay up, and the measured turn POST latency
+    must show the writer never waited on the slow reader.
+    """
+    fixture = ServerFixture(ctx.repo_root)
+    slow: _RawSSE | None = None
+    fast: _RawSSE | None = None
+    try:
+        fixture.start(
+            env_overrides={
+                "ACP_PROD_EVENT_SUB_BUFFER": "4",
+                "ACP_PROD_RATE_LIMIT": "100000",
+                "ACP_PROD_WORKSPACE_RATE": "0",
+                "ACP_PROD_ENDPOINT_RATE": "0",
+            }
+        )
+        http = HTTP(fixture.base_url, token=fixture.token, timeout=30)
+        sid, _ = _create_session_http(http, "acceptance-e4-lag")
+
+        # Warm the agent process so measured POST latency is the event path,
+        # not one-time provisioning.
+        warm_ids, _ = _lag_turn_batch(http, sid, 0, 2)
+        _wait_lag_queue(http, sid)
+
+        slow = _RawSSE.open(fixture.base_url, fixture.token, f"/v1/events?session_id={sid}", rcvbuf=4096)
+        fast = _RawSSE.open(fixture.base_url, fixture.token, f"/v1/events?session_id={sid}", rcvbuf=65536)
+
+        # Enough turn events (3 per turn) to exceed the small receive window
+        # plus the server's socket send buffer even when the slow client never
+        # reads a byte. 1200 turns is ~3.6k events, several times the observed
+        # server-side kernel buffering.
+        total_turns = 1200
+        batch_size = 24
+        latencies: list[float] = []
+        fast_events: list[dict[str, Any]] = []
+        for start in range(0, total_turns, batch_size):
+            ids, batch_latency = _lag_turn_batch(
+                http, sid, start, min(batch_size, total_turns - start)
+            )
+            latencies.extend(batch_latency)
+            _wait_lag_queue(http, sid)
+            # Drain the fast client between batches so it keeps up and proves
+            # lag is per-connection, not global.
+            while True:
+                frame = fast.read_frame(0.05)
+                if frame is None:
+                    break
+                view = _sse_event_view(frame)
+                if isinstance(view.get("seq"), int):
+                    fast_events.append(view)
+            for path in ("/healthz", "/readyz"):
+                resp = http.get(path)
+                require(resp.status == 200, f"{path} during lag load={resp.status} want 200")
+
+        # Read the slow client only now: the backlog + channel contain events,
+        # then the synthetic lag marker projected as resync.
+        slow_frames: list[dict[str, Any]] = []
+        last_resync: dict[str, Any] | None = None
+        seen_lag = False
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline:
+            frame = slow.read_frame(1.5)
+            if frame is None:
+                if seen_lag:
+                    break
+                continue
+            slow_frames.append(frame)
+            if frame["event"] == "resync":
+                data = frame.get("data") if isinstance(frame.get("data"), dict) else {}
+                if data.get("reason") == "lag":
+                    seen_lag = True
+                last_resync = frame
+
+        require(seen_lag, f"slow SSE never observed resync reason=lag ({len(slow_frames)} frames)")
+        require(last_resync is not None, "slow SSE resync frame missing")
+        assert last_resync is not None
+        last_data = last_resync.get("data")
+        require(
+            isinstance(last_data, dict) and last_data.get("reason") == "lag",
+            f"last resync={last_resync}",
+        )
+        assert isinstance(last_data, dict)
+        resync_last_seq = int(last_data.get("last_seq", -1))
+        require(resync_last_seq >= 0, f"resync last_seq missing: {last_resync}")
+
+        # Generate one more event and require the next seq to be beyond the
+        # resync cursor: the skipped seq range is explicit on the wire.
+        marker_ids, marker_latency = _lag_turn_batch(http, sid, total_turns, 1)
+        latencies.extend(marker_latency)
+        marker_tid = marker_ids[0]
+        marker_seq: int | None = None
+        deadline = time.monotonic() + 20.0
+        while time.monotonic() < deadline:
+            frame = slow.read_frame(1.5)
+            if frame is None:
+                break
+            if frame["event"] == "resync":
+                last_resync = frame
+                continue
+            view = _sse_event_view(frame)
+            if str(view.get("turn_id") or "") == marker_tid and isinstance(view.get("seq"), int):
+                marker_seq = int(view["seq"])
+                break
+        require(marker_seq is not None, f"marker turn {marker_tid} did not arrive after resync")
+        assert marker_seq is not None
+        require(
+            marker_seq > resync_last_seq + 1,
+            f"sequence gap not explicit: resync last_seq={resync_last_seq} next event seq={marker_seq}",
+        )
+
+        fast_seqs = [int(view["seq"]) for view in fast_events]
+        require(len(fast_seqs) >= 10, f"fast client received only {len(fast_seqs)} events")
+        require(
+            all(a < b for a, b in zip(fast_seqs, fast_seqs[1:])),
+            "fast client sequence was not strictly increasing",
+        )
+
+        for path in ("/healthz", "/readyz"):
+            resp = http.get(path)
+            require(resp.status == 200, f"{path} after lag={resp.status} want 200")
+
+        peak = max(latencies) if latencies else 0.0
+        p99 = sorted(latencies)[max(0, int(len(latencies) * 0.99) - 1)] if latencies else 0.0
+        require(peak < 1000.0, f"turn POST peak={peak:.1f}ms, writer waited on the slow reader")
+
+        return [
+            f"ACP_PROD_EVENT_SUB_BUFFER=4; turns={total_turns + 3} generated in batches of {batch_size}",
+            f"slow SSE: frames={len(slow_frames)} resync reason=lag last_seq={resync_last_seq} next_real_seq={marker_seq} gap={marker_seq - resync_last_seq - 1}",
+            f"fast SSE: events={len(fast_seqs)} seqs {fast_seqs[0]}..{fast_seqs[-1]} strictly increasing",
+            f"turn POST latency p99={p99:.1f}ms peak={peak:.1f}ms (writer never waited on the slow reader)",
+            "healthz/readyz 200 during and after the lag; lag isolated to the slow connection",
+        ]
+    finally:
+        if slow is not None:
+            slow.close()
+        if fast is not None:
+            fast.close()
+        fixture.cleanup()
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -9440,6 +9727,24 @@ CASES: list[Case] = [
             "and a matching source=webhook turn carrying that delivery id is observed afterwards."
         ),
         fn=case_webhook_ingress_p99_load,
+    ),
+    Case(
+        id="ACC-83",
+        title="Bounded event subscription lag turns into an explicit resync without blocking the writer",
+        requirements=("FR-E4",),
+        description=(
+            "A dedicated real server runs with ACP_PROD_EVENT_SUB_BUFFER=4. A raw SSE client with a "
+            "small SO_RCVBUF opens /v1/events and deliberately reads nothing while 1200 turns (three "
+            "events each) are generated through HTTP; a second SSE client reads concurrently. The "
+            "slow client later observes event: resync with reason=lag and last_seq below the next "
+            "real event's id, so the skipped sequence range is explicit; after its resync a fresh "
+            "turn's event arrives at a seq greater than last_seq+1. The fast client keeps receiving "
+            "strictly increasing events, /healthz and /readyz stay 200 during and after the load, and "
+            "every measured turn POST stays under 1s, proving the writer/generation path never waited "
+            "on the slow reader. This exercises the bounded per-subscription buffer, the explicit "
+            "lag/resync marker, and writer non-blocking as one black-box scenario."
+        ),
+        fn=case_event_subscriber_lag,
     ),
     Case(
         id="ACC-47",
