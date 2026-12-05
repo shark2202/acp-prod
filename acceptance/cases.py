@@ -6847,6 +6847,223 @@ def case_sender_reply_conversation_token(ctx: CaseContext) -> list[str]:
     ]
 
 
+# --- FR-ENV3: sessions never migrate or take over across environments --------
+
+
+def _sse_open_for(api: HTTP, path: str, timeout: float = 5.0) -> tuple[http.client.HTTPConnection, Any]:
+    """Open an SSE stream against an arbitrary node, not only ``ctx.server``."""
+    host = api.base_url.split("://", 1)[1]
+    hostname, port_s = host.rsplit(":", 1)
+    conn = http.client.HTTPConnection(hostname, int(port_s), timeout=timeout)
+    conn.request(
+        "GET",
+        path,
+        headers={"Authorization": "Bearer " + api.token, "Accept": "text/event-stream"},
+    )
+    resp = conn.getresponse()
+    if resp.status != 200:
+        raise AcceptanceFailure(f"SSE {path} status={resp.status}: {resp.read()[:300]!r}")
+    return conn, resp
+
+
+def _audit_rows(api: HTTP, limit: int = 1000) -> list[dict[str, Any]]:
+    payload = _json(api.get(f"/v1/audit?limit={limit}"), 200, "list audit")
+    return [row for row in _items(payload) if isinstance(row, dict)]
+
+
+def _port_closed(port: int, timeout: float = 1.0) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(timeout)
+        return s.connect_ex(("127.0.0.1", port)) != 0
+
+
+def _session_list(api: HTTP) -> list[dict[str, Any]]:
+    payload = _json(api.get("/v1/sessions?limit=100"), 200, "list sessions")
+    return [row for row in _items(payload) if isinstance(row, dict)]
+
+
+def case_environment_session_pinning(ctx: CaseContext) -> list[str]:
+    """FR-ENV3: a managed session runs only on its own environment node.
+
+    Two real ServerFixture deployments are started in one test: node A with
+    ACP_PROD_ENV=dev and node B with ACP_PROD_ENV=prod. Each owns its port, DB,
+    object root and config root. A session is created and run on A; B is then
+    probed for any ability to read, continue, migrate to or adopt that session,
+    both while A is up and after A is stopped. Event and audit scopes are also
+    checked for cross-environment leakage. This does not prove FR-ENV2:
+    independent credentials/ingress/API keys are not exercised (both nodes use
+    the same bearer token), so ENV2 stays GAP.
+    """
+    node_a = ServerFixture(ctx.server.repo_root)
+    node_b = ServerFixture(ctx.server.repo_root)
+    try:
+        node_a.start(env_overrides={"ACP_PROD_ENV": "dev"})
+        node_b.start(env_overrides={"ACP_PROD_ENV": "prod"})
+        api_a = HTTP(node_a.base_url)
+        api_b = HTTP(node_b.base_url)
+
+        for attr in ("port", "data_dir", "config_dir", "work_root"):
+            require(
+                getattr(node_a, attr) != getattr(node_b, attr),
+                f"environment nodes share {attr}: A={getattr(node_a, attr)!r} B={getattr(node_b, attr)!r}",
+            )
+        who_a = _json(api_a.get("/v1/whoami"), 200, "whoami node A")
+        who_b = _json(api_b.get("/v1/whoami"), 200, "whoami node B")
+        require(who_a.get("environment_id") == "dev", f"node A env={who_a.get('environment_id')!r} want dev")
+        require(who_b.get("environment_id") == "prod", f"node B env={who_b.get('environment_id')!r} want prod")
+        require(
+            who_a.get("workspace_id") == who_b.get("workspace_id"),
+            f"nodes are not comparable: workspace A={who_a.get('workspace_id')!r} B={who_b.get('workspace_id')!r}",
+        )
+
+        # A managed session is created on node A; its events must carry A's
+        # environment marker (runtime node tagged with environment).
+        sid_a, detail_a = _create_session_http(api_a, "env3-node-a")
+        require(detail_a.get("mode") == "managed", f"node A session mode={detail_a.get('mode')!r} want managed")
+        conn, resp = _sse_open_for(api_a, f"/v1/events?session_id={sid_a}")
+        try:
+            tid_a, turn_a = _run_prompt(api_a, sid_a, "env3 turn on node a")
+            frames_a = _sse_read_until_turn_completed(resp)
+        finally:
+            conn.close()
+        require(turn_a.get("status") == "succeeded", f"node A turn={turn_a}")
+        require(turn_a.get("source") == "api", f"node A turn source={turn_a.get('source')!r} want api")
+        events_a = [view for view in (_sse_event_view(frame) for frame in frames_a) if view]
+        require(bool(events_a), "node A session SSE returned no events")
+        require(all(event.get("session_id") == sid_a for event in events_a), f"node A stream leaked another session: {events_a}")
+        require(all(event.get("environment_id") == "dev" for event in events_a), f"node A events carry wrong environment: {events_a}")
+        require(any(event.get("type") == "turn.completed" for event in events_a), f"node A stream had no turn.completed: {[e.get('type') for e in events_a]}")
+
+        audit_a = _audit_rows(api_a)
+        resource_a_turn = f"/v1/sessions/{sid_a}/turns"
+        require(any(row.get("resource") == resource_a_turn for row in audit_a), f"node A audit lacks {resource_a_turn}: {audit_a}")
+
+        # Node B must not see, list, read, continue or create within A's scope.
+        cross = api_b.get(f"/v1/sessions/{sid_a}")
+        require(cross.status == 404, f"node B GET A session status={cross.status} want 404: {cross.text[:300]}")
+        require((cross.json() or {}).get("code") == "not_found", f"node B GET A session problem={cross.text[:300]}")
+        require(sid_a not in cross.text, "node B 404 echoed node A's session id")
+        spoof = api_b.get(f"/v1/sessions/{sid_a}", headers={"X-Environment-Id": "dev"})
+        require(spoof.status == 404, f"node B GET with A's env header status={spoof.status} want 404")
+        env_list = api_b.get("/v1/sessions?environment_id=dev")
+        require(env_list.status == 404, f"node B list A's env status={env_list.status} want 404")
+
+        listed_b = _session_list(api_b)
+        require(all(row.get("id") != sid_a for row in listed_b), f"node B list exposed A's session: {listed_b}")
+        require(sid_a not in json.dumps(listed_b), "node B session list body contains A's session id")
+
+        turns_cross = api_b.get(f"/v1/sessions/{sid_a}/turns")
+        if turns_cross.status == 200:
+            # The turns collection is env-scoped by filtering, not by an
+            # existence gate; an unknown/foreign session returns an empty list.
+            # That is no data leak but not the 404 used elsewhere.
+            cross_items = _items(turns_cross.json() or {})
+            require(cross_items == [], f"node B listed A's turns: {turns_cross.text[:300]}")
+            require(sid_a not in turns_cross.text, "node B turns list echoed A's session id")
+            turns_cross_note = "session turns=200 empty (collection has no 404 gate)"
+        else:
+            require(turns_cross.status == 404, f"node B list A turns status={turns_cross.status} want 404 or empty 200")
+            turns_cross_note = f"session turns={turns_cross.status}"
+        turn_cross = api_b.get(f"/v1/turns/{tid_a}")
+        require(turn_cross.status == 404, f"node B GET A turn status={turn_cross.status} want 404")
+        takeover = api_b.post(f"/v1/sessions/{sid_a}/turns", {"text": "env3 takeover attempt"})
+        require(takeover.status == 404, f"node B turn into A session status={takeover.status} want 404: {takeover.text[:300]}")
+        require((takeover.json() or {}).get("code") == "not_found", f"node B takeover problem={takeover.text[:300]}")
+        wrong_env = api_b.post(
+            "/v1/sessions",
+            {"agent": "fake", "name": "env3-dev-on-prod", "environment_id": "dev"},
+        )
+        require(wrong_env.status == 404, f"node B create in A's env status={wrong_env.status} want 404: {wrong_env.text[:300]}")
+
+        # B's event scope must not deliver A's session events.
+        conn, resp = _sse_open_for(api_b, f"/v1/events?session_id={sid_a}", timeout=2.0)
+        try:
+            frames_cross = _sse_read_until_turn_completed(resp)
+        finally:
+            conn.close()
+        require(frames_cross == [], f"node B event scope delivered A's session events: {frames_cross}")
+
+        # Node B runs its own managed session and turn independently.
+        sid_b, detail_b = _create_session_http(api_b, "env3-node-b")
+        require(detail_b.get("mode") == "managed", f"node B session mode={detail_b.get('mode')!r} want managed")
+        conn, resp = _sse_open_for(api_b, f"/v1/events?session_id={sid_b}")
+        try:
+            tid_b, turn_b = _run_prompt(api_b, sid_b, "env3 turn on node b")
+            frames_b = _sse_read_until_turn_completed(resp)
+        finally:
+            conn.close()
+        require(turn_b.get("status") == "succeeded", f"node B turn={turn_b}")
+        require(turn_b.get("source") == "api", f"node B turn source={turn_b.get('source')!r} want api")
+        events_b = [view for view in (_sse_event_view(frame) for frame in frames_b) if view]
+        require(bool(events_b), "node B session SSE returned no events")
+        require(all(event.get("session_id") == sid_b for event in events_b), f"node B stream leaked another session: {events_b}")
+        require(all(event.get("environment_id") == "prod" for event in events_b), f"node B events carry wrong environment: {events_b}")
+        require(any(event.get("type") == "turn.completed" for event in events_b), f"node B stream had no turn.completed: {[e.get('type') for e in events_b]}")
+
+        audit_b = _audit_rows(api_b)
+        resource_b_turn = f"/v1/sessions/{sid_b}/turns"
+        require(any(row.get("resource") == resource_b_turn for row in audit_b), f"node B audit lacks {resource_b_turn}: {audit_b}")
+        require(all(sid_a not in json.dumps(row) for row in audit_b), f"node B audit references A's session: {audit_b}")
+        audit_ids_a = {row.get("id") for row in audit_a}
+        require(all(row.get("id") not in audit_ids_a for row in audit_b), "node B audit reuses A's audit row ids")
+
+        listed_b = _session_list(api_b)
+        listed_b_ids = {row.get("id") for row in listed_b}
+        require(sid_b in listed_b_ids, f"node B list lacks its own session: {listed_b}")
+        require(sid_a not in listed_b_ids, f"node B list contains A's session: {listed_b}")
+
+        # Stopping A must leave B healthy and must not trigger adoption.
+        node_a.stop()
+        require(node_a.proc is None, "node A process is still tracked after stop")
+        require(wait_until(lambda: _port_closed(node_a.port), timeout=5.0), f"node A port {node_a.port} still accepts connections")
+        for path in ("/healthz", "/readyz"):
+            resp = api_b.get(path)
+            require(resp.status == 200, f"node B {path} status={resp.status} after A stopped")
+        intact_session = _json(api_b.get(f"/v1/sessions/{sid_b}"), 200, "node B session after A stop")
+        require(intact_session.get("id") == sid_b, f"node B session changed after A stop: {intact_session}")
+        intact_turn = _json(api_b.get(f"/v1/turns/{tid_b}"), 200, "node B turn after A stop")
+        require(intact_turn.get("status") == "succeeded", f"node B turn changed after A stop: {intact_turn}")
+        intact_turns = _json(api_b.get(f"/v1/sessions/{sid_b}/turns?limit=100"), 200, "node B turns after A stop")
+        require(
+            any(turn.get("id") == tid_b and turn.get("status") == "succeeded" for turn in _items(intact_turns)),
+            f"node B turn list lost its turn after A stop: {intact_turns}",
+        )
+        tid_b2, turn_b2 = _run_prompt(api_b, sid_b, "env3 turn after node a stopped")
+        require(turn_b2.get("status") == "succeeded", f"node B post-A-stop turn={turn_b2}")
+
+        cross_after = api_b.get(f"/v1/sessions/{sid_a}")
+        require(cross_after.status == 404, f"node B GET A session after A stopped status={cross_after.status} want 404")
+        require(sid_a not in cross_after.text, "node B post-stop 404 echoed A's session id")
+        conn, resp = _sse_open_for(api_b, f"/v1/events?session_id={sid_a}", timeout=2.0)
+        try:
+            frames_after = _sse_read_until_turn_completed(resp)
+        finally:
+            conn.close()
+        require(frames_after == [], f"node B event scope adopted A's session after A stopped: {frames_after}")
+        listed_after = _session_list(api_b)
+        listed_after_ids = {row.get("id") for row in listed_after}
+        require(listed_after_ids == {sid_b}, f"node B session set after A stopped={listed_after_ids} want only {sid_b}")
+        require(sid_a not in json.dumps(listed_after), "node B post-stop session list body contains A's session id")
+        audit_b2 = _audit_rows(api_b)
+        require(all(sid_a not in json.dumps(row) for row in audit_b2), f"node B audit adopted A's session after A stopped: {audit_b2}")
+
+        return [
+            f"node A env=dev url={node_a.base_url} db={node_a.data_dir / 'acp.db'} objects={node_a.data_dir / 'objects'} config={node_a.config_dir} port={node_a.port}",
+            f"node B env=prod url={node_b.base_url} db={node_b.data_dir / 'acp.db'} objects={node_b.data_dir / 'objects'} config={node_b.config_dir} port={node_b.port}",
+            f"node A managed session={sid_a} turn={tid_a} succeeded source=api; {len(events_a)} SSE events all env=dev/session={sid_a}",
+            f"node A audit shows {resource_a_turn}",
+            f"node B cannot read/list/continue A: GET session=404 not_found (id not echoed), env header/query=404, {turns_cross_note}, GET turn={turn_cross.status}, POST turn=404, env=dev create=404",
+            f"node B event scope for {sid_a}: {len(frames_cross)} events; B audit rows referencing A: 0",
+            f"node B managed session={sid_b} turn={tid_b} succeeded source=api; {len(events_b)} SSE events all env=prod/session={sid_b}; B audit shows {resource_b_turn}",
+            f"A stopped: process exited and port {node_a.port} is closed; B healthz/readyz=200, session={sid_b} and turn={tid_b} intact, second turn={tid_b2} succeeded",
+            f"after A stopped B still GETs A's session as 404, event scope for {sid_a} stays empty ({len(frames_after)} events), and its list/audit never contains {sid_a}: no migration or takeover",
+            "FR-ENV2 stays GAP: DB/object/config roots and ports are separate, but independent credentials/ingress/API key are not demonstrated (both nodes accept the same bearer token).",
+        ]
+    finally:
+        node_b.cleanup()
+        node_a.cleanup()
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -7464,6 +7681,26 @@ CASES: list[Case] = [
             "cursor produces resync exit 1 and a malformed cursor is a usage exit 2."
         ),
         fn=case_cli_events_tail_follow,
+    ),
+    Case(
+        id="ACC-74",
+        title="Sessions stay pinned to their environment node and never migrate or take over",
+        requirements=("FR-ENV3",),
+        description=(
+            "Two real servers run in one test: node A with ACP_PROD_ENV=dev and node B with "
+            "ACP_PROD_ENV=prod, each with its own temp DB, object root, config root and port. A managed "
+            "session is created and a real turn succeeds on A; A's SSE events carry environment_id=dev and "
+            "its audit names the session turn path. B cannot GET or list A's session, cannot read or list "
+            "its turns, cannot GET the turn, or inject a turn (404 not_found / an empty collection, never "
+            "the id), cannot be tricked with A's "
+            "X-Environment-Id/query scope, cannot create a session in dev, delivers no A-session events, and "
+            "its audit never references A. B independently creates its own managed session and turn, whose "
+            "events carry environment_id=prod. Stopping A leaves B's health and its session/turn intact, a "
+            "second B turn succeeds, and B still 404s A's session and never adopts it. FR-ENV2 stays GAP: "
+            "separate DB/object/config roots and ports are observed, but independent credentials, ingress and "
+            "API keys are not demonstrated (both nodes accept the same bearer token)."
+        ),
+        fn=case_environment_session_pinning,
     ),
     Case(
         id="ACC-47",
