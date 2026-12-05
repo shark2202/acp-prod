@@ -628,6 +628,47 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/approval-rules:
+    get:
+      tags: [Approvals]
+      operationId: listApprovalRules
+      description: >-
+        Effective remembered per-tool rules for the caller's workspace and
+        environment. The scope is returned on every row (FR-A5).
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+      responses:
+        '200':
+          description: Approval rule list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalRuleList'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/approval-rules/{tool}:
+    parameters:
+      - name: tool
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Tool whose remembered rule is revoked in the caller's scope.
+    delete:
+      tags: [Approvals]
+      operationId: deleteApprovalRule
+      responses:
+        '204':
+          description: Rule revoked
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/triggers:
     get:
       tags: [Triggers]
@@ -2121,9 +2162,40 @@ components:
           type: string
           enum: [approve, deny]
         remember:
-          type: object
-          description: Optional rule to remember for this session/tool.
-          additionalProperties: true
+          type: boolean
+          description: >-
+            Persist this decision as a per-tool rule for the approval's
+            workspace/environment: approve stores allow, deny stores deny. The
+            request must carry a non-empty tool. A later approval for the same
+            (workspace, environment, tool) is decided without a pending row.
+
+    ApprovalRule:
+      type: object
+      required: [id, workspace_id, environment_id, tool, decision, created_at]
+      properties:
+        id:
+          type: string
+        workspace_id:
+          type: string
+        environment_id:
+          type: string
+        tool:
+          type: string
+        decision:
+          type: string
+          enum: [allow, deny]
+        created_at:
+          type: string
+          format: date-time
+
+    ApprovalRuleList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovalRule'
 
     TriggerCreate:
       type: object

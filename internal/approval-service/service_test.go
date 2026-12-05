@@ -34,13 +34,18 @@ func newApprovalDB(t *testing.T) *db.DB {
 
 func seedSession(t *testing.T, d *db.DB, sid string) {
 	t.Helper()
+	seedSessionIn(t, d, sid, testWS, testEnv)
+}
+
+func seedSessionIn(t *testing.T, d *db.DB, sid, ws, env string) {
+	t.Helper()
 	ctx := context.Background()
 	now := time.Now().UTC().Format(time.RFC3339)
-	agentID := "agt_" + sid
+	agentID := "agt_" + ws + "_" + env + "_" + sid
 	if _, err := d.ExecContext(ctx, `
 		INSERT INTO agent (id, key, workspace_id, environment_id, name, adapter, argv, access_mode, status, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, 'fake', '[]', 'managed', 'available', ?, ?)`,
-		agentID, sid, testWS, testEnv, sid, now, now); err != nil {
+		agentID, sid, ws, env, sid, now, now); err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}
 	if _, err := d.ExecContext(ctx, `
@@ -48,14 +53,19 @@ func seedSession(t *testing.T, d *db.DB, sid string) {
 		  (id, key, workspace_id, environment_id, agent_id, name, status, mode,
 		   permission_policy, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, 'idle', 'managed', 'approve-reads', ?, ?)`,
-		sid, sid, testWS, testEnv, agentID, sid, now, now); err != nil {
+		sid, sid, ws, env, agentID, sid, now, now); err != nil {
 		t.Fatalf("seed session: %v", err)
 	}
 }
 
 func mustRequest(t *testing.T, s *Service, sid, turnID string, ttl time.Duration) ports.ApprovalID {
 	t.Helper()
-	req := ports.ApprovalRequest{SessionID: sid, TurnID: turnID, Kind: "permission", Request: map[string]any{"tool": "write"}}
+	return mustRequestTool(t, s, sid, turnID, "write", ttl)
+}
+
+func mustRequestTool(t *testing.T, s *Service, sid, turnID, tool string, ttl time.Duration) ports.ApprovalID {
+	t.Helper()
+	req := ports.ApprovalRequest{SessionID: sid, TurnID: turnID, Kind: "permission", Request: map[string]any{"tool": tool}}
 	if ttl > 0 {
 		req.ExpiresAt = time.Now().UTC().Add(ttl)
 	}
@@ -216,8 +226,137 @@ func TestAccessPlaneRequestDecideList(t *testing.T) {
 	}
 }
 
-// A concurrent decide executes through a single-writer CAS: exactly one decision
-// wins and the losers observe a stable terminal state.
+// A5: a human decision remembered as a per-tool allow rule decides the next
+// request without a pending row and runs the approved action; a deny rule
+// denies; deleting the rule restores the pending path.
+func TestRememberRules_A5(t *testing.T) {
+	d := newApprovalDB(t)
+	onDecide := 0
+	s := New(d, Options{OnDecide: func(context.Context, ports.Approval) error {
+		onDecide++
+		return nil
+	}})
+	seedSession(t, d, "s1")
+
+	first := mustRequest(t, s, "s1", "t1", time.Hour)
+	if err := s.Decide(context.Background(), first, ports.ApprovalDecision{Approved: true, By: "human", Remember: true}); err != nil {
+		t.Fatalf("decide approve remember: %v", err)
+	}
+	rules, err := s.ListRules(context.Background(), testScope, 10)
+	if err != nil {
+		t.Fatalf("list rules: %v", err)
+	}
+	if len(rules) != 1 || rules[0].Tool != "write" || rules[0].Decision != "allow" ||
+		rules[0].WorkspaceID != testWS || rules[0].EnvironmentID != testEnv {
+		t.Fatalf("rules=%+v want one scoped write/allow rule", rules)
+	}
+
+	second := mustRequest(t, s, "s1", "t2", time.Hour)
+	got, err := s.Get(context.Background(), second)
+	if err != nil {
+		t.Fatalf("get auto approval: %v", err)
+	}
+	if got.Status != "approved" || got.DecidedBy != "rule" {
+		t.Fatalf("auto approval=%+v want approved/rule", got)
+	}
+	if onDecide != 2 { // human approval + rule-applied auto approval
+		t.Fatalf("OnDecide calls=%d want 2", onDecide)
+	}
+
+	// Cross-tool scope: the write rule must not decide another tool.
+	other := mustRequestTool(t, s, "s1", "t3", "exec", time.Hour)
+	if statusOf(t, s, other) != "pending" {
+		t.Fatalf("cross-tool approval status=%q want pending", statusOf(t, s, other))
+	}
+
+	// Revocation restores the pending path.
+	if err := s.DeleteRule(context.Background(), testScope, "write"); err != nil {
+		t.Fatalf("delete rule: %v", err)
+	}
+	if rules, _ := s.ListRules(context.Background(), testScope, 10); len(rules) != 0 {
+		t.Fatalf("rules after delete=%+v want empty", rules)
+	}
+	third := mustRequest(t, s, "s1", "t4", time.Hour)
+	if statusOf(t, s, third) != "pending" {
+		t.Fatalf("post-delete approval status=%q want pending", statusOf(t, s, third))
+	}
+
+	// Deny+remember persists a deny rule and auto-denies the next request.
+	if err := s.Decide(context.Background(), third, ports.ApprovalDecision{Approved: false, By: "human", Remember: true}); err != nil {
+		t.Fatalf("decide deny remember: %v", err)
+	}
+	rules, _ = s.ListRules(context.Background(), testScope, 10)
+	if len(rules) != 1 || rules[0].Decision != "deny" {
+		t.Fatalf("rules after deny remember=%+v want one deny", rules)
+	}
+	fourth := mustRequest(t, s, "s1", "t5", time.Hour)
+	got, _ = s.Get(context.Background(), fourth)
+	if got.Status != "denied" || got.DecidedBy != "rule" {
+		t.Fatalf("auto deny=%+v want denied/rule", got)
+	}
+}
+
+// A5: a rule is effective only in its own workspace+environment.
+func TestRememberRuleScope_A5(t *testing.T) {
+	d := newApprovalDB(t)
+	s := New(d, Options{})
+	seedSessionIn(t, d, "dev1", testWS, testEnv)
+	seedSessionIn(t, d, "prod1", testWS, "prod")
+	seedSessionIn(t, d, "other1", "ws_other", testEnv)
+
+	first := mustRequest(t, s, "dev1", "t1", time.Hour)
+	if err := s.Decide(context.Background(), first, ports.ApprovalDecision{Approved: true, By: "human", Remember: true}); err != nil {
+		t.Fatalf("remember allow: %v", err)
+	}
+	if statusOf(t, s, mustRequest(t, s, "dev1", "t2", time.Hour)) != "approved" {
+		t.Fatal("same-scope approval should be decided by the rule")
+	}
+	if statusOf(t, s, mustRequest(t, s, "prod1", "t3", time.Hour)) != "pending" {
+		t.Fatal("rule leaked into another environment")
+	}
+	if statusOf(t, s, mustRequest(t, s, "other1", "t4", time.Hour)) != "pending" {
+		t.Fatal("rule leaked into another workspace")
+	}
+	if rules, _ := s.ListRules(context.Background(), ports.EnvScope{WorkspaceID: testWS, EnvironmentID: "prod"}, 10); len(rules) != 0 {
+		t.Fatalf("prod rules=%+v want empty", rules)
+	}
+	if err := s.DeleteRule(context.Background(), ports.EnvScope{WorkspaceID: testWS, EnvironmentID: "prod"}, "write"); err == nil {
+		t.Fatal("cross-environment delete must not revoke the dev rule")
+	}
+	if statusOf(t, s, mustRequest(t, s, "dev1", "t5", time.Hour)) != "approved" {
+		t.Fatal("dev rule was revoked by a cross-environment delete")
+	}
+}
+
+// A5: remembering a tool-less approval is a validation error and stores
+// nothing; the approval stays pending.
+func TestRememberRequiresTool_A5(t *testing.T) {
+	d := newApprovalDB(t)
+	s := New(d, Options{})
+	seedSession(t, d, "s1")
+
+	out, err := s.RequestAPI(context.Background(), testScope, map[string]any{
+		"session_id": "s1", "kind": "permission", "request": map[string]any{"risk": "high"},
+	})
+	if err != nil {
+		t.Fatalf("request api: %v", err)
+	}
+	id, _ := out["id"].(string)
+	_, err = s.DecideAPI(context.Background(), testScope, id, map[string]any{"decision": "approve", "remember": true})
+	if err == nil {
+		t.Fatal("remember without tool must fail")
+	}
+	var pe *ports.Error
+	if !errors.As(err, &pe) || pe.Code != "validation_failed" || pe.HTTPStatus != 422 {
+		t.Fatalf("err=%v want validation_failed/422", err)
+	}
+	if statusOf(t, s, ports.ApprovalID(id)) != "pending" {
+		t.Fatal("failed remember must not decide the approval")
+	}
+	if rules, _ := s.ListRules(context.Background(), testScope, 10); len(rules) != 0 {
+		t.Fatalf("rules=%+v want empty", rules)
+	}
+}
 func TestDecideConcurrentCAS(t *testing.T) {
 	d := newApprovalDB(t)
 	s := New(d, Options{})

@@ -1132,6 +1132,110 @@ def case_approval(ctx: CaseContext) -> list[str]:
     return [f"approval={aid} -> {decided.get('status')}"]
 
 
+def case_approval_remember_rules(ctx: CaseContext) -> list[str]:
+    """FR-A5: remember rules are scoped, visible, revocable and auto-apply."""
+    sid, _ = _create_session(ctx, "acceptance-a5-remember")
+    who = _json(ctx.http.get("/v1/whoami"), 200, "whoami scope")
+    ws = who.get("workspace_id")
+    env = who.get("environment_id")
+    require(bool(ws) and bool(env), f"whoami missing scope: {who}")
+
+    def create(tool: str, kind: str = "permission", extra: dict[str, Any] | None = None) -> dict[str, Any]:
+        request: dict[str, Any] = {"tool": tool, "risk": "high"}
+        if extra:
+            request.update(extra)
+        return _json(
+            ctx.http.post(
+                "/v1/approvals",
+                {"session_id": sid, "kind": kind, "request": request},
+            ),
+            201,
+            f"create approval for {tool}",
+        )
+
+    def rules() -> list[dict[str, Any]]:
+        payload = _json(ctx.http.get("/v1/approval-rules"), 200, "list approval rules")
+        return [r for r in _items(payload) if isinstance(r, dict)]
+
+    def pending_ids() -> list[str]:
+        payload = _json(
+            ctx.http.get(f"/v1/approvals?status=pending&session_id={sid}&limit=100"),
+            200,
+            "list pending approvals",
+        )
+        return [str(a["id"]) for a in _items(payload) if isinstance(a, dict) and a.get("id")]
+
+    first = create("write")
+    require(first.get("status") == "pending", f"first approval not pending: {first}")
+    decided = _json(
+        ctx.http.post(f"/v1/approvals/{first['id']}/decide", {"decision": "approve", "remember": True}),
+        200,
+        "approve with remember",
+    )
+    require(decided.get("status") == "approved", f"remember decision={decided}")
+    visible = rules()
+    rule = next((r for r in visible if r.get("tool") == "write"), None)
+    require(rule is not None, f"remembered write rule not visible: {visible}")
+    assert rule is not None
+    require(rule.get("decision") == "allow", f"rule decision={rule}")
+    require(rule.get("workspace_id") == ws and rule.get("environment_id") == env,
+            f"rule scope={rule.get('workspace_id')}/{rule.get('environment_id')} want {ws}/{env}")
+    require(bool(rule.get("id")) and bool(rule.get("created_at")), f"rule lacks identity/time: {rule}")
+
+    # A rule apply must run the approved action exactly like a human decision.
+    policy = {"enabled": False, "classify_after_seconds": 0, "max_nudges": 2, "escalate_on_hard_blocker": True}
+    second = create("write", "supervision_policy", {"policy": policy})
+    require(second.get("status") == "approved", f"rule did not auto-approve: {second}")
+    require(second.get("decided_by") == "rule", f"auto approval decided_by={second.get('decided_by')}")
+    require(second["id"] not in pending_ids(), "rule-applied approval stayed pending")
+    applied = _json(ctx.http.get(f"/v1/sessions/{sid}/supervision"), 200, "read rule-applied policy")
+    require(applied.get("max_nudges") == 2 and applied.get("enabled") is False,
+            f"rule-applied action not visible: {applied}")
+    events = _sen15_events(ctx.server, sid)
+    applied_events = [
+        e for e in events
+        if e.get("type") == "approval.rule_applied" and e.get("data", {}).get("approval_id") == second["id"]
+    ]
+    require(bool(applied_events), f"no approval.rule_applied event for {second['id']}: {events}")
+    ev = applied_events[0]["data"]
+    require(ev.get("decision") == "allow" and ev.get("tool") == "write",
+            f"rule_applied event data={ev}")
+    require(any(e.get("type") == "approval.requested" and e.get("data", {}).get("approval_id") == second["id"]
+                for e in events), "rule-applied approval missing approval.requested event")
+
+    # Cross-tool scope: the write rule must not decide exec.
+    cross = create("exec")
+    require(cross.get("status") == "pending", f"write rule leaked to exec: {cross}")
+
+    # Revocation is real: the same tool returns to pending.
+    deleted = ctx.http.delete("/v1/approval-rules/write")
+    require(deleted.status in (200, 204), f"delete rule status={deleted.status} body={deleted.text[:300]}")
+    third = create("write")
+    require(third.get("status") == "pending", f"post-delete approval not pending: {third}")
+
+    # Deny+remember persists a deny rule and auto-denies the next request.
+    denied = _json(
+        ctx.http.post(f"/v1/approvals/{third['id']}/decide", {"decision": "deny", "remember": True}),
+        200,
+        "deny with remember",
+    )
+    require(denied.get("status") == "denied", f"deny remember={denied}")
+    deny_rule = next((r for r in rules() if r.get("tool") == "write"), None)
+    require(deny_rule is not None and deny_rule.get("decision") == "deny", f"deny rule={deny_rule}")
+    assert deny_rule is not None
+    fourth = create("write")
+    require(fourth.get("status") == "denied", f"deny rule did not auto-deny: {fourth}")
+    require(fourth.get("decided_by") == "rule", f"auto deny decided_by={fourth.get('decided_by')}")
+    require(fourth["id"] not in pending_ids(), "rule-denied approval stayed pending")
+    ctx.http.delete("/v1/approval-rules/write")
+
+    return [
+        f"scope={ws}/{env} tool=write approve+remember -> rule {rule.get('id')} visible",
+        f"second write approval auto={second.get('status')} by={second.get('decided_by')}; action max_nudges=2; approval.rule_applied emitted",
+        "cross-tool exec stayed pending; DELETE rule restored pending; deny+remember auto-denied next write",
+    ]
+
+
 def case_sender_channel_lists(ctx: CaseContext) -> list[str]:
     senders = _json(ctx.http.get("/v1/senders?limit=20"), 200, "list senders")
     channels = _json(ctx.http.get("/v1/channels?limit=20"), 200, "list channels")
@@ -9049,6 +9153,27 @@ CASES: list[Case] = [
             "holds no session rows, while the dev session/turn remain readable: only config is promoted."
         ),
         fn=case_config_promotion_audit,
+    ),
+    Case(
+        id="ACC-81",
+        title="Approval remember rules: scoped, visible, revocable, auto-apply",
+        requirements=("FR-A5",),
+        description=(
+            "A real server and managed session: a permission approval for tool write is decided "
+            "approve with remember=true; GET /v1/approval-rules returns exactly that rule with its "
+            "workspace/environment scope, tool and decision allow. A "
+            "second write approval is created already approved with decided_by=rule and is absent "
+            "from the pending list; its kind=supervision_policy request is applied through the same "
+            "OnDecide path as a human approval (the session's supervision policy changes) and the "
+            "real event timeline carries approval.requested plus approval.rule_applied(allow/write) "
+            "for it. A cross-tool (exec) approval stays pending, so the rule is not overbroad. "
+            "DELETE /v1/approval-rules/write removes the rule and the next write approval returns "
+            "pending. Deny+remember on that approval persists decision deny, and the following "
+            "write approval is created denied with decided_by=rule and no pending row. Cross-"
+            "environment isolation is covered by the approval-service unit tests; the single "
+            "fixture cannot expose a second environment's rules through its bearer."
+        ),
+        fn=case_approval_remember_rules,
     ),
     Case(
         id="ACC-47",
