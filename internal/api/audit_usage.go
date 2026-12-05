@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -57,6 +58,18 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
+// auditActor is the stable, non-secret actor label used by every HTTP write.
+// It hashes the credential rather than storing it.
+func auditActor(r *http.Request) string { return "api_key:" + tokenID(r) }
+
+// auditSurface distinguishes a native HTTP caller from the MCP bridge.
+func auditSurface(r *http.Request) string {
+	if r.Header.Get("X-ACP-Surface") == "mcp" {
+		return "mcp"
+	}
+	return "http"
+}
+
 // recordAudit appends one audit row for a successful state-changing request. It
 // is best-effort and bounded: a failed append never affects the response.
 func (s *Server) recordAudit(r *http.Request, p ports.Principal, status int) {
@@ -69,20 +82,47 @@ func (s *Server) recordAudit(r *http.Request, p ports.Principal, status int) {
 	action := strings.ToLower(r.Method) + " " + r.URL.Path
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
 	defer cancel()
-	surface := "http"
-	if r.Header.Get("X-ACP-Surface") == "mcp" {
-		surface = "mcp"
-	}
 	_ = s.deps.Audit.AuditAppend(ctx, ports.AuditRecord{
 		WorkspaceID:   p.WorkspaceID,
 		EnvironmentID: p.EnvironmentID,
-		Surface:       surface,
-		Actor:         "api_key:" + tokenID(r),
+		Surface:       auditSurface(r),
+		Actor:         auditActor(r),
 		Action:        action,
 		Resource:      r.URL.Path,
 		Result:        strconv.Itoa(status),
 		UserAgent:     r.UserAgent(),
 		RequestID:     requestIDFrom(r),
+		CreatedAt:     s.deps.Now(),
+	})
+}
+
+// recordConfigAudit appends the config-specific promotion event required by
+// FR-ENV4 (in addition to the generic middleware row for applies). detail is
+// stored as JSON object text: operator, source/target environment and a
+// content-free diff summary. Document bodies and resolved secret values must
+// never be passed here.
+func (s *Server) recordConfigAudit(r *http.Request, action string, detail map[string]any) {
+	if s.deps.Audit == nil {
+		return
+	}
+	raw, err := json.Marshal(detail)
+	if err != nil {
+		return
+	}
+	p, _ := principalFrom(r)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
+	defer cancel()
+	_ = s.deps.Audit.AuditAppend(ctx, ports.AuditRecord{
+		WorkspaceID:   p.WorkspaceID,
+		EnvironmentID: p.EnvironmentID,
+		Surface:       auditSurface(r),
+		Actor:         auditActor(r),
+		Action:        action,
+		Resource:      r.URL.Path,
+		Result:        "200",
+		UserAgent:     r.UserAgent(),
+		RequestID:     requestIDFrom(r),
+		Detail:        string(raw),
 		CreatedAt:     s.deps.Now(),
 	})
 }

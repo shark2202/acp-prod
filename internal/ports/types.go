@@ -59,7 +59,11 @@ type AuditRecord struct {
 	IP            string
 	UserAgent     string
 	RequestID     string
-	CreatedAt     time.Time
+	// Detail is an optional JSON object (text) with event-specific context.
+	// Config export/apply put operator/source/target/diff here; it must never
+	// contain resolved secret values.
+	Detail    string
+	CreatedAt time.Time
 }
 
 // SessionFilter narrows a session list query (GET /v1/sessions). Empty fields

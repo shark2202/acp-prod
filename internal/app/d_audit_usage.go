@@ -29,11 +29,11 @@ func (r *Runtime) AuditAppend(ctx context.Context, rec ports.AuditRecord) error 
 	_, err := r.DB.ExecContext(ctx, `
 		INSERT INTO audit_log
 		  (id, workspace_id, environment_id, surface, actor, action,
-		   resource, result, ip, user_agent, request_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		   resource, result, ip, user_agent, request_id, detail, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.ID, rec.WorkspaceID, rec.EnvironmentID, rec.Surface, rec.Actor, rec.Action,
 		nullableStr(rec.Resource), nullableStr(rec.Result), nullableStr(rec.IP),
-		nullableStr(rec.UserAgent), nullableStr(rec.RequestID),
+		nullableStr(rec.UserAgent), nullableStr(rec.RequestID), nullableStr(rec.Detail),
 		rec.CreatedAt.UTC().Format(time.RFC3339))
 	return err
 }
@@ -57,7 +57,7 @@ func (r *Runtime) AuditList(ctx context.Context, env ports.EnvScope, f ports.Aud
 		limit = 200
 	}
 	q := `SELECT id, surface, actor, action, COALESCE(resource,''), COALESCE(result,''),
-	             COALESCE(request_id,''), created_at
+	             COALESCE(request_id,''), COALESCE(detail,''), created_at
 	        FROM audit_log WHERE workspace_id = ? AND environment_id = ?`
 	args := []any{env.WorkspaceID, env.EnvironmentID}
 	if f.Actor != "" {
@@ -104,14 +104,14 @@ func (r *Runtime) AuditList(ctx context.Context, env ports.EnvScope, f ports.Aud
 	defer rows.Close()
 	out := make([]map[string]any, 0)
 	for rows.Next() {
-		var id, surface, actor, action, resource, result, reqID, created string
-		if err := rows.Scan(&id, &surface, &actor, &action, &resource, &result, &reqID, &created); err != nil {
+		var id, surface, actor, action, resource, result, reqID, detail, created string
+		if err := rows.Scan(&id, &surface, &actor, &action, &resource, &result, &reqID, &detail, &created); err != nil {
 			return nil, err
 		}
 		out = append(out, map[string]any{
 			"id": id, "surface": surface, "actor": actor, "action": action,
 			"resource": resource, "result": result, "request_id": reqID,
-			"created_at": created,
+			"detail": detail, "created_at": created,
 		})
 	}
 	return out, rows.Err()

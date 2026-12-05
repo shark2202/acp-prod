@@ -245,7 +245,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | GET | `/v1/usage` | 用量与配额（`session_id`/`agent_id` 过滤） |
 | GET | `/v1/audit` | 审计导出（游标分页；`action` 子串过滤） |
 
-`/v1/audit` 响应含 `next_cursor`（不透明 `created_at|id`）；下一页传 `?before=<next_cursor>`，同一秒内的多行不会丢或重。非法游标返回 422 `validation_failed`（pointer `/before`）。`/v1/usage` 是有界聚合，无游标。
+`/v1/audit` 响应含 `next_cursor`（不透明 `created_at|id`）；下一页传 `?before=<next_cursor>`，同一秒内的多行不会丢或重。非法游标返回 422 `validation_failed`（pointer `/before`）。每行 `detail` 是可选的 JSON 对象文本；config export/apply 行含 `operator`、`source_environment`、`target_environment` 与 diff 摘要（文件路径/数量/摘要 hash，不含文档正文或 secret）。`/v1/usage` 是有界聚合，无游标。
 
 ### 2.11 身份（Identity）
 
@@ -267,7 +267,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | GET | `/v1/config/export` | 导出配置文档为 UTF-8 JSON（`files` 路径→文本；不解析/返回明文 secret） |
 | GET | `/v1/config/status` | provider capabilities、generation、冲突/缺失/回写状态的**有界**投影；v1 的冲突/回写列表为空而不是伪造 |
 | POST | `/v1/config/validate` | 校验候选 bundle（`files` + `mode`），不写盘；成功返回 `valid/files/generation/would_change/changes` |
-| POST | `/v1/config/apply` | 校验并应用 bundle；`dry_run=true` 只预览；`mode=merge\|replace`；可选 `expected_generation`/`If-Match` 条件写，stale 409 `config_conflict`；成功生成新 generation；需 `config:write` |
+| POST | `/v1/config/apply` | 校验并应用 bundle；`dry_run=true` 只预览；`mode=merge\|replace`；可选 `expected_generation`/`If-Match` 条件写，stale 409 `config_conflict`；成功生成新 generation；需 `config:write`；可选 `X-ACP-Source-Environment` 记录跨环境提升来源 |
 | POST | `/v1/config/rollback` | 回滚到已提交 generation（默认上一代）；生成新的可审计 generation |
 | POST | `/v1/config/resolve` | 解决一个保留的 file/API 配置冲突：`{key, strategy: take_file\|take_api}`；未知 key 404、非法 strategy 422、stale 409 |
 
