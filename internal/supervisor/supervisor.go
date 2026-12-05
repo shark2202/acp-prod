@@ -105,6 +105,13 @@ type Options struct {
 	// supervisor then persists lazily via Snapshot, as in A1).
 	OnStateChange func(ctx context.Context, sessionID string)
 
+	// OnTurnQueued, when non-nil, is called synchronously after a turn is
+	// enqueued and before the per-session worker is kicked. The composition
+	// root persists the durable turn row here, so a fast turn cannot complete
+	// (and write turn.output) before that row exists. It runs with a bounded
+	// context; a failure must not silently drop the turn.
+	OnTurnQueued func(ctx context.Context, sessionID, turnID string, in ports.TurnInput)
+
 	// OnTurnEnd, when non-nil, receives one successfully completed turn's
 	// bounded output summary and tool sequence. The composition root uses it to
 	// persist turn.output synchronously, before the session parks and a Sentinel
@@ -682,6 +689,10 @@ func (s *Supervisor) Prompt(ctx context.Context, sessionID string, in ports.Turn
 	if err != nil {
 		return "", err
 	}
+	// Persist the durable turn row before the worker can claim and finish the
+	// turn: a fast completion must not write turn.output into a row that does
+	// not exist yet, and a Sentinel tick must see the row before the park.
+	s.notifyTurnQueued(ctx, sessionID, turnID, in)
 	s.emit(sessionID, string(turnID), "turn.queued", map[string]any{"text_len": len(in.Text), "source": in.Source})
 	// Activity bookkeeping: a queued turn is activity even before it starts
 	// running, so the idle/LRU janitor never treats a just-enqueued session as
@@ -1250,6 +1261,18 @@ func (s *Supervisor) notifyState(sessionID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	s.opts.OnStateChange(ctx, sessionID)
+}
+
+// notifyTurnQueued persists the durable turn row before the worker can claim
+// the turn. The hook runs synchronously in Prompt; the context is detached from
+// a caller cancellation so an already-enqueued turn still gets its row.
+func (s *Supervisor) notifyTurnQueued(ctx context.Context, sessionID string, turnID ports.TurnID, in ports.TurnInput) {
+	if s.opts.OnTurnQueued == nil {
+		return
+	}
+	qctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	s.opts.OnTurnQueued(qctx, sessionID, string(turnID), in)
 }
 
 // notifyTurnEnd persists the completed turn's output/tool sequence through the

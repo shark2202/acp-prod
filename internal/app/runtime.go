@@ -369,6 +369,17 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			}
 		}
 	}
+	// Persist the durable turn row before the worker can claim the turn. Without
+	// this ordering, a fast agent can finish and park before Prompt returns,
+	// saveTurnOutput updates zero rows, and a later turn.output insert leaves the
+	// grounded last_assistant signal empty (FR-SEN10/FR-SEN16).
+	if opts.OnTurnQueued == nil {
+		opts.OnTurnQueued = func(ctx context.Context, sessionID, turnID string, in ports.TurnInput) {
+			if rec, ok := sessions.Get(sessionID); ok {
+				_ = repo.saveTurn(ctx, rec, ports.TurnID(turnID), in)
+			}
+		}
+	}
 	// Persist the bounded assistant output before the park is published, so the
 	// deterministic response_duplicate detector reads the real per-turn text
 	// from turn.output on the very next Sentinel tick (FR-SEN10).
@@ -1169,9 +1180,9 @@ func (p *persistingSupervisor) Ensure(ctx context.Context, spec ports.SessionSpe
 	return h, nil
 }
 
-// Prompt persists a durable turn row after the supervisor enqueues the turn.
-// The row's UNIQUE(session_id, idempotency_key) is the cross-restart proof that
-// a logical run was already enqueued (A2-3 recovery links instead of re-running).
+// Prompt applies the quota gate and records external input; the supervisor's
+// OnTurnQueued hook has already persisted the durable turn row before the worker
+// is kicked, so a fast completion cannot outrun the row insert.
 func (p *persistingSupervisor) Prompt(ctx context.Context, sessionID string, in ports.TurnInput) (ports.TurnID, error) {
 	if rec, ok := p.store.Get(sessionID); ok {
 		if err := p.checkQuota(ctx, ports.EnvScope{WorkspaceID: rec.WorkspaceID, EnvironmentID: rec.EnvironmentID}, ports.QuotaDailyTurns); err != nil {
@@ -1181,9 +1192,6 @@ func (p *persistingSupervisor) Prompt(ctx context.Context, sessionID string, in 
 	tid, err := p.Supervisor.Prompt(ctx, sessionID, in)
 	if err != nil {
 		return tid, err
-	}
-	if rec, ok := p.store.Get(sessionID); ok {
-		_ = p.repo.saveTurn(ctx, rec, tid, in)
 	}
 	// A user-originated turn is new external input: it opens a new supervision
 	// episode. The evaluator's nudge/reply turns are sourced "supervision" and are
