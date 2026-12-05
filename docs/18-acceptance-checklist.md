@@ -485,6 +485,10 @@ FR 域计数（供 §1 行校验）：
 - [x] `--supervision-callback-url` / `ACP_PROD_SUPERVISION_CALLBACK_URL` 接入 appserver；空值 callback `skipped`。
 - [x] 全量 **75/75 PASS**，FR **102/116**、14 GAP；测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：callback 目标是不可解析 HTTPS 主机，错误码为 `callback_url_blocked`；未验证真实 TLS 回调成功；SEN14（Notifier/Kernel 解耦三形态互换）仍 GAP。
+### P54 ACC4 黑盒证据 — **FR 仍 GAP**
+
+- [x] `ACC-79` 真实 server：live SQLite 文件存在；`/acp.db`、`/data/acp.db`、`/v1/db`、`/v1/sqlite`、`/v1/debug/db` 与 5 种 traversal 均 404 且无 SQLite 字节；运行中 `db backup/check/shell --read-only` 通过，shell 写语句 exit 2 且不落库；`db migrate` 只在备份副本上幂等执行，live DB 不作为 migrate 目标。
+- [ ] **FR-ACC4 仍 GAP**：只有 runtime 写与 single-writer 是架构约束，黑盒无法证明；同用户外部 `sqlite3 BEGIN IMMEDIATE` 仍可写 live DB（文件 0644），不能宣称“外部进程不能写”。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -496,7 +500,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（75 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**75 PASS / 0 FAIL**；FR 已映射 102/116，其余 14 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（76 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**76 PASS / 0 FAIL**；FR 已映射 102/116，其余 14 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

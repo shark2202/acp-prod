@@ -9,7 +9,7 @@
 | 指标 | 实测 |
 |---|---|
 | 代码/证据 HEAD | `7368616` |
-| 独立验收 | **75/75 PASS**，FR **102/116**，14 GAP |
+| 独立验收 | **76/76 PASS**，FR **102/116**，14 GAP |
 | 测试函数 | **465 internal / 466 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS（`7368616`）；claims/closure **37/37**/consistency **35/35** PASS |
@@ -703,6 +703,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-05T08:08Z **P52：ENV2 独立部署面**：ACC-77 两节点不同 bearer token/端口/DB/object/config，A token 在 B 401、无 token 401、各自 token 200；B 对 A session/turns/audit/SSE 404/无数据，A/B 各自独立运行；ServerFixture 支持 per-fixture token 且默认行为不变。FR-ENV2 PASS。全量 **74/74 PASS**、FR **101/116**、15 GAP；测试基线见 `BEGIN:auto` 块。边界：healthz/readyz 进程级不校验 bearer。
 
 - 2026-12-05T08:22Z **P53：SEN6 默认 inbox+callback/失败隔离**：`ACP_PROD_SUPERVISION_CALLBACK_URL`/`--supervision-callback-url` 接入 appserver；ACC-78 默认渠道 inbox+callback，inbox delivered、callback 失败（callback_url_blocked），escalation 仍 awaiting_reply；事件同时有 notified/notify_failed；human reply 200 唤醒 supervision_reply turn。FR-SEN6 PASS。全量 **75/75 PASS**、FR **102/116**、14 GAP；测试基线见 `BEGIN:auto` 块。边界：callback 目标不可解析，错误码 callback_url_blocked；未验真实 TLS 回调成功；SEN14 仍 GAP。
+
+- 2026-12-05T09:19Z **P54：ACC4 黑盒证据（FR 仍 GAP）**：ACC-79 验证 live DB 无 HTTP 暴露、运行中 CLI backup/check/只读 shell 通过、写语句 exit 2、migrate 只在副本幂等；同用户 sqlite3 仍能 BEGIN IMMEDIATE 写 live DB（0644），single-writer/only-runtime-writes 不能黑盒证明，FR-ACC4 保持 GAP。全量 **76/76 PASS**、FR **102/116**、14 GAP；测试基线不变。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```
