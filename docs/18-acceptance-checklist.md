@@ -502,6 +502,13 @@ FR 域计数（供 §1 行校验）：
 - [x] 全量 **78/78 PASS**，FR **104/116**、12 GAP；测试 **471 internal / 472 internal+cmd**。
 - [ ] 边界：跨 workspace/environment 的规则隔离由单元测试覆盖，未全部走真实双租户黑盒。
 
+### P57 W4 签名 webhook ingress 延迟 — **已交付（本轮）**
+
+- [x] **FR-W4 PASS**（`ACC-82`）：真实 server + 签名 webhook，5 波 × 20 并发 POST；100/100 返回 202，响应仅 `delivery_id/status`，不等待 agent；去重返回原 delivery_id；最终生成 `source=webhook` turn。
+- [x] worst-of-5 p99 **6.81ms < 100ms**（各波 5.95/5.65/5.35/6.64/6.81ms）；slow-agent 回合 1.00s 时 ingress p99 仍 6.81ms，阈值未放宽。
+- [x] 全量 **79/79 PASS**，FR **105/116**、11 GAP；测试基线 **471 internal / 472 internal+cmd**。
+- [ ] 边界：负载为单机 20 并发 × 5 波，不等于多租户生产洪峰。
+
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -513,7 +520,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（78 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**78 PASS / 0 FAIL**；FR 已映射 104/116，其余 12 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（79 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**79 PASS / 0 FAIL**；FR 已映射 105/116，其余 11 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
