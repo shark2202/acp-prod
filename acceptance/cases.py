@@ -16,6 +16,7 @@ import queue
 import socket
 import sqlite3
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -3630,6 +3631,211 @@ def case_cli_db_local_operations(ctx: CaseContext) -> list[str]:
         f"shell --read-only SELECT exit=0 columns={payload['columns']} rows={payload['rows']}",
         "shell write attempt exit=2; workspace row count still 1 (no mutation)",
         "shell without --read-only exit=2 with usage",
+    ]
+
+
+def case_local_sqlite_no_public_surface(ctx: CaseContext) -> list[str]:
+    """FR-ACC4 boundary: the live SQLite file is local-only and CLI stays read-only.
+
+    No FR is claimed.  ``no network exposure``, CLI read-only/backup and
+    migration gating are observable through the real HTTP/CLI surfaces, but
+    ``single writer`` / ``only runtime writes`` is an architectural invariant:
+    a black-box probe cannot distinguish the runtime's single writer from
+    another local process that happens to be idle.  The case therefore leaves
+    FR-ACC4 GAP on purpose instead of over-claiming it.
+    """
+    proc = ctx.server.proc
+    require(
+        proc is not None and proc.poll() is None,
+        "ACC-79 needs the running local ServerFixture; --base-url has no local DB to inspect",
+    )
+    assert proc is not None  # require() above already failed on None; narrow for type checkers
+    live_db = ctx.server.data_dir / "acp.db"
+    sqlite_magic = b"SQLite format 3\x00"
+
+    def header(path: Path) -> bytes:
+        with path.open("rb") as fh:
+            return fh.read(16)
+
+    require(live_db.is_file(), f"live SQLite file missing: {live_db}")
+    require(header(live_db) == sqlite_magic, f"live DB does not start with the SQLite header: {header(live_db)!r}")
+
+    # 1. No HTTP route serves the database file.  Authenticated probes are the
+    # strongest form: the caller is already authorized, so a 404 is routing,
+    # not a missing credential.
+    probe_paths = [
+        "/acp.db",
+        "/data/acp.db",
+        "/v1/db",
+        "/v1/sqlite",
+        "/v1/debug/db",
+        "/../acp.db",
+        "/%2e%2e/acp.db",
+        "/static/../../acp.db",
+        "/v1/../acp.db",
+        "/data/../acp.db",
+    ]
+    probe_evidence: list[str] = []
+    for path in probe_paths:
+        resp = ctx.http.get(path)
+        require(resp.status == 404, f"DB probe {path!r} status={resp.status} want 404 body={resp.text[:200]!r}")
+        require(sqlite_magic not in resp.body, f"DB probe {path!r} leaked SQLite bytes")
+        require(
+            "sqlite" not in resp.headers.get("content-type", "").lower(),
+            f"DB probe {path!r} content-type={resp.headers.get('content-type')}",
+        )
+        probe_evidence.append(f"{path}->{resp.status}")
+    for path in ("/acp.db", "/v1/db", "/v1/sqlite"):
+        resp = ctx.http.post(path, {})
+        require(resp.status in (404, 405), f"DB write probe {path!r} status={resp.status} body={resp.text[:200]!r}")
+        require(sqlite_magic not in resp.body, f"DB write probe {path!r} leaked SQLite bytes")
+        probe_evidence.append(f"POST {path}->{resp.status}")
+    for path in ("/v1/db/migrate", "/v1/migrate"):
+        resp = ctx.http.post(path, {})
+        require(resp.status in (404, 405), f"migration probe {path!r} status={resp.status} body={resp.text[:200]!r}")
+        require(sqlite_magic not in resp.body, f"migration probe {path!r} leaked SQLite bytes")
+        probe_evidence.append(f"POST {path}->{resp.status}")
+
+    sid, session = _create_session(ctx, "acc79-live-db")
+    acp = str(ctx.server.bin("acp"))
+
+    def run_db(args: list[str], db_path: Path, stdin_text: str | None = None) -> subprocess.CompletedProcess[str]:
+        env = dict(os.environ)
+        env["ACP_PROD_DB"] = str(db_path)
+        return subprocess.run(
+            [acp, "db", *args],
+            cwd=ctx.repo_root,
+            env=env,
+            input=stdin_text,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=60,
+        )
+
+    def shell_json(db_path: Path, query: str, label: str) -> Any:
+        result = run_db(["shell", "--read-only"], db_path, query + "\n")
+        require(result.returncode == 0, f"{label}: shell exit={result.returncode} stderr={result.stderr[-300:]!r}")
+        try:
+            return json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            raise AcceptanceFailure(f"{label}: shell output is not JSON: {result.stdout[-300:]!r}") from exc
+
+    quoted_sid = "'" + sid.replace("'", "''") + "'"
+    session_query = f"SELECT id, status FROM agent_session WHERE id = {quoted_sid}"
+    live_rows = shell_json(live_db, session_query, "live session read")
+    require(live_rows.get("columns") == ["id", "status"], f"live shell columns={live_rows}")
+    require(
+        live_rows.get("rows") == [[sid, session.get("status")]],
+        f"live shell rows={live_rows} want [{sid}, {session.get('status')}]",
+    )
+
+    # 2. Real shipped CLI maintenance against the live file while the server runs.
+    backup = ctx.server.work_root / "acc79-live-backup.db"
+    backup_result = run_db(["backup", "--to", str(backup)], live_db)
+    require(
+        backup_result.returncode == 0,
+        f"live backup exit={backup_result.returncode}: {backup_result.stderr[-300:]!r}",
+    )
+    require(backup.is_file() and backup.stat().st_size > 0, f"backup missing/empty: {backup}")
+    require(header(backup) == sqlite_magic, f"backup does not start with the SQLite header: {header(backup)!r}")
+    backup_rows = shell_json(backup, session_query, "backup session read")
+    require(
+        backup_rows.get("rows") == [[sid, session.get("status")]],
+        f"backup shell rows={backup_rows} want [{sid}, {session.get('status')}]",
+    )
+
+    check_live = run_db(["check"], live_db)
+    require(
+        check_live.returncode == 0 and "db check: ok" in check_live.stdout,
+        f"live db check exit={check_live.returncode} stdout={check_live.stdout!r} stderr={check_live.stderr[-300:]!r}",
+    )
+    check_backup = run_db(["check"], backup)
+    require(
+        check_backup.returncode == 0 and "db check: ok" in check_backup.stdout,
+        f"backup db check exit={check_backup.returncode} stdout={check_backup.stdout!r} stderr={check_backup.stderr[-300:]!r}",
+    )
+
+    delete_attempt = run_db(
+        ["shell", "--read-only"], live_db, f"DELETE FROM agent_session WHERE id = {quoted_sid}\n"
+    )
+    require(
+        delete_attempt.returncode == 2,
+        f"read-only DELETE exit={delete_attempt.returncode} want 2: "
+        f"stdout={delete_attempt.stdout[-200:]!r} stderr={delete_attempt.stderr[-200:]!r}",
+    )
+    rows_after_delete = shell_json(
+        live_db,
+        f"SELECT COUNT(*) AS n FROM agent_session WHERE id = {quoted_sid}",
+        "count after rejected DELETE",
+    )
+    require(rows_after_delete.get("rows") == [[1]], f"DELETE attempt mutated the live DB: {rows_after_delete}")
+    require(ctx.http.get(f"/v1/sessions/{sid}").status == 200, "session vanished after the rejected DELETE")
+
+    no_flag = run_db(["shell"], live_db, "SELECT 1\n")
+    require(no_flag.returncode == 2, f"db shell without --read-only exit={no_flag.returncode} want 2")
+    require("--read-only" in no_flag.stderr, f"db shell usage missing --read-only: {no_flag.stderr[-300:]!r}")
+
+    # 3. Migration gate: only a copy is migrated; rerunning is a no-op and the
+    # gate table is unchanged.  The live file is never the migrate target.
+    migrate_copy = ctx.server.work_root / "acc79-migrate-copy.db"
+    shutil.copy2(backup, migrate_copy)
+    require(not os.path.samefile(live_db, migrate_copy), "migration copy aliases the live DB")
+    require(header(migrate_copy) == sqlite_magic, "migration copy lost the SQLite header")
+
+    gate_query = "SELECT COUNT(*) AS n, MAX(version) AS v FROM schema_migrations"
+    live_gate = shell_json(live_db, gate_query, "live migration gate")
+    migrate_first = run_db(["migrate"], migrate_copy)
+    require(
+        migrate_first.returncode == 0 and "db migrate: ok" in migrate_first.stdout,
+        f"migrate copy exit={migrate_first.returncode} stdout={migrate_first.stdout!r} stderr={migrate_first.stderr[-300:]!r}",
+    )
+    copy_gate_first = shell_json(migrate_copy, gate_query, "copy migration gate (first)")
+    migrate_second = run_db(["migrate"], migrate_copy)
+    require(
+        migrate_second.returncode == 0 and "db migrate: ok" in migrate_second.stdout,
+        f"second migrate copy exit={migrate_second.returncode} stdout={migrate_second.stdout!r} "
+        f"stderr={migrate_second.stderr[-300:]!r}",
+    )
+    copy_gate_second = shell_json(migrate_copy, gate_query, "copy migration gate (second)")
+    require(
+        live_gate.get("rows") == copy_gate_first.get("rows") == copy_gate_second.get("rows"),
+        f"migration gate drift: live={live_gate} first={copy_gate_first} second={copy_gate_second}",
+    )
+    check_copy = run_db(["check"], migrate_copy)
+    require(
+        check_copy.returncode == 0 and "db check: ok" in check_copy.stdout,
+        f"migrate copy check exit={check_copy.returncode} stdout={check_copy.stdout!r} "
+        f"stderr={check_copy.stderr[-300:]!r}",
+    )
+
+    # 4. The live service is unchanged: health/readiness stay 200, the
+    # pre-existing session still reads, and the runtime can still write a new one.
+    require(ctx.http.get("/healthz").status == 200, "healthz failed after db maintenance")
+    require(ctx.http.get("/readyz").status == 200, "readyz failed after db maintenance")
+    after = _json(ctx.http.get(f"/v1/sessions/{sid}"), 200, "session after db maintenance")
+    require(after.get("id") == sid, f"session changed after db maintenance: {after}")
+    sid2, _ = _create_session(ctx, "acc79-after-db-ops")
+    require(sid2 != sid, "second session did not get a new id")
+
+    return [
+        f"live fixture {ctx.server.base_url} pid={proc.pid}; DB {live_db} "
+        f"bytes={live_db.stat().st_size} header=SQLite format 3",
+        f"authenticated HTTP probes {', '.join(probe_evidence)}; none served SQLite bytes",
+        f"live session {sid} read via real `acp db shell --read-only`: "
+        f"columns={live_rows['columns']} rows={live_rows['rows']}",
+        f"`acp db backup --to` on live DB: exit=0, copy bytes={backup.stat().st_size}, "
+        f"header=SQLite format 3, copy contains session {sid}",
+        "`acp db check` on live file exit=0 and on backup exit=0 (`db check: ok`)",
+        "`DELETE FROM agent_session` via `db shell --read-only` exit=2; session count still 1 and HTTP GET still 200",
+        "`db shell` without --read-only exit=2 with --read-only usage",
+        f"`db migrate` only on copy {migrate_copy.name} (not the live file): exit=0 twice; "
+        f"schema_migrations={copy_gate_second['rows']} unchanged; db check copy exit=0",
+        f"post-ops healthz=200 readyz=200; session {sid} still readable; "
+        f"runtime created and read new session {sid2}",
+        "No FR mapped: HTTP/CLI evidence covers no network exposure, CLI read-only/backup and migration "
+        "gating, but single-writer / only-runtime-writes is architectural and not black-box provable, "
+        "so FR-ACC4 stays GAP.",
     ]
 
 
@@ -8617,6 +8823,26 @@ CASES: list[Case] = [
             "proving the callback failure neither closed nor rolled back the escalation."
         ),
         fn=case_default_notifier_callback_isolation,
+    ),
+    Case(
+        id="ACC-79",
+        title="SQLite stays local: no HTTP file exposure, CLI read-only/backup, gated migration copy",
+        requirements=(),
+        description=(
+            "The running real server's temporary SQLite file is identified by path and 16-byte SQLite "
+            "header. Authenticated HTTP probes for /acp.db, /data/acp.db, /v1/db, /v1/sqlite, "
+            "/v1/debug/db, migration endpoints and path-traversal variants all return 404 and none "
+            "serves SQLite bytes. While the server is running, the real acp binary backs up the live "
+            "file with `db backup --to`, both the live file and the backup pass `db check`, a "
+            "`db shell --read-only` SELECT reads a live session (also from the backup), and a DELETE "
+            "or a shell without --read-only exits 2 without changing the row. `db migrate` is run only "
+            "on a backup copy, twice, with the schema_migrations gate unchanged; the live file is never "
+            "the migration target. Health/readiness stay 200 and the pre-existing session plus a new "
+            "runtime-created session still read after the operations. No FR is claimed: no network "
+            "exposure, CLI read-only/backup and migration gating are evidenced, but single-writer / "
+            "only-runtime-writes is architectural and not black-box provable, so FR-ACC4 stays GAP."
+        ),
+        fn=case_local_sqlite_no_public_surface,
     ),
     Case(
         id="ACC-47",
