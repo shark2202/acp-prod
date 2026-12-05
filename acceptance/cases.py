@@ -5276,22 +5276,31 @@ def case_sender_quota_fail_closed(ctx: CaseContext) -> list[str]:
     api = ctx.http
     obs = _snd8_quota_race(api, "67")
     body = obs.get("second_body") or {}
-    attempts = body.get("attempts") or []
+    if obs.get("second_status") == 200:
+        message = body
+    else:
+        require(
+            obs.get("second_status") == 429,
+            f"over-quota process status={obs.get('second_status')} want 200 projection or 429 problem",
+        )
+        require(body.get("code") == "quota_exceeded", f"over-quota problem={body}")
+        message = _json(api.get(f"/v1/messages/{obs.get('second_id')}"), 200, "get over-quota message")
+    attempts = message.get("attempts") or []
 
     require(obs.get("used_after_first") == 1, f"first reserve used_today={obs.get('used_after_first')} want 1")
     require(
         int(obs.get("accepts_after_first") or 0) >= 1,
         f"first send never reached the transport: accepts={obs.get('accepts_after_first')}",
     )
-    require(body.get("status") == "failed", f"over-quota message status={body.get('status')}: {body}")
-    require(body.get("error") == "quota_exceeded", f"over-quota message error={body.get('error')}: {body}")
+    require(message.get("status") == "failed", f"over-quota message status={message.get('status')}: {message}")
+    require(message.get("error") == "quota_exceeded", f"over-quota message error={message.get('error')}: {message}")
     require(
         bool(attempts) and attempts[-1].get("code") == "quota_exceeded",
         f"over-quota attempts={attempts}",
     )
     require(
-        "provider_message_id" not in body,
-        f"over-quota message unexpectedly carried a provider id: {body}",
+        "provider_message_id" not in message,
+        f"over-quota message unexpectedly carried a provider id: {message}",
     )
     require(
         obs.get("accepts_after_second") == obs.get("accepts_after_first"),
