@@ -25,8 +25,9 @@ type AccessConfig struct {
 	ObjectRoot     string
 	MaxObjectBytes int64
 	APIBaseURL     string
-	// DBPath is the local SQLite path the CLI's db backup/check/migrate
-	// subcommands operate on (CLI6). Empty disables those subcommands.
+	// DBPath is the local SQLite path the CLI's db backup/check/migrate/
+	// vacuum/shell --read-only subcommands operate on (CLI6). Empty disables
+	// those subcommands.
 	DBPath string
 	// Token is the server-side API key. It is read from the environment by the
 	// binary, never from argv (docs/07 §2).
@@ -150,6 +151,16 @@ func NewAccess(cfg AccessConfig) (*Access, error) {
 			},
 			Migrate: func(ctx context.Context) error {
 				return db.MigratePath(ctx, cfg.DBPath)
+			},
+			Vacuum: func(ctx context.Context) error {
+				return db.VacuumPath(ctx, cfg.DBPath)
+			},
+			ShellReadOnly: func(ctx context.Context, query string) (cli.DBQueryResult, error) {
+				res, err := db.QueryReadOnlyPath(ctx, cfg.DBPath, query)
+				if err != nil {
+					return cli.DBQueryResult{}, err
+				}
+				return cli.DBQueryResult{Columns: res.Columns, Rows: res.Rows}, nil
 			},
 		})
 	}

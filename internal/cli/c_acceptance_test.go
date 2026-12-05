@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"acpprod/internal/ports"
 )
 
 // CLI1: every networked command maps to a public /v1 path; nothing reaches a
@@ -527,5 +530,91 @@ func TestAcceptance_CLI6_DBMaintenance(t *testing.T) {
 	// No maintenance wired: refuse rather than claim success.
 	if code, _, _ := runCLI(New("http://127.0.0.1:1", "tok"), "db", "check"); code != ExitUsage {
 		t.Fatalf("unconfigured db check must be usage error")
+	}
+}
+
+// runCLIWithStdin is runCLI with an explicit stdin payload for `db shell`.
+func runCLIWithStdin(r *Runner, stdin string, args ...string) (ports.ExitCode, string, string) {
+	var out, errb bytes.Buffer
+	code, _ := r.Run(context.Background(), args, strings.NewReader(stdin), &out, &errb)
+	return code, out.String(), errb.String()
+}
+
+// CLI6: vacuum dispatches locally; the read-only shell requires --read-only,
+// rejects writes before opening the database, bounds stdin, and prints
+// deterministic columnar JSON for exactly one read-only statement.
+func TestAcceptance_CLI6_VacuumAndShellReadOnly(t *testing.T) {
+	var vacuumed bool
+	var shellSQL string
+	r := New("http://127.0.0.1:1", "tok").WithMaintenance(DBMaintenance{
+		Vacuum: func(context.Context) error {
+			vacuumed = true
+			return nil
+		},
+		ShellReadOnly: func(_ context.Context, sql string) (DBQueryResult, error) {
+			shellSQL = sql
+			return DBQueryResult{Columns: []string{"n"}, Rows: [][]any{{int64(1)}}}, nil
+		},
+	})
+
+	if code, out, errOut := runCLI(r, "db", "vacuum"); code != ExitOK || !vacuumed {
+		t.Fatalf("db vacuum exit=%d vacuumed=%t stderr=%s", code, vacuumed, errOut)
+	} else if !strings.Contains(out, "db vacuum: ok") {
+		t.Fatalf("db vacuum output=%q", out)
+	}
+
+	// Missing --read-only is a usage error and must not reach the database.
+	if code, _, errOut := runCLIWithStdin(r, "SELECT 1", "db", "shell"); code != ExitUsage {
+		t.Fatalf("db shell without --read-only exit=%d want %d (%s)", code, ExitUsage, errOut)
+	} else if !strings.Contains(errOut, "--read-only") {
+		t.Fatalf("db shell usage err=%q", errOut)
+	}
+	if shellSQL != "" {
+		t.Fatalf("unflagged shell reached the database: %q", shellSQL)
+	}
+
+	code, out, errOut := runCLIWithStdin(r, "SELECT 1 AS n\n", "db", "shell", "--read-only")
+	if code != ExitOK {
+		t.Fatalf("db shell exit=%d stderr=%s", code, errOut)
+	}
+	var got DBQueryResult
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("db shell output is not JSON: %v (%q)", err, out)
+	}
+	if len(got.Columns) != 1 || got.Columns[0] != "n" || len(got.Rows) != 1 || fmt.Sprint(got.Rows[0][0]) != "1" {
+		t.Fatalf("db shell result=%+v", got)
+	}
+	if shellSQL != "SELECT 1 AS n" {
+		t.Fatalf("shell SQL=%q", shellSQL)
+	}
+
+	// Every write form is a usage error and never reaches the database.
+	shellSQL = ""
+	for _, write := range []string{
+		"DELETE FROM workspace",
+		"UPDATE workspace SET name = 'x'",
+		"INSERT INTO workspace (id, name, created_at) VALUES ('x','x','x')",
+		"SELECT 1; DELETE FROM workspace",
+		"WITH x AS (SELECT 1) DELETE FROM workspace",
+	} {
+		if code, _, _ := runCLIWithStdin(r, write, "db", "shell", "--read-only"); code != ExitUsage {
+			t.Fatalf("write %q exit=%d want %d", write, code, ExitUsage)
+		}
+	}
+	if shellSQL != "" {
+		t.Fatalf("write statement reached the database: %q", shellSQL)
+	}
+
+	// Empty and oversized stdin are usage errors.
+	if code, _, _ := runCLIWithStdin(r, "   \n", "db", "shell", "--read-only"); code != ExitUsage {
+		t.Fatalf("empty shell stdin exit=%d", code)
+	}
+	if code, _, _ := runCLIWithStdin(r, "SELECT '"+strings.Repeat("x", maxShellSQLBytes)+"'", "db", "shell", "--read-only"); code != ExitUsage {
+		t.Fatalf("oversized shell stdin exit=%d", code)
+	}
+
+	// No maintenance wired: refuse rather than claim success.
+	if code, _, _ := runCLIWithStdin(New("http://127.0.0.1:1", "tok"), "SELECT 1", "db", "shell", "--read-only"); code != ExitUsage {
+		t.Fatalf("unconfigured db shell must be usage error")
 	}
 }
