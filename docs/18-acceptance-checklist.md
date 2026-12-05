@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 53 / 72 |
 | OpenAPI 已路由 | 72 / 72（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 465（internal）/ 466（internal+cmd） |
+| 测试函数 | 467（internal）/ 468（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -489,6 +489,12 @@ FR 域计数（供 §1 行校验）：
 
 - [x] `ACC-79` 真实 server：live SQLite 文件存在；`/acp.db`、`/data/acp.db` 以及 db/sqlite/debug 探针与 5 种 traversal 均 404 且无 SQLite 字节；运行中 `db backup/check/shell --read-only` 通过，shell 写语句 exit 2 且不落库；`db migrate` 只在备份副本上幂等执行，live DB 不作为 migrate 目标。
 - [ ] **FR-ACC4 仍 GAP**：只有 runtime 写与 single-writer 是架构约束，黑盒无法证明；同用户外部 `sqlite3 BEGIN IMMEDIATE` 仍可写 live DB（文件 0644），不能宣称“外部进程不能写”。
+### P55 ENV4 跨环境 config 提升审计 — **已交付（本轮）**
+
+- [x] **FR-ENV4 PASS**（`ACC-80`）：dev `config/export` → prod dry-run/apply，带 `X-ACP-Source-Environment: dev`；prod 配置等于 dev 导出；审计行含操作者、source/target env、diff（file_count/added/sha256/generation）；非法 header 422 且无审计行；dev session/turn 未迁移，prod 不可读。
+- [x] `audit_log.detail` 迁移 0007；export/apply 专用审计 detail 仅路径/计数/digest/generation，不含文档正文或密钥；`GET /v1/audit` 返回 `detail`。
+- [x] 全量 **77/77 PASS**，FR **103/116**、13 GAP；测试 **467 internal / 468 internal+cmd**。
+- [ ] 边界：ENV5 prod 守卫仍 GAP；审计 detail 不替代完整配置 diff 展示。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -500,7 +506,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（76 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**76 PASS / 0 FAIL**；FR 已映射 102/116，其余 14 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（77 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**77 PASS / 0 FAIL**；FR 已映射 103/116，其余 13 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
