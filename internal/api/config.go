@@ -3,11 +3,14 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"path"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -85,6 +88,12 @@ func (s *Server) handleConfigExport(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
+	s.recordConfigAudit(r, "config.export", map[string]any{
+		"operator":           auditActor(r),
+		"source_environment": p.EnvironmentID,
+		"target_environment": "",
+		"diff":               configExportDiff(out),
+	})
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -123,6 +132,11 @@ func (s *Server) handleConfigApply(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, ports.ErrUnsupported)
 		return
 	}
+	sourceEnvironment, err := configSourceEnvironment(r)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
 	req, err := decodeConfigBundle(r, true)
 	if err != nil {
 		writeProblem(w, r, err)
@@ -133,7 +147,116 @@ func (s *Server) handleConfigApply(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
+	// FR-ENV4: every apply (including a dry-run preview) leaves a structured
+	// config audit event beside the generic middleware row.
+	s.recordConfigAudit(r, "config.apply", map[string]any{
+		"operator":           auditActor(r),
+		"source_environment": sourceEnvironment,
+		"target_environment": p.EnvironmentID,
+		"diff":               configApplyDiff(out),
+	})
 	writeJSON(w, http.StatusOK, out)
+}
+
+// configSourceEnvironment validates the optional promotion source header. An
+// absent or blank header means "unknown source": it is recorded as empty and
+// never guessed from other request state.
+func configSourceEnvironment(r *http.Request) (string, error) {
+	value := strings.TrimSpace(r.Header.Get("X-ACP-Source-Environment"))
+	if value == "" {
+		return "", nil
+	}
+	if !validAuditEnvironment(value) {
+		return "", validationFailed(
+			"X-ACP-Source-Environment must be a simple environment id", "/source_environment")
+	}
+	return value, nil
+}
+
+// validAuditEnvironment bounds the header to a conservative id alphabet so a
+// free-form policy string cannot smuggle control characters into the detail.
+func validAuditEnvironment(value string) bool {
+	if value == "" || len(value) > 128 {
+		return false
+	}
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		alnum := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+		if i == 0 {
+			if !alnum {
+				return false
+			}
+			continue
+		}
+		if !alnum && c != '.' && c != '_' && c != '-' && c != ':' {
+			return false
+		}
+	}
+	return true
+}
+
+// configExportDiff summarizes an export without exposing document bodies:
+// a sorted canonical digest over (path, sha256(content)) plus the file count.
+func configExportDiff(out map[string]any) map[string]any {
+	files, _ := out["files"].(map[string]string)
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	digest := sha256.New()
+	for _, name := range names {
+		_, _ = digest.Write([]byte(name))
+		_, _ = digest.Write([]byte{0})
+		sum := sha256.Sum256([]byte(files[name]))
+		_, _ = digest.Write(sum[:])
+	}
+	return map[string]any{
+		"file_count": len(files),
+		"sha256":     hex.EncodeToString(digest.Sum(nil)),
+	}
+}
+
+// configApplyDiff derives the audit diff from the apply response. Only file
+// paths/counts and generation metadata are kept; file contents never enter the
+// audit row.
+func configApplyDiff(out map[string]any) map[string]any {
+	added, updated, removed := []string{}, []string{}, []string{}
+	if changes, ok := out["changes"].(map[string]any); ok {
+		added = auditStringList(changes["added"])
+		updated = auditStringList(changes["updated"])
+		removed = auditStringList(changes["removed"])
+	}
+	files := auditStringList(out["files"])
+	diff := map[string]any{
+		"file_count": len(files),
+		"files":      files,
+		"added":      added,
+		"updated":    updated,
+		"removed":    removed,
+	}
+	for _, key := range []string{"generation", "mode", "changed", "would_change", "dry_run"} {
+		if value, ok := out[key]; ok {
+			diff[key] = value
+		}
+	}
+	return diff
+}
+
+func auditStringList(value any) []string {
+	switch typed := value.(type) {
+	case []string:
+		return typed
+	case []any:
+		out := make([]string, 0, len(typed))
+		for _, item := range typed {
+			if text, ok := item.(string); ok {
+				out = append(out, text)
+			}
+		}
+		return out
+	}
+	return []string{}
 }
 
 // handleConfigRollback restores a recorded generation. It is a config write:

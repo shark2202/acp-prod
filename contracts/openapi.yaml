@@ -1305,6 +1305,15 @@ paths:
       tags: [Config]
       operationId: applyConfig
       summary: Validate and optionally apply a complete config bundle
+      parameters:
+        - name: X-ACP-Source-Environment
+          in: header
+          required: false
+          description: >-
+            Environment id the bundle is promoted from (cross-environment
+            promotion). Recorded in the config.apply audit detail; absent means
+            unknown and is stored as empty, never inferred.
+          schema: {type: string}
       requestBody:
         required: true
         content:
@@ -2857,6 +2866,13 @@ components:
         resource: {type: string}
         result: {type: string}
         request_id: {type: string}
+        detail:
+          type: string
+          description: >-
+            JSON object text with event-specific context. Config export/apply
+            rows carry operator, source_environment, target_environment and a
+            diff summary; document bodies and secret values are never included.
+            Empty when a row has no detail.
         created_at: {type: string, format: date-time}
 
     AuditList:

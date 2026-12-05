@@ -228,6 +228,44 @@ func TestConfigSnapshotFilesMigration(t *testing.T) {
 	}
 }
 
+// The 0007 upgrade adds optional structured audit detail. Existing rows keep
+// NULL and the full rollback/re-apply cycle restores the column.
+func TestAuditDetailMigration(t *testing.T) {
+	db := openMemory(t)
+	ctx := context.Background()
+	mustApply(t, db)
+
+	if !cols(t, db, "audit_log")["detail"] {
+		t.Fatal("audit_log missing detail column")
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO audit_log
+		   (id, workspace_id, environment_id, surface, actor, action, created_at)
+		 VALUES ('aud_legacy', 'ws', 'env', 'http', 'api_key:legacy', 'post /v1/sessions',
+		         '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatalf("insert legacy audit row: %v", err)
+	}
+	var detail sql.NullString
+	if err := db.QueryRowContext(ctx,
+		`SELECT detail FROM audit_log WHERE id='aud_legacy'`).Scan(&detail); err != nil {
+		t.Fatalf("read legacy detail: %v", err)
+	}
+	if detail.Valid {
+		t.Fatalf("legacy audit detail=%q want NULL", detail.String)
+	}
+
+	if err := Rollback(ctx, db); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if tableSet(t, db)["audit_log"] {
+		t.Fatal("audit_log survived rollback")
+	}
+	mustApply(t, db)
+	if !cols(t, db, "audit_log")["detail"] {
+		t.Fatal("audit_log detail column missing after re-apply")
+	}
+}
+
 // The MCP token migration stores only a SHA-256 hash plus a display prefix.
 // Legacy rows may keep a NULL hash; two new rows can never share one.
 func TestMCPTokenSecretMigration(t *testing.T) {

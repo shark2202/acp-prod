@@ -251,11 +251,11 @@ func (t *tx) AppendAudit(ctx context.Context, a ports.AuditRecord) error {
 	_, err := t.conn.ExecContext(ctx,
 		`INSERT INTO audit_log
 		   (id, workspace_id, environment_id, surface, actor, action,
-		    resource, result, ip, user_agent, request_id, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		    resource, result, ip, user_agent, request_id, detail, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, a.WorkspaceID, a.EnvironmentID, a.Surface, a.Actor, a.Action,
 		nullable(a.Resource), nullable(a.Result), nullable(a.IP),
-		nullable(a.UserAgent), nullable(a.RequestID),
+		nullable(a.UserAgent), nullable(a.RequestID), nullable(a.Detail),
 		created.UTC().Format(time.RFC3339))
 	return err
 }

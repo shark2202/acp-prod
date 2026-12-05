@@ -7912,6 +7912,193 @@ def case_cli_profile_config(ctx: CaseContext) -> list[str]:
         alt.stop()
 
 
+def _config_audit_rows(api: HTTP, action: str) -> list[dict[str, Any]]:
+    """Config-specific audit rows with their JSON-object detail parsed."""
+    found: list[dict[str, Any]] = []
+    for row in _audit_rows(api):
+        if row.get("action") != action:
+            continue
+        raw = row.get("detail")
+        raw_text = raw if isinstance(raw, str) else ""
+        require(bool(raw_text.strip()), f"audit {action} detail missing: {row}")
+        try:
+            detail = json.loads(raw_text)
+        except json.JSONDecodeError as exc:
+            raise AcceptanceFailure(f"audit {action} detail is not JSON: {raw!r}") from exc
+        require(isinstance(detail, dict), f"audit {action} detail is not an object: {detail!r}")
+        found.append({"row": row, "detail": detail})
+    return found
+
+
+def case_config_promotion_audit(ctx: CaseContext) -> list[str]:
+    """FR-ENV4: cross-environment promotion only via export + apply, audited.
+
+    Two real deployments run in one test: dev and prod, each with its own
+    bearer, port, DB, object root and config root. A dev runtime session/turn
+    and a config document are created; the document is exported from dev, then
+    applied to prod from that exact export with X-ACP-Source-Environment: dev,
+    first as a dry-run and then for real. Config-specific audit rows on both
+    nodes must carry operator, source/target and a non-empty diff summary with
+    no document body or secret value; prod must never see the dev session/turn.
+    """
+    token_dev = "acceptance-env4-dev-token-not-a-secret"
+    token_prod = "acceptance-env4-prod-token-not-a-secret"
+    dev = ServerFixture(ctx.server.repo_root, token=token_dev)
+    prod = ServerFixture(ctx.server.repo_root, token=token_prod)
+    try:
+        dev.start(env_overrides={"ACP_PROD_ENV": "dev"})
+        prod.start(env_overrides={"ACP_PROD_ENV": "prod"})
+        api_dev = HTTP(dev.base_url, token=dev.token)
+        api_prod = HTTP(prod.base_url, token=prod.token)
+
+        who_dev = _json(api_dev.get("/v1/whoami"), 200, "dev whoami")
+        who_prod = _json(api_prod.get("/v1/whoami"), 200, "prod whoami")
+        require(who_dev.get("environment_id") == "dev", f"dev env={who_dev.get('environment_id')!r}")
+        require(who_prod.get("environment_id") == "prod", f"prod env={who_prod.get('environment_id')!r}")
+
+        # Dev-only runtime state: this must never be promoted to prod.
+        sid, _ = _create_session_http(api_dev, "env4-dev-only-runtime")
+        tid, turn = _run_prompt(api_dev, sid, "env4 runtime state stays in dev")
+        require(turn.get("status") == "succeeded", f"dev turn={turn}")
+
+        # A real config document seeded on dev, with a canary body value that
+        # must not appear in any audit detail (only paths/counts/hashes do).
+        canary = "ENV4_PROMOTION_CANARY_7f3a"
+        trigger_doc = json.dumps(
+            {
+                "version": 1,
+                "items": [
+                    {
+                        "key": "env4-promotion",
+                        "name": canary,
+                        "spec": {
+                            "type": "manual",
+                            "enabled": True,
+                            "target": {"kind": "session", "session": "env4-placeholder"},
+                        },
+                    }
+                ],
+            },
+            separators=(",", ":"),
+        )
+        dev_bundle = {"files": {"triggers.json": trigger_doc}}
+        dev_applied = _json(api_dev.post("/v1/config/apply", dev_bundle), 200, "seed dev config")
+        require(dev_applied.get("applied") is True, f"dev seed apply={dev_applied}")
+
+        # Export dev config: the only supported promotion source.
+        exported = _json(api_dev.get("/v1/config/export"), 200, "export dev config")
+        exported_files = exported.get("files")
+        require(isinstance(exported_files, dict), f"export files={exported_files!r}")
+        require(exported_files.get("triggers.json") == trigger_doc, "export did not return the dev document verbatim")
+        bundle = {"files": exported_files}
+        require(not (prod.config_dir / "triggers.json").exists(), "prod config file exists before promotion")
+
+        # Dry-run first, declaring the source environment explicitly.
+        promotion_header = {"X-ACP-Source-Environment": "dev"}
+        dry = _json(
+            api_prod.post("/v1/config/apply", {**bundle, "dry_run": True}, headers=promotion_header),
+            200,
+            "dry-run promotion to prod",
+        )
+        require(dry.get("applied") is False and dry.get("dry_run") is True, f"promotion dry-run={dry}")
+        require(dry.get("would_change") is True, f"promotion dry-run would_change={dry.get('would_change')}")
+        dry_added = (dry.get("changes") or {}).get("added") or []
+        require("triggers.json" in dry_added, f"dry-run changes={dry.get('changes')}")
+        require(not (prod.config_dir / "triggers.json").exists(), "promotion dry-run wrote prod config")
+
+        # Real apply of the same exported files.
+        promoted = _json(
+            api_prod.post("/v1/config/apply", bundle, headers=promotion_header),
+            200,
+            "promote to prod",
+        )
+        require(promoted.get("applied") is True and promoted.get("changed") is True, f"promotion={promoted}")
+        require(isinstance(promoted.get("generation"), int) and promoted["generation"] >= 1, f"generation={promoted}")
+        promoted_added = (promoted.get("changes") or {}).get("added") or []
+        require("triggers.json" in promoted_added, f"promotion changes={promoted.get('changes')}")
+        require((prod.config_dir / "triggers.json").read_text(encoding="utf-8") == trigger_doc,
+                "prod config file does not match the dev export")
+
+        prod_exported = _json(api_prod.get("/v1/config/export"), 200, "export prod config")
+        require(prod_exported.get("files") == exported_files, "prod export differs from the promoted dev bundle")
+
+        # A malformed source environment is rejected, not silently recorded.
+        bad = api_prod.post(
+            "/v1/config/apply",
+            {**bundle, "dry_run": True},
+            headers={"X-ACP-Source-Environment": "not an env!"},
+        )
+        require(bad.status == 422, f"invalid source header status={bad.status}: {bad.text[:300]}")
+        bad_body = bad.json() or {}
+        require(bad_body.get("code") == "validation_failed", f"invalid source problem={bad_body}")
+        bad_fields = [e.get("field") for e in bad_body.get("errors") or [] if isinstance(e, dict)]
+        require("/source_environment" in bad_fields, f"invalid source fields={bad_fields}")
+        prod_applies = _config_audit_rows(api_prod, "config.apply")
+        require(len(prod_applies) == 2, f"invalid header changed audit rows: {len(prod_applies)}")
+
+        # Dev audit: the export event names the caller environment and a
+        # content-free digest of the exported files.
+        dev_exports = _config_audit_rows(api_dev, "config.export")
+        require(len(dev_exports) >= 1, "dev has no config.export audit row")
+        export_detail = dev_exports[0]["detail"]
+        require(bool(export_detail.get("operator")), f"dev export operator missing: {export_detail}")
+        require(export_detail.get("source_environment") == "dev", f"dev export source={export_detail}")
+        require(export_detail.get("target_environment") == "", f"dev export target={export_detail}")
+        export_diff = export_detail.get("diff") or {}
+        require(export_diff.get("file_count", 0) >= 1, f"dev export diff={export_diff}")
+        require(re.fullmatch(r"[0-9a-f]{64}", str(export_diff.get("sha256", ""))) is not None,
+                f"dev export sha256={export_diff.get('sha256')!r}")
+        require(canary not in json.dumps(export_detail), "dev export detail leaked the document body")
+
+        # Prod audit: both the preview and the real apply leave config-specific
+        # rows with operator/source/target and a non-empty diff summary.
+        dry_rows = [r for r in prod_applies if (r["detail"].get("diff") or {}).get("dry_run") is True]
+        real_rows = [r for r in prod_applies if (r["detail"].get("diff") or {}).get("dry_run") is False]
+        require(len(dry_rows) == 1 and len(real_rows) == 1,
+                f"prod config.apply dry/real rows={len(dry_rows)}/{len(real_rows)}")
+        for entry in prod_applies:
+            detail = entry["detail"]
+            require(bool(detail.get("operator")), f"prod apply operator missing: {detail}")
+            require(detail.get("source_environment") == "dev", f"prod apply source={detail}")
+            require(detail.get("target_environment") == "prod", f"prod apply target={detail}")
+            diff = detail.get("diff") or {}
+            require(bool(diff), f"prod apply diff empty: {detail}")
+            require(diff.get("file_count") == 1, f"prod apply diff file_count={diff.get('file_count')}")
+            require("triggers.json" in (diff.get("added") or []), f"prod apply diff added={diff.get('added')}")
+            require(canary not in json.dumps(detail), "prod apply detail leaked the document body")
+
+        # Runtime state is not promoted: prod cannot see the dev session/turn,
+        # while dev still owns them.
+        cross_session = api_prod.get(f"/v1/sessions/{sid}")
+        require(cross_session.status == 404, f"prod GET dev session={cross_session.status} want 404")
+        require(sid not in cross_session.text, "prod 404 echoed the dev session id")
+        prod_sessions = _session_list(api_prod)
+        require(all(row.get("id") != sid for row in prod_sessions), f"prod listed dev session: {prod_sessions}")
+        require(sid not in json.dumps(prod_sessions), "prod session list contains the dev session id")
+        cross_turn = api_prod.get(f"/v1/turns/{tid}")
+        require(cross_turn.status == 404, f"prod GET dev turn={cross_turn.status} want 404")
+        require(tid not in cross_turn.text, "prod 404 echoed the dev turn id")
+        dev_session = _json(api_dev.get(f"/v1/sessions/{sid}"), 200, "dev session after promotion")
+        require(dev_session.get("id") == sid, f"dev session changed: {dev_session}")
+        dev_turn = _json(api_dev.get(f"/v1/turns/{tid}"), 200, "dev turn after promotion")
+        require(dev_turn.get("status") == "succeeded", f"dev turn changed: {dev_turn}")
+        require(_session_list(api_prod) == [], "prod holds session rows after config-only promotion")
+
+        return [
+            f"dev env=dev prod env=prod; dev session={sid} turn={tid} stayed on dev",
+            f"dev export: files=triggers.json sha256={export_diff['sha256'][:16]}... file_count={export_diff['file_count']}",
+            f"prod dry-run applied=false dry_run=true added=triggers.json generation={dry.get('generation')}",
+            f"prod apply applied=true changed=true generation={promoted['generation']} added=triggers.json; prod export equals dev files",
+            f"dev audit config.export operator={export_detail['operator'][:24]}... source=dev target=''",
+            f"prod audit config.apply rows=2 (dry-run+apply) operator set source=dev target=prod diff.file_count=1 added=triggers.json",
+            "audit details contain no document body/canary; invalid X-ACP-Source-Environment -> 422 /source_environment with no extra audit row",
+            "prod 404s the dev session/turn (ids not echoed), lists no dev session, holds no session rows; dev session/turn remain readable",
+        ]
+    finally:
+        prod.cleanup()
+        dev.cleanup()
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -8617,6 +8804,25 @@ CASES: list[Case] = [
             "proving the callback failure neither closed nor rolled back the escalation."
         ),
         fn=case_default_notifier_callback_isolation,
+    ),
+    Case(
+        id="ACC-80",
+        title="Cross-environment config promotion via export+apply is audited; runtime state stays put",
+        requirements=("FR-ENV4",),
+        description=(
+            "Two real ServerFixture deployments run in one test: dev and prod, each with its own bearer, "
+            "port, DB, object root and config root. A dev-only session/turn and a config document are "
+            "created; the document is exported from dev and applied to prod from that exact export with "
+            "X-ACP-Source-Environment: dev, first dry-run (no file write) and then for real. The prod "
+            "export equals the dev files. Audit on dev has a config.export row; audit on prod has exactly "
+            "two config.apply rows (dry-run+apply). Every audited promotion row (the dev export and both "
+            "prod applies) carries a non-empty operator, the expected source/target environment (dev export "
+            "empty target, prod apply source=dev target=prod), and a diff summary with file_count/added "
+            "paths/sha256 or generation; document bodies and a canary are absent. A malformed source header "
+            "is 422 /source_environment and adds no audit row. Prod 404s and lists no dev session/turn and "
+            "holds no session rows, while the dev session/turn remain readable: only config is promoted."
+        ),
+        fn=case_config_promotion_audit,
     ),
     Case(
         id="ACC-47",
