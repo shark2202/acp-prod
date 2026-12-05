@@ -190,6 +190,7 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | DELETE | `/v1/sender-pools/{pool_id}` | 删除 |
 | POST | `/v1/messages` | 发送出站消息（email 或 webhook），202 |
 | GET | `/v1/messages/{message_id}` | 状态、尝试记录与投递事件 |
+| POST | `/v1/messages/{message_id}/process` | 执行发送前 reserve（URL/抑制/幂等/日配额）并投递；配额耗尽 `429 quota_exceeded`，消息行保留 `failed/quota_exceeded`，其他失败为 200 投影 |
 | POST | `/v1/messages/{message_id}/replay` | 人工重投：以原 `message_id` 派生幂等键重发，复用审计关联 |
 | GET | `/v1/suppressions` | 抑制名单（email 目标地址） |
 | POST | `/v1/suppressions` | 添加 |

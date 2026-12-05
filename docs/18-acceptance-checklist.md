@@ -17,10 +17,10 @@ status: living
 |---|---|
 | FR 总数 | 116 |
 | `/v1` 路由 | 104 |
-| OpenAPI path / op | 50 / 69 |
-| OpenAPI 已路由 | 69 / 69（缺 0） |
+| OpenAPI path / op | 51 / 70 |
+| OpenAPI 已路由 | 70 / 70（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 450（internal）/ 451（internal+cmd） |
+| 测试函数 | 456（internal）/ 457（internal+cmd） |
 | CLI case 标签（含嵌套） | 87 |
 | docs（00–18） | 19 |
 
@@ -319,7 +319,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `FileProvider` 记住已加载的配置文档；文档从 media 删除后 `MissingFiles` 返回缺失路径。
 - [x] `GET /v1/config/status.file_missing` 不再固定空数组，而是报告已删除的 `triggers.json` 等文档；投影保留上一版，避免静默丢失。
 - [x] 单元 `TestFileProviderReportsMissingFiles`；独立 `ACC-43` 真实创建/删除配置文档并检查 status。
-- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 将测试基线更新为 **450/451**。
+- [x] 全量 **43/43 PASS**，FR **74/116**、42 GAP；后续 P29 扩充测试基线（当前值见 `BEGIN:auto` 块）。
 - 未做：CFG8 的 trigger 本体 `file_missing` 标记、config resolve 独立黑盒注入、P6/P7。
 ### P28 CLI 备份/DB 完整性独立验收 — **已交付（本轮）**
 
@@ -333,7 +333,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `codeOfError` 将 ACP JSON-RPC `-32603` 归类为 `provider_error`（不再把所有 agent provider 失败伪装成 `internal_error`）；`-32601` 归类为 `agent_method_not_found`。新增 `TestCodeOfErrorProviderFailure`。
 - [x] 新增 `scripts/real_acp_smoke.py`：真实 `hermes-acp` 二进制 + 临时 SQLite，创建会话→提交 turn→断言 `succeeded`；实跑 **REAL ACP SMOKE: PASS**。
 - [x] `codex-acp` 真实 wire 验证：initialize + session/new（绝对 cwd）成功；prompt 因该账号无模型权限返回 provider 403，归类为 `provider_error`，不是产品 502/internal_error。
-- [x] 全量测试 **450 internal / 451 internal+cmd**；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
+- [x] 全量测试（当时基线，当前值见 `BEGIN:auto` 块）；独立验收仍 **44/44 PASS**，FR **75/116**、41 GAP。
 - 未做（P29 时）：OPCTEAM 专用 `acp-link` 未安装（本机没有该二进制）；P6/P7、config resolve 独立黑盒注入（已由 P39/ACC-58 覆盖）仍未关闭。
 ### P30 配置冲突持久化 / resolve — **已交付（本轮）**
 
@@ -414,8 +414,17 @@ FR 域计数（供 §1 行校验）：
 
 - [x] `ACP_PROD_ACP_PROTOCOL_VERSION` / `--acp-protocol-version`（默认 1，支持 1/2）；initialize 请求使用所选版本。
 - [x] agent 回复必须与请求版本一致；不匹配 502 `agent_protocol_mismatch`；未知字段安全忽略；非法启动值拒绝。
-- [x] `ACC-61` 真实覆盖 v1 默认、v2 + 未知字段、agent 99 拒绝、env=3 启动拒绝；全量 **59/59 PASS**，FR **88/116**、28 GAP，FR-S7 PASS。
+- [x] `ACC-61` 真实覆盖 v1 默认、v2 + 未知字段、agent 99 拒绝、env=3 启动拒绝；P42 当时全量 **59/59 PASS**，FR **88/116**、28 GAP，FR-S7 PASS。
 - [ ] 边界：v2 仅覆盖 initialize + 共用 `session/new`/`session/prompt`；v2-only prompt lifecycle、idempotencyKey、subagent/tool cancel 语义未实现；版本为进程级，不支持并发混合版本会话。
+### P43 WebSocket 完整性与发送配额 HTTP 契约 — **已交付（本轮）**
+
+- [x] `/v1/ws` 收到 RFC6455 close 帧后回写同 code 的 close 帧（空/非法 code 归一到 1000，3000–4999 私有码保留）；close 后不再写事件帧，JSON `{"type":"close"}` 同样回写 close。
+- [x] `subscribe.payload.subscriptions[]` 全部建立：逐项 `from_seq`/`resume_from`、逐项 debug 管理员校验、重复 id 拒绝、任一项 cursor 非法则整帧 resync 且不订阅；每项单独 `subscribed` 和 `subscription_id` 事件分流。
+- [x] **FR-ACC3 PASS**（`ACC-62`：握手/认证/欢迎/心跳/ack/subscribe/过滤/resume/future resync/close code/双订阅多路复用）。
+- [x] `POST /v1/messages/{id}/process` 配额耗尽返回结构化 **HTTP 429** `quota_exceeded`（problem+json + `Retry-After`），消息行仍为 `failed/quota_exceeded`，不额外投递；其他失败（如 `transport_unavailable`）仍为 200 投影。
+- [x] **FR-SND8 PASS**（`ACC-68`：404/422 无 sender 错误、429 + code、审计行、无额外连接）；`ACC-67` 保留 fail-closed 机制验证。
+- [x] 全量 **65/65 PASS**，FR **92/116**、24 GAP；测试 **456 internal / 457 internal+cmd**。
+- [ ] 边界：WS 单连接订阅上限/`unsubscribe`、显式 slow-consumer `lag` 仍未实现；`FR-E4` 保持 GAP。`Retry-After` 由下一个 UTC 午夜计算，未读取 sender 持久化 `reset_at`。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -427,7 +436,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（59 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**59 PASS / 0 FAIL**；FR 已映射 88/116，其余 28 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（65 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**65 PASS / 0 FAIL**；FR 已映射 92/116，其余 24 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

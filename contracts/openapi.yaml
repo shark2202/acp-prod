@@ -950,6 +950,43 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/messages/{message_id}/process:
+    post:
+      tags: [Messages]
+      operationId: processMessage
+      summary: Reserve and deliver an accepted message
+      description: |
+        Runs the sender pre-send reserve (URL policy, suppression, idempotency,
+        daily quota) and delivers outside the transaction. A sender whose daily
+        quota is exhausted returns 429 quota_exceeded as problem+json; the
+        durable message row is still failed/quota_exceeded and no second
+        delivery attempt is opened.
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Processed; message projection (including non-quota failures)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '429':
+          description: Sender daily quota exhausted
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/messages/{message_id}/replay:
     post:
       tags: [Messages]
