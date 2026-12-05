@@ -215,6 +215,7 @@ serve flags:
   --db PATH                   SQLite database path (env ACP_PROD_DB)
   --config-root DIR           authoritative config directory (env ACP_PROD_CONFIG_ROOT)
   --agent-key KEY             adapter key (env ACP_PROD_AGENT_KEY)
+  --acp-protocol-version N    ACP initialize protocolVersion: 1 stable (default) or 2 preview
   --agent-cmd CMD             agent executable (env ACP_PROD_AGENT_CMD)
   --agent-args ARGS           extra agent arguments (env ACP_PROD_AGENT_ARGS)
   --open                      open the WebUI in a browser after readiness

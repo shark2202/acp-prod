@@ -8,11 +8,11 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `0f0ec3f` |
-| 独立验收 | **69/69 PASS**，FR **96/116**，20 GAP |
-| 测试函数 | **458 internal / 459 internal+cmd** |
+| 代码/证据 HEAD | `b2eb8bc` |
+| 独立验收 | **70/70 PASS**，FR **97/116**，19 GAP |
+| 测试函数 | **460 internal / 461 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
-| 门禁 | `make a0` PASS；`release_gate` PASS（`12c6f03`）；claims/closure **37/37**/consistency **35/35** PASS |
+| 门禁 | `make a0` PASS；`release_gate` PASS（`b2eb8bc`）；claims/closure **37/37**/consistency **35/35** PASS |
 
 P25–P42 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN16 已由 P45/ACC-70 补齐）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 v1/v2 协商由 P42 交付；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；response_duplicate 由 P41 交付；ACP v1/v2 协商由 P42 交付（v2 仅 initialize+共用 session/prompt）；P6/P7 仍为 GAP。
 
@@ -691,6 +691,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-05T05:15Z **P46：SEN15 nudge 语义 + human reply source**：ACC-71 真实覆盖 actions 不含 nudge/enabled=false 不注入、max_nudges=1/2 的计数与 heartbeat 升级、nudge 不单独创建 Escalation/通知、固定信封不编造 goal；产品修复 human escalation reply 走独立 `WakeReply`，注入 `source=supervision_reply`，与 nudge `source=supervision` 区分（ACC-48 同步）。全量 **68/68 PASS**、FR **95/116**、21 GAP；测试 **458 internal / 459 internal+cmd**。边界：无 agent-side goal/open-task 状态，nudge 仅固定信封+受限 append。
 
 - 2026-12-05T05:35Z **P47：SEN13 detector 确定性 + 模块管理员边界**：ACC-72 真实覆盖 response_duplicate 在 classifier 已配置时 0 次 classifier 请求、text/tool 异常 3 次后 nudge→loop；detector 关闭时 0 动作且 classifier 实际调用；classifier 连接拒绝 NOOP；mcp:self/operator 不能直接写/安装模块，admin 可安装并写策略。全量 **69/69 PASS**、FR **96/116**、20 GAP；测试 **458 internal / 459 internal+cmd**。边界：operator MCP 先 pending_approval，422+Pointer 在审批应用/admin 写入边界。
+
+- 2026-12-05T05:52Z **P48：CLI6 本地 DB 管理完整面**：新增 `db vacuum` 与 `shell --read-only`（一次性 stdin 查询、只读连接 + query_only、拒绝写/多语句），ACC-73 真实覆盖 migrate/backup/check/幂等 migrate/vacuum/只读 SELECT/写拒绝；FR-CLI6 PASS。全量 **70/70 PASS**、FR **97/116**、19 GAP；测试 **460 internal / 461 internal+cmd**。边界：vacuum 活跃写库受 busy timeout 影响；--db 由 ACP_PROD_DB 提供。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```
