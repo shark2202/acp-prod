@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-05（ACP v1/v2 协商）
+
+* **S7**：P42 增加 `ACP_PROD_ACP_PROTOCOL_VERSION`/`--acp-protocol-version`，initialize 请求版本可配；agent 回复必须一致，非法值启动拒绝。
+* **验收**：ACC-61 真实覆盖 v1/v2/99/env=3；全量 59/59 PASS，FR 88/116，28 GAP。
+* **边界**：v2 仅 initialize + 共用 session/new/prompt；进程级选择，不支持并发混合版本。
+
 ## 2026-12-05（集成 App 交付：CLI + 运行时 + 内嵌 WebUI）
 
 * 新增 `app/` 单二进制：`app serve` 同源提供 `/v1`、`/hooks`、健康/指标与内嵌 SPA；
