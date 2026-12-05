@@ -2,8 +2,10 @@ package db
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"acpprod/internal/platform/migrate"
@@ -84,5 +86,88 @@ func TestBackupRejectsBadDestination(t *testing.T) {
 	}
 	if err := Backup(ctx, src, "bad\npath.db"); err == nil {
 		t.Fatal("control-character destination accepted")
+	}
+}
+
+// CLI6: VACUUM compacts in place, and the shell executes exactly one read-only
+// statement on a connection that cannot write even if validation is bypassed.
+func TestVacuumAndReadOnlyShell(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	src := filepath.Join(dir, "acp.db")
+
+	live, err := Open(src)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if err := live.Migrate(ctx); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if _, err := live.ExecContext(ctx, `INSERT INTO workspace (id, name, created_at) VALUES ('ws_cli6', 'CLI6', '2026-12-05T00:00:00Z')`); err != nil {
+		t.Fatalf("seed workspace: %v", err)
+	}
+	// Keep the writable connection open (the runtime's WAL handle) while the
+	// shell connects read-only: that is the production coexistence shape.
+	_ = live.PingContext(ctx)
+
+	res, err := QueryReadOnlyPath(ctx, src, "SELECT id, name FROM workspace ORDER BY id")
+	if err != nil {
+		t.Fatalf("QueryReadOnlyPath select: %v", err)
+	}
+	if got, want := strings.Join(res.Columns, ","), "id,name"; got != want {
+		t.Fatalf("columns=%q want %q", got, want)
+	}
+	if len(res.Rows) != 1 || len(res.Rows[0]) != 2 || res.Rows[0][0] != "ws_cli6" || res.Rows[0][1] != "CLI6" {
+		t.Fatalf("rows=%v", res.Rows)
+	}
+
+	// PRAGMA reads are allowed; assignments are rejected before execution.
+	if _, err := QueryReadOnlyPath(ctx, src, "PRAGMA table_info(workspace)"); err != nil {
+		t.Fatalf("read-only PRAGMA: %v", err)
+	}
+	if _, err := QueryReadOnlyPath(ctx, src, "PRAGMA user_version=7"); err == nil {
+		t.Fatal("PRAGMA assignment accepted")
+	}
+	// The connection itself is query_only even though the file is writable.
+	pragma, err := QueryReadOnlyPath(ctx, src, "PRAGMA query_only")
+	if err != nil {
+		t.Fatalf("query_only: %v", err)
+	}
+	if len(pragma.Rows) != 1 || len(pragma.Rows[0]) != 1 || fmt.Sprint(pragma.Rows[0][0]) != "1" {
+		t.Fatalf("query_only=%v want 1", pragma.Rows)
+	}
+
+	for _, write := range []string{
+		"DELETE FROM workspace",
+		"INSERT INTO workspace (id, name, created_at) VALUES ('evil', 'evil', 'x')",
+		"UPDATE workspace SET name = 'evil'",
+		"SELECT 1; DELETE FROM workspace",
+	} {
+		if _, err := QueryReadOnlyPath(ctx, src, write); err == nil {
+			t.Fatalf("write statement accepted: %q", write)
+		}
+	}
+	res, err = QueryReadOnlyPath(ctx, src, "SELECT COUNT(*) AS n FROM workspace")
+	if err != nil {
+		t.Fatalf("count after writes: %v", err)
+	}
+	if len(res.Rows) != 1 || fmt.Sprint(res.Rows[0][0]) != "1" {
+		t.Fatalf("workspace mutated: %v", res.Rows)
+	}
+
+	// VACUUM needs the write lock; release the simulated runtime handle first.
+	_ = live.Close()
+	if err := VacuumPath(ctx, src); err != nil {
+		t.Fatalf("VacuumPath: %v", err)
+	}
+	if err := IntegrityCheck(ctx, src); err != nil {
+		t.Fatalf("integrity after vacuum: %v", err)
+	}
+	res, err = QueryReadOnlyPath(ctx, src, "SELECT COUNT(*) AS n FROM workspace")
+	if err != nil {
+		t.Fatalf("count after vacuum: %v", err)
+	}
+	if len(res.Rows) != 1 || fmt.Sprint(res.Rows[0][0]) != "1" {
+		t.Fatalf("vacuum lost data: %v", res.Rows)
 	}
 }

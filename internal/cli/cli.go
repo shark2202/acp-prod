@@ -41,6 +41,17 @@ type DBMaintenance struct {
 	Backup  func(ctx context.Context, dst string) error
 	Check   func(ctx context.Context) error
 	Migrate func(ctx context.Context) error
+	Vacuum  func(ctx context.Context) error
+	// ShellReadOnly executes one read-only statement and returns its columns
+	// and rows. The storage implementation must open the database read-only.
+	ShellReadOnly func(ctx context.Context, sql string) (DBQueryResult, error)
+}
+
+// DBQueryResult is the deterministic shell output shape. Rows is non-nil even
+// for zero rows so JSON encodes [] rather than null.
+type DBQueryResult struct {
+	Columns []string `json:"columns"`
+	Rows    [][]any  `json:"rows"`
 }
 
 // Runner is a thin client: every command maps to a public /v1 endpoint, never
@@ -122,7 +133,8 @@ func parseArgs(argv []string) (*parsed, error) {
 		case strings.HasPrefix(a, "--"):
 			name := a[2:]
 			if name == "follow" || name == "token-stdin" || name == "all" ||
-				name == "dry-run" || name == "yes" || name == "via-api" {
+				name == "dry-run" || name == "yes" || name == "via-api" ||
+				name == "read-only" {
 				p.flags[name] = "true"
 				continue
 			}
@@ -503,6 +515,10 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		return c.dbSimple(ctx, "check", c.maint.Check, stdout, stderr)
 	case "db migrate":
 		return c.dbSimple(ctx, "migrate", c.maint.Migrate, stdout, stderr)
+	case "db vacuum":
+		return c.dbSimple(ctx, "vacuum", c.maint.Vacuum, stdout, stderr)
+	case "db shell":
+		return c.dbShell(ctx, p, stdout, stderr)
 
 	default:
 		_, _ = io.WriteString(stderr, "unknown command: "+cmd+"\n")
@@ -1221,4 +1237,162 @@ func (c *Runner) dbSimple(ctx context.Context, verb string, fn func(context.Cont
 	}
 	_, _ = io.WriteString(stdout, "db "+verb+": ok\n")
 	return ExitOK, nil
+}
+
+// maxShellSQLBytes bounds the statement read from stdin so `db shell` cannot
+// be used to buffer an unbounded document in memory.
+const maxShellSQLBytes = 64 << 10
+
+// dbShell is the local read-only SQL shell (CLI6). --read-only is mandatory:
+// without it the command is a usage error before any database is opened. SQL
+// arrives on stdin, is bounded, and must be one SELECT/PRAGMA/EXPLAIN; output
+// is deterministic columnar JSON.
+func (c *Runner) dbShell(ctx context.Context, p *parsed, stdout, stderr io.Writer) (ports.ExitCode, error) {
+	const usage = "usage: db shell --read-only (SQL on stdin: one SELECT, PRAGMA or EXPLAIN statement)"
+	if p.flags["read-only"] != "true" {
+		return usageErr(stderr, usage)
+	}
+	if c.maint.ShellReadOnly == nil {
+		_, _ = io.WriteString(stderr, "db maintenance is not configured on this build\n")
+		return ExitUsage, nil
+	}
+	if c.stdin == nil {
+		return usageErr(stderr, usage+": SQL must be provided on stdin")
+	}
+	data, err := io.ReadAll(io.LimitReader(c.stdin, maxShellSQLBytes+1))
+	if err != nil {
+		_, _ = io.WriteString(stderr, "db shell: read stdin: "+err.Error()+"\n")
+		return ExitError, nil
+	}
+	if len(data) > maxShellSQLBytes {
+		return usageErr(stderr, "db shell: SQL on stdin exceeds 65536 bytes")
+	}
+	sqlText := strings.TrimSpace(string(data))
+	if sqlText == "" {
+		return usageErr(stderr, "db shell: SQL on stdin is empty")
+	}
+	if err := validateShellSQL(sqlText); err != nil {
+		return usageErr(stderr, "db shell: "+err.Error())
+	}
+	res, err := c.maint.ShellReadOnly(ctx, sqlText)
+	if err != nil {
+		_, _ = io.WriteString(stderr, "db shell failed: "+err.Error()+"\n")
+		return ExitError, nil
+	}
+	out, err := json.Marshal(res)
+	if err != nil {
+		_, _ = io.WriteString(stderr, "db shell: encode result: "+err.Error()+"\n")
+		return ExitError, nil
+	}
+	_, _ = stdout.Write(out)
+	_, _ = io.WriteString(stdout, "\n")
+	return ExitOK, nil
+}
+
+var errShellSQL = errors.New("expected exactly one read-only SELECT, PRAGMA or EXPLAIN statement")
+
+// validateShellSQL mirrors the storage-layer check so obvious misuse exits 2
+// without opening the database. The db package repeats it as the boundary.
+func validateShellSQL(query string) error {
+	stmt := strings.TrimSpace(query)
+	for {
+		if strings.HasPrefix(stmt, "--") {
+			nl := strings.IndexByte(stmt, '\n')
+			if nl < 0 {
+				return errShellSQL
+			}
+			stmt = strings.TrimSpace(stmt[nl+1:])
+			continue
+		}
+		if strings.HasPrefix(stmt, "/*") {
+			end := strings.Index(stmt[2:], "*/")
+			if end < 0 {
+				return errShellSQL
+			}
+			stmt = strings.TrimSpace(stmt[2+end+2:])
+			continue
+		}
+		break
+	}
+	if stmt == "" {
+		return errShellSQL
+	}
+	trimmed := strings.TrimRight(stmt, " 	\r\n")
+	if strings.HasSuffix(trimmed, ";") {
+		trimmed = strings.TrimRight(trimmed[:len(trimmed)-1], " 	\r\n")
+	}
+	if shellStatementSeparator(trimmed) {
+		return errShellSQL
+	}
+	switch shellFirstKeyword(trimmed) {
+	case "SELECT", "EXPLAIN":
+		return nil
+	case "PRAGMA":
+		if strings.Contains(trimmed, "=") {
+			return errors.New("PRAGMA assignments are not allowed in the read-only shell")
+		}
+		return nil
+	default:
+		return errShellSQL
+	}
+}
+
+// shellFirstKeyword returns the first alphabetic token, skipping leading
+// punctuation such as an opening parenthesis.
+func shellFirstKeyword(s string) string {
+	i := 0
+	for i < len(s) && !shellAlpha(s[i]) {
+		i++
+	}
+	j := i
+	for j < len(s) && shellAlpha(s[j]) {
+		j++
+	}
+	return strings.ToUpper(s[i:j])
+}
+
+func shellAlpha(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// shellStatementSeparator reports whether a ; appears outside quoted text and
+// comments. Unterminated quotes/comments are treated as unsafe.
+func shellStatementSeparator(s string) bool {
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if quote != 0 {
+			if c == quote {
+				if i+1 < len(s) && s[i+1] == quote {
+					i++
+					continue
+				}
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '\'', '"', '`':
+			quote = c
+		case '[':
+			quote = ']'
+		case '-':
+			if i+1 < len(s) && s[i+1] == '-' {
+				for i < len(s) && s[i] != '\n' {
+					i++
+				}
+			}
+		case '/':
+			if i+1 < len(s) && s[i+1] == '*' {
+				end := strings.Index(s[i+2:], "*/")
+				if end < 0 {
+					return true
+				}
+				i += end + 3
+			}
+		case ';':
+			return true
+		}
+	}
+	return quote != 0
 }

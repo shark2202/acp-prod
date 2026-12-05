@@ -5,7 +5,8 @@
 //
 // Configuration is taken from the environment (never argv, so tokens stay out of
 // `ps`): ACP_PROD_API_URL selects the control plane, ACP_PROD_TOKEN / a 0600
-// token file authenticate, and ACP_PROD_DB enables `acp db backup|check|migrate`.
+// token file authenticate, and ACP_PROD_DB enables `acp db
+// backup|check|migrate|vacuum|shell --read-only`.
 package main
 
 import (
@@ -30,6 +31,16 @@ func main() {
 			},
 			Migrate: func(ctx context.Context) error {
 				return db.MigratePath(ctx, dbPath)
+			},
+			Vacuum: func(ctx context.Context) error {
+				return db.VacuumPath(ctx, dbPath)
+			},
+			ShellReadOnly: func(ctx context.Context, query string) (cli.DBQueryResult, error) {
+				res, err := db.QueryReadOnlyPath(ctx, dbPath, query)
+				if err != nil {
+					return cli.DBQueryResult{}, err
+				}
+				return cli.DBQueryResult{Columns: res.Columns, Rows: res.Rows}, nil
 			},
 		})
 	}

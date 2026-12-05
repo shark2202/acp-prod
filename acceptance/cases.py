@@ -3398,6 +3398,88 @@ def case_db_backup_restore(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_cli_db_local_operations(ctx: CaseContext) -> list[str]:
+    """FR-CLI6: all five local db administrator operations on a temp database."""
+    db_path = ctx.server.work_root / "cli6-local.db"
+    backup = ctx.server.work_root / "cli6-local-backup.db"
+    env = dict(os.environ)
+    env["ACP_PROD_DB"] = str(db_path)
+    acp = str(ctx.server.bin("acp"))
+
+    def run(args: list[str], stdin_text: str | None = None) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [acp, "db", *args],
+            env=env,
+            input=stdin_text,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=60,
+        )
+
+    migrate = run(["migrate"])
+    require(migrate.returncode == 0, f"migrate exit={migrate.returncode}: {migrate.stderr[-300:]}")
+    require("db migrate: ok" in migrate.stdout, f"migrate output={migrate.stdout!r}")
+
+    # Seed one row through the schema migrate just created; the shell under
+    # test only ever reads it.
+    con = sqlite3.connect(db_path)
+    try:
+        con.execute(
+            "INSERT INTO workspace (id, name, created_at) VALUES (?, ?, ?)",
+            ("acc73", "ACC-73", "2026-12-05T00:00:00Z"),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+    backup_result = run(["backup", "--to", str(backup)])
+    require(backup_result.returncode == 0, f"backup exit={backup_result.returncode}: {backup_result.stderr[-300:]}")
+    require(backup.is_file() and backup.stat().st_size > 0, f"backup missing/empty: {backup}")
+
+    check = run(["check"])
+    require(check.returncode == 0, f"check exit={check.returncode}: {check.stderr[-300:]}")
+    require("db check: ok" in check.stdout, f"check output={check.stdout!r}")
+
+    migrate_again = run(["migrate"])
+    require(migrate_again.returncode == 0, f"idempotent migrate exit={migrate_again.returncode}: {migrate_again.stderr[-300:]}")
+
+    vacuum = run(["vacuum"])
+    require(vacuum.returncode == 0, f"vacuum exit={vacuum.returncode}: {vacuum.stderr[-300:]}")
+    require("db vacuum: ok" in vacuum.stdout, f"vacuum output={vacuum.stdout!r}")
+
+    selected = run(["shell", "--read-only"], "SELECT id, name FROM workspace ORDER BY id\n")
+    require(selected.returncode == 0, f"shell select exit={selected.returncode}: {selected.stderr[-300:]}")
+    try:
+        payload = json.loads(selected.stdout)
+    except json.JSONDecodeError as exc:
+        raise AcceptanceFailure(f"shell output is not JSON ({exc}): {selected.stdout[-300:]!r}") from exc
+    require(payload.get("columns") == ["id", "name"], f"shell columns={payload}")
+    require(payload.get("rows") == [["acc73", "ACC-73"]], f"shell rows={payload}")
+
+    write_attempt = run(["shell", "--read-only"], "DELETE FROM workspace\n")
+    require(
+        write_attempt.returncode == 2,
+        f"write attempt exit={write_attempt.returncode} want 2: stdout={write_attempt.stdout[-200:]!r} stderr={write_attempt.stderr[-200:]!r}",
+    )
+    after_write = run(["shell", "--read-only"], "SELECT COUNT(*) AS n FROM workspace\n")
+    require(after_write.returncode == 0, f"post-write select exit={after_write.returncode}: {after_write.stderr[-300:]}")
+    after_payload = json.loads(after_write.stdout)
+    require(after_payload.get("rows") == [[1]], f"write attempt mutated the DB: {after_payload}")
+
+    no_flag = run(["shell"], "SELECT 1\n")
+    require(no_flag.returncode == 2, f"shell without --read-only exit={no_flag.returncode} want 2")
+    require("--read-only" in no_flag.stderr, f"shell usage stderr={no_flag.stderr[-300:]!r}")
+
+    return [
+        f"migrate exit=0 (fresh temp DB {db_path.name}); backup={backup.name} bytes={backup.stat().st_size}",
+        "check exit=0; idempotent migrate exit=0; vacuum exit=0",
+        f"shell --read-only SELECT exit=0 columns={payload['columns']} rows={payload['rows']}",
+        "shell write attempt exit=2; workspace row count still 1 (no mutation)",
+        "shell without --read-only exit=2 with usage",
+    ]
+
+
 def case_workspace_quota(ctx: CaseContext) -> list[str]:
     """FR-OPS3: workspace session/turn hard limits return 429 quota_exceeded."""
     other = ServerFixture(ctx.server.repo_root)
@@ -7038,6 +7120,19 @@ CASES: list[Case] = [
         requirements=("FR-OPS5",),
         description="The real acp CLI VACUUMs the live DB to a backup and the copy passes db check.",
         fn=case_db_backup_restore,
+    ),
+    Case(
+        id="ACC-73",
+        title="CLI local db operations: backup, check, migrate, vacuum and read-only shell",
+        requirements=("FR-CLI6",),
+        description=(
+            "The real acp binary runs all five local administrator operations on a fresh temporary SQLite "
+            "database: db migrate creates the schema, db backup --to writes a consistent copy, db check passes, "
+            "a second db migrate is idempotent, and db vacuum compacts in place. db shell --read-only executes "
+            "one SELECT on stdin and prints deterministic columnar JSON; a DELETE attempt exits 2 without "
+            "mutating the row, and db shell without --read-only exits 2 with usage. No network surface is used."
+        ),
+        fn=case_cli_db_local_operations,
     ),
     Case(
         id="ACC-43",

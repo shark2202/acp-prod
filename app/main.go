@@ -108,6 +108,16 @@ func runCLI(args []string) {
 			Migrate: func(ctx context.Context) error {
 				return db.MigratePath(ctx, dbPath)
 			},
+			Vacuum: func(ctx context.Context) error {
+				return db.VacuumPath(ctx, dbPath)
+			},
+			ShellReadOnly: func(ctx context.Context, query string) (cli.DBQueryResult, error) {
+				res, err := db.QueryReadOnlyPath(ctx, dbPath, query)
+				if err != nil {
+					return cli.DBQueryResult{}, err
+				}
+				return cli.DBQueryResult{Columns: res.Columns, Rows: res.Rows}, nil
+			},
 		})
 	}
 	code, _ := runner.Run(context.Background(), args, os.Stdin, os.Stdout, os.Stderr)
