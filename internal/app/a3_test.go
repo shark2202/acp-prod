@@ -144,11 +144,12 @@ func TestAppA31_ParkReply(t *testing.T) {
 	if reply["status"] != "resolved" {
 		t.Fatalf("A3-1: reply status=%v want resolved", reply["status"])
 	}
-	// The reply woke the same session: a supervision-sourced turn was persisted.
+	// The reply woke the same session: a supervision_reply-sourced turn was
+	// persisted, distinct from a Kernel nudge (FR-SEN15).
 	var turns int
 	for i := 0; i < 50; i++ {
 		_ = rt.DB.QueryRowContext(context.Background(),
-			`SELECT COUNT(*) FROM turn WHERE session_id=? AND source='supervision'`, sid).Scan(&turns)
+			`SELECT COUNT(*) FROM turn WHERE session_id=? AND source='supervision_reply'`, sid).Scan(&turns)
 		if turns > 0 {
 			break
 		}

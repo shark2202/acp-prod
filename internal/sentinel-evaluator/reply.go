@@ -43,10 +43,16 @@ func (e *Evaluator) Reply(ctx context.Context, env ports.EnvScope, id, text, by 
 		return nil, &ports.Error{Code: "precondition_failed", Message: "escalation already " + esc.Status, HTTPStatus: 412}
 	}
 
-	// Wake first: only a delivered reply may resolve the escalation.
-	if e.opt.Wake != nil {
+	// Wake first: only a delivered reply may resolve the escalation. A human
+	// reply is source=supervision_reply, distinct from a Kernel nudge
+	// (supervision) so the two entry points stay observable (FR-SEN15).
+	wake := e.opt.WakeReply
+	if wake == nil {
+		wake = e.opt.Wake
+	}
+	if wake != nil {
 		wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		werr := e.opt.Wake(wctx, esc.SessionID, text)
+		werr := wake(wctx, esc.SessionID, text)
 		cancel()
 		if werr != nil {
 			_ = e.appendEscalationEvent(ctx, e.db, *esc, "reply_failed", map[string]any{"code": codeOf(werr)})

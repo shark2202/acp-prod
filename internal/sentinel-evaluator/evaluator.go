@@ -72,6 +72,10 @@ type Options struct {
 	// Wake injects a reply turn back into the same session. It is called after
 	// the escalation state is committed; agent I/O never runs in a DB tx.
 	Wake func(ctx context.Context, sessionID, text string) error
+	// WakeReply, when set, injects a human escalation reply with a distinct
+	// source (supervision_reply) so it remains distinguishable from a Kernel
+	// nudge (FR-SEN15). A nil value falls back to Wake for compatibility.
+	WakeReply func(ctx context.Context, sessionID, text string) error
 	// NotifierKeys returns the registered kind=notifier plugin keys visible to
 	// env. It is consulted when a policy names a notifier outside the built-in
 	// set; nil means only built-ins are known. An error fails the write closed.

@@ -451,6 +451,12 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			_, err := sup.Prompt(ctx, sessionID, ports.TurnInput{Text: text, Source: "supervision"})
 			return err
 		},
+		WakeReply: func(ctx context.Context, sessionID, text string) error {
+			// FR-SEN15: a human escalation reply is observable as
+			// source=supervision_reply, distinct from a Kernel nudge.
+			_, err := sup.Prompt(ctx, sessionID, ports.TurnInput{Text: text, Source: "supervision_reply"})
+			return err
+		},
 	})
 	approval := approvalservice.New(database, approvalservice.Options{
 		Events:     eventLog,
