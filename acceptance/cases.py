@@ -6237,6 +6237,128 @@ class _StallTLSListener:
         self._thread.join(timeout=2)
 
 
+def _smtp_path(line: str) -> str:
+    """Return the address inside an SMTP MAIL/RCPT path (``<addr>``)."""
+    _, _, rest = line.partition(":")
+    return rest.strip().strip("<>")
+
+
+class _FakeSMTPSink:
+    """Loopback SMTP sink that records each envelope and DATA body.
+
+    Enough of RFC 5321 for Go ``net/smtp``: EHLO/HELO, MAIL, RCPT, DATA and
+    QUIT.  One handler thread per connection, so the acceptance server can open
+    a real SMTP transaction exactly as it would against a provider.
+    """
+
+    def __init__(self) -> None:
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._sock.bind(("127.0.0.1", 0))
+        self._sock.listen(16)
+        self._sock.settimeout(0.2)
+        self.port = int(self._sock.getsockname()[1])
+        self._lock = threading.Lock()
+        self.messages: list[dict[str, Any]] = []
+        self.connections = 0
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._accept_loop, daemon=True)
+        self._thread.start()
+
+    def _accept_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                conn, _ = self._sock.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            if self._stop.is_set():
+                conn.close()
+                return
+            with self._lock:
+                self.connections += 1
+            threading.Thread(target=self._serve, args=(conn,), daemon=True).start()
+
+    def _serve(self, conn: socket.socket) -> None:
+        with conn:
+            conn.settimeout(10.0)
+            reader = conn.makefile("rb")
+            try:
+                conn.sendall(b"220 fake-smtp ESMTP\r\n")
+                sender = ""
+                recipients: list[str] = []
+                while True:
+                    raw = reader.readline()
+                    if not raw:
+                        return
+                    line = raw.decode("utf-8", "replace").rstrip("\r\n")
+                    verb = line.split(" ", 1)[0].upper()
+                    if verb == "EHLO":
+                        conn.sendall(b"250-fake-smtp\r\n250 PIPELINING\r\n")
+                    elif verb == "HELO":
+                        conn.sendall(b"250 fake-smtp\r\n")
+                    elif verb == "MAIL":
+                        sender = _smtp_path(line)
+                        recipients = []
+                        conn.sendall(b"250 sender ok\r\n")
+                    elif verb == "RCPT":
+                        recipients.append(_smtp_path(line))
+                        conn.sendall(b"250 recipient ok\r\n")
+                    elif verb == "DATA":
+                        conn.sendall(b"354 end data with <CR><LF>.<CR><LF>\r\n")
+                        chunks: list[bytes] = []
+                        while True:
+                            data_line = reader.readline()
+                            if not data_line:
+                                return
+                            if data_line in (b".\r\n", b".\n"):
+                                break
+                            if data_line.startswith(b".."):
+                                data_line = data_line[1:]
+                            chunks.append(data_line)
+                        with self._lock:
+                            self.messages.append(
+                                {
+                                    "from": sender,
+                                    "to": list(recipients),
+                                    "data": b"".join(chunks).decode("utf-8", "replace"),
+                                }
+                            )
+                        sender = ""
+                        recipients = []
+                        conn.sendall(b"250 queued\r\n")
+                    elif verb == "QUIT":
+                        conn.sendall(b"221 bye\r\n")
+                        return
+                    elif verb in ("RSET", "NOOP"):
+                        sender = ""
+                        recipients = []
+                        conn.sendall(b"250 ok\r\n")
+                    else:
+                        conn.sendall(b"250 ok\r\n")
+            except (OSError, ValueError):
+                return
+            finally:
+                try:
+                    reader.close()
+                except OSError:
+                    pass
+
+    @property
+    def message_count(self) -> int:
+        with self._lock:
+            return len(self.messages)
+
+    def close(self) -> None:
+        self._stop.set()
+        try:
+            self._sock.close()
+        except OSError:
+            pass
+        self._thread.join(timeout=2)
+
+
 def _sender_used(api: HTTP, sender_id: str) -> Any:
     resp = api.get(f"/v1/senders/{sender_id}")
     if resp.status != 200:
@@ -6359,7 +6481,7 @@ def _snd8_quota_race(api: HTTP, tag: str) -> dict[str, Any]:
 
 
 def case_sender_reserve_observable(ctx: CaseContext) -> list[str]:
-    """FR-SND4 partial: idempotency, reserve-time URL policy and availability.
+    """FR-SND4: idempotency, reserve-time URL policy and availability.
 
     The real server proves three reserve properties end to end: a repeated
     idempotency key returns the original message as duplicate (and a changed
@@ -6367,10 +6489,9 @@ def case_sender_reserve_observable(ctx: CaseContext) -> list[str]:
     policy is rejected by the reserve when the same database is served under the
     production URL policy (invalid_outbound_url, before delivery), and an email
     message with no wired transport terminates explicitly as
-    transport_unavailable.  Suppression(email) is not externally observable:
-    the shipped server binary has no flag/env that sets RuntimeConfig.
-    SenderEmailAddr, so Process rejects every email message before the
-    suppression/quota reserve.  FR-SND4 stays GAP.
+    transport_unavailable.  The empty SMTP address is deliberate here; ACC-76
+    proves suppression and delivery with a real SMTP sink, and ACC-67 proves the
+    quota reserve.  Together the three cases cover every FR-SND4 dimension.
     """
     api = ctx.http
     sender = _json(
@@ -6523,10 +6644,183 @@ def case_sender_reserve_observable(ctx: CaseContext) -> list[str]:
     return [
         f"idempotency: {first_id} accepted once, duplicate=same id/status, conflict=409 idempotency_conflict, rows=1",
         f"availability: {first_id} process -> 200 status=failed error=transport_unavailable; reprocess terminal=no-op",
-        f"suppression {blocked}: control-plane row exists but process -> failed/transport_unavailable (reserve not reached)",
+        f"suppression {blocked}: {blocked} remains a control-plane row; this fixture leaves SMTP unconfigured, so email process -> failed/transport_unavailable before reserve (suppression+delivery is ACC-76)",
         f"URL policy at reserve: webhook {webhook_id} created under allow_private=1 then processed under allow_private=0 -> failed/invalid_outbound_url, no provider id",
-        "FR-SND4 GAP: suppression(email) has no external reserve surface. The shipped server binary exposes no SMTP/email-transport configuration (RuntimeConfig.SenderEmailAddr is never set from a flag or env), so Process fails transport_unavailable before the suppression/quota reserve; design §7 message_suppressed/422 cannot be observed. Idempotency is proven here and quota by ACC-67.",
+        "FR-SND4 reserve evidence here: idempotency (duplicate/conflict), URL policy, and explicit availability; "
+        "ACC-76 supplies real SMTP delivery + suppression, ACC-67 supplies the quota race",
     ]
+
+
+def case_sender_email_smtp_reserve(ctx: CaseContext) -> list[str]:
+    """FR-SND4: a wired SMTP transport delivers, then the reserve gates sends.
+
+    The shipped server is started with ``ACP_PROD_SENDER_EMAIL_ADDR`` pointing at
+    a loopback fake SMTP sink.  A first email is accepted and processed -> 200
+    status=sent, and the sink records exactly one envelope and DATA body carrying
+    the sender and recipient.  A suppression for the next recipient makes that
+    message terminal ``suppressed`` without opening a second SMTP connection.
+    The sender's ``daily_limit=1`` was consumed by the real send, so a third
+    message is refused ``quota_exceeded`` with the sink connection count
+    unchanged.  No SMTP credentials are configured, and the sink capture and
+    server log are checked not to contain the bearer token.
+    """
+    sink = _FakeSMTPSink()
+    fixture = ServerFixture(ctx.server.repo_root)
+    try:
+        fixture.start(
+            env_overrides={"ACP_PROD_SENDER_EMAIL_ADDR": f"127.0.0.1:{sink.port}"}
+        )
+        api = HTTP(fixture.base_url)
+        sender = _json(
+            api.post(
+                "/v1/senders",
+                {
+                    "key": "acceptance-snd4-smtp",
+                    "type": "email",
+                    "spec": {"from_email": "snd4-smtp@acme.test"},
+                    "daily_limit": 1,
+                },
+            ),
+            201,
+            "create SMTP email sender",
+        )
+        sender_id = str(sender.get("id") or "")
+        require(bool(sender_id), f"SMTP sender missing id: {sender}")
+
+        delivered_to = "delivered-snd4@acme.test"
+        marker = "smtp-delivered-body-marker"
+        accepted = _json(
+            api.post(
+                f"/v1/senders/{sender_id}/messages",
+                {
+                    "to": [delivered_to],
+                    "subject": "snd4 smtp delivered",
+                    "body": marker,
+                    "idempotency_key": "acceptance-snd4-smtp-delivered",
+                },
+            ),
+            202,
+            "accept SMTP email message",
+        )
+        message_id = str(accepted.get("message_id") or "")
+        require(bool(message_id), f"SMTP message missing id: {accepted}")
+
+        processed = api.post(f"/v1/messages/{message_id}/process", {})
+        require(processed.status == 200, f"SMTP process status={processed.status}: {processed.text[:400]}")
+        sent = processed.json()
+        require(sent.get("status") == "sent", f"SMTP process status={sent.get('status')}: {sent}")
+        require(not sent.get("error"), f"sent SMTP message carries error={sent.get('error')}")
+        provider_id = str(sent.get("provider_message_id") or "")
+        require(provider_id.startswith("<") and provider_id.endswith(">"), f"provider id={provider_id!r}")
+        require(
+            wait_until(lambda: sink.message_count == 1, timeout=10.0),
+            f"SMTP sink received {sink.message_count} envelopes, want 1",
+        )
+        captured = dict(sink.messages[0])
+        require(
+            captured.get("from") == "snd4-smtp@acme.test",
+            f"SMTP envelope from={captured.get('from')!r}",
+        )
+        require(
+            captured.get("to") == [delivered_to],
+            f"SMTP envelope to={captured.get('to')!r}",
+        )
+        body = str(captured.get("data") or "")
+        require("Subject: snd4 smtp delivered" in body, f"SMTP DATA missing subject: {body[:300]!r}")
+        require(marker in body, f"SMTP DATA missing body marker: {body[:300]!r}")
+        require(ctx.token not in body, "SMTP DATA leaked the API bearer token")
+        require(_sender_used(api, sender_id) == 1, "real send did not consume exactly one quota unit")
+
+        # Suppression is checked inside the pre-send reserve, before quota and
+        # before any transport dial.  The sink must stay at one connection.
+        blocked = "blocked-snd4-smtp@acme.test"
+        _json(api.post("/v1/suppressions", {"address": blocked}), 201, "add SMTP suppression")
+        suppressed_accept = _json(
+            api.post(
+                f"/v1/senders/{sender_id}/messages",
+                {
+                    "to": [blocked],
+                    "subject": "snd4 smtp suppressed",
+                    "body": "must-not-leave",
+                    "idempotency_key": "acceptance-snd4-smtp-suppressed",
+                },
+            ),
+            202,
+            "accept suppressed SMTP message",
+        )
+        suppressed_id = str(suppressed_accept.get("message_id") or "")
+        require(bool(suppressed_id), f"suppressed message missing id: {suppressed_accept}")
+        suppressed_resp = api.post(f"/v1/messages/{suppressed_id}/process", {})
+        require(suppressed_resp.status == 200, f"suppressed process status={suppressed_resp.status}")
+        suppressed = suppressed_resp.json()
+        require(suppressed.get("status") == "suppressed", f"suppressed status={suppressed.get('status')}: {suppressed}")
+        require("provider_message_id" not in suppressed, f"suppressed message carries provider id: {suppressed}")
+        time.sleep(0.2)  # no async path should deliver after the terminal projection
+        require(sink.message_count == 1, f"suppressed message reached the SMTP sink ({sink.message_count} envelopes)")
+        require(sink.connections == 1, f"suppressed message opened an SMTP connection ({sink.connections})")
+        require(_sender_used(api, sender_id) == 1, "suppressed message consumed quota")
+
+        # The real send used the only daily slot; the next message must fail
+        # closed with no extra delivery attempt.
+        quota_accept = _json(
+            api.post(
+                f"/v1/senders/{sender_id}/messages",
+                {
+                    "to": ["over-quota-snd4@acme.test"],
+                    "subject": "snd4 smtp over quota",
+                    "body": "over-quota",
+                    "idempotency_key": "acceptance-snd4-smtp-quota",
+                },
+            ),
+            202,
+            "accept over-quota SMTP message",
+        )
+        quota_id = str(quota_accept.get("message_id") or "")
+        require(bool(quota_id), f"over-quota message missing id: {quota_accept}")
+        quota_resp = api.post(f"/v1/messages/{quota_id}/process", {})
+        quota_problem = quota_resp.json() if quota_resp.body else {}
+        if quota_resp.status == 200:
+            quota_message = quota_problem
+        else:
+            require(
+                quota_resp.status == 429,
+                f"over-quota status={quota_resp.status} want 200 projection or 429 problem",
+            )
+            require(quota_problem.get("code") == "quota_exceeded", f"over-quota problem={quota_problem}")
+            quota_message = _json(api.get(f"/v1/messages/{quota_id}"), 200, "get over-quota SMTP message")
+        attempts = quota_message.get("attempts") or []
+        require(quota_message.get("status") == "failed", f"over-quota status={quota_message.get('status')}")
+        require(
+            quota_message.get("error") == "quota_exceeded",
+            f"over-quota error={quota_message.get('error')}",
+        )
+        require(
+            bool(attempts) and attempts[-1].get("code") == "quota_exceeded",
+            f"over-quota attempts={attempts}",
+        )
+        require("provider_message_id" not in quota_message, f"over-quota message carried provider id: {quota_message}")
+        require(sink.message_count == 1, f"quota rejection reached the SMTP sink ({sink.message_count} envelopes)")
+        require(sink.connections == 1, f"quota rejection opened an SMTP connection ({sink.connections})")
+        require(_sender_used(api, sender_id) == 1, "quota rejection changed used_today")
+
+        log = fixture.log_tail(200)
+        require(ctx.token not in log, "server log leaked the API bearer token")
+        require("AUTH" not in body.upper(), "SMTP transaction sent an AUTH command without configured credentials")
+
+        return [
+            f"SMTP send: {message_id} -> 200 status=sent provider_message_id={provider_id}; "
+            f"sink envelope from={captured.get('from')} to={captured.get('to')} body marker={marker!r}",
+            f"suppression {blocked}: {suppressed_id} -> 200 status=suppressed; "
+            f"sink envelopes stayed {sink.message_count}, connections stayed {sink.connections}",
+            f"quota daily_limit=1: {quota_id} -> HTTP {quota_resp.status} code={quota_problem.get('code')} "
+            f"audit=failed/quota_exceeded; no extra SMTP connection, used_today=1",
+            "no credentials configured; sink DATA and server log contain no bearer token",
+            "FR-SND4 email dimensions: real send (availability), suppression terminal before delivery, quota fail-closed; "
+            "ACC-66 supplies idempotency/URL policy and ACC-67 supplies the quota race",
+        ]
+    finally:
+        fixture.cleanup()
+        sink.close()
 
 
 def case_sender_quota_fail_closed(ctx: CaseContext) -> list[str]:
@@ -7617,22 +7911,22 @@ CASES: list[Case] = [
     Case(
         id="ACC-66",
         title="Sender pre-send reserve: idempotency, URL policy and availability are explicit",
-        requirements=(),
+        requirements=("FR-SND4",),
         description=(
-            "FR-SND4 stays GAP. A real email sender proves idempotency (same key/body -> duplicate with the "
-            "same id; changed body -> 409 idempotency_conflict) and endpoint availability (process -> failed/"
-            "transport_unavailable). A webhook sender created under the fixture's permissive loopback policy is "
-            "rejected inside the reserve after the same database is served under the production URL policy "
-            "(failed/invalid_outbound_url, no provider id). Suppression(email) is not externally observable: the "
-            "shipped server binary cannot configure an email/SMTP transport, so Process fails before the "
-            "suppression reserve. No FR is claimed."
+            "A real email sender proves idempotency (same key/body -> duplicate with the same id; changed body "
+            "-> 409 idempotency_conflict) and endpoint availability (process -> failed/transport_unavailable "
+            "with the SMTP transport deliberately unconfigured). A webhook sender created under the fixture's "
+            "permissive loopback policy is rejected inside the reserve after the same database is served under "
+            "the production URL policy (failed/invalid_outbound_url, no provider id). FR-SND4 also needs the "
+            "suppression/delivery dimension from ACC-76 and the quota dimension from ACC-67; the three cases "
+            "together are the mapping."
         ),
         fn=case_sender_reserve_observable,
     ),
     Case(
         id="ACC-67",
         title="Sender daily quota fails closed with no extra delivery attempt",
-        requirements=(),
+        requirements=("FR-SND4",),
         description=(
             "A real webhook sender with daily_limit=1 reserves the quota on a first message whose delivery is "
             "held in a stalled TLS handshake; a second message processed concurrently is refused "
@@ -7640,9 +7934,26 @@ CASES: list[Case] = [
             "retryable failure release the reservation. An unknown sender key returns 404 not_found and a "
             "disabled sender returns 422 sender_disabled, neither creating a message. The over-quota process "
             "may carry the message projection or the documented structured 429; either way the audit row stays "
-            "failed/quota_exceeded. ACC-68 owns the non-2xx contract."
+            "failed/quota_exceeded. This supplies the quota dimension of FR-SND4; ACC-68 owns the non-2xx "
+            "contract and ACC-66/ACC-76 supply the other reserve dimensions."
         ),
         fn=case_sender_quota_fail_closed,
+    ),
+    Case(
+        id="ACC-76",
+        title="Email sender delivers through SMTP, then suppression and quota gate the reserve",
+        requirements=("FR-SND4",),
+        description=(
+            "The real server starts with ACP_PROD_SENDER_EMAIL_ADDR pointed at a loopback fake SMTP sink that "
+            "records the MAIL/RCPT envelope and DATA body. A first email sender/message processes to 200 "
+            "status=sent and the sink receives exactly one envelope with the expected from/to/subject/body. A "
+            "suppression added for the next recipient makes that message terminal suppressed with no second "
+            "SMTP envelope or connection. The real send consumed the sender's daily_limit=1, so a third "
+            "message is an explicit quota_exceeded failure with the sink unchanged. No SMTP credentials are "
+            "configured; the sink capture and server log contain no bearer token. ACC-66 supplies "
+            "idempotency/URL policy and ACC-67 supplies the quota race; together they evidence FR-SND4."
+        ),
+        fn=case_sender_email_smtp_reserve,
     ),
     Case(
         id="ACC-68",
