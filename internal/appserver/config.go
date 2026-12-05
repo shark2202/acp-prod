@@ -30,11 +30,12 @@ type Config struct {
 	ConfigDebounce time.Duration
 	ConfigPoll     time.Duration
 
-	AgentKey   string
-	AgentCmd   string
-	AgentArgs  string
-	AgentEnv   map[string]string
-	AgentAllow []string
+	AgentKey           string
+	AgentCmd           string
+	AgentArgs          string
+	AgentEnv           map[string]string
+	AgentAllow         []string
+	ACPProtocolVersion int
 
 	MCPCommand  string
 	MCPAPIURL   string
@@ -54,6 +55,10 @@ type Config struct {
 	MaxSessions   int
 	DailyTurns    int
 	SenderRate    ports.RateSpec
+
+	// SenderEmailAddr is the SMTP host:port used by email senders. Empty
+	// disables the email transport; credentials are never part of this config.
+	SenderEmailAddr string
 
 	EventCallbackAllowPrivate bool
 
@@ -84,8 +89,10 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	configDebounce := fs.Duration("config-debounce", envDuration(getenv, "ACP_PROD_CONFIG_DEBOUNCE", 500*time.Millisecond), "how long a changed config file set must stay stable before it is applied")
 	configPoll := fs.Duration("config-poll", envDuration(getenv, "ACP_PROD_CONFIG_POLL", 500*time.Millisecond), "file config watcher scan cadence")
 	fs.StringVar(&cfg.AgentKey, "agent-key", envOr(getenv, "ACP_PROD_AGENT_KEY", "claude-acp"), "adapter key sessions are created under")
+	fs.IntVar(&cfg.ACPProtocolVersion, "acp-protocol-version", envInt(getenv, "ACP_PROD_ACP_PROTOCOL_VERSION", 0), "ACP protocolVersion requested in initialize (0 keeps the stable default)")
 	fs.StringVar(&cfg.AgentCmd, "agent-cmd", envOr(getenv, "ACP_PROD_AGENT_CMD", ""), "agent executable (empty uses the adapter's builtin template)")
 	fs.StringVar(&cfg.AgentArgs, "agent-args", envOr(getenv, "ACP_PROD_AGENT_ARGS", ""), "space-separated extra agent arguments")
+	fs.StringVar(&cfg.SenderEmailAddr, "sender-email-addr", envOr(getenv, "ACP_PROD_SENDER_EMAIL_ADDR", ""), "SMTP host:port for email senders (empty disables)")
 	fs.StringVar(&cfg.MCPCommand, "mcp-command", envOr(getenv, "ACP_PROD_MCP_COMMAND", "acp-mcp"), "MCP server executable injected into session/new (empty disables)")
 	fs.StringVar(&cfg.MCPAPIURL, "mcp-api-url", envOr(getenv, "ACP_PROD_MCP_API_URL", ""), "control-plane base URL for the injected MCP server (empty uses http://<listen>)")
 	fs.DurationVar(&cfg.MCPTokenTTL, "mcp-token-ttl", envDuration(getenv, "ACP_PROD_MCP_TOKEN_TTL", 24*time.Hour), "lifetime of the session-scoped MCP token (1m..168h)")
@@ -144,6 +151,7 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	cfg.MaxSessions = envInt(getenv, "ACP_PROD_WORKSPACE_MAX_SESSIONS", 0)
 	cfg.DailyTurns = envInt(getenv, "ACP_PROD_WORKSPACE_DAILY_TURNS", 0)
 	cfg.SenderRate = ratePerMinute(envInt(getenv, "ACP_PROD_SENDER_RATE", 0))
+	cfg.SenderEmailAddr = strings.TrimSpace(cfg.SenderEmailAddr)
 	cfg.EventCallbackAllowPrivate = getenv("ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE") == "1"
 	cfg.ClassifierURL = getenv("ACP_PROD_CLASSIFIER_URL")
 	cfg.ClassifierModel = getenv("ACP_PROD_CLASSIFIER_MODEL")

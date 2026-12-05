@@ -62,6 +62,30 @@ func TestParseConfigEnvPrecedence(t *testing.T) {
 	}
 }
 
+func TestParseConfigSenderEmailAddr(t *testing.T) {
+	cfg, err := ParseConfig(nil, envMap(map[string]string{
+		"ACP_PROD_SENDER_EMAIL_ADDR":    " 127.0.0.1:2525 ",
+		"ACP_PROD_ACP_PROTOCOL_VERSION": "2",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SenderEmailAddr != "127.0.0.1:2525" {
+		t.Fatalf("sender email addr=%q", cfg.SenderEmailAddr)
+	}
+	if cfg.ACPProtocolVersion != 2 {
+		t.Fatalf("acp protocol version=%d", cfg.ACPProtocolVersion)
+	}
+
+	cfg, err = ParseConfig([]string{"--sender-email-addr", "mail.example.com:587"}, envMap(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SenderEmailAddr != "mail.example.com:587" {
+		t.Fatalf("flag sender email addr=%q", cfg.SenderEmailAddr)
+	}
+}
+
 func TestParseConfigRejectsInvalidAgentEnv(t *testing.T) {
 	_, err := ParseConfig(nil, envMap(map[string]string{"ACP_PROD_AGENT_ENV_JSON": `["not","an","object"]`}))
 	if err == nil {
