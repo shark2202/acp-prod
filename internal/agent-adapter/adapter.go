@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"sort"
@@ -22,7 +23,26 @@ import (
 )
 
 // SupportedProtocolVersions are the ACP protocol versions this client speaks.
+// v1 is the stable baseline; v2 is an opt-in Preview.
 var SupportedProtocolVersions = []int{1, 2}
+
+// DefaultProtocolVersion is requested when no per-connection version is
+// configured. Production stays on the stable ACP v1 unless an operator
+// explicitly opts into v2.
+const DefaultProtocolVersion = 1
+
+// ValidateProtocolVersion rejects versions this client cannot speak. Startup
+// calls it so a typo or an unknown future version fails closed instead of
+// silently negotiating something else.
+func ValidateProtocolVersion(v int) error {
+	if supportedVersion(v) {
+		return nil
+	}
+	return &ports.Error{
+		Code:    "agent_protocol_unsupported",
+		Message: fmt.Sprintf("ACP protocol version %d is not supported (supported: 1, 2)", v),
+	}
+}
 
 // AuthResolver injects credential-derived environment for an AgentSpec. The
 // SecretResolver module provides the real implementation; here the adapter only
@@ -38,13 +58,25 @@ type Adapter struct {
 	auth     AuthResolver
 	envSet   map[string]string
 	envAllow []string
+	// protocolVersion is the ACP protocolVersion requested in initialize for
+	// this connection. Zero means DefaultProtocolVersion.
+	protocolVersion int
 }
 
 var _ ports.AgentAdapter = (*Adapter)(nil)
 
 // NewAdapter builds an adapter for key with the given argv template.
 func NewAdapter(key string, template []string) *Adapter {
-	return &Adapter{key: key, template: template}
+	return &Adapter{key: key, template: template, protocolVersion: DefaultProtocolVersion}
+}
+
+// WithProtocolVersion selects the ACP protocolVersion this adapter requests on
+// initialize. Callers that accept operator input must validate first with
+// ValidateProtocolVersion; Negotiate also rejects an unsupported value rather
+// than sending it on the wire.
+func (a *Adapter) WithProtocolVersion(v int) *Adapter {
+	a.protocolVersion = v
+	return a
 }
 
 // WithAuthResolver sets the credential-to-env resolver.
@@ -264,10 +296,20 @@ type initResult struct {
 }
 
 // Negotiate performs `initialize`. clientCapabilities is an empty object so the
-// wire request provably lacks fs.*, terminal and auth.terminal (FR-S9).
+// wire request provably lacks fs.*, terminal and auth.terminal (FR-S9). The
+// request carries this connection's selected protocolVersion; the agent's reply
+// must select the exact same version (an agent may not downgrade or upgrade a
+// connection behind the runtime's back).
 func (a *Adapter) Negotiate(ctx context.Context, conn ports.ACPConn) (ports.AgentCapabilities, error) {
+	requested := a.protocolVersion
+	if requested == 0 {
+		requested = DefaultProtocolVersion
+	}
+	if err := ValidateProtocolVersion(requested); err != nil {
+		return ports.AgentCapabilities{}, err
+	}
 	params := map[string]any{
-		"protocolVersion":    1,
+		"protocolVersion":    requested,
 		"clientCapabilities": map[string]any{},
 	}
 	var res json.RawMessage
@@ -280,9 +322,13 @@ func (a *Adapter) Negotiate(ctx context.Context, conn ports.ACPConn) (ports.Agen
 			return ports.AgentCapabilities{}, errCodeWrap("agent_handshake_failed", 502, "initialize result", err)
 		}
 	}
-	if !supportedVersion(parsed.ProtocolVersion) {
-		return ports.AgentCapabilities{}, errCode("agent_protocol_mismatch",
-			"unsupported protocol version "+strconv.Itoa(parsed.ProtocolVersion))
+	if parsed.ProtocolVersion != requested {
+		return ports.AgentCapabilities{}, &ports.Error{
+			Code:       "agent_protocol_mismatch",
+			HTTPStatus: 502,
+			Message: fmt.Sprintf("agent selected protocol version %d; requested %d",
+				parsed.ProtocolVersion, requested),
+		}
 	}
 	var raw map[string]any
 	_ = json.Unmarshal(res, &raw)

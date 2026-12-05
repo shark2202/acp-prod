@@ -23,7 +23,9 @@ import (
 	"time"
 )
 
-const protocolVersion = 1
+// DefaultProtocolVersion is the stable ACP wire version the fake agent speaks
+// when Server.ProtocolVersion is unset.
+const DefaultProtocolVersion = 1
 
 // ErrMethodNotFound is the JSON-RPC -32601 sentinel for client-side use.
 var ErrMethodNotFound = &RPCError{Code: -32601, Message: "method not found"}
@@ -95,6 +97,15 @@ type Server struct {
 	// are absent (the request replies -32601), matching an agent without config
 	// options.
 	SupportConfigOptions bool
+	// ProtocolVersion is the ACP protocolVersion reported in the initialize
+	// result. Zero means DefaultProtocolVersion (v1). Set it to 2 to model a v2
+	// Preview agent, or to an unsupported value to exercise mismatch handling.
+	ProtocolVersion int
+	// InitializeUnknownFields adds forward-compatibility surface to the
+	// initialize result: a top-level _meta object, an unknown top-level field,
+	// and an unknown agentCapabilities entry. A conforming client must ignore
+	// all of them.
+	InitializeUnknownFields bool
 	// ConfigCapturePath, when set, appends every accepted
 	// session/set_config_option params object as one JSON line.
 	ConfigCapturePath string
@@ -240,6 +251,14 @@ func toolCallUpdates(sessionID string, tools []string) []any {
 		})
 	}
 	return out
+}
+
+// replyProtocolVersion reports the version this fake selects in initialize.
+func (s *Server) replyProtocolVersion() int {
+	if s.ProtocolVersion == 0 {
+		return DefaultProtocolVersion
+	}
+	return s.ProtocolVersion
 }
 
 func (s *Server) newSessionID() string {
@@ -515,17 +534,28 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 
 	switch {
 	case msg.Method == "initialize":
-		return okResp(id, map[string]any{
-			"protocolVersion": protocolVersion,
-			"agentCapabilities": map[string]any{
-				"loadSession":   false,
-				"configOptions": s.SupportConfigOptions,
-				"promptCapabilities": map[string]any{
-					"image": false, "audio": false, "embeddedContext": false,
-				},
+		caps := map[string]any{
+			"loadSession":   false,
+			"configOptions": s.SupportConfigOptions,
+			"promptCapabilities": map[string]any{
+				"image": false, "audio": false, "embeddedContext": false,
 			},
-			"authMethods": []any{},
-		}), nil
+		}
+		if s.InitializeUnknownFields {
+			// Forward-compatibility probe: these fields and the unknown
+			// capability name are not part of the version the client requested.
+			caps["futureCapability"] = map[string]any{"mode": "preview"}
+		}
+		result := map[string]any{
+			"protocolVersion":   s.replyProtocolVersion(),
+			"agentCapabilities": caps,
+			"authMethods":       []any{},
+		}
+		if s.InitializeUnknownFields {
+			result["_meta"] = map[string]any{"vendor": "fake-agent", "future": true}
+			result["futureTopLevel"] = []any{"ignored"}
+		}
+		return okResp(id, result), nil
 
 	case msg.Method == "session/new":
 		// Real opcteam rejects session/new without an mcpServers array; enforce

@@ -18,11 +18,19 @@ import (
 	"syscall"
 	"time"
 
+	agent "acpprod/internal/agent-adapter"
 	"acpprod/internal/app"
 	"acpprod/internal/ports"
 )
 
 func main() {
+	// FR-S7: the ACP protocol version is selected per connection from this
+	// process-wide setting. Empty keeps the stable v1; anything other than 1 or
+	// 2 fails startup closed rather than being silently coerced.
+	protocolDefault, err := parseACPProtocolVersion(os.Getenv("ACP_PROD_ACP_PROTOCOL_VERSION"))
+	if err != nil {
+		log.Fatalf("server: %v", err)
+	}
 	listen := flag.String("listen", envOr("ACP_PROD_LISTEN", "127.0.0.1:8080"), "HTTP listen address")
 	objectRoot := flag.String("object-root", envOr("ACP_PROD_OBJECT_ROOT", ".acp-prod/objects"), "object store root directory")
 	workspace := flag.String("workspace", envOr("ACP_PROD_WORKSPACE", "default"), "workspace scope of the server token")
@@ -33,6 +41,7 @@ func main() {
 	configDebounce := flag.Duration("config-debounce", envDuration("ACP_PROD_CONFIG_DEBOUNCE", 500*time.Millisecond), "how long a changed config file set must stay stable before it is applied")
 	configPoll := flag.Duration("config-poll", envDuration("ACP_PROD_CONFIG_POLL", 500*time.Millisecond), "file config watcher scan cadence")
 	agentKey := flag.String("agent-key", envOr("ACP_PROD_AGENT_KEY", "claude-acp"), "adapter key sessions are created under")
+	acpProtocolVersion := flag.Int("acp-protocol-version", protocolDefault, "ACP protocolVersion requested in initialize (1 stable, 2 preview)")
 	agentCmd := flag.String("agent-cmd", envOr("ACP_PROD_AGENT_CMD", ""), "agent executable (empty uses the adapter's builtin template)")
 	agentArgs := flag.String("agent-args", envOr("ACP_PROD_AGENT_ARGS", ""), "space-separated extra agent arguments")
 	// The acp_prod MCP server injected into session/new. An empty command
@@ -48,6 +57,9 @@ func main() {
 	turnTimeout := flag.Duration("turn-timeout", envDuration("ACP_PROD_TURN_TIMEOUT", 30*time.Minute), "bound on one session/prompt before cancel/fail (FR-T4)")
 	reclaimInterval := flag.Duration("reclaim-interval", envDuration("ACP_PROD_RECLAIM_INTERVAL", 30*time.Second), "idle/max-resident reclaim scan cadence")
 	flag.Parse()
+	if err := agent.ValidateProtocolVersion(*acpProtocolVersion); err != nil {
+		log.Fatalf("server: --acp-protocol-version: %v", err)
+	}
 
 	// FR-CFG12: hot_reload may be supplied by acp_prod.json. Precedence is
 	// CLI flag > environment > file > built-in default; flag.Visit keeps an
@@ -129,6 +141,7 @@ func main() {
 		AgentArgv:           agentArgv,
 		AgentEnv:            agentEnv,
 		AgentEnvAllow:       agentEnvAllow,
+		ACPProtocolVersion:  *acpProtocolVersion,
 		// The reserved acp_prod stdio server is injected into every new session
 		// with a per-session mcp:self token (revoked on close/failure/shutdown).
 		MCPCommand:  *mcpCommand,
@@ -244,6 +257,25 @@ func splitPatterns(raw string) []string {
 		}
 	}
 	return out
+}
+
+// parseACPProtocolVersion parses ACP_PROD_ACP_PROTOCOL_VERSION. Empty keeps the
+// stable default (v1). Only versions this client speaks are accepted, so an
+// operator typo or a not-yet-supported future version fails startup instead of
+// silently falling back.
+func parseACPProtocolVersion(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return agent.DefaultProtocolVersion, nil
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, fmt.Errorf("ACP_PROD_ACP_PROTOCOL_VERSION=%q: want an integer (1 or 2)", raw)
+	}
+	if err := agent.ValidateProtocolVersion(v); err != nil {
+		return 0, fmt.Errorf("ACP_PROD_ACP_PROTOCOL_VERSION=%q: %w", raw, err)
+	}
+	return v, nil
 }
 
 // envOr returns the environment value for key, or def when unset/empty.

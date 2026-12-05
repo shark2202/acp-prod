@@ -61,6 +61,10 @@ type RuntimeConfig struct {
 	// (on top of AgentSpec.EnvAllow). Operators use it to pass a real agent's
 	// credentials (e.g. `OPCTEAM_*`) without copying secrets into AgentEnv.
 	AgentEnvAllow []string
+	// ACPProtocolVersion is the ACP protocolVersion requested in initialize for
+	// every connection. Zero keeps the stable default (v1); only 1 (stable) and
+	// 2 (Preview) are accepted, and any other value fails startup closed.
+	ACPProtocolVersion int
 
 	// EventCallbackAllowPrivate permits private callback targets for outbound
 	// event subscriptions. Production keeps this false (HTTPS + public only);
@@ -1090,10 +1094,20 @@ func (r *Runtime) Close() {
 
 // buildAdapter resolves the adapter key to an argv template. An explicit
 // AgentArgv wins; otherwise the builtin registry provides the template.
-// AgentEnv is applied as an explicit child-environment overlay.
+// AgentEnv is applied as an explicit child-environment overlay, and the
+// configured ACP protocol version is pinned on the adapter used for the
+// initialize handshake.
 func buildAdapter(cfg RuntimeConfig) (ports.AgentAdapter, error) {
+	version := cfg.ACPProtocolVersion
+	if version == 0 {
+		version = agent.DefaultProtocolVersion
+	}
+	if err := agent.ValidateProtocolVersion(version); err != nil {
+		return nil, fmt.Errorf("app: %w", err)
+	}
 	if len(cfg.AgentArgv) > 0 {
 		return agent.NewAdapter(cfg.AgentKey, append([]string(nil), cfg.AgentArgv...)).
+			WithProtocolVersion(version).
 			WithEnv(cfg.AgentEnv).WithEnvAllow(cfg.AgentEnvAllow...), nil
 	}
 	registry := agent.NewRegistry()
@@ -1101,7 +1115,8 @@ func buildAdapter(cfg RuntimeConfig) (ports.AgentAdapter, error) {
 	if err != nil {
 		return nil, fmt.Errorf("app: agent %q: %w", cfg.AgentKey, err)
 	}
-	return adapter.WithEnv(cfg.AgentEnv).WithEnvAllow(cfg.AgentEnvAllow...), nil
+	return adapter.WithProtocolVersion(version).
+		WithEnv(cfg.AgentEnv).WithEnvAllow(cfg.AgentEnvAllow...), nil
 }
 
 // persistingSupervisor decorates the supervisor port to mirror session state

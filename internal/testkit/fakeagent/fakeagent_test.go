@@ -79,6 +79,46 @@ func TestA05RoundTrip(t *testing.T) {
 	}
 }
 
+// FR-S7: the fake agent can model a v2 Preview peer and forward-compatibility
+// fields the client must ignore.
+func TestProtocolVersionSelectionAndUnknownFields(t *testing.T) {
+	srv := New()
+	srv.ProtocolVersion = 2
+	srv.InitializeUnknownFields = true
+	clientSide, serverSide := net.Pipe()
+	deadline := time.Now().Add(5 * time.Second)
+	_ = clientSide.SetDeadline(deadline)
+	_ = serverSide.SetDeadline(deadline)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	go func() { _ = srv.Serve(ctx, serverSide, serverSide) }()
+
+	c := Dial(clientSide)
+	defer c.Close()
+
+	var init struct {
+		ProtocolVersion int            `json:"protocolVersion"`
+		Meta            map[string]any `json:"_meta"`
+		AgentCaps       map[string]any `json:"agentCapabilities"`
+	}
+	if err := c.Call(ctx, "initialize", map[string]any{
+		"protocolVersion":    2,
+		"clientCapabilities": map[string]any{},
+	}, &init); err != nil {
+		t.Fatalf("initialize: %v", err)
+	}
+	if init.ProtocolVersion != 2 {
+		t.Fatalf("protocolVersion=%d want 2", init.ProtocolVersion)
+	}
+	if init.Meta["vendor"] != "fake-agent" {
+		t.Fatalf("_meta not emitted: %v", init.Meta)
+	}
+	if _, ok := init.AgentCaps["futureCapability"]; !ok {
+		t.Fatalf("futureCapability not emitted: %v", init.AgentCaps)
+	}
+}
+
 // W-ACP-MCP regression: real opcteam rejects session/new without an mcpServers
 // array with -32602, so the fake must too. This guards the client in
 // internal/supervisor/supervisor.go from silently dropping the field again.
