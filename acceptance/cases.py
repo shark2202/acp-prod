@@ -243,6 +243,44 @@ def _sse_read_until_turn_completed(resp: Any, timeout: float = 12.0) -> list[dic
     return frames
 
 
+def _sse_read_until_view(
+    resp: Any, predicate: Callable[[dict[str, Any]], bool], timeout: float = 12.0
+) -> dict[str, Any] | None:
+    """Read SSE frames until a normalized event view matches ``predicate``."""
+    event_type = ""
+    data_lines: list[str] = []
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            line = resp.fp.readline()
+        except (TimeoutError, socket.timeout):
+            break
+        if not line:
+            break
+        text = line.decode("utf-8", "replace").rstrip("\r\n")
+        if text == "":
+            if data_lines:
+                try:
+                    payload = json.loads("\n".join(data_lines))
+                except json.JSONDecodeError:
+                    payload = {}
+                view = _sse_event_view({"event": event_type, "data": payload})
+                if predicate(view):
+                    return view
+            event_type = ""
+            data_lines = []
+            continue
+        if text.startswith(":"):
+            continue
+        field, _, value = text.partition(":")
+        value = value.lstrip(" ")
+        if field == "event":
+            event_type = value
+        elif field == "data":
+            data_lines.append(value)
+    return None
+
+
 def _sse_event_view(frame: dict[str, Any]) -> dict[str, Any]:
     """Normalize the SSE projection's Go field names to the WS/event envelope.
 
@@ -5447,6 +5485,139 @@ def case_sender_quota_structured_error(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_sender_reply_conversation_token(ctx: CaseContext) -> list[str]:
+    """FR-SND7 token-routing requirement: a reply carrying the message's
+    conversation_token wakes the same session that produced the email.
+
+    The only public inbound-reply surface in this build is ``POST /v1/replies``
+    (an authenticated control-plane entry shaped like a provider webhook
+    callback: ``conversation_token``/``from``/``text``).  Provider-webhook
+    signature verification, IMAP polling and In-Reply-To/References parsing are
+    not exercised, so the case claims the conversation-token routing requirement
+    only.  An unknown token is a synchronous 404 ``reply_unroutable`` with no
+    turn and no persisted ``unrouted`` queue.
+    """
+    api = ctx.http
+    sid, _ = _create_session(ctx, "acceptance-snd7-reply")
+
+    sender = _json(
+        api.post(
+            "/v1/senders",
+            {
+                "key": "acceptance-snd7-reply",
+                "type": "email",
+                "spec": {"from_email": "snd7-reply@acme.test"},
+                "daily_limit": 5,
+            },
+        ),
+        201,
+        "create SND7 email sender",
+    )
+    sender_id = str(sender.get("id") or "")
+    require(bool(sender_id), f"SND7 sender missing id: {sender}")
+
+    text = "snd7 reply must land in the original session"
+    accepted = _json(
+        api.post(
+            f"/v1/senders/{sender_id}/messages",
+            {
+                "to": ["operator-snd7@acme.test"],
+                "subject": "snd7 conversation",
+                "body": "please reply",
+                "session_id": sid,
+                "idempotency_key": "acceptance-snd7-message",
+            },
+        ),
+        202,
+        "accept SND7 email message",
+    )
+    message_id = str(accepted.get("message_id") or "")
+    require(bool(message_id), f"SND7 message missing id: {accepted}")
+
+    message = _json(api.get(f"/v1/messages/{message_id}"), 200, "get SND7 message")
+    token = str(message.get("conversation_token") or "")
+    require(token.startswith("cnv_"), f"SND7 message carries no conversation token: {message}")
+    target = message.get("target") if isinstance(message.get("target"), dict) else {}
+    require(
+        target.get("session_id") == sid,
+        f"SND7 message target={target} want session_id {sid}",
+    )
+
+    # Open the SSE stream synchronously before posting the reply: the server's
+    # Open() runs before it writes the 200 headers, so the subscription exists
+    # once getresponse() returns. An unset cursor is live-only from Head+1, so
+    # this ordering is what makes email.replied observable without a replay.
+    conn, resp = _sse_open_query(ctx, "/v1/events?types=email.replied")
+    try:
+        reply = _json(
+            api.post(
+                "/v1/replies",
+                {"conversation_token": token, "from": "human-snd7@acme.test", "text": text},
+            ),
+            202,
+            "route SND7 reply",
+        )
+        require(
+            reply.get("session_id") == sid,
+            f"SND7 reply routed to {reply.get('session_id')!r} want {sid}: {reply}",
+        )
+        require(reply.get("message_id") == message_id, f"SND7 reply message_id={reply.get('message_id')} want {message_id}")
+        require(reply.get("from") == "human-snd7@acme.test", f"SND7 reply from={reply.get('from')!r}")
+        turn_id = str(reply.get("turn_id") or "")
+        require(turn_id.startswith("turn_"), f"SND7 reply carries no real turn id: {reply}")
+
+        turn = _wait_turn(ctx, turn_id)
+        require(turn.get("status") == "succeeded", f"SND7 reply turn {turn_id} status={turn.get('status')}: {turn}")
+        require(turn.get("session_id") == sid, f"SND7 turn session={turn.get('session_id')!r} want {sid}")
+        require(turn.get("source") == "email", f"SND7 turn source={turn.get('source')!r} want email")
+        require(_turn_text(turn) == text, f"SND7 turn text={_turn_text(turn)!r} want {text!r}")
+
+        turns = _session_turns(ctx, sid)
+        listed = [t for t in turns if t.get("id") == turn_id]
+        require(len(listed) == 1, f"SND7 turn {turn_id} missing from session turns: {turns}")
+        require(listed[0].get("source") == "email", f"SND7 listed turn source={listed[0].get('source')!r} want email")
+
+        def _is_our_reply(view: dict[str, Any]) -> bool:
+            data = view.get("data") if isinstance(view.get("data"), dict) else {}
+            return view.get("type") == "email.replied" and data.get("message_id") == message_id
+
+        event = _sse_read_until_view(resp, _is_our_reply, timeout=10.0)
+        if event is None:
+            raise AcceptanceFailure(f"SND7 no email.replied event for message {message_id}")
+        raw_data = event.get("data")
+        event_data = raw_data if isinstance(raw_data, dict) else {}
+        require(
+            event_data.get("session_id") == sid,
+            f"SND7 email.replied session={event_data.get('session_id')!r} want {sid}: {event}",
+        )
+    finally:
+        conn.close()
+
+    before_ids = {str(t.get("id")) for t in _session_turns(ctx, sid)}
+    unknown = api.post(
+        "/v1/replies",
+        {
+            "conversation_token": f"cnv_acceptance_unknown_{int(time.time() * 1000)}",
+            "from": "human-snd7@acme.test",
+            "text": "must not be injected",
+        },
+    )
+    require(unknown.status == 404, f"SND7 unknown token status={unknown.status}: {unknown.text[:300]}")
+    problem = unknown.json() if unknown.body else {}
+    require(problem.get("code") == "reply_unroutable", f"SND7 unknown token problem={problem}")
+    time.sleep(0.3)
+    after_ids = {str(t.get("id")) for t in _session_turns(ctx, sid)}
+    require(after_ids == before_ids, f"SND7 unknown token injected a turn: {sorted(after_ids - before_ids)}")
+
+    return [
+        f"message {message_id}: session_id={sid} persisted in target, conversation_token={token}",
+        f"POST /v1/replies -> 202 session_id={sid} turn_id={turn_id}; turn succeeded source=email and is listed in session turns",
+        f"email.replied observed on SSE for message {message_id} with session_id={sid}",
+        "unknown token -> 404 reply_unroutable, no turn injected",
+        "FR-SND7 token routing verified; IMAP/provider-webhook ingestion is not exercised (only the authenticated POST /v1/replies shape exists) and an unknown token is 404 reply_unroutable with no persisted `unrouted` queue",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -5783,6 +5954,22 @@ CASES: list[Case] = [
             "delivery connection, while the durable message row remains failed/quota_exceeded."
         ),
         fn=case_sender_quota_structured_error,
+    ),
+    Case(
+        id="ACC-69",
+        title="Email reply routes to the original session by conversation token",
+        requirements=("FR-SND7",),
+        description=(
+            "A real email message accepted with session_id carries a cnv_ conversation_token; POST /v1/replies "
+            "with that token/from/text returns 202 with the same session_id and a real turn_id, and the turn "
+            "succeeds with source=email in the session turn list. An email.replied SSE event names the message "
+            "and session. An unknown token returns 404 reply_unroutable and injects no turn. FR-SND7 is claimed "
+            "for its conversation-token routing requirement: the only public inbound-reply entry in this build is "
+            "the authenticated POST /v1/replies provider-webhook shape, so provider signature verification and "
+            "IMAP/In-Reply-To ingestion are not exercised, and an unknown token has no persisted API-visible "
+            "`unrouted` queue."
+        ),
+        fn=case_sender_reply_conversation_token,
     ),
     Case(
         id="ACC-41",
