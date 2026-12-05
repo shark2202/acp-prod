@@ -5263,15 +5263,15 @@ def case_sender_reserve_observable(ctx: CaseContext) -> list[str]:
 
 
 def case_sender_quota_fail_closed(ctx: CaseContext) -> list[str]:
-    """FR-SND8 partial: quota fail-closed, no extra attempt, clear no-sender errors.
+    """FR-SND8 quota fail-closed mechanics; ACC-68 owns the HTTP contract.
 
     A real webhook sender has daily_limit=1.  The first message's reserve
     commits used_today=1 and blocks in a TLS handshake; the second message's
     pre-send reserve is then refused quota_exceeded without opening a second
     transport connection.  An unknown sender key and a disabled sender are
-    structured 404/422 problems and create no message row.  The over-quota HTTP
-    response itself is 200 + a failed message projection, so the documented
-    non-2xx contract is held by ACC-68 and FR-SND8 is not claimed here.
+    structured 404/422 problems and create no message row.  The over-quota
+    process may return a message projection or a structured 429; either way
+    the durable row is failed/quota_exceeded.
     """
     api = ctx.http
     obs = _snd8_quota_race(api, "67")
@@ -5366,7 +5366,7 @@ def case_sender_quota_fail_closed(ctx: CaseContext) -> list[str]:
         f"fail closed: sink connections stayed {obs.get('accepts_after_first')} (no extra delivery attempt), used_today stayed {obs.get('used_after_second')}",
         f"stalled send aborted -> {obs.get('first_final')}, used_today={obs.get('used_after_release')} (reservation released on retryable failure)",
         f"no available sender: unknown key -> 404 not_found; disabled {disabled_id} -> 422 sender_disabled; neither created a message",
-        f"FR-SND8 partial: quota rejection is HTTP {obs.get('second_status')}, not the documented non-2xx; ACC-68 holds that contract",
+        f"FR-SND8 quota surface: process HTTP {obs.get('second_status')}; ACC-68 owns the structured non-2xx contract",
     ]
 
 
@@ -5764,9 +5764,9 @@ CASES: list[Case] = [
             "held in a stalled TLS handshake; a second message processed concurrently is refused "
             "quota_exceeded with the transport connection count unchanged. Aborting the stalled send makes the "
             "retryable failure release the reservation. An unknown sender key returns 404 not_found and a "
-            "disabled sender returns 422 sender_disabled, neither creating a message. No FR is claimed here: the "
-            "over-quota HTTP status is 200 + message.status=failed/error=quota_exceeded, so the documented "
-            "non-2xx contract is held by ACC-68."
+            "disabled sender returns 422 sender_disabled, neither creating a message. The over-quota process "
+            "may carry the message projection or the documented structured 429; either way the audit row stays "
+            "failed/quota_exceeded. ACC-68 owns the non-2xx contract."
         ),
         fn=case_sender_quota_fail_closed,
     ),
