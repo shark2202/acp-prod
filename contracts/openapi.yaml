@@ -949,6 +949,82 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/senders:
+    post:
+      tags: [Senders]
+      operationId: upsertSender
+      summary: Create or update a sender by (workspace, environment, key)
+      description: |-
+        实现 internal/api/b.go handleUpsertSender -> Dispatcher.UpsertSender。
+        按 key upsert：已存在则更新并 generation+1，不存在则新建。
+        type=webhook 时 spec.url 在落库前按出站策略校验，非法 URL 是 4xx 而不是静默坏掉的发件人。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SenderUpsert'
+      responses:
+        '201':
+          description: Created or updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sender'
+        default:
+          $ref: '#/components/responses/Problem'
+    get:
+      tags: [Senders]
+      operationId: listSenders
+      summary: List senders in the current environment
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Sender list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SenderList'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/senders/{sender_id}:
+    get:
+      tags: [Senders]
+      operationId: getSender
+      summary: Get one sender
+      parameters:
+        - name: sender_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sender
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sender'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags: [Senders]
+      operationId: deleteSender
+      summary: Delete a sender
+      parameters:
+        - name: sender_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted, no body
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/senders/{sender_id}/messages:
     post:
       tags: [Messages]
@@ -2509,26 +2585,66 @@ components:
 
     Sender:
       type: object
-      required: [id, type, status]
+      description: |-
+        发件人。字段集取自 internal/sender-transport/service.go senderProjection，
+        即 GET 侧线上真实返回的形状。注意 name 与 status 两个字段只可写、不可读：
+        它们存在于库表并能在创建时提交，但投影不返回，读取端永远拿不到。
+      required: [id, key, type, enabled, used_today, spec]
       properties:
         id:
+          type: string
+          description: 服务端生成的发件人主键，前缀 snd_。
+        key:
+          type: string
+          description: 调用方指定的发件人标识，(workspace, environment, key) 唯一，是 upsert 的匹配键。
+        type:
+          type: string
+          enum: [email, webhook]
+        enabled:
+          type: boolean
+        used_today:
+          type: integer
+          description: 当日已用量，按 UTC 日切重置。
+        daily_limit:
+          type: integer
+          description: 仅在库中该行存在配额时返回；不限量时整个字段缺席，不是 0。
+        spec:
+          type: object
+          additionalProperties: true
+          description: type=email 时必须含 from_email；type=webhook 时必须含 url。
+
+    SenderList:
+      type: object
+      required: [senders]
+      properties:
+        senders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sender'
+
+    SenderUpsert:
+      type: object
+      description: |-
+        创建或更新发件人。按 (workspace, environment, key) upsert，不是按 id。
+      required: [key, type]
+      properties:
+        key:
           type: string
         type:
           type: string
           enum: [email, webhook]
         name:
           type: string
+          description: 可写，但读取端从不返回。
         enabled:
           type: boolean
+          default: true
         daily_limit:
           type: integer
-        status:
-          type: string
-          enum: [active, verified, failed, disabled]
         spec:
           type: object
           additionalProperties: true
-          description: type=email 时为 provider/from/verified/can_receive/credential_ref；type=webhook 时为 url/method/secret_ref/allow_private_ip/timeout_seconds/retry_policy。
+          description: type=email 必填 from_email；type=webhook 必填 url，且 url 在落库前按出站策略校验。
 
     MessageCreate:
       type: object
