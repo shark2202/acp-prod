@@ -141,7 +141,11 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | --- | --- | --- |
 | GET | `/v1/approvals?status=pending&session_id=` | 待处理审批 |
 | GET | `/v1/approvals/{approval_id}` | 详情（含工具、参数摘要、风险） |
-| POST | `/v1/approvals/{approval_id}/decide` | `approve` / `deny`，可带 `remember` 规则 |
+| POST | `/v1/approvals/{approval_id}/decide` | `approve` / `deny`，可带布尔 `remember` |
+| GET | `/v1/approval-rules` | 当前 `(workspace, environment)` 生效的 per-tool 规则（含 scope/tool/decision） |
+| DELETE | `/v1/approval-rules/{tool}` | 撤销当前 scope 的 per-tool 规则；不存在 404 |
+
+`decide` 带 `remember=true` 时，仅在该决定真正落为 `approved`/`denied` 后，把规则写入审批行所属的 `(workspace, environment, tool)`：approve 存 `allow`，deny 存 `deny`；`request.tool` 为空则 422 且不改变审批状态。后续同 scope、同 tool 的审批在创建时就按规则自动 `approved`/`denied`（`decided_by=rule`），不再产生人工 pending；allow 规则与人工批准一样触发动作应用。规则严格按 workspace/environment/tool 三元组隔离，可通过 `GET /v1/approval-rules` 查看、`DELETE /v1/approval-rules/{tool}` 撤销；撤销后同 tool 的审批恢复 pending。
 
 ### 2.5 Triggers
 

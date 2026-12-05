@@ -30,6 +30,8 @@ type ApprovalAdmin interface {
 	List(ctx context.Context, env ports.EnvScope, status, sessionID string, limit int) ([]map[string]any, error)
 	RequestAPI(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
 	DecideAPI(ctx context.Context, env ports.EnvScope, id string, body map[string]any) (map[string]any, error)
+	ListRules(ctx context.Context, env ports.EnvScope, limit int) ([]ports.ApprovalRule, error)
+	DeleteRule(ctx context.Context, env ports.EnvScope, tool string) error
 }
 
 func (s *Server) handleGetSupervision(w http.ResponseWriter, r *http.Request) {
@@ -367,6 +369,46 @@ func (s *Server) handleDecideApproval(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// handleListApprovalRules exposes the effective remembered rules for the
+// caller's workspace+environment (FR-A5: the rule's scope is visible).
+func (s *Server) handleListApprovalRules(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	if err := s.authorize(r, "approvals:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "approval_rule"}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ApprovalAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	rules, err := s.deps.ApprovalAdmin.ListRules(r.Context(), envScope(p), queryLimit(r))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": rules})
+}
+
+// handleDeleteApprovalRule revokes one per-tool rule. The path tool is scoped
+// by the caller's workspace+environment, so a cross-scope delete is a 404.
+func (s *Server) handleDeleteApprovalRule(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	tool := r.PathValue("tool")
+	if err := s.authorize(r, "approvals:write", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "approval_rule", Key: tool}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ApprovalAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	if err := s.deps.ApprovalAdmin.DeleteRule(r.Context(), envScope(p), tool); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // sessionCompletionView maps the evaluator's completion result onto the

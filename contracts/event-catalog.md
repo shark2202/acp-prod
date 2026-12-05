@@ -152,6 +152,7 @@ status: stable
 | `escalation.expired` | 超时 | `escalation_id` |
 | `approval.requested` | 权限请求 | `approval_id`, `tool`, `risk` |
 | `approval.decided` | 审批完成 | `approval_id`, `decision`, `by` |
+| `approval.rule_applied` | remember 规则自动裁决新审批 | `approval_id`, `tool`, `decision`, `rule_id` |
 | `approval.expired` | 审批超时 | `approval_id` |
 
 ### 3.8 回调

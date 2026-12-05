@@ -61,8 +61,13 @@ func (s *Service) SetOnDecide(fn func(ctx context.Context, a ports.Approval) err
 	s.opt.OnDecide = fn
 }
 
-// Request opens a pending approval. The session must exist; its dual scope is
+// Request opens an approval. The session must exist; its dual scope is
 // taken from agent_session.
+//
+// FR-A5: before the row is inserted, a remembered rule for
+// (workspace, environment, tool) decides it. An allow rule writes an approved
+// row (decided_by=rule) and runs OnDecide exactly like a human approval; a deny
+// rule writes a denied row. Only an unmatched request stays pending.
 func (s *Service) Request(ctx context.Context, req ports.ApprovalRequest) (ports.ApprovalID, error) {
 	if req.SessionID == "" {
 		return "", ports.New("validation_failed", "session_id is required")
@@ -88,23 +93,58 @@ func (s *Service) Request(ctx context.Context, req ports.ApprovalRequest) (ports
 	}
 	id := newID("apr_")
 	now := nowRFC(s.opt.Now())
-	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO approval (id, session_id, turn_id, workspace_id, environment_id, kind, request, status, expires_at, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-		id, req.SessionID, nullable(req.TurnID), ws, eid, kind, string(raw),
-		nowRFC(expires), now); err != nil {
+	tool := toolOf(req.Request)
+	ruleDecision, ruleID, err := s.lookupRule(ctx, ws, eid, tool)
+	if err != nil {
 		return "", err
 	}
-	s.emit(ctx, []ports.Event{{
+	status := "pending"
+	var decidedBy, decidedAt any
+	if ruleDecision != "" {
+		decidedBy = "rule"
+		decidedAt = now
+		status = "approved"
+		if ruleDecision == "deny" {
+			status = "denied"
+		}
+	}
+	if _, err := s.db.ExecContext(ctx, `
+		INSERT INTO approval (id, session_id, turn_id, workspace_id, environment_id, kind, request, status, decided_by, decided_at, expires_at, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, req.SessionID, nullable(req.TurnID), ws, eid, kind, string(raw), status,
+		decidedBy, decidedAt, nowRFC(expires), now); err != nil {
+		return "", err
+	}
+	events := []ports.Event{{
 		WorkspaceID: ws, EnvironmentID: eid, SessionID: req.SessionID, TurnID: req.TurnID,
 		Type: "approval.requested",
-		Data: map[string]any{"approval_id": id, "tool": toolOf(req.Request), "risk": riskOf(req.Request)},
-	}})
+		Data: map[string]any{"approval_id": id, "tool": tool, "risk": riskOf(req.Request)},
+	}}
+	if ruleDecision != "" {
+		events = append(events, ports.Event{
+			WorkspaceID: ws, EnvironmentID: eid, SessionID: req.SessionID, TurnID: req.TurnID,
+			Type: "approval.rule_applied",
+			Data: map[string]any{"approval_id": id, "tool": tool, "decision": ruleDecision, "rule_id": ruleID},
+		})
+	}
+	s.emit(ctx, events)
+	if ruleDecision == "allow" && s.opt.OnDecide != nil {
+		at := parseRFC(now)
+		appr := ports.Approval{
+			ID: id, SessionID: req.SessionID, Kind: kind, Status: status,
+			Request: nonNil(req.Request), DecidedBy: "rule", DecidedAt: &at, ExpiresAt: expires,
+		}
+		if err := s.opt.OnDecide(ctx, appr); err != nil {
+			return ports.ApprovalID(id), err
+		}
+	}
 	return ports.ApprovalID(id), nil
 }
 
 // Decide applies a human/policy decision via a status CAS. An agent principal
-// (By=agent) is rejected: agents have no decide tool.
+// (By=agent) is rejected: agents have no decide tool. When d.Remember is set,
+// the committed decision is also persisted as a per-tool rule (FR-A5); an
+// approval without a tool cannot be remembered.
 func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.ApprovalDecision) error {
 	if !decider(d.By) {
 		return &ports.Error{Code: "forbidden", Message: "approval decisions are made by a human or policy", HTTPStatus: 403}
@@ -115,6 +155,13 @@ func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.Appro
 	}
 	if appr == nil {
 		return &ports.Error{Code: "approval_not_found", Message: "approval " + string(id), HTTPStatus: 404}
+	}
+	tool := toolOf(appr.projection().Request)
+	if d.Remember && tool == "" {
+		return &ports.Error{
+			Code: "validation_failed", Message: "remember requires a non-empty request.tool",
+			HTTPStatus: 422, Pointers: []string{"/remember"},
+		}
 	}
 	status := "denied"
 	if d.Approved {
@@ -130,8 +177,12 @@ func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.Appro
 	affected, _ := res.RowsAffected()
 	if affected == 0 {
 		// Idempotent: repeating the same decision on an already-decided row is a
-		// no-op; a conflicting decision is a precondition failure.
+		// no-op; a conflicting decision is a precondition failure. A remember
+		// retry on the same decision still converges on the rule.
 		if (appr.Status == "approved" && d.Approved) || (appr.Status == "denied" && !d.Approved) {
+			if d.Remember {
+				return s.rememberRule(ctx, appr.WorkspaceID, appr.EnvironmentID, tool, d.Approved)
+			}
 			return nil
 		}
 		return &ports.Error{Code: "precondition_failed", Message: "approval is " + appr.Status, HTTPStatus: 412}
@@ -141,6 +192,13 @@ func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.Appro
 		Type: "approval.decided",
 		Data: map[string]any{"approval_id": string(id), "decision": status, "by": d.By},
 	}})
+	// The decision is committed; remember it even if applying the action below
+	// fails, so the audit trail and the effective rule agree.
+	if d.Remember {
+		if err := s.rememberRule(ctx, appr.WorkspaceID, appr.EnvironmentID, tool, d.Approved); err != nil {
+			return err
+		}
+	}
 	if d.Approved && s.opt.OnDecide != nil {
 		if err := s.opt.OnDecide(ctx, appr.projection()); err != nil {
 			return err
@@ -253,6 +311,92 @@ func (s *Service) List(ctx context.Context, env ports.EnvScope, status, sessionI
 	return out, rows.Err()
 }
 
+// ListRules is the visible effective-rule surface (GET /v1/approval-rules).
+// Only the caller's workspace+environment is returned, so a rule can never be
+// observed or applied outside its scope.
+func (s *Service) ListRules(ctx context.Context, env ports.EnvScope, limit int) ([]ports.ApprovalRule, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, workspace_id, environment_id, tool, decision, created_at
+		  FROM approval_rule
+		 WHERE workspace_id = ? AND environment_id = ?
+		 ORDER BY tool LIMIT ?`,
+		env.WorkspaceID, env.EnvironmentID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]ports.ApprovalRule, 0, limit)
+	for rows.Next() {
+		var r ports.ApprovalRule
+		var created string
+		if err := rows.Scan(&r.ID, &r.WorkspaceID, &r.EnvironmentID, &r.Tool, &r.Decision, &created); err != nil {
+			return nil, err
+		}
+		r.CreatedAt = parseRFC(created)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// DeleteRule revokes a remembered rule (DELETE /v1/approval-rules/{tool}).
+// The delete is scoped by workspace+environment; an out-of-scope rule is
+// indistinguishable from an absent one.
+func (s *Service) DeleteRule(ctx context.Context, env ports.EnvScope, tool string) error {
+	if tool == "" {
+		return &ports.Error{Code: "validation_failed", Message: "tool is required", HTTPStatus: 422, Pointers: []string{"/tool"}}
+	}
+	res, err := s.db.ExecContext(ctx, `
+		DELETE FROM approval_rule WHERE workspace_id = ? AND environment_id = ? AND tool = ?`,
+		env.WorkspaceID, env.EnvironmentID, tool)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return &ports.Error{Code: "approval_rule_not_found", Message: "approval rule " + tool, HTTPStatus: 404}
+	}
+	return nil
+}
+
+// lookupRule returns the effective decision ("allow"/"deny") and id for one
+// tool, or empty strings when no rule exists. An empty tool never matches.
+func (s *Service) lookupRule(ctx context.Context, ws, eid, tool string) (string, string, error) {
+	if tool == "" {
+		return "", "", nil
+	}
+	var id, decision string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT id, decision FROM approval_rule
+		 WHERE workspace_id = ? AND environment_id = ? AND tool = ?`,
+		ws, eid, tool).Scan(&id, &decision)
+	if err == sql.ErrNoRows {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return decision, id, nil
+}
+
+// rememberRule upserts one per-tool rule. A later decision for the same tool
+// replaces the decision (allow<->deny) without creating a duplicate row; the
+// UNIQUE(workspace_id, environment_id, tool) key is the concurrency guard.
+func (s *Service) rememberRule(ctx context.Context, ws, eid, tool string, approved bool) error {
+	decision := "deny"
+	if approved {
+		decision = "allow"
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO approval_rule (id, workspace_id, environment_id, tool, decision, created_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (workspace_id, environment_id, tool)
+		DO UPDATE SET decision = excluded.decision`,
+		newID("rul_"), ws, eid, tool, decision, nowRFC(s.opt.Now()))
+	return err
+}
+
 // RequestAPI decodes the access-plane body and opens an approval.
 func (s *Service) RequestAPI(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error) {
 	sessionID, _ := body["session_id"].(string)
@@ -276,13 +420,24 @@ func (s *Service) DecideAPI(ctx context.Context, env ports.EnvScope, id string, 
 		return nil, ports.ErrNotFound
 	}
 	decision, _ := body["decision"].(string)
+	remember := false
+	if raw, ok := body["remember"]; ok {
+		b, isBool := raw.(bool)
+		if !isBool {
+			return nil, &ports.Error{
+				Code: "validation_failed", Message: "remember must be a boolean",
+				HTTPStatus: 422, Pointers: []string{"/remember"},
+			}
+		}
+		remember = b
+	}
 	switch decision {
 	case "approve":
-		if err := s.Decide(ctx, ports.ApprovalID(id), ports.ApprovalDecision{Approved: true, By: "human"}); err != nil {
+		if err := s.Decide(ctx, ports.ApprovalID(id), ports.ApprovalDecision{Approved: true, By: "human", Remember: remember}); err != nil {
 			return nil, err
 		}
 	case "deny":
-		if err := s.Decide(ctx, ports.ApprovalID(id), ports.ApprovalDecision{Approved: false, By: "human"}); err != nil {
+		if err := s.Decide(ctx, ports.ApprovalID(id), ports.ApprovalDecision{Approved: false, By: "human", Remember: remember}); err != nil {
 			return nil, err
 		}
 	default:

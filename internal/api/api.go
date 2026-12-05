@@ -255,6 +255,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/approvals", s.handleRequestApproval)
 	s.mux.HandleFunc("GET /v1/approvals", s.handleListApprovals)
 	s.mux.HandleFunc("POST /v1/approvals/{id}/decide", s.handleDecideApproval)
+	// FR-A5: effective remembered rules are visible and revocable.
+	s.mux.HandleFunc("GET /v1/approval-rules", s.handleListApprovalRules)
+	s.mux.HandleFunc("DELETE /v1/approval-rules/{tool}", s.handleDeleteApprovalRule)
 
 	// Audit export + usage report (D3).
 	s.mux.HandleFunc("GET /v1/audit", s.handleListAudit)

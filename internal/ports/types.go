@@ -476,6 +476,22 @@ type ApprovalDecision struct {
 	Approved bool
 	By       string
 	Reason   string
+	// Remember asks the service to persist the decision as a per-tool rule for
+	// the approval's workspace/environment (FR-A5). Approve stores allow, deny
+	// stores deny; the next request for the same tool is decided without a
+	// human pending row.
+	Remember bool
+}
+
+// ApprovalRule is a remembered per-tool allow/deny rule. Scope is exactly one
+// workspace+environment and one tool; it never leaks across either dimension.
+type ApprovalRule struct {
+	ID            string    `json:"id"`
+	WorkspaceID   string    `json:"workspace_id"`
+	EnvironmentID string    `json:"environment_id"`
+	Tool          string    `json:"tool"`
+	Decision      string    `json:"decision"` // allow|deny
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // Approval is the stored approval projection.

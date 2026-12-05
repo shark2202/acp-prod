@@ -203,6 +203,10 @@ type ApprovalService interface {
 	Decide(ctx context.Context, id ApprovalID, d ApprovalDecision) error
 	Get(ctx context.Context, id ApprovalID) (Approval, error)
 	Expire(ctx context.Context, now time.Time) error
+	// ListRules returns the effective remembered rules for one environment.
+	// Rules are revocable through DeleteRule (FR-A5).
+	ListRules(ctx context.Context, env EnvScope, limit int) ([]ApprovalRule, error)
+	DeleteRule(ctx context.Context, env EnvScope, tool string) error
 }
 
 // 3.15 WebhookMatcher matches a verified delivery to triggers.

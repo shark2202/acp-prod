@@ -8,9 +8,10 @@ import (
 	"testing"
 )
 
-// specTables is the exact table set from data-schema.md §1 (34 tables).
+// specTables is the exact table set from data-schema.md §1 (34 tables) plus the
+// FR-A5 approval_rule table (0008).
 var specTables = []string{
-	"agent", "agent_session", "api_key", "approval", "audit_log",
+	"agent", "agent_session", "api_key", "approval", "approval_rule", "audit_log",
 	"channel", "channel_binding", "config_resource", "config_snapshot", "credential",
 	"environment", "escalation", "escalation_event", "event", "event_subscription",
 	"idempotency", "mcp_token", "membership", "message", "outbox",
@@ -312,5 +313,48 @@ func TestMCPTokenSecretMigration(t *testing.T) {
 	mustApply(t, db)
 	if c := cols(t, db, "mcp_token"); !c["token_hash"] || !c["prefix"] {
 		t.Fatalf("mcp_token columns missing after re-apply: %v", c)
+	}
+}
+
+// The 0008 upgrade adds the FR-A5 per-tool rule table. Scope+tool is unique,
+// the decision is constrained to allow|deny, and down removes the table.
+func TestApprovalRuleMigration(t *testing.T) {
+	db := openMemory(t)
+	ctx := context.Background()
+	mustApply(t, db)
+
+	c := cols(t, db, "approval_rule")
+	for _, col := range []string{"id", "workspace_id", "environment_id", "tool", "decision", "created_at"} {
+		if !c[col] {
+			t.Fatalf("approval_rule missing %s: %v", col, c)
+		}
+	}
+	insert := func(id, decision string) error {
+		_, err := db.ExecContext(ctx,
+			`INSERT INTO approval_rule
+			   (id, workspace_id, environment_id, tool, decision, created_at)
+			 VALUES (?, 'ws', 'env', 'write', ?, '2026-01-01T00:00:00Z')`,
+			id, decision)
+		return err
+	}
+	if err := insert("rul_1", "allow"); err != nil {
+		t.Fatalf("insert rule: %v", err)
+	}
+	if err := insert("rul_2", "deny"); err == nil {
+		t.Fatal("duplicate (workspace, environment, tool) accepted")
+	}
+	if err := insert("rul_3", "maybe"); err == nil {
+		t.Fatal("invalid decision accepted")
+	}
+
+	if err := Rollback(ctx, db); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if tableSet(t, db)["approval_rule"] {
+		t.Fatal("approval_rule survived rollback")
+	}
+	mustApply(t, db)
+	if !cols(t, db, "approval_rule")["decision"] {
+		t.Fatal("approval_rule missing after re-apply")
 	}
 }
