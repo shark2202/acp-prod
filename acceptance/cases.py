@@ -30,6 +30,7 @@ from .harness import (
     CaseContext,
     HTTP,
     ServerFixture,
+    free_port,
     require,
     wait_until,
 )
@@ -4745,6 +4746,446 @@ def case_sen15_nudge_semantics(ctx: CaseContext) -> list[str]:
         other.cleanup()
 
 
+def case_sen13_deterministic_detectors_admin_modules(ctx: CaseContext) -> list[str]:
+    """FR-SEN13: detectors are deterministic/no-network and modules are admin-only.
+
+    Four clauses are demonstrated against real servers:
+
+    1. A supervised session selects response_duplicate while the bounded HTTP
+       classifier is enabled and configured.  Two identical final assistant
+       texts make the deterministic detector record anomaly.detected (mode=text,
+       no response content) and nudge; after max_repeats it opens
+       escalation.kind=loop.  The local classifier records zero requests, so
+       duplicate detection never depends on an LLM/network call.
+    2. Disabling the detector through modules.detectors (omitting
+       response_duplicate) or through response_duplicate.enabled=false leaves
+       the same identical turns with no anomaly and no nudge; the live
+       classifier is consulted instead (errored -> NOOP), which proves the
+       detector really was bypassed rather than merely late.
+    3. A classifier pointed at a broken (connection-refused) endpoint records
+       supervision.evaluated reason=classifier_failed and takes no action: no
+       anomaly, no nudge, no escalation.  ACC-50 separately covers the timeout,
+       malformed-body and HTTP-5xx paths.
+    4. Modules are administrator-only.  mcp:self has no acp_supervision_set tool
+       and a direct self policy PUT is 403; an operator acp_supervision_set
+       request is only an Approval (never a direct write), and approving an
+       unknown detector/notifier fails 422 validation_failed with
+       /modules/detectors/0 or /modules/notifiers/0 and leaves the policy
+       unchanged.  Self/operator tokens cannot install a notifier plugin (403
+       insufficient_scope) while the admin token can (201), after which the
+       registered plugin name is accepted in modules.notifiers.
+    """
+    fake = _FakeClassifier()
+    main = ServerFixture(ctx.server.repo_root)
+    broken = ServerFixture(ctx.server.repo_root)
+    dead_port = free_port()  # bound then closed: connection refused on connect
+    try:
+        main.start(
+            env_overrides={
+                "ACP_PROD_CLASSIFIER_URL": f"http://127.0.0.1:{fake.port}/classify",
+                "ACP_PROD_CLASSIFIER_MODEL": "acceptance-small",
+                "ACP_PROD_CLASSIFIER_API_KEY": "env:ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY",
+                "ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY": "acceptance-sen13-key",
+                "ACP_PROD_CLASSIFIER_TIMEOUT": "250ms",
+                "ACP_PROD_CLASSIFIER_ALLOW_PRIVATE": "1",
+            },
+            agent_args=["--repeat-script"],
+        )
+        api = HTTP(main.base_url)
+        local = CaseContext(ctx.repo_root, main, api)
+
+        broken.start(
+            env_overrides={
+                "ACP_PROD_CLASSIFIER_URL": f"http://127.0.0.1:{dead_port}/classify",
+                "ACP_PROD_CLASSIFIER_MODEL": "acceptance-small",
+                "ACP_PROD_CLASSIFIER_API_KEY": "env:ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY",
+                "ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY": "acceptance-sen13-broken-key",
+                "ACP_PROD_CLASSIFIER_TIMEOUT": "250ms",
+                "ACP_PROD_CLASSIFIER_ALLOW_PRIVATE": "1",
+            },
+            agent_args=["--repeat-script"],
+        )
+        bapi = HTTP(broken.base_url)
+        bctx = CaseContext(ctx.repo_root, broken, bapi)
+
+        def create_supervised(http: HTTP, name: str) -> str:
+            row = _json(
+                http.post(
+                    "/v1/sessions",
+                    {"agent": "fake", "name": name, "supervision_enabled": True},
+                ),
+                201,
+                f"create {name}",
+            )
+            sid = str(row.get("session_id") or "")
+            require(bool(sid), f"create {name}: no session_id in {row}")
+            return sid
+
+        def supervision_turns(case_ctx: CaseContext, sid: str) -> list[dict[str, Any]]:
+            return [t for t in _session_turns(case_ctx, sid) if t.get("source") == "supervision"]
+
+        def evaluated(case_ctx: CaseContext, sid: str) -> list[dict[str, Any]]:
+            return [e for e in _sen15_events(case_ctx.server, sid) if e["type"] == "supervision.evaluated"]
+
+        # --- 1) Deterministic duplicate detection with zero classifier calls. --
+        det = create_supervised(api, "acceptance-sen13-deterministic")
+        det_policy = _set_supervision_policy(
+            local,
+            det,
+            classify_after_seconds=2,
+            modules={"detectors": ["response_duplicate"]},
+            response_duplicate={
+                "enabled": True,
+                "similarity_threshold": 0.95,
+                "consecutive": 2,
+                "max_repeats": 2,
+                "action": "escalate",
+            },
+        )
+        require(det_policy.get("classifier_enabled") is True, f"sen13 classifier not enabled: {det_policy}")
+        require(
+            (det_policy.get("response_duplicate") or {}).get("enabled") is True,
+            f"sen13 response_duplicate not enabled: {det_policy}",
+        )
+        require(
+            (det_policy.get("modules") or {}).get("detectors") == ["response_duplicate"],
+            f"sen13 detector selection={det_policy}",
+        )
+        _run_prompt(api, det, "sen13 deterministic identical answer")
+        _run_prompt(api, det, "sen13 deterministic identical answer")
+        require(
+            wait_until(
+                lambda: any(
+                    a["type"] == "anomaly.detected"
+                    and a["data"].get("kind") == "response_duplicate"
+                    for a in _sen10_anomalies(main, det)
+                ),
+                timeout=30,
+            ),
+            f"sen13 deterministic detector recorded no anomaly: {_sen10_anomalies(main, det)}",
+        )
+        # The classifier is configured, enabled and reachable (clause 2 proves
+        # it answers), yet the duplicate path must not issue a single request.
+        require(not fake.calls, f"sen13 deterministic detector called the classifier: {fake.calls}")
+        loop = _wait_escalation_kind(local, det, "loop", timeout=60)
+        require(loop.get("reason") == "duplicate_loop", f"sen13 loop escalation={loop}")
+        det_anoms = _sen10_anomalies(main, det)
+        det_detected = [a for a in det_anoms if a["type"] == "anomaly.detected"]
+        require(len(det_detected) >= 2, f"sen13 deterministic anomalies={det_anoms}")
+        require(
+            all(a["data"].get("kind") == "response_duplicate" for a in det_detected),
+            f"sen13 anomaly kind={det_anoms}",
+        )
+        det_actions = [a["data"].get("action") for a in det_detected]
+        require(
+            "nudge" in det_actions and det_actions[-1] == "escalate",
+            f"sen13 deterministic actions={det_actions}",
+        )
+        det_details = [a["data"].get("detail") or {} for a in det_detected]
+        require(
+            all(d.get("mode") == "text" and float(d.get("similarity", 0)) >= 0.95 for d in det_details),
+            f"sen13 deterministic detail={det_details}",
+        )
+        require(
+            all("fake reply" not in json.dumps(a["data"]) for a in det_detected),
+            f"sen13 anomaly leaked assistant content: {det_detected}",
+        )
+        require(len(supervision_turns(local, det)) >= 1, "sen13 deterministic detector never nudged")
+        require(
+            not any(e["data"].get("classifier_used") is True for e in evaluated(local, det)),
+            f"sen13 classifier consulted for the deterministic session: {evaluated(local, det)}",
+        )
+        require(not fake.calls, f"sen13 classifier requests during deterministic handling: {fake.calls}")
+
+        # --- 2) Detector off by modules.detectors or enabled=false: no action. --
+        off_mod = create_supervised(api, "acceptance-sen13-detector-not-selected")
+        off_flag = create_supervised(api, "acceptance-sen13-detector-disabled")
+        off_mod_policy = _set_supervision_policy(
+            local,
+            off_mod,
+            classify_after_seconds=0,
+            modules={"detectors": ["response_timeout"]},
+        )
+        off_flag_policy = _set_supervision_policy(
+            local,
+            off_flag,
+            classify_after_seconds=0,
+            response_duplicate={"enabled": False},
+        )
+        require(
+            (off_mod_policy.get("modules") or {}).get("detectors") == ["response_timeout"],
+            f"sen13 modules.detectors projection={off_mod_policy}",
+        )
+        require(
+            (off_flag_policy.get("response_duplicate") or {}).get("enabled") is False,
+            f"sen13 response_duplicate.enabled projection={off_flag_policy}",
+        )
+        fake.plan(off_mod, verdict="errored")
+        fake.plan(off_flag, verdict="errored")
+        for sid in (off_mod, off_flag):
+            _run_prompt(api, sid, "sen13 identical disabled detector answer")
+            _run_prompt(api, sid, "sen13 identical disabled detector answer")
+        require(
+            wait_until(
+                lambda: all(
+                    any(
+                        e["data"].get("reason") == "classifier_errored"
+                        and e["data"].get("classifier_used") is True
+                        for e in evaluated(local, sid)
+                    )
+                    for sid in (off_mod, off_flag)
+                ),
+                timeout=25,
+            ),
+            f"sen13 disabled-detector sessions were not evaluated by the classifier: "
+            f"{[(sid, evaluated(local, sid)) for sid in (off_mod, off_flag)]}",
+        )
+        time.sleep(6.5)  # at least one further Sentinel tick per session
+        for label, sid in (("modules.detectors", off_mod), ("enabled=false", off_flag)):
+            require(not _sen10_anomalies(main, sid), f"sen13 {label} recorded an anomaly: {_sen10_anomalies(main, sid)}")
+            require(not supervision_turns(local, sid), f"sen13 {label} nudged")
+            require(not _escalations_for(local, sid), f"sen13 {label} escalated")
+        off_calls = [c for c in fake.calls if c["session_id"] in (off_mod, off_flag)]
+        require(
+            len([c for c in off_calls if c["session_id"] == off_mod]) >= 1
+            and len([c for c in off_calls if c["session_id"] == off_flag]) >= 1,
+            f"sen13 live classifier did not answer the disabled-detector sessions: {fake.calls}",
+        )
+
+        # --- 3) Broken classifier endpoint: failure is a NOOP, never invented. --
+        bsid = create_supervised(bapi, "acceptance-sen13-broken-classifier")
+        _set_supervision_policy(
+            bctx,
+            bsid,
+            classify_after_seconds=0,
+            response_duplicate={"enabled": False},
+        )
+        _run_prompt(bapi, bsid, "sen13 broken classifier probe")
+        require(
+            wait_until(
+                lambda: any(
+                    e["data"].get("reason") == "classifier_failed"
+                    and e["data"].get("errored") is True
+                    for e in evaluated(bctx, bsid)
+                ),
+                timeout=25,
+            ),
+            f"sen13 broken classifier did not record classifier_failed: {evaluated(bctx, bsid)}",
+        )
+        time.sleep(1.0)
+        require(not _sen10_anomalies(broken, bsid), f"sen13 broken classifier recorded an anomaly: {_sen10_anomalies(broken, bsid)}")
+        require(not supervision_turns(bctx, bsid), "sen13 broken classifier nudged")
+        require(not _escalations_for(bctx, bsid), "sen13 broken classifier escalated")
+        require(
+            not [
+                e
+                for e in _sen15_events(broken, bsid)
+                if e["type"] in ("supervision.nudged", "escalation.opened")
+            ],
+            f"sen13 broken classifier fabricated an action: {_sen15_events(broken, bsid)}",
+        )
+        require(bapi.get("/healthz").status == 200, "sen13 broken classifier harmed healthz")
+        require(bapi.get("/readyz").status == 200, "sen13 broken classifier harmed readyz")
+
+        # --- 4) Modules are administrator-only; unknown names fail 422. -------
+        admin_sid = create_supervised(api, "acceptance-sen13-admin-modules")
+        default_policy = _json(
+            api.get(f"/v1/sessions/{admin_sid}/supervision"),
+            200,
+            "sen13 default policy",
+        )
+        require(default_policy.get("enabled") is False, f"sen13 default policy={default_policy}")
+
+        self_row = _json(
+            api.post("/v1/mcp-tokens", {"session_id": admin_sid, "scope": "self"}),
+            201,
+            "sen13 self token",
+        )
+        operator_row = _json(
+            api.post("/v1/mcp-tokens", {"session_id": admin_sid, "scope": "operator"}),
+            201,
+            "sen13 operator token",
+        )
+        self_token = str(self_row.get("token") or "")
+        operator_token = str(operator_row.get("token") or "")
+        require(bool(self_token) and bool(operator_token), f"sen13 tokens: self={self_row} operator={operator_row}")
+
+        def mcp_response(token: str, tool: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
+            requests = [
+                {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {
+                        "protocolVersion": "2025-06-18",
+                        "capabilities": {},
+                        "clientInfo": {"name": "acceptance-sen13", "version": "1"},
+                    },
+                },
+                {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/list" if arguments is None else "tools/call",
+                    "params": {} if arguments is None else {"name": tool, "arguments": arguments},
+                },
+            ]
+            env = dict(os.environ)
+            env.update({"ACP_PROD_MCP_TOKEN": token, "ACP_PROD_API_URL": main.base_url})
+            proc = subprocess.run(
+                [str(main.bin("acp-mcp")), "--spec", str(ctx.repo_root / "contracts" / "openapi.yaml"), "--url", main.base_url],
+                cwd=ctx.repo_root,
+                env=env,
+                input="\n".join(json.dumps(r) for r in requests) + "\n",
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=40,
+            )
+            require(proc.returncode == 0, f"sen13 acp-mcp exit={proc.returncode} stderr={proc.stderr[:400]}")
+            responses = {
+                r.get("id"): r
+                for r in (json.loads(line) for line in proc.stdout.splitlines() if line.strip())
+            }
+            return responses.get(2, {})
+
+        def mcp_tools(token: str) -> list[str]:
+            response = mcp_response(token, "", None)
+            return [str(t.get("name") or "") for t in (response.get("result") or {}).get("tools") or []]
+
+        self_tools = mcp_tools(self_token)
+        require("acp_supervision_set" not in self_tools, f"sen13 self MCP tool catalog exposes policy writes: {self_tools}")
+        operator_tools = mcp_tools(operator_token)
+        require("acp_supervision_set" in operator_tools, f"sen13 operator catalog missing acp_supervision_set: {operator_tools}")
+
+        self_put = api.request(
+            "PUT",
+            f"/v1/sessions/{admin_sid}/supervision",
+            {"enabled": True, "modules": {"detectors": ["response_duplicate"]}},
+            token=self_token,
+            headers={"X-ACP-Surface": "mcp"},
+        )
+        require(self_put.status == 403, f"sen13 self policy write status={self_put.status}: {self_put.text[:300]}")
+        require(self_put.json().get("code") == "insufficient_scope", f"sen13 self policy problem={self_put.text[:300]}")
+
+        for group, name, pointer in (
+            ("detectors", "acme.research_detector", "/modules/detectors/0"),
+            ("notifiers", "acme.ghost", "/modules/notifiers/0"),
+        ):
+            # A direct admin write with an unknown module is rejected with the
+            # exact JSON Pointer and does not move the policy.
+            admin_bad = api.request(
+                "PUT",
+                f"/v1/sessions/{admin_sid}/supervision",
+                {"enabled": True, "modules": {group: [name]}},
+            )
+            require(admin_bad.status == 422, f"sen13 admin unknown {group} status={admin_bad.status}: {admin_bad.text[:300]}")
+            bad_problem = admin_bad.json()
+            require(bad_problem.get("code") == "validation_failed", f"sen13 admin unknown {group} problem={bad_problem}")
+            require(
+                _problem_fields(bad_problem) == [pointer],
+                f"sen13 admin unknown {group} pointers={_problem_fields(bad_problem)} want [{pointer}]",
+            )
+
+            # The operator MCP surface can only request an Approval.  Even the
+            # approved application runs the same admin validator, so an unknown
+            # module name is 422 + pointer and is never installed.
+            mcp_result = mcp_response(
+                operator_token,
+                "acp_supervision_set",
+                {"session_id": admin_sid, "enabled": True, "modules": {group: [name]}},
+            )
+            result = mcp_result.get("result") or {}
+            require(result.get("isError") is not True, f"sen13 operator {group} MCP error={mcp_result}")
+            content = (result.get("content") or [{}])[0]
+            pending = json.loads(str(content.get("text") or "{}"))
+            require(
+                pending.get("status") == "pending_approval" and pending.get("approval_id"),
+                f"sen13 operator {group} was not an approval: {pending}",
+            )
+            decided = api.post(
+                f"/v1/approvals/{pending['approval_id']}/decide",
+                {"decision": "approve"},
+            )
+            require(
+                decided.status == 422,
+                f"sen13 approval of unknown {group} status={decided.status}: {decided.text[:300]}",
+            )
+            decided_problem = decided.json()
+            require(
+                decided_problem.get("code") == "validation_failed",
+                f"sen13 approval of unknown {group} problem={decided_problem}",
+            )
+            require(
+                _problem_fields(decided_problem) == [pointer],
+                f"sen13 approval of unknown {group} pointers={_problem_fields(decided_problem)} want [{pointer}]",
+            )
+            after = _json(api.get(f"/v1/sessions/{admin_sid}/supervision"), 200, "sen13 policy after reject")
+            require(
+                after.get("enabled") is False and not after.get("modules"),
+                f"sen13 unknown {group} reached the policy: {after}",
+            )
+
+        plugin_body = {
+            "key": "acme.sen13",
+            "kind": "notifier",
+            "integration": "process",
+            "version": "1.0.0",
+            "entrypoint": ["/bin/true"],
+        }
+        for label, token in (("self", self_token), ("operator", operator_token)):
+            denied = api.request("POST", "/v1/plugins", plugin_body, token=token)
+            require(denied.status == 403, f"sen13 {label} plugin install status={denied.status}: {denied.text[:300]}")
+            require(
+                denied.json().get("code") == "insufficient_scope",
+                f"sen13 {label} plugin install problem={denied.text[:300]}",
+            )
+        installed = _json(api.post("/v1/plugins", plugin_body), 201, "sen13 admin installs notifier plugin")
+        require(bool(installed.get("plugin_id") or installed.get("id")), f"sen13 admin plugin install={installed}")
+        with_plugin = _json(
+            api.request(
+                "PUT",
+                f"/v1/sessions/{admin_sid}/supervision",
+                {"enabled": True, "modules": {"notifiers": ["inbox", "acme.sen13"]}},
+            ),
+            200,
+            "sen13 admin references registered notifier plugin",
+        )
+        require(
+            (with_plugin.get("modules") or {}).get("notifiers") == ["inbox", "acme.sen13"],
+            f"sen13 registered notifier plugin not accepted: {with_plugin}",
+        )
+
+        for row in (self_row, operator_row):
+            if row.get("id"):
+                api.delete(f"/v1/mcp-tokens/{row.get('id')}")
+        for http, sid in (
+            (api, det),
+            (api, off_mod),
+            (api, off_flag),
+            (api, admin_sid),
+        ):
+            http.delete(f"/v1/sessions/{sid}")
+
+        return [
+            f"deterministic={det}: classifier_enabled=true, response_duplicate selected, two identical texts -> "
+            f"{len(det_detected)} anomaly.detected with actions {det_actions}, {len(supervision_turns(local, det))} nudge(s), "
+            f"loop/{loop.get('reason')}; classifier requests=0",
+            f"modules.detectors={off_mod}: anomaly=0 nudge=0 escalation=0; classifier answered and errored",
+            f"response_duplicate.enabled=false={off_flag}: anomaly=0 nudge=0 escalation=0; classifier answered and errored",
+            f"broken classifier={bsid}: supervision.evaluated classifier_failed/errored, no anomaly/nudge/escalation, healthz+readyz 200",
+            f"admin-modules={admin_sid}: self has no acp_supervision_set and PUT=403 insufficient_scope; "
+            "operator acp_supervision_set=approval only; unknown detector/notifier approval=422 validation_failed with the exact pointer and no write",
+            "plugin install: self=403 operator=403 admin=201; admin modules.notifiers accepts the registered acme.sen13 notifier",
+            "FR-SEN13 PASS: deterministic duplicate detection without any classifier request; detector disable is inert; "
+            "classifier failure is NOOP; modules are admin-only and unknown names fail 422",
+        ]
+    finally:
+        fake.stop()
+        main.cleanup()
+        broken.cleanup()
+
+
 def case_acp_client_capability_denial(ctx: CaseContext) -> list[str]:
     """FR-S9: the ACP client advertises no fs/terminal/auth capability and
     rejects every inbound request for one with JSON-RPC -32601."""
@@ -6852,6 +7293,26 @@ CASES: list[Case] = [
             "source=supervision_reply, distinct from the nudge's source=supervision."
         ),
         fn=case_sen15_nudge_semantics,
+    ),
+    Case(
+        id="ACC-72",
+        title="Detectors are deterministic/no-network and modules are administrator-only",
+        requirements=("FR-SEN13",),
+        description=(
+            "A supervised session with response_duplicate selected and the bounded HTTP classifier "
+            "enabled records anomaly.detected/nudge and a loop escalation for two identical final "
+            "assistant texts while the local classifier request count stays 0 (no LLM/network "
+            "dependency). Disabling the detector through modules.detectors or "
+            "response_duplicate.enabled=false leaves identical turns without anomaly/nudge while the "
+            "live classifier is consulted (errored -> NOOP). A classifier pointed at a broken "
+            "(connection-refused) endpoint records classifier_failed and takes no action. mcp:self "
+            "has no acp_supervision_set tool and a direct self PUT is 403; an operator "
+            "acp_supervision_set request is only an Approval and approving an unknown detector or "
+            "notifier fails 422 validation_failed with /modules/detectors/0 or /modules/notifiers/0 "
+            "without a policy write; self/operator cannot install a notifier plugin (403) while the "
+            "admin token can (201) and the registered plugin is then accepted in modules.notifiers."
+        ),
+        fn=case_sen13_deterministic_detectors_admin_modules,
     ),
     Case(
         id="ACC-60",
