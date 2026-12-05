@@ -435,20 +435,20 @@ FR 域计数（供 §1 行校验）：
 - [x] **FR-SEN16 PASS**（`ACC-70`）：固定信封 + 全部 7 个白名单变量；`{{last_assistant}}` 从真实 `turn` 表 `output` 列 渲染，`{{plan}}`/`{{last_error}}` 无来源时为空、不编造；无未渲染 token；`nudge_count=1`、一次 `supervision.nudged`、动作为 nudge、不产生 Escalation。
 - [x] 验证 `{{goal}}`/未知变量/表达式/函数/控制字符/控制块/2049 字节 → 422 `validation_failed` + `/nudge_append`，策略不变；2048 字节可写；MCP operator/self 字段拒绝；admin API 与 `supervision.json` 可写；classifier secret 不出现在 nudge 文本。
 - [x] 修复产品时序缺陷：`OnTurnQueued` 在 worker kick 前同步持久化 durable turn 行，避免快速 agent 先完成导致 `saveTurnOutput` 更新 0 行、`last_assistant` 为空；新增 `TestOnTurnQueuedRunsBeforeWorkerKick`、`TestAppTurnOutputPersistsBeforePark_SEN16`。
-- [x] 全量 **67/67 PASS**，FR **94/116**、22 GAP；测试 **458 internal / 459 internal+cmd**。
+- [x] 全量 **67/67 PASS**，FR **94/116**、22 GAP；当时测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：`{{plan}}` 仍无 acp_prod 存储，按设计渲染空；不支持 agent-side plan 推断。
 ### P46 SEN15 nudge 语义与 human reply source — **已交付（本轮）**
 
 - [x] **FR-SEN15 PASS**（`ACC-71`）：`actions` 不含 nudge / `enabled=false` 时不注入、不升级；`max_nudges=1/2` 时逐次 `nudge_count++`、`supervision.nudged` 可见，达到上限后仅升级 `heartbeat/nudge_budget_exhausted`，不再次 nudge；nudge 本身不创建 Escalation、不发 escalation.* 通知；固定信封不编造 goal/open tasks、无未渲染 token。
 - [x] 产品修复：human escalation reply 经独立 `WakeReply` 注入 `source=supervision_reply`，与 Kernel nudge 的 `source=supervision` 可区分；ACC-71 真实覆盖，ACC-48 同步断言。
-- [x] 全量 **68/68 PASS**，FR **95/116**、21 GAP；测试 **458 internal / 459 internal+cmd**。
+- [x] 全量 **68/68 PASS**，FR **95/116**、21 GAP；当时测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：无 agent-side goal/open-task 状态；nudge 正文仍为固定信封 + 受限 append。
 ### P47 SEN13 detector 确定性与模块管理员边界 — **已交付（本轮）**
 
 - [x] **FR-SEN13 PASS**（`ACC-72`）：`response_duplicate` 在 classifier 已配置时产生 3 次 `anomaly.detected`、2 次 nudge 后 `escalation.kind=loop`，本地 classifier 请求数保持 **0**；text/tool 检测无 LLM/网络。
 - [x] detector 关闭（`modules.detectors` 不含 `response_duplicate` 或 `response_duplicate.enabled=false`）时 0 anomaly/nudge/escalation，且 classifier 实际被调用（排除“迟到”假象）；classifier 连接拒绝时 `classifier_failed/errored`、无动作、healthz/readyz 200。
 - [x] 模块管理员边界：mcp:self 无 `acp_supervision_set` 且直接 PUT 403；operator 只产生 pending Approval，批准未知 detector/notifier 返回 422 `validation_failed` + `/modules/detectors/0` 或 `/modules/notifiers/0` 且不写策略；self/operator 插件安装 403，admin 安装后 `acme.sen13` notifier 可被接受。
-- [x] 全量 **69/69 PASS**，FR **96/116**、20 GAP；测试 **458 internal / 459 internal+cmd**。
+- [x] 全量 **69/69 PASS**，FR **96/116**、20 GAP；当时测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：operator MCP 调用本身返回 `pending_approval`（既有 FR-MCP4 行为），422 + Pointer 发生在 approval 应用/admin 写入边界。
 ### P48 CLI6 本地 DB 管理完整面 — **已交付（本轮）**
 
