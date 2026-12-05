@@ -68,8 +68,14 @@ type Runner struct {
 	readFile func(string) ([]byte, error)
 	statFile func(string) (os.FileMode, error)
 	// tokenFile overrides the token file path; empty falls back to
-	// ACP_PROD_TOKEN_FILE then ~/.config/acp-prod/token.
+	// ACP_PROD_TOKEN_FILE then the selected profile's token_file then
+	// ~/.config/acp-prod/token.
 	tokenFile string
+	// profiles enables the config.json profile surface (CLI3). The acp binary
+	// turns it on; library constructors stay hermetic by default.
+	profiles bool
+	// configPath pins the profile file path (tests).
+	configPath string
 }
 
 // New builds a runner against baseURL. token may be empty and resolved from the
@@ -166,12 +172,16 @@ type usageError struct{ msg string }
 func (e *usageError) Error() string { return e.msg }
 func errUsage(msg string) error     { return &usageError{msg} }
 
-// globalOpts are the flags that apply to every command (CLI2).
+// globalOpts are the flags that apply to every command (CLI2). apiURL and
+// tokenFile are the effective values after flag > env > profile > built-in
+// resolution.
 type globalOpts struct {
 	tokenStdin bool
 	env        string
 	workspace  string
 	output     string
+	apiURL     string
+	tokenFile  string
 }
 
 func globals(p *parsed) globalOpts {
@@ -185,6 +195,51 @@ func globals(p *parsed) globalOpts {
 		workspace:  p.flags["workspace"],
 		output:     out,
 	}
+}
+
+// effectiveGlobals applies the documented precedence: CLI flag > environment
+// > selected profile > built-in default. A non-empty baseURL from New is
+// treated as explicit (test/library seam) and outranks env and profile.
+func (c *Runner) effectiveGlobals(p *parsed, g globalOpts, prof resolvedProfile) globalOpts {
+	api := p.flags["api"]
+	if api == "" {
+		api = c.baseURL
+	}
+	if api == "" {
+		api = c.getenvValue("ACP_PROD_API_URL")
+	}
+	if api == "" {
+		api = prof.APIURL
+	}
+	if api == "" {
+		api = defaultAPIURL
+	}
+	g.apiURL = strings.TrimRight(api, "/")
+
+	if g.env == "" {
+		g.env = c.getenvValue("ACP_PROD_ENV")
+	}
+	if g.env == "" {
+		g.env = prof.Env
+	}
+	if g.workspace == "" {
+		g.workspace = c.getenvValue("ACP_PROD_WORKSPACE")
+	}
+	if g.workspace == "" {
+		g.workspace = prof.Workspace
+	}
+
+	// Token file: explicit WithTokenFile > ACP_PROD_TOKEN_FILE > profile.
+	// ACP_PROD_TOKEN itself is checked first inside resolveToken.
+	tf := c.tokenFile
+	if tf == "" {
+		tf = c.getenvValue("ACP_PROD_TOKEN_FILE")
+	}
+	if tf == "" {
+		tf = prof.TokenFile
+	}
+	g.tokenFile = tf
+	return g
 }
 
 var errNoToken = errors.New("no token: pass --token-stdin, set ACP_PROD_TOKEN, or a 0600 token file")
@@ -214,10 +269,7 @@ func (c *Runner) resolveToken(g globalOpts) (string, error) {
 			return v, nil
 		}
 	}
-	path := c.tokenFile
-	if path == "" && c.getenv != nil {
-		path = c.getenv("ACP_PROD_TOKEN_FILE")
-	}
+	path := g.tokenFile
 	if path == "" {
 		if home, err := os.UserHomeDir(); err == nil {
 			path = filepath.Join(home, ".config", "acp-prod", "token")
@@ -257,6 +309,19 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 	}
 	g := globals(p)
 	cmd := strings.Join(p.pos[:min(2, len(p.pos))], " ")
+
+	// `acp db ...` is local maintenance and intentionally independent of the
+	// remote profile (a broken config must not block backup/check).
+	var prof resolvedProfile
+	if c.profiles && !strings.HasPrefix(cmd, "db ") {
+		var perr error
+		prof, perr = c.loadProfile(p.flags["profile"], p.flags["config"])
+		if perr != nil {
+			_, _ = io.WriteString(stderr, perr.Error()+"\n")
+			return ExitUsage, nil
+		}
+	}
+	g = c.effectiveGlobals(p, g, prof)
 
 	switch cmd {
 	// --- sessions / turns / events --------------------------------------------
@@ -1014,7 +1079,7 @@ func (c *Runner) do(ctx context.Context, token string, g globalOpts, method, pat
 	if payload != nil {
 		rdr = bytes.NewReader(payload)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, rdr)
+	req, err := http.NewRequestWithContext(ctx, method, g.apiURL+path, rdr)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -1128,7 +1193,7 @@ func (c *Runner) stream(ctx context.Context, g globalOpts, path string, follow b
 // rendered, the last seen id, the HTTP status and a read error (nil on clean
 // EOF). A resync frame is surfaced as errResync.
 func (c *Runner) streamOnce(ctx context.Context, token string, g globalOpts, path, cursor string, remaining int, stdout, stderr io.Writer) (int, string, int, error) {
-	u := c.baseURL + path
+	u := g.apiURL + path
 	if cursor != "" && cursor != "0" {
 		q := url.Values{}
 		q.Set("last_event_id", cursor)
