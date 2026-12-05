@@ -161,7 +161,7 @@ acp-prod serve [flags]
 | `--authority <mode>` | 取配置 | `ACP_PROD_AUTHORITY` | `file_authoritative` / `db_authoritative` |
 | `--data-dir <dir>` | `.acp-prod/data` | `ACP_PROD_DATA_DIR` | 转录 / 附件根 |
 | `--state-dir <dir>` | `.acp-prod` | `ACP_PROD_STATE_DIR` | `applied.json`、`file_hash`、`conflicts/`、`rejected/` |
-| `--db <path>` | `.acp-prod/state.db` | `ACP_PROD_DB_PATH` | SQLite 文件 |
+| `--db <path>` | `.acp-prod/acp.db` | `ACP_PROD_DB` | SQLite 文件 |
 | `--gateway-addr <addr>` | 无 | `ACP_PROD_GATEWAY_ADDR` | 设则开 ACP 网关 HTTP 监听（`/acp/agents/{key}`，[02 §3.7](02-architecture.md)） |
 | `--log-level <level>` | `info` | `ACP_PROD_LOG_LEVEL` | `debug`/`info`/`warn`/`error` |
 | `--log-format <json\|text>` | `json` | `ACP_PROD_LOG_FORMAT` | 日志格式 |
@@ -213,22 +213,22 @@ acp-mcp --spec <openapi> --url <control-plane> [--http <host:port>]
 本地数据库管理；**唯一**允许直连 SQLite 的命令（[12 §6.1](12-access-plane.md)）。
 
 ```text
-acp-prod db backup --out <path> [--gzip]
+acp-prod db backup --to <path>
 acp-prod db vacuum
-acp-prod db check [--quick]
-acp-prod db migrate [--to <version>] [--dry-run] [--backup-first]
-acp-prod db shell --read-only
+acp-prod db check
+acp-prod db migrate
+acp-prod db shell --read-only   # SQL on stdin: exactly one SELECT/PRAGMA/EXPLAIN
 ```
 
 | 子命令 | 参数 | 说明 |
 | --- | --- | --- |
-| `backup` | `--out <path>`、`--gzip` | 在线 WAL 一致快照；可运行时执行 |
-| `vacuum` | — | 需停运行时（写库、独占） |
-| `check` | `--quick` | `PRAGMA integrity_check`；可运行时执行 |
-| `migrate` | `--to <version>`、`--dry-run`、`--backup-first` | 需停运行时；`--backup-first` 先快照 |
-| `shell` | `--read-only`（必填） | 只读 SQL 控制台 |
+| `backup` | `--to <path>` | 在线 WAL 一致快照；可运行时执行 |
+| `vacuum` | — | 需停运行时（写库、独占）；未做运行实例探测，活跃写库可能受 SQLite busy timeout 影响 |
+| `check` | — | `PRAGMA integrity_check`；可运行时执行 |
+| `migrate` | — | 需停运行时；幂等应用迁移 |
+| `shell` | `--read-only`（必填） | 一次性 stdin 只读查询（SELECT/PRAGMA/EXPLAIN），非交互 REPL；拒绝写/多语句 |
 
-共用 `--db <path>`（默认 `ACP_PROD_DB_PATH`）。运行时持有 `.acp-prod/state.db`；`vacuum` / `migrate` 检测到运行实例时拒绝执行（除非显式 `--force-online`，风险自负）。
+DB 路径由 `ACP_PROD_DB` 提供（默认 `.acp-prod/acp.db`）；`acp db` 不解析 `--db`。
 
 ## 6. 身份与凭据
 

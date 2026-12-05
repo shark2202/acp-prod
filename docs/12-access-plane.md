@@ -318,7 +318,7 @@ flowchart LR
 ### 5.4 访问边界
 
 - **进程内**：资源服务、scheduler、supervisor、worker 都经同一 DB 抽象；禁止绕过资源服务直接改业务表。
-- **CLI 管理**：`acp-prod db backup|vacuum|check|migrate|shell --read-only`，加 `.acp-prod/.lock`，记录审计。
+- **CLI 管理**：`acp-prod db backup|vacuum|check|migrate|shell --read-only`；不暴露网络。`backup`/`check` 可在线运行，`vacuum`/`migrate` 需停运行时（当前未实现运行实例探测，靠 SQLite 文件锁/忙等待；`shell` 为一次性只读查询）。
 - **禁止**：外网暴露、多进程同时写（单机形态）、把 DB 文件当共享盘、第三方直连写入。
 - **规模化**：同语义迁移到 Postgres；SQLite 不再是事实源，但“DB 不对外”的约束不变。
 

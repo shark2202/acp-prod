@@ -478,7 +478,7 @@ apply 时做**引用完整性校验**：悬空引用整份拒绝（进 `.rejecte
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `ACP_PROD_DB_PATH` | `${ACP_PROD_CONFIG_ROOT}/.acp-prod/state.db` | SQLite 文件（`-wal`/`-shm` 同目录） |
+| `ACP_PROD_DB` | `.acp-prod/acp.db`（相对 cwd） | SQLite 文件（`-wal`/`-shm` 同目录） |
 | `ACP_PROD_DB_BUSY_TIMEOUT_MS` | `5000` | 忙等待 |
 | `ACP_PROD_DB_JOURNAL_MODE` | `wal` | 固定 WAL（只读，勿改） |
 | `ACP_PROD_DB_SYNCHRONOUS` | `full` | 固定 `full`（只读，勿改） |
