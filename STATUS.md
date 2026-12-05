@@ -8,11 +8,11 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `bc78e9a` |
-| 独立验收 | **67/67 PASS**，FR **94/116**，22 GAP |
+| 代码/证据 HEAD | `0f0ec3f` |
+| 独立验收 | **68/68 PASS**，FR **95/116**，21 GAP |
 | 测试函数 | **458 internal / 459 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
-| 门禁 | `make a0` PASS；`release_gate` PASS（`98453d7`）；claims/closure **37/37**/consistency **35/35** PASS |
+| 门禁 | `make a0` PASS；`release_gate` PASS（`12c6f03`）；claims/closure **37/37**/consistency **35/35** PASS |
 
 P25–P42 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN16 已由 P45/ACC-70 补齐）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 v1/v2 协商由 P42 交付；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；response_duplicate 由 P41 交付；ACP v1/v2 协商由 P42 交付（v2 仅 initialize+共用 session/prompt）；P6/P7 仍为 GAP。
 
@@ -687,6 +687,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-05T03:54Z **P44：Sender 回复 conversation-token 路由**：真实 session + email sender 发送带 `session_id` 的消息，`GET /v1/messages/{id}` 取 `cnv_` token；`POST /v1/replies` 202 返回同 session/真实 turn，turn `source=email`，SSE 见 `email.replied`，未知 token 404 `reply_unroutable` 且不注入。ACC-69 独立复跑通过；全量 **66/66 PASS**、FR **93/116**、23 GAP。边界：仅公共 `/v1/replies` provider-webhook 面，IMAP/In-Reply-To/第三方签名摄取未验；无持久化 `unrouted` 队列。
 
 - 2026-12-05T04:44Z **P45：SEN16 last_assistant + 完整 nudge_append 校验**：ACC-70 真实渲染 7 个白名单变量（`{{last_assistant}}` 来自 `turn.output`；`{{plan}}`/`{{last_error}}` 空不编造），验证 `{{goal}}`/未知/表达式/函数/控制字符/2049B → 422 `/nudge_append`，MCP operator/self 字段拒绝、admin/文件可写，`nudge_count=1` 且动作不变。修复 `OnTurnQueued` 在 worker kick 前持久化 durable turn 行（避免快速完成丢 `turn.output`）；新增 supervisor/app 测试。全量 **67/67 PASS**、FR **94/116**、22 GAP；测试 **458 internal / 459 internal+cmd**。边界：plan 无存储，按设计为空。
+
+- 2026-12-05T05:15Z **P46：SEN15 nudge 语义 + human reply source**：ACC-71 真实覆盖 actions 不含 nudge/enabled=false 不注入、max_nudges=1/2 的计数与 heartbeat 升级、nudge 不单独创建 Escalation/通知、固定信封不编造 goal；产品修复 human escalation reply 走独立 `WakeReply`，注入 `source=supervision_reply`，与 nudge `source=supervision` 区分（ACC-48 同步）。全量 **68/68 PASS**、FR **95/116**、21 GAP；测试 **458 internal / 459 internal+cmd**。边界：无 agent-side goal/open-task 状态，nudge 仅固定信封+受限 append。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

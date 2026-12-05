@@ -437,6 +437,12 @@ FR 域计数（供 §1 行校验）：
 - [x] 修复产品时序缺陷：`OnTurnQueued` 在 worker kick 前同步持久化 durable turn 行，避免快速 agent 先完成导致 `saveTurnOutput` 更新 0 行、`last_assistant` 为空；新增 `TestOnTurnQueuedRunsBeforeWorkerKick`、`TestAppTurnOutputPersistsBeforePark_SEN16`。
 - [x] 全量 **67/67 PASS**，FR **94/116**、22 GAP；测试 **458 internal / 459 internal+cmd**。
 - [ ] 边界：`{{plan}}` 仍无 acp_prod 存储，按设计渲染空；不支持 agent-side plan 推断。
+### P46 SEN15 nudge 语义与 human reply source — **已交付（本轮）**
+
+- [x] **FR-SEN15 PASS**（`ACC-71`）：`actions` 不含 nudge / `enabled=false` 时不注入、不升级；`max_nudges=1/2` 时逐次 `nudge_count++`、`supervision.nudged` 可见，达到上限后仅升级 `heartbeat/nudge_budget_exhausted`，不再次 nudge；nudge 本身不创建 Escalation、不发 escalation.* 通知；固定信封不编造 goal/open tasks、无未渲染 token。
+- [x] 产品修复：human escalation reply 经独立 `WakeReply` 注入 `source=supervision_reply`，与 Kernel nudge 的 `source=supervision` 可区分；ACC-71 真实覆盖，ACC-48 同步断言。
+- [x] 全量 **68/68 PASS**，FR **95/116**、21 GAP；测试 **458 internal / 459 internal+cmd**。
+- [ ] 边界：无 agent-side goal/open-task 状态；nudge 正文仍为固定信封 + 受限 append。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -448,7 +454,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（67 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**67 PASS / 0 FAIL**；FR 已映射 94/116，其余 22 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（68 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**68 PASS / 0 FAIL**；FR 已映射 95/116，其余 21 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
