@@ -82,6 +82,7 @@ func Run(ctx context.Context, cfg *Config, wrap func(http.Handler) http.Handler,
 		SupervisionTickInterval:           5 * time.Second,
 		ApprovalExpireInterval:            30 * time.Second,
 		SenderRate:                        cfg.SenderRate,
+		SenderEmailAddr:                   cfg.SenderEmailAddr,
 	})
 	cancelStart()
 	if err != nil {

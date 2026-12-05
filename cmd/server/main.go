@@ -42,6 +42,9 @@ func main() {
 	configPoll := flag.Duration("config-poll", envDuration("ACP_PROD_CONFIG_POLL", 500*time.Millisecond), "file config watcher scan cadence")
 	agentKey := flag.String("agent-key", envOr("ACP_PROD_AGENT_KEY", "claude-acp"), "adapter key sessions are created under")
 	acpProtocolVersion := flag.Int("acp-protocol-version", protocolDefault, "ACP protocolVersion requested in initialize (1 stable, 2 preview)")
+	// SenderEmailAddr enables real SMTP delivery for email senders. Empty keeps
+	// the transport disabled; no credentials are read from argv or logged.
+	senderEmailAddr := flag.String("sender-email-addr", envOr("ACP_PROD_SENDER_EMAIL_ADDR", ""), "SMTP host:port for email senders (empty disables)")
 	agentCmd := flag.String("agent-cmd", envOr("ACP_PROD_AGENT_CMD", ""), "agent executable (empty uses the adapter's builtin template)")
 	agentArgs := flag.String("agent-args", envOr("ACP_PROD_AGENT_ARGS", ""), "space-separated extra agent arguments")
 	// The acp_prod MCP server injected into session/new. An empty command
@@ -169,6 +172,8 @@ func main() {
 		ApprovalExpireInterval: 30 * time.Second,
 		// D2: per-sender outbound dispatch budget (0 disables).
 		SenderRate: ratePerMinute(envInt("ACP_PROD_SENDER_RATE", 0)),
+		// Real SMTP delivery for email senders; empty leaves transport unavailable.
+		SenderEmailAddr: strings.TrimSpace(*senderEmailAddr),
 	})
 	cancelStart()
 	if err != nil {
