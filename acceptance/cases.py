@@ -60,6 +60,11 @@ def _json(resp: Any, expected: int, label: str) -> Any:
         raise AcceptanceFailure(f"{label}: invalid JSON ({exc}): {resp.text[:300]}") from exc
 
 
+def _webhook_signature(secret: str, timestamp: str, body: bytes) -> str:
+    """HMAC-SHA256 hex over ``timestamp.body`` shared by webhook ingress cases."""
+    return hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+
+
 def _items(payload: Any) -> list[Any]:
     if isinstance(payload, list):
         return payload
@@ -365,9 +370,7 @@ def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
         secret_value: str | None = None,
     ) -> Any:
         signer = secret_value or secret
-        sig = signature if signature is not None else hmac.new(
-            signer.encode(), timestamp.encode() + b"." + body, hashlib.sha256
-        ).hexdigest()
+        sig = signature if signature is not None else _webhook_signature(signer, timestamp, body)
         return ctx.http.post(
             f"/hooks/{endpoint_key}",
             raw_body=body,
@@ -492,6 +495,253 @@ def case_webhook_ingress_delivery(ctx: CaseContext) -> list[str]:
         "replay audit row present; missing=404",
         "secret rotated: old grace=202 new=202 endpoint_key unchanged",
     ]
+
+
+def case_webhook_ingress_p99_load(ctx: CaseContext) -> list[str]:
+    """FR-W4: the signed ingress path stays under 100ms while the agent is slow.
+
+    A dedicated real server runs the fake agent with a prompt delay longer than
+    the latency target, so any request-path call into a turn or the agent would
+    surface directly in the measured wall latency.  Five simultaneous waves of
+    20 distinct signed deliveries use fresh timestamp, nonce and body; the
+    worst wave p99 is the verdict.  Receipts must be the documented
+    WebhookReceipt (delivery_id/status) with no turn result.
+    """
+    fixture = ServerFixture(ctx.repo_root)
+    try:
+        fixture.start(agent_args=["--delay", "1s"])
+        http = HTTP(fixture.base_url, token=fixture.token)
+        sid, _ = _create_session_http(http, "acceptance-webhook-p99")
+        run_tag = os.urandom(8).hex()
+        secret = "acc82-" + os.urandom(24).hex()
+        endpoint = _json(
+            http.post(
+                "/v1/webhook-endpoints",
+                {"name": "acceptance-webhook-p99", "secret": secret},
+            ),
+            201,
+            "create p99 endpoint",
+        )
+        endpoint_key = endpoint.get("endpoint_key")
+        endpoint_id = endpoint.get("id")
+        require(bool(endpoint_key) and bool(endpoint_id), f"webhook endpoint missing id/key: {endpoint}")
+
+        trigger = _json(
+            http.post(
+                "/v1/triggers",
+                {
+                    "name": "acceptance-webhook-p99",
+                    "type": "webhook",
+                    "target": {"kind": "session", "session": sid},
+                    "prompt_template": "p99 wave={{payload.wave}} seq={{payload.seq}} nonce={{payload.nonce}}",
+                    "payload_mode": "json_block",
+                    "webhook_filter": {
+                        "endpoint": endpoint_key,
+                        "method": "POST",
+                        "conditions": [{"path": "$.kind", "equals": "load"}],
+                    },
+                },
+            ),
+            201,
+            "create p99 webhook trigger",
+        )
+        trigger_id = trigger.get("id")
+        require(bool(trigger_id), f"webhook trigger missing id: {trigger}")
+        hook_path = f"/hooks/{endpoint_key}"
+
+        def sign(wave: int, seq: int) -> tuple[bytes, str, str]:
+            nonce = f"{run_tag}-{wave}-{seq}"
+            body = json.dumps(
+                {
+                    "kind": "load",
+                    "wave": wave,
+                    "seq": seq,
+                    "nonce": nonce,
+                    "at": time.time(),
+                },
+                sort_keys=True,
+            ).encode()
+            timestamp = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+            signature = _webhook_signature(secret, timestamp, body)
+            return body, timestamp, signature
+
+        def post(body: bytes, timestamp: str, signature: str) -> Any:
+            return http.post(
+                hook_path,
+                raw_body=body,
+                headers={
+                    "X-ACP-Timestamp": timestamp,
+                    "X-ACP-Signature": signature,
+                    "Content-Type": "application/json",
+                },
+            )
+
+        # Warm the endpoint lookup, trigger cache and hook accept path; the
+        # measured waves must not pay one-time startup costs.
+        for i in range(2):
+            _json(post(*sign(-1, i)), 202, f"p99 warmup {i}")
+
+        def p99(values: list[float]) -> float:
+            ordered = sorted(values)
+            index = int(len(ordered) * 0.99)
+            if index >= len(ordered):
+                index = len(ordered) - 1
+            return ordered[index]
+
+        width = 20
+        wave_count = 5
+        wave_p99_ms: list[float] = []
+        delivery_ids: set[str] = set()
+        first_request: tuple[bytes, str, str] | None = None
+        first_receipt: dict[str, Any] = {}
+
+        for wave in range(wave_count):
+            barrier = threading.Barrier(width)
+            outcomes: list[Any] = [None] * width
+
+            def fire(index: int, wave: int = wave) -> None:
+                body, timestamp, signature = sign(wave, index)
+                try:
+                    barrier.wait(timeout=15)
+                    started = time.perf_counter()
+                    resp = post(body, timestamp, signature)
+                    elapsed = time.perf_counter() - started
+                    outcomes[index] = (elapsed, resp, body, timestamp, signature)
+                except Exception as exc:  # noqa: BLE001 - reported as a load failure
+                    outcomes[index] = (0.0, exc, body, timestamp, signature)
+
+            threads = [
+                threading.Thread(target=fire, args=(index,), name=f"acc82-w{wave}-{index}")
+                for index in range(width)
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+            latencies: list[float] = []
+            for index, outcome in enumerate(outcomes):
+                require(outcome is not None, f"wave {wave} request {index} produced no outcome")
+                elapsed, resp, body, timestamp, signature = outcome
+                require(
+                    not isinstance(resp, BaseException),
+                    f"wave {wave} request {index} raised {resp!r}",
+                )
+                receipt = _json(resp, 202, f"wave {wave} request {index}")
+                require(isinstance(receipt, dict), f"wave {wave} request {index} receipt={receipt!r}")
+                require(
+                    set(receipt) == {"delivery_id", "status"},
+                    f"wave {wave} request {index} leaked a turn result: {receipt}",
+                )
+                require(
+                    receipt.get("status") == "accepted",
+                    f"wave {wave} request {index} status={receipt.get('status')!r} want accepted",
+                )
+                delivery_id = receipt.get("delivery_id")
+                require(bool(delivery_id), f"wave {wave} request {index} missing delivery_id: {receipt}")
+                require(
+                    delivery_id not in delivery_ids,
+                    f"distinct signed request reused delivery_id {delivery_id}",
+                )
+                delivery_ids.add(delivery_id)
+                latencies.append(elapsed)
+                if wave == 0 and index == 0:
+                    first_request = (body, timestamp, signature)
+                    first_receipt = receipt
+            wave_p99_ms.append(round(p99(latencies) * 1000, 2))
+
+        worst_p99_ms = max(wave_p99_ms)
+        require(
+            worst_p99_ms < 100.0,
+            f"FR-W4 p99 failed: 5x20 signed POSTs wave p99 ms={wave_p99_ms} "
+            f"worst={worst_p99_ms:.2f}ms threshold<100ms",
+        )
+
+        if first_request is None or not first_receipt:
+            raise AcceptanceFailure("load run captured no first receipt")
+        first_body, first_timestamp, first_signature = first_request
+        duplicate = _json(
+            post(first_body, first_timestamp, first_signature), 202, "duplicate after load"
+        )
+        require(
+            set(duplicate) == {"delivery_id", "status"},
+            f"duplicate receipt leaked a turn result: {duplicate}",
+        )
+        require(duplicate.get("status") == "duplicate", f"duplicate status={duplicate}")
+        require(
+            duplicate.get("delivery_id") == first_receipt.get("delivery_id"),
+            f"duplicate delivery_id={duplicate.get('delivery_id')} want {first_receipt.get('delivery_id')}",
+        )
+
+        listed = _json(
+            http.get("/v1/webhook-deliveries?limit=1000"), 200, "list p99 deliveries"
+        )
+        stored_ids = {row.get("delivery_id") for row in _items(listed) if isinstance(row, dict)}
+        missing_ids = sorted(delivery_id for delivery_id in delivery_ids if delivery_id not in stored_ids)
+        require(
+            not missing_ids,
+            f"{len(missing_ids)} of {len(delivery_ids)} accepted deliveries were not persisted: {missing_ids[:5]}",
+        )
+
+        def session_turns() -> list[dict[str, Any]]:
+            payload = _json(
+                http.get(f"/v1/sessions/{sid}/turns?limit=1000"),
+                200,
+                "list p99 session turns",
+            )
+            return [turn for turn in _items(payload) if isinstance(turn, dict)]
+
+        observed = wait_until(
+            lambda: any(turn.get("source") == "webhook" for turn in session_turns()),
+            timeout=20,
+        )
+        require(observed, f"no source=webhook turn after {width * wave_count} signed POSTs")
+        webhook_turns = [turn for turn in session_turns() if turn.get("source") == "webhook"]
+        require(bool(webhook_turns), "webhook turn list became empty")
+        require(
+            any(str(first_receipt.get("delivery_id")) in _turn_text(turn) for turn in webhook_turns),
+            "matched turn does not carry the first delivery id",
+        )
+
+        # Negative control: the queued turn itself must take at least the fake
+        # agent's 1s prompt delay. If the agent were not actually slow, the
+        # ingress latency verdict would not prove it skipped the agent.
+        def turn_duration(turn: dict[str, Any]) -> float | None:
+            try:
+                started = datetime.fromisoformat(str(turn["started_at"]).replace("Z", "+00:00"))
+                ended = datetime.fromisoformat(str(turn["ended_at"]).replace("Z", "+00:00"))
+            except (KeyError, ValueError):
+                return None
+            return (ended - started).total_seconds()
+
+        finished = wait_until(
+            lambda: any(
+                turn.get("status") == "succeeded" and turn_duration(turn) is not None
+                for turn in session_turns()
+                if turn.get("source") == "webhook"
+            ),
+            timeout=20,
+        )
+        require(finished, "no webhook turn completed; slow-agent control was not observed")
+        webhook_turns = [turn for turn in session_turns() if turn.get("source") == "webhook"]
+        durations = [d for d in (turn_duration(turn) for turn in webhook_turns) if d is not None]
+        require(bool(durations), "completed webhook turns carry no start/end timestamps")
+        slowest_turn = max(durations)
+        require(
+            slowest_turn >= 0.9,
+            f"slow-agent control failed: webhook turn duration={slowest_turn:.2f}s",
+        )
+
+        return [
+            f"endpoint={endpoint_id} trigger={trigger_id} agent_prompt_delay=1s",
+            f"signed_POSTs={width * wave_count} (5x20) all 202 accepted; receipts have only delivery_id/status; persisted={len(delivery_ids)}",
+            f"p99_per_wave_ms={wave_p99_ms} worst={worst_p99_ms:.2f}ms < 100ms",
+            f"duplicate_after_load status=duplicate delivery_id={first_receipt.get('delivery_id')} unchanged",
+            f"session={sid} webhook_turns={len(webhook_turns)} source=webhook with delivery id",
+            f"slow_agent_turn_s={slowest_turn:.2f} while ingress p99={worst_p99_ms:.2f}ms",
+        ]
+    finally:
+        fixture.cleanup()
 
 
 def case_mcp_self_scope(ctx: CaseContext) -> list[str]:
@@ -9174,6 +9424,22 @@ CASES: list[Case] = [
             "fixture cannot expose a second environment's rules through its bearer."
         ),
         fn=case_approval_remember_rules,
+    ),
+    Case(
+        id="ACC-82",
+        title="Signed webhook ingress sustains worst-of-5 p99 under 100ms without waiting on the agent",
+        requirements=("FR-W4",),
+        description=(
+            "A dedicated real server runs the fake agent with a 1s prompt delay (longer than the "
+            "latency target). After two warmup deliveries, five simultaneous waves of 20 distinct "
+            "signed POSTs to /hooks/{key} use a fresh timestamp, nonce and body; every request is "
+            "202 accepted and its WebhookReceipt contains only delivery_id/status, never a turn "
+            "result. Latency is measured around each request and the worst wave p99 must be "
+            "<100ms, so any request-path wait for a turn or the agent would fail the verdict. A "
+            "same-body replay after the load returns 202 duplicate with the original delivery_id, "
+            "and a matching source=webhook turn carrying that delivery id is observed afterwards."
+        ),
+        fn=case_webhook_ingress_p99_load,
     ),
     Case(
         id="ACC-47",
