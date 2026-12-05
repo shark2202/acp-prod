@@ -1864,7 +1864,7 @@ def case_escalation_reply_resume(ctx: CaseContext) -> list[str]:
 
     ctx.http.delete(f"/v1/sessions/{sid}")
     return [
-        f"session={sid} reply resolved {esc_id} and injected source=supervision turn={injected[0].get('id')}",
+        f"session={sid} reply resolved {esc_id} and injected source=supervision_reply turn={injected[0].get('id')}",
         "second reply to the resolved escalation=412 precondition_failed (no extra turn)",
         f"closed session reply=502 reply_failed; {fail_id} stayed {fail_row.get('status')}; no new session",
         "token/thread/allowlist inbound routing has no public ingress in this build (not asserted)",
@@ -6574,7 +6574,7 @@ CASES: list[Case] = [
         id="ACC-48",
         title="Escalation reply resolves, wakes a supervision turn and fails loudly",
         requirements=("FR-SEN7",),
-        description="POST /v1/escalations/{id}/reply resolves the addressed escalation and injects one source=supervision turn into the same session; a second reply is 412; a wake failure on a closed session is 502 reply_failed while the escalation stays open and no replacement session is created. Token/thread/allowlist routing has no public ingress and is not asserted.",
+        description="POST /v1/escalations/{id}/reply resolves the addressed escalation and injects one source=supervision_reply turn into the same session; a second reply is 412; a wake failure on a closed session is 502 reply_failed while the escalation stays open and no replacement session is created. Token/thread/allowlist routing has no public ingress and is not asserted.",
         fn=case_escalation_reply_resume,
     ),
     Case(

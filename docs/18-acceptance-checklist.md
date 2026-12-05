@@ -357,7 +357,7 @@ FR 域计数（供 §1 行校验）：
 ### P33 Sentinel escalation/reply 独立验收 — **已交付（本轮）**
 
 - [x] `ACC-47`（FR-SEN5）：真实 blocker escalation → 再 park 为 permission，验证同会话唯一 open-like escalation，旧记录 `superseded`；重启真实 server 复用同一 SQLite 后 escalation id/kind/status/created_at 持久。该用例放最后，避免重启共享 fixture 影响其他用例。
-- [x] `ACC-48`（FR-SEN7）：`POST /v1/escalations/{id}/reply` 解决目标 escalation 并向同会话注入一条 `source=supervision` 回合；重复回复 412；会话关闭后回复 502 `reply_failed`，escalation 保持 open、无新会话。
+- [x] `ACC-48`（FR-SEN7）：`POST /v1/escalations/{id}/reply` 解决目标 escalation 并向同会话注入一条 `source=supervision_reply` 回合；重复回复 412；会话关闭后回复 502 `reply_failed`，escalation 保持 open、无新会话。
 - [x] 全量 **48/48 PASS**，FR **79/116**、37 GAP；SEN5/SEN7 从 GAP 转为 PASS。
 - 未做：SEN5 token 公共读/按 token 回复未暴露；SEN7 token→唯一 open→thread→丢弃优先级与 allowlist 无公共入口；SEN4/10/12/13/16 仍为 GAP（分类器未接 server、无 response_duplicate、模块非法值未拒绝、nudge_append 未校验等）。
 ### P34 Sentinel modules/nudge_append 写入校验 — **已交付（本轮）**

@@ -446,8 +446,8 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			return keys, rows.Err()
 		},
 		Wake: func(ctx context.Context, sessionID, text string) error {
-			// source=supervision keeps the nudge/reply turn distinct from a fresh
-			// user episode; Reply() resets the episode explicitly.
+			// Kernel nudge turns are source=supervision, distinct from both a
+			// fresh user episode and a human reply (supervision_reply).
 			_, err := sup.Prompt(ctx, sessionID, ports.TurnInput{Text: text, Source: "supervision"})
 			return err
 		},
@@ -1200,8 +1200,8 @@ func (p *persistingSupervisor) Prompt(ctx context.Context, sessionID string, in 
 		return tid, err
 	}
 	// A user-originated turn is new external input: it opens a new supervision
-	// episode. The evaluator's nudge/reply turns are sourced "supervision" and are
-	// excluded (the reply path resets the episode explicitly instead).
+	// episode. The evaluator's supervision* turns (nudge/reply) are excluded by
+	// prefix; the human-reply path resets the episode explicitly instead.
 	if p.onExternalInput != nil && !strings.HasPrefix(in.Source, "supervision") {
 		p.onExternalInput(ctx, sessionID)
 	}
