@@ -4266,6 +4266,523 @@ def case_acp_malformed_frame_survives(ctx: CaseContext) -> list[str]:
         fixture.cleanup()
 
 
+class _StallTLSListener:
+    """Accepts TCP connections but never answers the TLS handshake.
+
+    A sender whose URL points at this listener passes the HTTPS URL policy
+    (loopback is explicitly allowed by the acceptance fixture) and then blocks
+    inside ``transport.Send`` after the reserve transaction has committed.  That
+    keeps ``used_today`` reserved long enough for a concurrent message to hit the
+    quota check, and the accept count is an external delivery-attempt counter.
+    """
+
+    def __init__(self) -> None:
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._sock.bind(("127.0.0.1", 0))
+        self._sock.listen(16)
+        self._sock.settimeout(0.2)
+        self.port = int(self._sock.getsockname()[1])
+        self.accepts = 0
+        self._conns: list[socket.socket] = []
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                conn, _ = self._sock.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            if self._stop.is_set():
+                conn.close()
+                return
+            self._conns.append(conn)
+            self.accepts += 1
+
+    def close(self) -> None:
+        self._stop.set()
+        for conn in self._conns:
+            try:
+                conn.close()
+            except OSError:
+                pass
+        try:
+            self._sock.close()
+        except OSError:
+            pass
+        self._thread.join(timeout=2)
+
+
+def _sender_used(api: HTTP, sender_id: str) -> Any:
+    resp = api.get(f"/v1/senders/{sender_id}")
+    if resp.status != 200:
+        return None
+    return resp.json().get("used_today")
+
+
+def _message_status(api: HTTP, message_id: str) -> str:
+    resp = api.get(f"/v1/messages/{message_id}")
+    if resp.status != 200:
+        return ""
+    return str(resp.json().get("status") or "")
+
+
+def _snd8_quota_race(api: HTTP, tag: str) -> dict[str, Any]:
+    """Fill a sender's daily quota with a stalled send, then hit it again.
+
+    Returns the raw observations; callers decide which parts are contractual.
+    The first message's reserve commits ``used_today=1`` before the transport
+    call, so the second message's pre-send reserve must fail closed without
+    opening another provider connection.
+    """
+    sink = _StallTLSListener()
+    thread: threading.Thread | None = None
+    sender_id = ""
+    first_id = ""
+    observations: dict[str, Any] = {}
+    try:
+        sender = _json(
+            api.post(
+                "/v1/senders",
+                {
+                    "key": f"acceptance-snd8-quota-{tag}",
+                    "type": "webhook",
+                    "daily_limit": 1,
+                    "spec": {"url": f"https://127.0.0.1:{sink.port}/hook"},
+                },
+            ),
+            201,
+            f"{tag} create quota sender",
+        )
+        sender_id = str(sender.get("id") or "")
+        require(bool(sender_id), f"{tag} quota sender missing id: {sender}")
+
+        first = _json(
+            api.post(
+                f"/v1/senders/{sender_id}/messages",
+                {"body": f"{tag}-first", "idempotency_key": f"acceptance-snd8-{tag}-first"},
+            ),
+            202,
+            f"{tag} accept first message",
+        )
+        first_id = str(first.get("message_id") or "")
+        require(bool(first_id), f"{tag} first message missing id: {first}")
+
+        box: dict[str, Any] = {}
+
+        def _process_first() -> None:
+            try:
+                box["response"] = api.post(f"/v1/messages/{first_id}/process", {})
+            except Exception as exc:  # noqa: BLE001 - fixture teardown may abort it
+                box["error"] = exc
+
+        thread = threading.Thread(target=_process_first, daemon=True)
+        thread.start()
+        require(
+            wait_until(lambda: _sender_used(api, sender_id) == 1, timeout=10.0),
+            f"{tag}: first message never reserved quota (used_today={_sender_used(api, sender_id)})",
+        )
+        require(
+            wait_until(lambda: _message_status(api, first_id) == "sending", timeout=5.0),
+            f"{tag}: first message never entered sending (status={_message_status(api, first_id)})",
+        )
+        require(
+            wait_until(lambda: sink.accepts >= 1, timeout=5.0),
+            f"{tag}: first send never reached the transport (accepts={sink.accepts})",
+        )
+        used_after_first = _sender_used(api, sender_id)
+        accepts_after_first = sink.accepts
+
+        second = _json(
+            api.post(
+                f"/v1/senders/{sender_id}/messages",
+                {"body": f"{tag}-second", "idempotency_key": f"acceptance-snd8-{tag}-second"},
+            ),
+            202,
+            f"{tag} accept over-quota message",
+        )
+        second_id = str(second.get("message_id") or "")
+        require(bool(second_id), f"{tag} second message missing id: {second}")
+
+        second_resp = api.post(f"/v1/messages/{second_id}/process", {})
+        second_body = second_resp.json() if second_resp.body else None
+        observations = {
+            "sender_id": sender_id,
+            "first_id": first_id,
+            "second_id": second_id,
+            "used_after_first": used_after_first,
+            "accepts_after_first": accepts_after_first,
+            "second_status": second_resp.status,
+            "second_body": second_body,
+            "accepts_after_second": sink.accepts,
+            "used_after_second": _sender_used(api, sender_id),
+        }
+    except BaseException:
+        sink.close()
+        if thread is not None:
+            thread.join(timeout=15)
+        raise
+
+    # Abort the stalled handshake; the retryable send failure must release the
+    # reserved quota (SND4/SND6 compensation).
+    sink.close()
+    if thread is not None:
+        thread.join(timeout=15)
+    observations["first_final"] = _message_status(api, first_id) if first_id else ""
+    observations["used_after_release"] = _sender_used(api, sender_id) if sender_id else None
+    observations["thread_alive"] = bool(thread and thread.is_alive())
+    return observations
+
+
+def case_sender_reserve_observable(ctx: CaseContext) -> list[str]:
+    """FR-SND4 partial: idempotency, reserve-time URL policy and availability.
+
+    The real server proves three reserve properties end to end: a repeated
+    idempotency key returns the original message as duplicate (and a changed
+    body is a 409 conflict), a webhook sender accepted under a permissive local
+    policy is rejected by the reserve when the same database is served under the
+    production URL policy (invalid_outbound_url, before delivery), and an email
+    message with no wired transport terminates explicitly as
+    transport_unavailable.  Suppression(email) is not externally observable:
+    the shipped server binary has no flag/env that sets RuntimeConfig.
+    SenderEmailAddr, so Process rejects every email message before the
+    suppression/quota reserve.  FR-SND4 stays GAP.
+    """
+    api = ctx.http
+    sender = _json(
+        api.post(
+            "/v1/senders",
+            {
+                "key": "acceptance-snd4-reserve",
+                "type": "email",
+                "spec": {"from_email": "snd4@acme.test"},
+                "daily_limit": 5,
+            },
+        ),
+        201,
+        "create SND4 email sender",
+    )
+    sender_id = str(sender.get("id") or "")
+    require(bool(sender_id), f"SND4 sender missing id: {sender}")
+
+    request = {
+        "to": ["dup-snd4@acme.test"],
+        "subject": "snd4 reserve",
+        "body": "same",
+        "idempotency_key": "acceptance-snd4-dup",
+    }
+    first = _json(
+        api.post(f"/v1/senders/{sender_id}/messages", request), 202, "accept first idempotent message"
+    )
+    first_id = str(first.get("message_id") or "")
+    require(bool(first_id), f"first idempotent message missing id: {first}")
+    duplicate = _json(
+        api.post(f"/v1/senders/{sender_id}/messages", request), 202, "accept duplicate message"
+    )
+    require(duplicate.get("status") == "duplicate", f"duplicate status={duplicate}")
+    require(duplicate.get("message_id") == first_id, f"duplicate id={duplicate} want {first_id}")
+
+    conflict = api.post(
+        f"/v1/senders/{sender_id}/messages", {**request, "body": "different"}
+    )
+    require(conflict.status == 409, f"idempotency conflict status={conflict.status}: {conflict.text[:300]}")
+    problem = conflict.json()
+    require(problem.get("code") == "idempotency_conflict", f"idempotency conflict={problem}")
+
+    listed = _json(api.get("/v1/messages?limit=1000"), 200, "list messages for idempotency")
+    rows = [m for m in _items(listed) if m.get("idempotency_key") == "acceptance-snd4-dup"]
+    require(len(rows) == 1, f"idempotency rows={rows}")
+    require(rows[0].get("id") == first_id, f"idempotency row id={rows[0].get('id')} want {first_id}")
+
+    # Availability: the server binary wires no email transport.  The terminal
+    # state is explicit, and a second process call is a no-op on the terminal
+    # message rather than a silent resend.
+    processed = api.post(f"/v1/messages/{first_id}/process", {})
+    require(processed.status == 200, f"email process status={processed.status}: {processed.text[:300]}")
+    message = processed.json()
+    require(message.get("status") == "failed", f"email process status={message.get('status')} want failed")
+    require(message.get("error") == "transport_unavailable", f"email process error={message.get('error')}")
+    attempts = message.get("attempts") or []
+    require(
+        bool(attempts) and attempts[-1].get("code") == "transport_unavailable",
+        f"email process attempts={attempts}",
+    )
+    again = api.post(f"/v1/messages/{first_id}/process", {})
+    require(again.status == 200, f"second process status={again.status}")
+    require(again.json().get("status") == "failed", f"second process={again.text[:300]}")
+
+    # Suppression control plane exists, but the email reserve is unreachable, so
+    # the suppressed terminal state cannot be asserted through the real server.
+    blocked = "blocked-snd4@acme.test"
+    _json(api.post("/v1/suppressions", {"address": blocked}), 201, "add SND4 suppression")
+    suppressed_accept = _json(
+        api.post(
+            f"/v1/senders/{sender_id}/messages",
+            {
+                "to": [blocked],
+                "subject": "snd4 suppressed",
+                "body": "blocked",
+                "idempotency_key": "acceptance-snd4-suppressed",
+            },
+        ),
+        202,
+        "accept suppressed message",
+    )
+    suppressed_id = str(suppressed_accept.get("message_id") or "")
+    require(bool(suppressed_id), f"suppressed message missing id: {suppressed_accept}")
+    suppressed_process = api.post(f"/v1/messages/{suppressed_id}/process", {})
+    require(suppressed_process.status == 200, f"suppressed process status={suppressed_process.status}")
+    suppressed_body = suppressed_process.json()
+    require(
+        suppressed_body.get("status") == "failed"
+        and suppressed_body.get("error") == "transport_unavailable",
+        f"suppression is only checked after the email transport: {suppressed_body}",
+    )
+
+    # Reserve-time URL policy: create under the fixture's permissive local
+    # policy, then restart the same database under the production policy so the
+    # persisted loopback URL must be rejected inside the reserve transaction.
+    url_fixture = ServerFixture(ctx.server.repo_root)
+    try:
+        url_fixture.start(env_overrides={"ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE": "1"})
+        url_api = HTTP(url_fixture.base_url)
+        webhook = _json(
+            url_api.post(
+                "/v1/senders",
+                {
+                    "key": "acceptance-snd4-url-policy",
+                    "type": "webhook",
+                    "spec": {"url": "https://127.0.0.1:9/hook"},
+                },
+            ),
+            201,
+            "create loopback webhook sender",
+        )
+        webhook_id = str(webhook.get("id") or "")
+        require(bool(webhook_id), f"webhook sender missing id: {webhook}")
+        accepted = _json(
+            url_api.post(
+                f"/v1/senders/{webhook_id}/messages",
+                {"body": "url-policy", "idempotency_key": "acceptance-snd4-url-policy"},
+            ),
+            202,
+            "accept URL-policy message",
+        )
+        url_message_id = str(accepted.get("message_id") or "")
+        require(bool(url_message_id), f"URL-policy message missing id: {accepted}")
+        url_fixture.stop()
+        url_fixture.start(env_overrides={"ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE": "0"})
+        url_api = HTTP(url_fixture.base_url)
+        rejected = url_api.post(f"/v1/messages/{url_message_id}/process", {})
+        require(rejected.status == 200, f"URL-policy process status={rejected.status}")
+        rejected_body = rejected.json()
+        require(
+            rejected_body.get("status") == "failed",
+            f"URL-policy status={rejected_body.get('status')} want failed",
+        )
+        require(
+            rejected_body.get("error") == "invalid_outbound_url",
+            f"URL-policy error={rejected_body.get('error')} want invalid_outbound_url",
+        )
+        rejected_attempts = rejected_body.get("attempts") or []
+        require(
+            bool(rejected_attempts) and rejected_attempts[-1].get("code") == "invalid_outbound_url",
+            f"URL-policy attempts={rejected_attempts}",
+        )
+        require(
+            "provider_message_id" not in rejected_body,
+            f"URL-policy rejection carried a provider id: {rejected_body}",
+        )
+    finally:
+        url_fixture.cleanup()
+
+    return [
+        f"idempotency: {first_id} accepted once, duplicate=same id/status, conflict=409 idempotency_conflict, rows=1",
+        f"availability: {first_id} process -> 200 status=failed error=transport_unavailable; reprocess terminal=no-op",
+        f"suppression {blocked}: control-plane row exists but process -> failed/transport_unavailable (reserve not reached)",
+        f"URL policy at reserve: webhook {webhook_id} created under allow_private=1 then processed under allow_private=0 -> failed/invalid_outbound_url, no provider id",
+        "FR-SND4 GAP: suppression(email) has no external reserve surface. The shipped server binary exposes no SMTP/email-transport configuration (RuntimeConfig.SenderEmailAddr is never set from a flag or env), so Process fails transport_unavailable before the suppression/quota reserve; design §7 message_suppressed/422 cannot be observed. Idempotency is proven here and quota by ACC-67.",
+    ]
+
+
+def case_sender_quota_fail_closed(ctx: CaseContext) -> list[str]:
+    """FR-SND8 partial: quota fail-closed, no extra attempt, clear no-sender errors.
+
+    A real webhook sender has daily_limit=1.  The first message's reserve
+    commits used_today=1 and blocks in a TLS handshake; the second message's
+    pre-send reserve is then refused quota_exceeded without opening a second
+    transport connection.  An unknown sender key and a disabled sender are
+    structured 404/422 problems and create no message row.  The over-quota HTTP
+    response itself is 200 + a failed message projection, so the documented
+    non-2xx contract is held by ACC-68 and FR-SND8 is not claimed here.
+    """
+    api = ctx.http
+    obs = _snd8_quota_race(api, "67")
+    body = obs.get("second_body") or {}
+    attempts = body.get("attempts") or []
+
+    require(obs.get("used_after_first") == 1, f"first reserve used_today={obs.get('used_after_first')} want 1")
+    require(
+        int(obs.get("accepts_after_first") or 0) >= 1,
+        f"first send never reached the transport: accepts={obs.get('accepts_after_first')}",
+    )
+    require(body.get("status") == "failed", f"over-quota message status={body.get('status')}: {body}")
+    require(body.get("error") == "quota_exceeded", f"over-quota message error={body.get('error')}: {body}")
+    require(
+        bool(attempts) and attempts[-1].get("code") == "quota_exceeded",
+        f"over-quota attempts={attempts}",
+    )
+    require(
+        "provider_message_id" not in body,
+        f"over-quota message unexpectedly carried a provider id: {body}",
+    )
+    require(
+        obs.get("accepts_after_second") == obs.get("accepts_after_first"),
+        f"quota rejection opened another delivery connection: {obs.get('accepts_after_first')} -> {obs.get('accepts_after_second')}",
+    )
+    require(obs.get("used_after_second") == 1, f"used_today after rejection={obs.get('used_after_second')} want 1")
+    require(
+        obs.get("first_final") in ("retrying", "failed"),
+        f"stalled first send ended {obs.get('first_final')!r} after abort",
+    )
+    require(
+        obs.get("used_after_release") == 0,
+        f"retryable send failure did not release the reservation: used_today={obs.get('used_after_release')}",
+    )
+
+    unknown = api.post(
+        "/v1/messages",
+        {
+            "kind": "email",
+            "sender_key": "acceptance-snd8-missing",
+            "to": ["nobody@acme.test"],
+            "subject": "no sender",
+            "body": "no sender",
+            "idempotency_key": "acceptance-snd8-missing",
+        },
+    )
+    require(unknown.status == 404, f"unknown sender status={unknown.status}: {unknown.text[:300]}")
+    require(unknown.json().get("code") == "not_found", f"unknown sender problem={unknown.text[:300]}")
+    disabled = _json(
+        api.post(
+            "/v1/senders",
+            {
+                "key": "acceptance-snd8-disabled",
+                "type": "email",
+                "enabled": False,
+                "spec": {"from_email": "disabled-snd8@acme.test"},
+            },
+        ),
+        201,
+        "create disabled sender",
+    )
+    disabled_id = str(disabled.get("id") or "")
+    require(bool(disabled_id), f"disabled sender missing id: {disabled}")
+    denied = api.post(
+        f"/v1/senders/{disabled_id}/messages",
+        {
+            "to": ["nobody@acme.test"],
+            "subject": "disabled",
+            "body": "disabled",
+            "idempotency_key": "acceptance-snd8-disabled",
+        },
+    )
+    require(denied.status == 422, f"disabled sender status={denied.status}: {denied.text[:300]}")
+    require(denied.json().get("code") == "sender_disabled", f"disabled sender problem={denied.text[:300]}")
+    listed = _json(api.get("/v1/messages?limit=1000"), 200, "list messages after no-sender attempts")
+    keys = {m.get("idempotency_key") for m in _items(listed) if m.get("idempotency_key")}
+    require("acceptance-snd8-missing" not in keys, "unknown-sender attempt created a message")
+    require("acceptance-snd8-disabled" not in keys, "disabled-sender attempt created a message")
+
+    return [
+        f"daily_limit=1: {obs.get('first_id')} reserved used_today=1 and reached the sink (connections={obs.get('accepts_after_first')})",
+        f"over-quota {obs.get('second_id')}: HTTP {obs.get('second_status')} status={body.get('status')} error={body.get('error')} attempts={attempts}",
+        f"fail closed: sink connections stayed {obs.get('accepts_after_first')} (no extra delivery attempt), used_today stayed {obs.get('used_after_second')}",
+        f"stalled send aborted -> {obs.get('first_final')}, used_today={obs.get('used_after_release')} (reservation released on retryable failure)",
+        f"no available sender: unknown key -> 404 not_found; disabled {disabled_id} -> 422 sender_disabled; neither created a message",
+        f"FR-SND8 partial: quota rejection is HTTP {obs.get('second_status')}, not the documented non-2xx; ACC-68 holds that contract",
+    ]
+
+
+def case_sender_quota_structured_error(ctx: CaseContext) -> list[str]:
+    """FR-SND8: an exhausted sender quota must be a structured non-2xx.
+
+    The detailed design (§7) maps quota_exceeded to HTTP 429.  This case checks
+    the clear no-sender errors first, then runs the same real reserve race as
+    ACC-67 and requires the over-quota HTTP response itself to be 429 with the
+    structured code.  It must stay red while the only external quota surface is
+    HTTP 200 + message.status=failed/error=quota_exceeded.
+    """
+    api = ctx.http
+    unknown = api.post(
+        "/v1/messages",
+        {
+            "kind": "email",
+            "sender_key": "acceptance-snd8-strict-missing",
+            "to": ["nobody@acme.test"],
+            "subject": "no sender",
+            "body": "no sender",
+            "idempotency_key": "acceptance-snd8-strict-missing",
+        },
+    )
+    require(unknown.status == 404, f"unknown sender status={unknown.status}: {unknown.text[:300]}")
+    require(unknown.json().get("code") == "not_found", f"unknown sender problem={unknown.text[:300]}")
+    disabled = _json(
+        api.post(
+            "/v1/senders",
+            {
+                "key": "acceptance-snd8-strict-disabled",
+                "type": "email",
+                "enabled": False,
+                "spec": {"from_email": "disabled-strict@acme.test"},
+            },
+        ),
+        201,
+        "create strict disabled sender",
+    )
+    disabled_id = str(disabled.get("id") or "")
+    require(bool(disabled_id), f"strict disabled sender missing id: {disabled}")
+    denied = api.post(
+        f"/v1/senders/{disabled_id}/messages",
+        {
+            "to": ["nobody@acme.test"],
+            "subject": "disabled",
+            "body": "disabled",
+            "idempotency_key": "acceptance-snd8-strict-disabled",
+        },
+    )
+    require(denied.status == 422, f"disabled sender status={denied.status}: {denied.text[:300]}")
+    require(denied.json().get("code") == "sender_disabled", f"disabled sender problem={denied.text[:300]}")
+
+    obs = _snd8_quota_race(api, "68")
+    body = obs.get("second_body") or {}
+    attempts = body.get("attempts") or []
+    require(
+        obs.get("accepts_after_second") == obs.get("accepts_after_first"),
+        f"quota rejection opened another delivery connection: {obs.get('accepts_after_first')} -> {obs.get('accepts_after_second')}",
+    )
+    require(body.get("status") == "failed", f"over-quota message status={body.get('status')}: {body}")
+    require(body.get("error") == "quota_exceeded", f"over-quota message error={body.get('error')}: {body}")
+    require(
+        obs.get("second_status") == 429,
+        "over-quota process must be a structured non-2xx: "
+        f"HTTP {obs.get('second_status')} body={json.dumps(body)[:600]} "
+        f"attempts={attempts} sender_used_today={obs.get('used_after_second')} "
+        f"transport_connections={obs.get('accepts_after_first')}->{obs.get('accepts_after_second')}",
+    )
+    require(body.get("code") == "quota_exceeded", f"over-quota problem code={body.get('code')}: {body}")
+
+    return [
+        f"no available sender: unknown key -> 404 not_found; disabled {disabled_id} -> 422 sender_disabled",
+        f"over-quota {obs.get('second_id')}: HTTP 429 code=quota_exceeded",
+        f"no extra delivery attempt: connections={obs.get('accepts_after_first')}->{obs.get('accepts_after_second')}",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -4560,6 +5077,49 @@ CASES: list[Case] = [
         requirements=("FR-SND3",),
         description="Creating a webhook sender over plain HTTP is rejected; HTTPS is accepted, listed, and cleaned up.",
         fn=case_sender_webhook_ssrf,
+    ),
+    Case(
+        id="ACC-66",
+        title="Sender pre-send reserve: idempotency, URL policy and availability are explicit",
+        requirements=(),
+        description=(
+            "FR-SND4 stays GAP. A real email sender proves idempotency (same key/body -> duplicate with the "
+            "same id; changed body -> 409 idempotency_conflict) and endpoint availability (process -> failed/"
+            "transport_unavailable). A webhook sender created under the fixture's permissive loopback policy is "
+            "rejected inside the reserve after the same database is served under the production URL policy "
+            "(failed/invalid_outbound_url, no provider id). Suppression(email) is not externally observable: the "
+            "shipped server binary cannot configure an email/SMTP transport, so Process fails before the "
+            "suppression reserve. No FR is claimed."
+        ),
+        fn=case_sender_reserve_observable,
+    ),
+    Case(
+        id="ACC-67",
+        title="Sender daily quota fails closed with no extra delivery attempt",
+        requirements=(),
+        description=(
+            "A real webhook sender with daily_limit=1 reserves the quota on a first message whose delivery is "
+            "held in a stalled TLS handshake; a second message processed concurrently is refused "
+            "quota_exceeded with the transport connection count unchanged. Aborting the stalled send makes the "
+            "retryable failure release the reservation. An unknown sender key returns 404 not_found and a "
+            "disabled sender returns 422 sender_disabled, neither creating a message. No FR is claimed here: the "
+            "over-quota HTTP status is 200 + message.status=failed/error=quota_exceeded, so the documented "
+            "non-2xx contract is held by ACC-68."
+        ),
+        fn=case_sender_quota_fail_closed,
+    ),
+    Case(
+        id="ACC-68",
+        title="Sender quota rejection is a structured non-2xx",
+        requirements=("FR-SND8",),
+        description=(
+            "Detailed design §7 maps an exhausted per-sender daily quota to HTTP 429 quota_exceeded. This case "
+            "checks the clear unknown/disabled sender errors, then runs the same real reserve race as ACC-67 and "
+            "requires the over-quota HTTP response itself to be 429 with code quota_exceeded and no extra "
+            "delivery connection. It stays red while the only external quota surface is HTTP 200 + a failed "
+            "message projection."
+        ),
+        fn=case_sender_quota_structured_error,
     ),
     Case(
         id="ACC-41",
