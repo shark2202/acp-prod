@@ -696,13 +696,13 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-05T07:30Z **P49：ENV3 会话环境钉定**：ACC-74 用两个真实环境节点（dev/prod，独立端口/DB/object/config）验证 A 的 session/turn 只在 A；B 读/写/列表均 404，事件/审计无 A 数据；B 独立运行；停 A 后 B 健康且不接管。FR-ENV3 PASS。全量 **71/71 PASS**、FR **98/116**、18 GAP；测试 **460 internal / 461 internal+cmd**。边界：ENV2 仍 GAP（共用静态 token，未证独立凭据/ingress/API key）；foreign session turns 空 200 非 404，不泄露数据。
 
-- 2026-12-05T07:39Z **P50：CLI3 profile + 0600 token_file**：ACC-75 真实 acp 验证 --profile/ACP_PROD_PROFILE 选择 api_url/env/workspace/token_file，flags/env 覆盖 profile，0600 有效、0644 exit 3 不发请求、缺失 profile exit 2、内联/argv token 拒绝、token 不出现在输出/config；app CLI 入口也启用 profiles。FR-CLI3 PASS。全量 **72/72 PASS**、FR **99/116**、17 GAP；测试 **464 internal / 465 internal+cmd**。边界：keychain/OIDC login 未实现。
+- 2026-12-05T07:39Z **P50：CLI3 profile + 0600 token_file**：ACC-75 真实 acp 验证 --profile/ACP_PROD_PROFILE 选择 api_url/env/workspace/token_file，flags/env 覆盖 profile，0600 有效、0644 exit 3 不发请求、缺失 profile exit 2、内联/argv token 拒绝、token 不出现在输出/config；app CLI 入口也启用 profiles。FR-CLI3 PASS。全量 **72/72 PASS**、FR **99/116**、17 GAP；测试基线见 `BEGIN:auto` 块。边界：keychain/OIDC login 未实现。
 
-- 2026-12-05T07:54Z **P51：SND4 真实 email reserve/抑制**：`ACP_PROD_SENDER_EMAIL_ADDR` 接入 appserver；ACC-76 真实 SMTP sink 验证首封 sent、抑制 suppressed 且无第二连接、配额 429 + 审计行；ACC-66/67/76 合覆盖 idempotency/URL/quota/availability/suppression，FR-SND4 PASS。全量 **73/73 PASS**、FR **100/116**、16 GAP；测试 **464 internal / 465 internal+cmd**。边界：仅 SMTP host:port，无认证/TLS 凭据，未验真实 ESP/SPF/DKIM/DMARC。
+- 2026-12-05T07:54Z **P51：SND4 真实 email reserve/抑制**：`ACP_PROD_SENDER_EMAIL_ADDR` 接入 appserver；ACC-76 真实 SMTP sink 验证首封 sent、抑制 suppressed 且无第二连接、配额 429 + 审计行；ACC-66/67/76 合覆盖 idempotency/URL/quota/availability/suppression，FR-SND4 PASS。全量 **73/73 PASS**、FR **100/116**、16 GAP；测试基线见 `BEGIN:auto` 块。边界：仅 SMTP host:port，无认证/TLS 凭据，未验真实 ESP/SPF/DKIM/DMARC。
 
-- 2026-12-05T08:08Z **P52：ENV2 独立部署面**：ACC-77 两节点不同 bearer token/端口/DB/object/config，A token 在 B 401、无 token 401、各自 token 200；B 对 A session/turns/audit/SSE 404/无数据，A/B 各自独立运行；ServerFixture 支持 per-fixture token 且默认行为不变。FR-ENV2 PASS。全量 **74/74 PASS**、FR **101/116**、15 GAP；测试 **464 internal / 465 internal+cmd**。边界：healthz/readyz 进程级不校验 bearer。
+- 2026-12-05T08:08Z **P52：ENV2 独立部署面**：ACC-77 两节点不同 bearer token/端口/DB/object/config，A token 在 B 401、无 token 401、各自 token 200；B 对 A session/turns/audit/SSE 404/无数据，A/B 各自独立运行；ServerFixture 支持 per-fixture token 且默认行为不变。FR-ENV2 PASS。全量 **74/74 PASS**、FR **101/116**、15 GAP；测试基线见 `BEGIN:auto` 块。边界：healthz/readyz 进程级不校验 bearer。
 
-- 2026-12-05T08:22Z **P53：SEN6 默认 inbox+callback/失败隔离**：`ACP_PROD_SUPERVISION_CALLBACK_URL`/`--supervision-callback-url` 接入 appserver；ACC-78 默认渠道 inbox+callback，inbox delivered、callback 失败（callback_url_blocked），escalation 仍 awaiting_reply；事件同时有 notified/notify_failed；human reply 200 唤醒 supervision_reply turn。FR-SEN6 PASS。全量 **75/75 PASS**、FR **102/116**、14 GAP；测试 **465 internal / 466 internal+cmd**。边界：callback 目标不可解析，错误码 callback_url_blocked；未验真实 TLS 回调成功；SEN14 仍 GAP。
+- 2026-12-05T08:22Z **P53：SEN6 默认 inbox+callback/失败隔离**：`ACP_PROD_SUPERVISION_CALLBACK_URL`/`--supervision-callback-url` 接入 appserver；ACC-78 默认渠道 inbox+callback，inbox delivered、callback 失败（callback_url_blocked），escalation 仍 awaiting_reply；事件同时有 notified/notify_failed；human reply 200 唤醒 supervision_reply turn。FR-SEN6 PASS。全量 **75/75 PASS**、FR **102/116**、14 GAP；测试基线见 `BEGIN:auto` 块。边界：callback 目标不可解析，错误码 callback_url_blocked；未验真实 TLS 回调成功；SEN14 仍 GAP。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

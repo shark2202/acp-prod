@@ -465,25 +465,25 @@ FR 域计数（供 §1 行校验）：
 
 - [x] **FR-CLI3 PASS**（`ACC-75`）：真实 `acp` + 临时 HOME/config 验证 `--profile`/`ACP_PROD_PROFILE` 选择 `profiles.<name>.{api_url,env,workspace,token_file}`；flags/env 覆盖 profile；0600 token_file 提供 Bearer；0644 拒绝 exit 3 且不发请求；缺失 profile exit 2；内联 token/argv token 拒绝；token 不出现在输出/config。
 - [x] 修复 `app` 二进制的 CLI 入口未启用 profile 的问题（`cli.New("","").WithProfiles()`），与 `cmd/acp` 一致。
-- [x] 全量 **72/72 PASS**，FR **99/116**、17 GAP；测试 **464 internal / 465 internal+cmd**。
+- [x] 全量 **72/72 PASS**，FR **99/116**、17 GAP；测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：keychain/OIDC login 未实现；仅 0600 token_file。
 ### P51 SND4 真实 email reserve 与抑制 — **已交付（本轮）**
 
 - [x] **FR-SND4 PASS**（`ACC-76`）：真实 server + loopback SMTP sink，`ACP_PROD_SENDER_EMAIL_ADDR` 启用 email transport；首封 email `200 status=sent` 且 sink 收到正确 envelope；抑制地址 `200 status=suppressed` 且不产生第二封/第二连接；`daily_limit=1` 耗尽返回 429 `quota_exceeded`、审计行 `failed/quota_exceeded`。ACC-66/67/76 共同覆盖 idempotency/URL policy/quota/availability/suppression。
 - [x] `--sender-email-addr` / `ACP_PROD_SENDER_EMAIL_ADDR` 已接入 appserver；空值保持禁用。
-- [x] 全量 **73/73 PASS**，FR **100/116**、16 GAP；测试 **464 internal / 465 internal+cmd**。
+- [x] 全量 **73/73 PASS**，FR **100/116**、16 GAP；测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：只配置 SMTP host:port，未配置认证/TLS 凭据；真实 ESP/SPF/DKIM/DMARC 外呼未验证。
 ### P52 ENV2 独立部署面 — **已交付（本轮）**
 
 - [x] **FR-ENV2 PASS**（`ACC-77`）：两个真实部署节点使用不同 bearer token、端口、DB、object/config root；A 的 token 在 B 401、无 token 401、各自 token 200；B 对 A 的 session/turns/audit/SSE 全部 404 或无数据，A/B 各自独立建 session/run turn。
 - [x] `ServerFixture` 支持 per-fixture token，默认行为不变；`ACC-01` 默认 token 回归 PASS。
-- [x] 全量 **74/74 PASS**，FR **101/116**、15 GAP；测试 **464 internal / 465 internal+cmd**。
+- [x] 全量 **74/74 PASS**，FR **101/116**、15 GAP；测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：`healthz`/`readyz` 是进程级探针、不校验 bearer；401 断言落在 `/v1/whoami` 与 `/v1/sessions`。
 ### P53 SEN6 默认 inbox+callback 与失败隔离 — **已交付（本轮）**
 
 - [x] **FR-SEN6 PASS**（`ACC-78`）：未配置 `modules.notifiers`/`notify_order` 时默认尝试 `inbox+callback`；inbox delivered、callback 失败（`callback_url_blocked`）后 escalation 仍 `awaiting_reply`，不是 `open`/回滚；事件 `escalation.notified` + `escalation.notify_failed` 同时存在；durable 读仍可见，human reply 200 并唤醒 `source=supervision_reply` turn。
 - [x] `--supervision-callback-url` / `ACP_PROD_SUPERVISION_CALLBACK_URL` 接入 appserver；空值 callback `skipped`。
-- [x] 全量 **75/75 PASS**，FR **102/116**、14 GAP；测试 **465 internal / 466 internal+cmd**。
+- [x] 全量 **75/75 PASS**，FR **102/116**、14 GAP；测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：callback 目标是不可解析 HTTPS 主机，错误码为 `callback_url_blocked`；未验证真实 TLS 回调成功；SEN14（Notifier/Kernel 解耦三形态互换）仍 GAP。
 ### P6 独立 D 验收 — 待外部
 
