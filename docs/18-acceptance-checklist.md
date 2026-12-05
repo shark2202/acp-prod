@@ -17,8 +17,8 @@ status: living
 |---|---|
 | FR 总数 | 116 |
 | `/v1` 路由 | 104 |
-| OpenAPI path / op | 51 / 70 |
-| OpenAPI 已路由 | 70 / 70（缺 0） |
+| OpenAPI path / op | 53 / 72 |
+| OpenAPI 已路由 | 72 / 72（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
 | 测试函数 | 456（internal）/ 457（internal+cmd） |
 | CLI case 标签（含嵌套） | 87 |
@@ -425,6 +425,11 @@ FR 域计数（供 §1 行校验）：
 - [x] **FR-SND8 PASS**（`ACC-68`：404/422 无 sender 错误、429 + code、审计行、无额外连接）；`ACC-67` 保留 fail-closed 机制验证。
 - [x] 全量 **65/65 PASS**，FR **92/116**、24 GAP；测试 **456 internal / 457 internal+cmd**。
 - [ ] 边界：WS 单连接订阅上限/`unsubscribe`、显式 slow-consumer `lag` 仍未实现；`FR-E4` 保持 GAP。`Retry-After` 由下一个 UTC 午夜计算，未读取 sender 持久化 `reset_at`。
+### P44 Sender 回复 conversation-token 路由 — **已交付（本轮）**
+
+- [x] **FR-SND7 PASS**（`ACC-69`）：真实 session + email sender + `POST /v1/senders/{id}/messages`（带 `session_id`）→ `GET /v1/messages/{id}` 取得 `cnv_` token → `POST /v1/replies` 202 返回同 session、真实 turn；`GET /v1/turns/{id}` 为 `source=email`，`GET /v1/sessions/{id}/turns` 可见；SSE 收到 `email.replied`；未知 token 404 `reply_unroutable` 且不注入 turn。
+- [x] 全量 **66/66 PASS**，FR **93/116**、23 GAP。
+- [ ] 边界：公共入站面仅为鉴权后的 `POST /v1/replies` provider-webhook 形状；IMAP/In-Reply-To/第三方签名摄取未验证；未知 token 无持久化 `unrouted` 队列。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -436,7 +441,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（65 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**65 PASS / 0 FAIL**；FR 已映射 92/116，其余 24 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（66 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**66 PASS / 0 FAIL**；FR 已映射 93/116，其余 23 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

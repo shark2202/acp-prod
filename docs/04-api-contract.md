@@ -189,6 +189,8 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | PATCH | `/v1/sender-pools/{pool_id}` | 更新策略 |
 | DELETE | `/v1/sender-pools/{pool_id}` | 删除 |
 | POST | `/v1/messages` | 发送出站消息（email 或 webhook），202 |
+| POST | `/v1/senders/{sender_id}/messages` | 以指定 sender 接受出站消息；复用同一 `MessageCreate` / 幂等语义，202 |
+| POST | `/v1/replies` | provider webhook 形状的入站 email 回复：用 `conversation_token` 路由回原 session 并注入 turn，202；未知 token 404 `reply_unroutable` |
 | GET | `/v1/messages/{message_id}` | 状态、尝试记录与投递事件 |
 | POST | `/v1/messages/{message_id}/process` | 执行发送前 reserve（URL/抑制/幂等/日配额）并投递；配额耗尽 `429 quota_exceeded`，消息行保留 `failed/quota_exceeded`，其他失败为 200 投影 |
 | POST | `/v1/messages/{message_id}/replay` | 人工重投：以原 `message_id` 派生幂等键重发，复用审计关联 |

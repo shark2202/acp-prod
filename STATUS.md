@@ -9,9 +9,9 @@
 | 指标 | 实测 |
 |---|---|
 | 代码/证据 HEAD | `68adbfb` |
-| 独立验收 | **65/65 PASS**，FR **92/116**，24 GAP |
+| 独立验收 | **66/66 PASS**，FR **93/116**，23 GAP |
 | 测试函数 | **456 internal / 457 internal+cmd** |
-| `/v1` 路由 / OpenAPI | **104 / 51 paths · 70 ops（70/70）** |
+| `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS（`e531493`）；claims/closure **37/37**/consistency **35/35** PASS |
 
 P25–P42 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN12 已过独立验收，SEN16 仍缺渲染/工具字段级拒绝）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 v1/v2 协商由 P42 交付；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；response_duplicate 由 P41 交付；ACP v1/v2 协商由 P42 交付（v2 仅 initialize+共用 session/prompt）；P6/P7 仍为 GAP。
@@ -683,6 +683,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-05T02:08Z **P42：ACP v1/v2 协商**：`ACP_PROD_ACP_PROTOCOL_VERSION`/`--acp-protocol-version` 选择 initialize 版本；agent 回复必须一致；ACC-61 覆盖 v1/v2/99/env=3。全量 **59/59 PASS**、FR **88/116**、28 GAP；S7 PASS。边界：v2 仅 initialize+共用 session/prompt，进程级选择。
 
 - 2026-12-05T03:31Z **P43：WebSocket 完整性 + sender 配额 429**：`/v1/ws` 回写 close code（空/非法归一 1000，3000–4999 保留）且 close 后不再写事件；`subscriptions[]` 全量建立（逐项 cursor/debug 校验、重复 id 拒绝、整帧 resync、逐订阅事件分流）。`POST /v1/messages/{id}/process` 配额耗尽改为 problem+json **429 quota_exceeded** + `Retry-After`，审计行仍 `failed/quota_exceeded`、不额外投递；其他失败仍 200 投影。ACC-62/63/64/66/67/68 全量 **65/65 PASS**、FR **92/116**、24 GAP；ACC-62/ACC-68 独立复跑通过；测试 **456 internal / 457 internal+cmd**。边界：WS 单连接订阅上限/unsubscribe/slow-consumer lag 未做，FR-E4 仍 GAP；`Retry-After` 取下一 UTC 午夜而非持久化 `reset_at`。
+
+- 2026-12-05T03:54Z **P44：Sender 回复 conversation-token 路由**：真实 session + email sender 发送带 `session_id` 的消息，`GET /v1/messages/{id}` 取 `cnv_` token；`POST /v1/replies` 202 返回同 session/真实 turn，turn `source=email`，SSE 见 `email.replied`，未知 token 404 `reply_unroutable` 且不注入。ACC-69 独立复跑通过；全量 **66/66 PASS**、FR **93/116**、23 GAP。边界：仅公共 `/v1/replies` provider-webhook 面，IMAP/In-Reply-To/第三方签名摄取未验；无持久化 `unrouted` 队列。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

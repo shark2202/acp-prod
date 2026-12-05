@@ -902,6 +902,68 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/senders/{sender_id}/messages:
+    post:
+      tags: [Messages]
+      operationId: sendSenderMessage
+      summary: Accept an outbound message for one sender
+      parameters:
+        - name: sender_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageCreate'
+      responses:
+        '202':
+          description: Accepted or duplicate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/replies:
+    post:
+      tags: [Messages]
+      operationId: routeReply
+      summary: Route an inbound email reply by conversation token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conversation_token, text]
+              properties:
+                conversation_token:
+                  type: string
+                from:
+                  type: string
+                text:
+                  type: string
+      responses:
+        '202':
+          description: Reply routed and injected as a turn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message_id: {type: string}
+                  session_id: {type: string}
+                  turn_id: {type: string}
+                  from: {type: string}
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/messages:
     post:
       tags: [Messages]
