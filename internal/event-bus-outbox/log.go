@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"sync"
 	"time"
 
@@ -13,15 +14,35 @@ import (
 	"acpprod/internal/ports"
 )
 
-// subBuffer is the per-subscription bounded channel capacity (design default).
-const subBuffer = 1024
+// Subscription buffer bounds. Every subscription owns one channel of this
+// capacity; a full channel turns into an explicit stream.lag marker instead of
+// blocking the writer (FR-E4).
+const (
+	DefaultSubBuffer = 1024
+	MinSubBuffer     = 4
+	MaxSubBuffer     = 65536
+)
 
 // readBatch bounds each replay page during Subscribe.
 const readBatch = 256
 
+// ValidateSubBuffer checks a configured subscription buffer. Zero means "use
+// the default" for callers that construct RuntimeConfig directly; an explicit
+// out-of-range value fails closed.
+func ValidateSubBuffer(n int) error {
+	if n == 0 {
+		return nil
+	}
+	if n < MinSubBuffer || n > MaxSubBuffer {
+		return fmt.Errorf("event subscription buffer %d outside [%d,%d]", n, MinSubBuffer, MaxSubBuffer)
+	}
+	return nil
+}
+
 // Log is the SQLite-backed EventLog plus its live subscriber fan-out.
 type Log struct {
-	db *db.DB
+	db        *db.DB
+	subBuffer int
 
 	mu   sync.Mutex
 	subs map[*logSub]struct{}
@@ -29,9 +50,27 @@ type Log struct {
 
 var _ ports.EventLog = (*Log)(nil)
 
+// Option configures a Log.
+type Option func(*Log)
+
+// WithSubBuffer overrides the per-subscription channel capacity. Values
+// outside the supported range are ignored here; callers validating operator
+// input use ValidateSubBuffer and fail startup closed.
+func WithSubBuffer(n int) Option {
+	return func(l *Log) {
+		if n >= MinSubBuffer && n <= MaxSubBuffer {
+			l.subBuffer = n
+		}
+	}
+}
+
 // NewLog builds a Log over the shared, already-migrated database handle.
-func NewLog(database *db.DB) *Log {
-	return &Log{db: database, subs: make(map[*logSub]struct{})}
+func NewLog(database *db.DB, opts ...Option) *Log {
+	l := &Log{db: database, subBuffer: DefaultSubBuffer, subs: make(map[*logSub]struct{})}
+	for _, opt := range opts {
+		opt(l)
+	}
+	return l
 }
 
 type logSub struct {
@@ -175,7 +214,7 @@ func (l *Log) Subscribe(ctx context.Context, f ports.Filter, fromSeq uint64) (<-
 		return nil, err
 	}
 	sub := &logSub{
-		ch:     make(chan ports.Event, subBuffer),
+		ch:     make(chan ports.Event, l.subBuffer),
 		filter: f,
 		wake:   make(chan struct{}, 1),
 	}
@@ -189,15 +228,24 @@ func (l *Log) Subscribe(ctx context.Context, f ports.Filter, fromSeq uint64) (<-
 // runSub delivers events [fromSeq, Head] and then follows the log live. It keeps
 // a single forward-only cursor, so an event is sent once even though the replay
 // and live phases share one read loop. When caught up it waits for a wake (a new
-// append) or cancellation. Blocking on the channel paces replay to the consumer
-// instead of dropping (design §4: replay [fromSeq, Head], bounded buffer).
+// append) or cancellation.
+//
+// A full channel is a slow consumer. Instead of blocking forever on the send,
+// runSub records the first undelivered seq, skips to the durable head and
+// queues one synthetic stream.lag marker (dropped/from_seq/to_seq plus the
+// scope of the last real event) once the consumer frees a slot. The writer is
+// never involved: publish only nudges the wake channel (FR-E4).
 func (l *Log) runSub(ctx context.Context, s *logSub, fromSeq uint64) {
 	defer func() {
 		l.remove(s)
 		close(s.ch)
 	}()
 	cursor := fromSeq
+	var lastReal ports.Event
+	haveLast := false
 	for {
+		lagged := false
+	readLoop:
 		for {
 			if ctx.Err() != nil {
 				return
@@ -209,17 +257,43 @@ func (l *Log) runSub(ctx context.Context, s *logSub, fromSeq uint64) {
 			if len(evs) == 0 {
 				break
 			}
-			for _, e := range evs {
+			for i := range evs {
 				select {
-				case s.ch <- e:
+				case s.ch <- evs[i]:
+					lastReal = evs[i]
+					haveLast = true
+					continue
+				default:
+				}
+				head, err := l.Head(ctx)
+				if err != nil {
+					return
+				}
+				from := evs[i].Seq
+				if head < from {
+					head = from
+				}
+				dropped, err := l.countRange(ctx, from, head, s.filter)
+				if err != nil {
+					return
+				}
+				cursor = head + 1
+				lag := lagEvent(lastReal, haveLast, evs[i], from, head, dropped)
+				select {
+				case s.ch <- lag:
+					lagged = true
 				case <-ctx.Done():
 					return
 				}
+				break readLoop
 			}
 			cursor = evs[len(evs)-1].Seq + 1
 			if len(evs) < readBatch {
 				break
 			}
+		}
+		if lagged {
+			continue
 		}
 		select {
 		case <-ctx.Done():
@@ -227,6 +301,55 @@ func (l *Log) runSub(ctx context.Context, s *logSub, fromSeq uint64) {
 		case <-s.wake:
 		}
 	}
+}
+
+// lagEvent builds the non-durable gap marker. Scope comes from the last
+// delivered real event; before any event was delivered it comes from the first
+// dropped event so the marker still names the stream it belongs to.
+func lagEvent(last ports.Event, haveLast bool, firstDropped ports.Event, from, to, dropped uint64) ports.Event {
+	scope := firstDropped
+	if haveLast {
+		scope = last
+	}
+	return ports.Event{
+		ID:            newID("lag_"),
+		Seq:           to,
+		WorkspaceID:   scope.WorkspaceID,
+		EnvironmentID: scope.EnvironmentID,
+		SessionID:     scope.SessionID,
+		TurnID:        scope.TurnID,
+		Type:          ports.EventTypeStreamLag,
+		OccurredAt:    time.Now().UTC(),
+		Data: map[string]any{
+			"dropped":  dropped,
+			"from_seq": from,
+			"to_seq":   to,
+		},
+	}
+}
+
+// countRange counts the matching events in [from, to]. The lag marker's
+// dropped field is this exact count, not the raw seq span, so a filtered
+// subscription does not overstate the gap.
+func (l *Log) countRange(ctx context.Context, from, to uint64, f ports.Filter) (uint64, error) {
+	if to < from {
+		return 0, nil
+	}
+	query := `SELECT COUNT(*) FROM event WHERE seq >= ? AND seq <= ?`
+	args := []any{int64(from), int64(to)}
+	if f.TypePrefix != "" {
+		query += ` AND type LIKE ?`
+		args = append(args, f.TypePrefix+"%")
+	}
+	if f.SessionID != "" {
+		query += ` AND session_id = ?`
+		args = append(args, f.SessionID)
+	}
+	var n int64
+	if err := l.db.QueryRowContext(ctx, query, args...).Scan(&n); err != nil {
+		return 0, err
+	}
+	return uint64(n), nil
 }
 
 // publish wakes every matching subscriber that a new event may be available. It

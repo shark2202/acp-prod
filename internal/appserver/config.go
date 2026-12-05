@@ -15,6 +15,7 @@ import (
 
 	agent "acpprod/internal/agent-adapter"
 	"acpprod/internal/app"
+	event "acpprod/internal/event-bus-outbox"
 	"acpprod/internal/ports"
 )
 
@@ -64,6 +65,11 @@ type Config struct {
 
 	EventCallbackAllowPrivate bool
 
+	// EventSubBuffer is the per-subscription event channel capacity (FR-E4).
+	// It is resolved from ACP_PROD_EVENT_SUB_BUFFER (default 1024) and must
+	// stay within [4,65536]; an explicit out-of-range value fails startup.
+	EventSubBuffer int
+
 	ClassifierURL          string
 	ClassifierModel        string
 	ClassifierAPIKeyRef    string
@@ -100,6 +106,11 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 		return nil, err
 	}
 	fs.IntVar(&cfg.ACPProtocolVersion, "acp-protocol-version", protocolDefault, "ACP protocolVersion requested in initialize (1 stable, 2 preview)")
+	subBufferDefault, err := parseEventSubBuffer(getenv("ACP_PROD_EVENT_SUB_BUFFER"))
+	if err != nil {
+		return nil, err
+	}
+	fs.IntVar(&cfg.EventSubBuffer, "event-sub-buffer", subBufferDefault, "per-subscription event channel capacity (4..65536; slow consumers get lag/resync)")
 
 	fs.StringVar(&cfg.AgentKey, "agent-key", envOr(getenv, "ACP_PROD_AGENT_KEY", "claude-acp"), "adapter key sessions are created under")
 	fs.StringVar(&cfg.AgentCmd, "agent-cmd", envOr(getenv, "ACP_PROD_AGENT_CMD", ""), "agent executable (empty uses the adapter's builtin template)")
@@ -122,6 +133,14 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	}
 	if err := agent.ValidateProtocolVersion(cfg.ACPProtocolVersion); err != nil {
 		return nil, fmt.Errorf("--acp-protocol-version: %w", err)
+	}
+	// The resolved value is always concrete here (env default or flag), so the
+	// zero-means-default RuntimeConfig convention must not hide an explicit 0.
+	if err := event.ValidateSubBuffer(cfg.EventSubBuffer); err != nil || cfg.EventSubBuffer == 0 {
+		if err == nil {
+			err = fmt.Errorf("event subscription buffer 0 is not allowed")
+		}
+		return nil, fmt.Errorf("--event-sub-buffer: %w", err)
 	}
 
 	fileReload, err := app.LoadGlobalHotReload(cfg.ConfigRoot)
@@ -192,6 +211,24 @@ func parseACPProtocolVersion(raw string) (int, error) {
 		return 0, fmt.Errorf("ACP_PROD_ACP_PROTOCOL_VERSION=%q: %w", raw, err)
 	}
 	return v, nil
+}
+
+func parseEventSubBuffer(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return event.DefaultSubBuffer, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, fmt.Errorf("ACP_PROD_EVENT_SUB_BUFFER=%q: want an integer in [%d,%d]", raw, event.MinSubBuffer, event.MaxSubBuffer)
+	}
+	if err := event.ValidateSubBuffer(n); err != nil || n == 0 {
+		if err == nil {
+			err = fmt.Errorf("event subscription buffer 0 is not allowed")
+		}
+		return 0, fmt.Errorf("ACP_PROD_EVENT_SUB_BUFFER=%q: %w", raw, err)
+	}
+	return n, nil
 }
 
 func buildAgentArgv(cmd, args string) []string {

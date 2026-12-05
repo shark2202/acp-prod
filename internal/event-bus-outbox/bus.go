@@ -23,7 +23,7 @@ var _ ports.EventBus = (*Bus)(nil)
 // falls back to the package default.
 func NewBus(capacity int) *Bus {
 	if capacity <= 0 {
-		capacity = subBuffer
+		capacity = DefaultSubBuffer
 	}
 	return &Bus{subs: make(map[*busSub]struct{}), capacity: capacity}
 }

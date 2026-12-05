@@ -361,6 +361,46 @@ func toObserved(seqs []uint64) []observed {
 	return out
 }
 
+// TestFR_E4_LagMarkerProjectsToResync proves the synthetic stream.lag marker is
+// never exposed as a normal event: Next returns reason=lag and the last seq the
+// client actually received, and a following real event is delivered normally.
+func TestFR_E4_LagMarkerProjectsToResync(t *testing.T) {
+	ch := make(chan ports.Event, 2)
+	ch <- ports.Event{
+		Seq:  9,
+		Type: ports.EventTypeStreamLag,
+		Data: map[string]any{
+			"dropped":  uint64(5),
+			"from_seq": uint64(5),
+			"to_seq":   uint64(9),
+		},
+	}
+	ch <- ports.Event{Seq: 10, Type: "turn.started"}
+
+	s := &Session{ch: ch, match: func(typ string) bool { return typ != ports.EventTypeStreamLag }}
+	it, err := s.Next(context.Background())
+	if err != nil {
+		t.Fatalf("Next(lag): %v", err)
+	}
+	if it.Event != nil {
+		t.Fatalf("lag marker leaked as event: %+v", it.Event)
+	}
+	if it.Resync == nil || it.Resync.Reason != ResyncLag {
+		t.Fatalf("resync=%+v, want reason %q", it.Resync, ResyncLag)
+	}
+	if it.Resync.LastSeq != 4 {
+		t.Fatalf("resync last_seq=%d, want the last delivered seq 4", it.Resync.LastSeq)
+	}
+
+	next, err := s.Next(context.Background())
+	if err != nil {
+		t.Fatalf("Next(event): %v", err)
+	}
+	if next.Resync != nil || next.Event == nil || next.Event.Seq != 10 {
+		t.Fatalf("post-lag item=%+v, want event seq 10", next)
+	}
+}
+
 // TestA1_2_GapResync proves a cursor older than MaxBacklog (and a future cursor)
 // emits resync instead of replaying.
 func TestA1_2_GapResync(t *testing.T) {

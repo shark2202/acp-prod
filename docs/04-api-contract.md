@@ -727,7 +727,7 @@ Content-Type: application/json
 
 - `GET /v1/sessions/{id}/events`，支持 `Last-Event-ID` 续传。
 - 每 15s 发送注释心跳 `: keepalive`。
-- 每客户端有界缓冲（默认 2000 条）；溢出时发送 `event: resync` 并带 `last_seq`，客户端应重新拉快照。
+- 每客户端有界缓冲（默认 2000 条）；溢出时发送 `event: resync`（`reason=lag`）并带 `last_seq`，客户端应重新拉快照。
 - 事件过滤：`?types=turn.*,escalation.*`；默认只发会话可见事件，原始调试事件需 `?debug=1`（管理员 scope）。
 - 断线重连使用指数退避（客户端实现）。
 

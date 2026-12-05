@@ -22,6 +22,11 @@ type Filter struct {
 	Debug      bool
 }
 
+// EventTypeStreamLag is the synthetic, non-durable marker a subscription emits
+// when its bounded buffer overflows. It is never persisted or projected as a
+// normal event; the access plane converts it into a resync (FR-E4).
+const EventTypeStreamLag = "stream.lag"
+
 // Event is the in-process form of contracts/event-catalog.md envelopes.
 type Event struct {
 	ID            string
