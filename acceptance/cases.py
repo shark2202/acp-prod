@@ -4375,6 +4375,376 @@ def case_sen16_nudge_append_whitelist(ctx: CaseContext) -> list[str]:
         other.cleanup()
 
 
+def _sen15_events(server: ServerFixture, sid: str) -> list[dict[str, Any]]:
+    """Read the real event timeline for one session (acceptance DB probe)."""
+    db_path = server.data_dir / "acp.db"
+    with sqlite3.connect(str(db_path), timeout=5) as db:
+        rows = db.execute(
+            "SELECT seq, type, COALESCE(data,'') FROM event "
+            "WHERE session_id = ? ORDER BY seq",
+            (sid,),
+        ).fetchall()
+    out: list[dict[str, Any]] = []
+    for seq, typ, raw in rows:
+        try:
+            data = json.loads(raw) if raw else {}
+        except Exception:  # noqa: BLE001 - malformed DB data is a test failure
+            data = {}
+        out.append({"seq": int(seq), "type": str(typ), "data": data})
+    return out
+
+
+def _sen15_nudge_count(server: ServerFixture, sid: str) -> int | None:
+    """Read supervision_state.nudge_count; None means the state row never existed."""
+    db_path = server.data_dir / "acp.db"
+    with sqlite3.connect(str(db_path), timeout=5) as db:
+        row = db.execute(
+            "SELECT nudge_count FROM supervision_state WHERE session_id = ?",
+            (sid,),
+        ).fetchone()
+    return None if row is None else int(row[0])
+
+
+def _sen15_turn_row(server: ServerFixture, turn_id: str) -> dict[str, Any] | None:
+    """Read one turn's persisted source/status/output (the API omits raw output)."""
+    db_path = server.data_dir / "acp.db"
+    with sqlite3.connect(str(db_path), timeout=5) as db:
+        row = db.execute(
+            "SELECT source, status, COALESCE(output,'') FROM turn WHERE id = ?",
+            (turn_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return {"source": str(row[0]), "status": str(row[1]), "output": str(row[2])}
+
+
+def case_sen15_nudge_semantics(ctx: CaseContext) -> list[str]:
+    """FR-SEN15: nudge is an optional, budgeted new turn that never escalates alone.
+
+    Real supervised fake-agent sessions park at turn end with
+    wait_reason=supervision while a local fake classifier returns continue.
+
+    * modules.actions without "nudge" records classifier_continue_nudge_disabled
+      and injects nothing / opens nothing.
+    * enabled=false injects and escalates nothing even when nudge is selected.
+    * max_nudges=1 injects exactly one source=supervision turn, increments
+      nudge_count to 1, emits one supervision.nudged, and only after that
+      ambiguous turn parks again does the next tick escalate kind=heartbeat
+      (reason nudge_budget_exhausted) without a second nudge.  A max_nudges=2
+      session proves consecutive nudges increment the shared counter 1 then 2.
+    * a nudge-only session disabled right after its first nudge proves the nudge
+      itself opens no Escalation and produces no escalation notification event.
+      Its fixed envelope has no unrendered token and no invented goal/open-task
+      text, and its source is supervision (not supervision_reply).
+
+    The human escalation reply path is reachable through POST
+    /v1/escalations/{id}/reply.  This build injects that human turn as
+    source=supervision too, not supervision_reply, so FR-SEN15's required
+    source-based distinction between a nudge and a human reply is not met.
+    The five a-e acceptance subitems are demonstrated, but no FR is claimed
+    here: FR-SEN15 stays GAP on that exact missing surface.
+    """
+    fake = _FakeClassifier()
+    other = ServerFixture(ctx.server.repo_root)
+    try:
+        other.start(
+            env_overrides={
+                "ACP_PROD_CLASSIFIER_URL": f"http://127.0.0.1:{fake.port}/classify",
+                "ACP_PROD_CLASSIFIER_MODEL": "acceptance-small",
+                "ACP_PROD_CLASSIFIER_API_KEY": "env:ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY",
+                "ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY": "acceptance-sen15-key",
+                "ACP_PROD_CLASSIFIER_TIMEOUT": "500ms",
+                "ACP_PROD_CLASSIFIER_ALLOW_PRIVATE": "1",
+            },
+            agent_args=["resume=1"],
+        )
+        api = HTTP(other.base_url)
+        local = CaseContext(ctx.repo_root, other, api)
+
+        def create(name: str) -> str:
+            created = _json(
+                api.post(
+                    "/v1/sessions",
+                    {"agent": "fake", "name": name, "supervision_enabled": True},
+                ),
+                201,
+                f"create {name}",
+            )
+            sid = str(created.get("session_id") or "")
+            require(bool(sid), f"create {name}: no session_id in {created}")
+            return sid
+
+        sid_no_nudge = create("acceptance-sen15-actions")
+        sid_disabled = create("acceptance-sen15-disabled")
+        sid_heartbeat = create("acceptance-sen15-heartbeat")
+        sid_two = create("acceptance-sen15-two-nudges")
+        sid_nudge_only = create("acceptance-sen15-nudge-only")
+
+        # 1) enabled=true but actions excludes nudge.
+        _set_supervision_policy(
+            local,
+            sid_no_nudge,
+            modules={"actions": ["escalate", "resolve"]},
+        )
+        # 2) enabled=false although nudge is selected.
+        _set_supervision_policy(
+            local,
+            sid_disabled,
+            enabled=False,
+            modules={"actions": ["nudge", "escalate", "resolve"]},
+        )
+        # 3) exactly one nudge allowed, then heartbeat.
+        _set_supervision_policy(local, sid_heartbeat, max_nudges=1)
+        # Two consecutive nudges must each increment the shared counter.
+        _set_supervision_policy(local, sid_two, max_nudges=2)
+        # A nudge-only session used for e): nudge must not create an Escalation.
+        _set_supervision_policy(local, sid_nudge_only)
+
+        for sid in (sid_no_nudge, sid_disabled, sid_heartbeat, sid_two, sid_nudge_only):
+            fake.plan(sid, verdict="continue")
+
+        def parked(sid: str) -> bool:
+            row = _json(api.get(f"/v1/sessions/{sid}"), 200, "sen15 session")
+            return row.get("status") == "waiting" and row.get("wait_reason") == "supervision"
+
+        initial_turns: dict[str, str] = {}
+        for sid in (sid_no_nudge, sid_disabled, sid_heartbeat, sid_two, sid_nudge_only):
+            turn = _json(
+                api.post(f"/v1/sessions/{sid}/turns", {"text": f"sen15 probe {sid}"}),
+                202,
+                f"sen15 probe turn {sid}",
+            )
+            tid = str(turn.get("turn_id") or "")
+            require(bool(tid), f"sen15 probe turn {sid}: no turn_id in {turn}")
+            initial_turns[sid] = tid
+        require(
+            wait_until(
+                lambda: all(parked(sid) for sid in (sid_no_nudge, sid_disabled, sid_heartbeat, sid_two, sid_nudge_only)),
+                timeout=30,
+            ),
+            "sen15 sessions did not all park with wait_reason=supervision",
+        )
+
+        def supervision_turns(sid: str) -> list[dict[str, Any]]:
+            return [t for t in _session_turns(local, sid) if t.get("source") == "supervision"]
+
+        def nudged_events(sid: str) -> list[dict[str, Any]]:
+            return [e for e in _sen15_events(other, sid) if e["type"] == "supervision.nudged"]
+
+        # The nudge-only session is used only for e): disable it as soon as its
+        # first nudge lands so later ticks cannot add more nudges while the other
+        # scenarios are observed.
+        require(
+            wait_until(
+                lambda: bool(nudged_events(sid_nudge_only)) and bool(supervision_turns(sid_nudge_only)),
+                timeout=25,
+            ),
+            f"nudge-only session did not nudge: {_sen15_events(other, sid_nudge_only)}",
+        )
+        _set_supervision_policy(local, sid_nudge_only, enabled=False)
+
+        # --- 1) actions without nudge: classifier continue degrades to no-op. --
+        require(
+            wait_until(
+                lambda: any(
+                    e["type"] == "supervision.evaluated"
+                    and e["data"].get("reason") == "classifier_continue_nudge_disabled"
+                    and e["data"].get("verdict") == "continue"
+                    and e["data"].get("classifier_used") is True
+                    for e in _sen15_events(other, sid_no_nudge)
+                ),
+                timeout=25,
+            ),
+            f"actions without nudge did not record the degraded continue: {_sen15_events(other, sid_no_nudge)}",
+        )
+        # --- 2) enabled=false: not even an evaluation action. ------------------
+        time.sleep(6.5)  # at least one further Sentinel tick
+        require(_sen15_nudge_count(other, sid_no_nudge) == 0, f"actions without nudge count={_sen15_nudge_count(other, sid_no_nudge)}")
+        require(not supervision_turns(sid_no_nudge), f"actions without nudge injected: {supervision_turns(sid_no_nudge)}")
+        require(not nudged_events(sid_no_nudge), f"actions without nudge emitted supervision.nudged: {nudged_events(sid_no_nudge)}")
+        require(not _escalations_for(local, sid_no_nudge), f"actions without nudge escalated: {_escalations_for(local, sid_no_nudge)}")
+
+        disabled_count = _sen15_nudge_count(other, sid_disabled)
+        require(disabled_count in (None, 0), f"disabled policy count={disabled_count}")
+        require(not supervision_turns(sid_disabled), f"disabled policy injected: {supervision_turns(sid_disabled)}")
+        require(not nudged_events(sid_disabled), f"disabled policy emitted supervision.nudged: {nudged_events(sid_disabled)}")
+        require(not _escalations_for(local, sid_disabled), f"disabled policy escalated: {_escalations_for(local, sid_disabled)}")
+        require(parked(sid_disabled), "disabled policy session left waiting/supervision")
+
+        # --- 3) max_nudges=1: one nudge, then heartbeat on the next park. ------
+        require(
+            wait_until(
+                lambda: bool(nudged_events(sid_heartbeat)) and bool(supervision_turns(sid_heartbeat)),
+                timeout=25,
+            ),
+            f"max_nudges=1 did not inject the first nudge: {_sen15_events(other, sid_heartbeat)}",
+        )
+        heartbeat_count = _sen15_nudge_count(other, sid_heartbeat)
+        require(heartbeat_count == 1, f"max_nudges=1 nudge_count={heartbeat_count} want 1")
+        heartbeat_nudges = nudged_events(sid_heartbeat)
+        require(
+            len(heartbeat_nudges) == 1 and int(heartbeat_nudges[0]["data"].get("nudge_count") or 0) == 1,
+            f"max_nudges=1 supervision.nudged={heartbeat_nudges} want one count=1",
+        )
+        heartbeat_turns = supervision_turns(sid_heartbeat)
+        require(len(heartbeat_turns) == 1, f"max_nudges=1 supervision turns={heartbeat_turns}")
+        injected = heartbeat_turns[0]
+        injected_source = str(injected.get("source") or "")
+        require(injected_source == "supervision", f"nudge turn source={injected_source!r} want 'supervision'")
+        injected_id = str(injected.get("id") or "")
+        require(bool(injected_id), f"nudge turn has no id: {injected}")
+        require(
+            injected_id != initial_turns[sid_heartbeat],
+            "nudge reused the original turn id instead of injecting a new turn",
+        )
+        original = _json(
+            api.get(f"/v1/turns/{initial_turns[sid_heartbeat]}"),
+            200,
+            "sen15 original turn",
+        )
+        require(original.get("status") == "succeeded", f"original turn={original}")
+        require(original.get("source") == "api", f"original turn source={original}")
+        original_row = _sen15_turn_row(other, initial_turns[sid_heartbeat])
+        require(original_row is not None, "original turn row disappeared")
+        original_output = "" if original_row is None else original_row["output"]
+        require(
+            original_output == "fake reply",
+            f"original turn output={original_row}",
+        )
+
+        fixed_text = _turn_text(injected)
+        require(bool(fixed_text.strip()), f"fixed envelope is empty: {fixed_text!r}")
+        require("{{" not in fixed_text and "}}" not in fixed_text, f"fixed envelope kept an unrendered token: {fixed_text!r}")
+        lowered = fixed_text.lower()
+        for invented in ("goal", "open task", "open tasks"):
+            require(invented not in lowered, f"fixed envelope invented {invented!r}: {fixed_text!r}")
+        for sid in (sid_heartbeat, sid_nudge_only):
+            require(sid not in fixed_text, f"fixed envelope carried a session id {sid}: {fixed_text!r}")
+
+        # The first nudge must not be the source of an escalation: the only
+        # escalation this session opens is the later heartbeat, whose
+        # escalation.opened event is after the supervision.nudged event.
+        heartbeat_esc = _wait_escalation_kind(local, sid_heartbeat, "heartbeat", timeout=40)
+        require(
+            heartbeat_esc.get("reason") == "nudge_budget_exhausted",
+            f"max_nudges=1 heartbeat={heartbeat_esc}",
+        )
+        require(
+            heartbeat_esc.get("kind") == "heartbeat",
+            f"max_nudges=1 escalation kind={heartbeat_esc.get('kind')}",
+        )
+        opened = [e for e in _sen15_events(other, sid_heartbeat) if e["type"] == "escalation.opened"]
+        require(len(opened) == 1, f"max_nudges=1 escalation.opened events={opened}")
+        nudge_seq = heartbeat_nudges[0]["seq"]
+        require(
+            opened[0]["seq"] > nudge_seq,
+            f"escalation.opened seq={opened[0]['seq']} is not after supervision.nudged seq={nudge_seq}",
+        )
+        heartbeat_rows = _escalations_for(local, sid_heartbeat)
+        require(
+            len(heartbeat_rows) == 1 and heartbeat_rows[0].get("kind") == "heartbeat",
+            f"max_nudges=1 escalation rows={heartbeat_rows} want only the heartbeat",
+        )
+        finished_nudge = [
+            t for t in _session_turns(local, sid_heartbeat) if t.get("source") == "supervision"
+        ]
+        require(
+            len(finished_nudge) == 1 and finished_nudge[0].get("status") == "succeeded",
+            f"nudge turn did not run in the same session: {finished_nudge}",
+        )
+        # One further tick must not mint a second nudge.
+        time.sleep(6.2)
+        require(len(nudged_events(sid_heartbeat)) == 1, f"max_nudges=1 nudged again: {nudged_events(sid_heartbeat)}")
+        require(_sen15_nudge_count(other, sid_heartbeat) == 1, f"max_nudges=1 count moved after heartbeat: {_sen15_nudge_count(other, sid_heartbeat)}")
+        require(len(supervision_turns(sid_heartbeat)) == 1, f"max_nudges=1 injected a second nudge: {supervision_turns(sid_heartbeat)}")
+
+        # --- c) two nudges each increment the shared counter. -----------------
+        require(
+            wait_until(lambda: len(nudged_events(sid_two)) >= 2, timeout=30),
+            f"max_nudges=2 did not nudge twice: {_sen15_events(other, sid_two)}",
+        )
+        two_nudges = nudged_events(sid_two)
+        two_counts = [int(e["data"].get("nudge_count") or 0) for e in two_nudges]
+        require(two_counts[:2] == [1, 2], f"max_nudges=2 supervision.nudged counts={two_counts} want 1 then 2")
+        require(_sen15_nudge_count(other, sid_two) == 2, f"max_nudges=2 count={_sen15_nudge_count(other, sid_two)} want 2")
+        two_esc = _wait_escalation_kind(local, sid_two, "heartbeat", timeout=40)
+        require(two_esc.get("reason") == "nudge_budget_exhausted", f"max_nudges=2 heartbeat={two_esc}")
+        require(two_esc.get("kind") == "heartbeat", f"max_nudges=2 escalation kind={two_esc.get('kind')}")
+        require(len(nudged_events(sid_two)) == 2, f"max_nudges=2 nudged beyond its budget: {nudged_events(sid_two)}")
+        require(len(supervision_turns(sid_two)) == 2, f"max_nudges=2 supervision turns={supervision_turns(sid_two)}")
+
+        # --- e) nudge alone creates no Escalation and notifies nobody. --------
+        nudge_only_nudges = nudged_events(sid_nudge_only)
+        require(len(nudge_only_nudges) == 1, f"nudge-only nudged twice: {nudge_only_nudges}")
+        require(_sen15_nudge_count(other, sid_nudge_only) == 1, f"nudge-only count={_sen15_nudge_count(other, sid_nudge_only)}")
+        require(not _escalations_for(local, sid_nudge_only), f"nudge-only escalated: {_escalations_for(local, sid_nudge_only)}")
+        require(
+            not [e for e in _sen15_events(other, sid_nudge_only) if e["type"].startswith("escalation.")],
+            f"nudge-only emitted escalation events: {[e for e in _sen15_events(other, sid_nudge_only) if e['type'].startswith('escalation.')]}",
+        )
+        time.sleep(6.5)
+        require(not _escalations_for(local, sid_nudge_only), "nudge-only escalated after another tick")
+        require(
+            not [e for e in _sen15_events(other, sid_nudge_only) if e["type"].startswith("escalation.")],
+            "nudge-only emitted escalation events after another tick",
+        )
+        require(len(supervision_turns(sid_nudge_only)) == 1, f"nudge-only injected again: {supervision_turns(sid_nudge_only)}")
+
+        nudge_only_text = _turn_text(supervision_turns(sid_nudge_only)[0])
+        require("{{" not in nudge_only_text and "}}" not in nudge_only_text, f"nudge-only envelope kept a token: {nudge_only_text!r}")
+        require(
+            all(word not in nudge_only_text.lower() for word in ("goal", "open task", "open tasks")),
+            f"nudge-only envelope invented a goal/open task: {nudge_only_text!r}",
+        )
+
+        # --- 4) Human escalation reply source: reachable but not distinct. ----
+        sid_reply = create("acceptance-sen15-human-reply")
+        _set_supervision_policy(local, sid_reply)
+        _park(local, sid_reply, "ask_user")
+        question = _wait_escalation_kind(local, sid_reply, "question", timeout=20)
+        reply_text = "sen15 human answer"
+        _json(
+            api.post(f"/v1/escalations/{question.get('id')}/reply", {"text": reply_text}),
+            200,
+            "sen15 human reply",
+        )
+        require(
+            wait_until(
+                lambda: any(_turn_text(t) == reply_text for t in _session_turns(local, sid_reply)),
+                timeout=25,
+            ),
+            f"human reply did not inject a turn: {_session_turns(local, sid_reply)}",
+        )
+        human_turn = next(t for t in _session_turns(local, sid_reply) if _turn_text(t) == reply_text)
+        human_source = str(human_turn.get("source") or "")
+        require(bool(human_source), f"human reply turn has no source: {human_turn}")
+        # The FR requires the human reply to be supervision_reply so it is
+        # distinguishable from a nudge.  This build uses supervision for both;
+        # record the observation rather than silently assuming the distinction.
+        source_distinct = human_source != injected_source
+        require(
+            human_source in ("supervision", "supervision_reply"),
+            f"human reply turn has unexpected source {human_source!r}",
+        )
+
+        for sid in (sid_no_nudge, sid_disabled, sid_heartbeat, sid_two, sid_nudge_only, sid_reply):
+            api.delete(f"/v1/sessions/{sid}")
+
+        return [
+            f"actions-without-nudge={sid_no_nudge}: classifier_continue_nudge_disabled, count=0, no supervision turn, no escalation",
+            f"enabled=false={sid_disabled}: no supervision turn, no supervision.nudged, no escalation, session stays waiting/supervision",
+            f"max_nudges=1={sid_heartbeat}: one source=supervision turn, nudge_count=1, one supervision.nudged(count=1); heartbeat/nudge_budget_exhausted after the next park (escalation.opened seq {opened[0]['seq']} > nudged seq {nudge_seq}), still one nudge",
+            f"max_nudges=2={sid_two}: supervision.nudged counts {two_counts}, nudge_count=2, two supervision turns, then heartbeat/nudge_budget_exhausted",
+            f"nudge-only={sid_nudge_only}: no Escalation and no escalation.* notification events after the nudge",
+            f"fixed envelope={fixed_text!r}: no unrendered token, no goal/open-task text, source={injected_source} (not supervision_reply)",
+            f"human reply source={human_source!r} vs nudge source={injected_source!r}: source-distinct={source_distinct}",
+            "FR-SEN15 remains GAP: human escalation reply uses source=supervision, not supervision_reply, so a nudge is not source-distinct from a human reply; a-e are demonstrated by this case",
+        ]
+    finally:
+        fake.stop()
+        other.cleanup()
+
+
 def case_acp_client_capability_denial(ctx: CaseContext) -> list[str]:
     """FR-S9: the ACP client advertises no fs/terminal/auth capability and
     rejects every inbound request for one with JSON-RPC -32601."""
@@ -6463,6 +6833,27 @@ CASES: list[Case] = [
             "source in this build and renders empty rather than a guessed plan."
         ),
         fn=case_sen16_nudge_append_whitelist,
+    ),
+    Case(
+        id="ACC-71",
+        title="nudge is an optional budgeted turn that never escalates alone",
+        requirements=(),
+        description=(
+            "Real supervised fake-agent sessions park at turn end with wait_reason=supervision "
+            "while a local classifier returns continue. modules.actions without nudge records "
+            "classifier_continue_nudge_disabled and injects/opens nothing; enabled=false injects and "
+            "escalates nothing; max_nudges=1 injects one source=supervision turn (nudge_count=1, one "
+            "supervision.nudged) and only after its ambiguous turn parks again escalates "
+            "kind=heartbeat/nudge_budget_exhausted without a second nudge; a max_nudges=2 session "
+            "proves consecutive nudges increment the shared counter 1 then 2. A nudge-only session "
+            "disabled right after its first nudge proves the nudge opens no Escalation and emits no "
+            "escalation notification event. The fixed envelope has no unrendered token and no "
+            "invented goal/open-task text. The human escalation reply path is reachable but injects "
+            "source=supervision (not supervision_reply), so FR-SEN15's source-based nudge/reply "
+            "distinction is unmet; no FR is claimed and FR-SEN15 stays GAP even though acceptance "
+            "subitems a-e are demonstrated."
+        ),
+        fn=case_sen15_nudge_semantics,
     ),
     Case(
         id="ACC-60",
