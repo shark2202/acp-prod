@@ -8,11 +8,11 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `e792d33` |
+| 代码/证据 HEAD | `3aad360` |
 | 独立验收 | **77/77 PASS**，FR **103/116**，13 GAP |
 | 测试函数 | **467 internal / 468 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
-| 门禁 | `make a0` PASS；`release_gate` PASS（`e792d33`）；claims/closure **37/37**/consistency **35/35** PASS |
+| 门禁 | `make a0` PASS；`release_gate` PASS（`3aad360`）；claims/closure **37/37**/consistency **35/35** PASS |
 
 P25–P42 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN16 已由 P45/ACC-70 补齐）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 v1/v2 协商由 P42 交付；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；response_duplicate 由 P41 交付；ACP v1/v2 协商由 P42 交付（v2 仅 initialize+共用 session/prompt）；P6/P7 仍为 GAP。
 
