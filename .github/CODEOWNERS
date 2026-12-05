@@ -1,0 +1,24 @@
+# 契约归属（2026-12-05 架构裁定）
+# 目的：把「契约归架构」从分工描述变成机制。
+# 生效条件：分支保护里开启 "Require review from Code Owners"，
+#          并加一条 CI 检查：contracts/ 有 diff 但无 code owner 批准即红。
+
+# 对外契约与错误码目录：改动需架构批准
+/contracts/                 @queen_architect
+/contracts/error-catalog.md @queen_architect @queen_security_test
+
+# 迁移与持久层：改动需架构 + 后端双方批准
+/internal/platform/migrate/ @queen_architect @queen_backend
+
+# 鉴权与信任边界：改动需架构 + 安全测试双方批准
+/internal/api/api.go        @queen_architect @queen_security_test
+/internal/authn-authz/      @queen_architect @queen_security_test
+/internal/webhook-matcher/  @queen_architect @queen_security_test
+/internal/secret-resolver/  @queen_architect @queen_security_test
+
+# 验收用例是契约的机器可读部分，与契约同级
+/acceptance/                @queen_architect @queen_qa
+
+# 定义「什么叫通过」的文件：比验收本身更高一级，因为它决定验收能不能拦住发布
+# 任何一方可以单改，所以必须双 owner；改这里等于改发布判据
+/scripts/release_gate.sh    @queen_architect @queen_qa

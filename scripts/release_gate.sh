@@ -12,6 +12,7 @@
 #   7. contract/behavior consistency (contracts/check_consistency.py)
 #   8. migration up -> down -> up roundtrip
 #   9. OpenAPI document parses
+#  10. acceptance coverage: report bound to this commit, zero open P0
 # Any failure exits non-zero; success prints "RELEASE GATE: PASS".
 set -Eeuo pipefail
 
@@ -27,30 +28,31 @@ require() { command -v "$1" >/dev/null 2>&1 || fail "missing tool: $1"; }
 require go
 require python3
 require sqlite3
+require git
 
-step "1/9 CGO_ENABLED=0 cross-platform build (darwin/arm64, linux/amd64)"
+step "1/10 CGO_ENABLED=0 cross-platform build (darwin/arm64, linux/amd64)"
 CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
 
-step "2/9 go vet"
+step "2/10 go vet"
 go vet ./...
 
-step "3/9 go test -count=1 ./..."
+step "3/10 go test -count=1 ./..."
 go test -count=1 ./...
 
-step "4/9 core -race"
+step "4/10 core -race"
 go test -count=1 -race ./internal/scheduler/ ./internal/webhook-matcher/ ./internal/api/ ./internal/app/
 
-step "5/9 dependency direction"
+step "5/10 dependency direction"
 bash scripts/check_deps.sh
 
-step "6/9 contract closure"
+step "6/10 contract closure"
 python3 contracts/check_closure.py
 
-step "7/9 contract consistency"
+step "7/10 contract consistency"
 python3 contracts/check_consistency.py
 
-step "8/9 migration up -> down -> up roundtrip"
+step "8/10 migration up -> down -> up roundtrip"
 # One sqlite3 process = one in-memory DB, so up/down/up run against the same
 # schema state. A clean roundtrip proves down.sql fully reverses up.sql.
 { cat internal/platform/migrate/sql/0001_init.up.sql
@@ -58,7 +60,7 @@ step "8/9 migration up -> down -> up roundtrip"
   cat internal/platform/migrate/sql/0001_init.up.sql
 } | sqlite3 :memory: >/dev/null
 
-step "9/9 OpenAPI + alerts parse"
+step "9/10 OpenAPI + alerts parse"
 python3 - <<'PY'
 import sys, yaml
 for path in ("contracts/openapi.yaml", "alerts.yml"):
@@ -68,5 +70,87 @@ for path in ("contracts/openapi.yaml", "alerts.yml"):
         sys.exit(f"parse failed for {path}: {e}")
 print("openapi.yaml + alerts.yml parse OK")
 PY
+
+step "10/10 acceptance coverage + report fingerprint (open P0 = 0)"
+# Deliberately not a command substitution: with set -E the ERR trap is inherited
+# by the substitution subshell and fires before the message can be captured.
+_accept_out=$(mktemp)
+if python3 - >"$_accept_out" 2>&1 <<'STEPS'
+import json, os, subprocess, sys
+
+REPORT = "acceptance/reports/latest.json"
+KNOWN = {"P0", "P1", "P2"}
+
+def die(msg):
+    print(f"REASON: {msg}")
+    sys.exit(1)
+
+def detail(msg):
+    print(f"  {msg}")
+
+try:
+    head = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
+    ).strip()
+except Exception:
+    die("not a git work tree, or git is unavailable; the report cannot be bound to a commit")
+
+if not os.path.exists(REPORT):
+    die(f"{REPORT} missing; acceptance has never been recorded")
+
+try:
+    r = json.load(open(REPORT, encoding="utf-8"))
+except Exception as e:
+    die(f"{REPORT} is not valid JSON: {e}")
+
+rep = str(r.get("git_head") or "").strip()
+if not rep:
+    die(f"{REPORT} has no git_head; it cannot be bound to a commit")
+if not (head.startswith(rep) or rep.startswith(head)):
+    die(f"report is stale: report={rep} HEAD={head}; regenerate {REPORT} on this commit")
+
+reqs = r.get("requirements") or []
+if not reqs:
+    die(f"{REPORT} lists zero requirements; nothing was judged")
+
+open_reqs, unjudgeable = [], []
+for x in reqs:
+    rid, cases = x.get("id"), (x.get("cases") or [])
+    cov, pri = x.get("coverage"), x.get("priority")
+    if cov == "PASS" and not cases:
+        unjudgeable.append(f"{rid}: coverage=PASS but cases is empty")
+    if cov not in ("PASS", "GAP"):
+        unjudgeable.append(f"{rid}: coverage={cov!r} is not a known value")
+    if pri not in KNOWN:
+        unjudgeable.append(f"{rid}: priority={pri!r} is not P0/P1/P2")
+    if cov != "PASS":
+        open_reqs.append(x)
+
+# Unknown is not a pass: if the report cannot be judged, go red on the report
+# itself instead of on a number derived from it.
+if unjudgeable:
+    for line in unjudgeable:
+        detail(f"UNJUDGEABLE {line}")
+    detail(f"{len(unjudgeable)} record(s) unjudgeable in {REPORT}; fix the acceptance harness, not the threshold")
+    die(f"{len(unjudgeable)} requirement record(s) unjudgeable in {REPORT}")
+
+p0 = [x for x in open_reqs if x.get("priority") == "P0"]
+print(f"FR coverage {len(reqs) - len(open_reqs)}/{len(reqs)}, uncovered {len(open_reqs)} (P0 {len(p0)})")
+for x in open_reqs:
+    print(f"  GAP {x.get('id')} [{x.get('priority')}] {str(x.get('statement') or '')[:70]}")
+if p0:
+    detail(f"{len(p0)} P0 requirement(s) have no mapped test case; the release is not qualified")
+    die(f"open P0 = {len(p0)}")
+print("acceptance coverage OK")
+STEPS
+then
+  grep -v '^REASON: ' "$_accept_out" || true
+  rm -f "$_accept_out"
+else
+  _accept_msg=$(sed -n 's/^REASON: //p' "$_accept_out" | tail -n 1)
+  grep -v '^REASON: ' "$_accept_out" || true
+  rm -f "$_accept_out"
+  fail "${_accept_msg:-step 10 produced no reason; treat as unverified}"
+fi
 
 echo "RELEASE GATE: PASS"
