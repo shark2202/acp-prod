@@ -1796,8 +1796,9 @@ def case_escalation_reply_resume(ctx: CaseContext) -> list[str]:
     """FR-SEN7: reply resolves the addressed escalation and wakes the session.
 
     A question escalation is answered through POST /v1/escalations/{id}/reply;
-    the reply must resolve that escalation and inject one source=supervision
-    turn with the human text into the same session.  A second reply to the
+    the reply must resolve that escalation and inject one
+    source=supervision_reply turn with the human text into the same session
+    (distinct from a Kernel nudge, source=supervision).  A second reply to the
     resolved escalation is an explicit 412.  A reply whose wake fails (closed
     session) is an explicit 502 reply_failed that leaves the escalation open
     and creates no replacement session.  The token/thread/allowlist routing
@@ -1828,15 +1829,15 @@ def case_escalation_reply_resume(ctx: CaseContext) -> list[str]:
     turns = _wait_session_turns(ctx, sid, 1)
     injected = [
         t for t in turns
-        if t.get("source") == "supervision" and _turn_text(t) == text
+        if t.get("source") == "supervision_reply" and _turn_text(t) == text
     ]
-    require(len(injected) == 1, f"reply did not inject exactly one supervision turn: {turns}")
+    require(len(injected) == 1, f"reply did not inject exactly one supervision_reply turn: {turns}")
     require(injected[0].get("status") == "succeeded", f"reply turn={injected[0]}")
 
     repeat = ctx.http.post(f"/v1/escalations/{esc_id}/reply", {"text": "again"})
     require(repeat.status == 412, f"second reply status={repeat.status} body={repeat.text[:300]}")
     require(repeat.json().get("code") == "precondition_failed", f"second reply={repeat.text[:300]}")
-    after_repeat = [t for t in _session_turns(ctx, sid) if t.get("source") == "supervision"]
+    after_repeat = [t for t in _session_turns(ctx, sid) if t.get("source") == "supervision_reply"]
     require(len(after_repeat) == 1, f"second reply injected another turn: {after_repeat}")
 
     # Wake failure: the session is closed between escalation and reply.  The
@@ -4438,11 +4439,9 @@ def case_sen15_nudge_semantics(ctx: CaseContext) -> list[str]:
       text, and its source is supervision (not supervision_reply).
 
     The human escalation reply path is reachable through POST
-    /v1/escalations/{id}/reply.  This build injects that human turn as
-    source=supervision too, not supervision_reply, so FR-SEN15's required
-    source-based distinction between a nudge and a human reply is not met.
-    The five a-e acceptance subitems are demonstrated, but no FR is claimed
-    here: FR-SEN15 stays GAP on that exact missing surface.
+    /v1/escalations/{id}/reply and is injected as source=supervision_reply,
+    distinct from the Kernel nudge's source=supervision.  All a-e subitems are
+    therefore demonstrated and the case claims FR-SEN15.
     """
     fake = _FakeClassifier()
     other = ServerFixture(ctx.server.repo_root)
@@ -4723,9 +4722,10 @@ def case_sen15_nudge_semantics(ctx: CaseContext) -> list[str]:
         # record the observation rather than silently assuming the distinction.
         source_distinct = human_source != injected_source
         require(
-            human_source in ("supervision", "supervision_reply"),
-            f"human reply turn has unexpected source {human_source!r}",
+            human_source == "supervision_reply",
+            f"human reply turn source={human_source!r} want supervision_reply",
         )
+        require(source_distinct, f"human reply source={human_source!r} equals nudge source={injected_source!r}")
 
         for sid in (sid_no_nudge, sid_disabled, sid_heartbeat, sid_two, sid_nudge_only, sid_reply):
             api.delete(f"/v1/sessions/{sid}")
@@ -4738,7 +4738,7 @@ def case_sen15_nudge_semantics(ctx: CaseContext) -> list[str]:
             f"nudge-only={sid_nudge_only}: no Escalation and no escalation.* notification events after the nudge",
             f"fixed envelope={fixed_text!r}: no unrendered token, no goal/open-task text, source={injected_source} (not supervision_reply)",
             f"human reply source={human_source!r} vs nudge source={injected_source!r}: source-distinct={source_distinct}",
-            "FR-SEN15 remains GAP: human escalation reply uses source=supervision, not supervision_reply, so a nudge is not source-distinct from a human reply; a-e are demonstrated by this case",
+            "FR-SEN15 PASS: optional nudge, shared budget/max_nudges, no lone escalation, no invented goal, source=supervision vs supervision_reply",
         ]
     finally:
         fake.stop()
@@ -6837,7 +6837,7 @@ CASES: list[Case] = [
     Case(
         id="ACC-71",
         title="nudge is an optional budgeted turn that never escalates alone",
-        requirements=(),
+        requirements=("FR-SEN15",),
         description=(
             "Real supervised fake-agent sessions park at turn end with wait_reason=supervision "
             "while a local classifier returns continue. modules.actions without nudge records "
@@ -6848,10 +6848,8 @@ CASES: list[Case] = [
             "proves consecutive nudges increment the shared counter 1 then 2. A nudge-only session "
             "disabled right after its first nudge proves the nudge opens no Escalation and emits no "
             "escalation notification event. The fixed envelope has no unrendered token and no "
-            "invented goal/open-task text. The human escalation reply path is reachable but injects "
-            "source=supervision (not supervision_reply), so FR-SEN15's source-based nudge/reply "
-            "distinction is unmet; no FR is claimed and FR-SEN15 stays GAP even though acceptance "
-            "subitems a-e are demonstrated."
+            "invented goal/open-task text. A human escalation reply is injected as "
+            "source=supervision_reply, distinct from the nudge's source=supervision."
         ),
         fn=case_sen15_nudge_semantics,
     ),
