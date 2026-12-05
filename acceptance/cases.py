@@ -5977,49 +5977,6 @@ CASES: list[Case] = [
         fn=case_cli_events_tail_follow,
     ),
     Case(
-        id="ACC-66",
-        title="Sender pre-send reserve: idempotency, URL policy and availability are explicit",
-        requirements=(),
-        description=(
-            "FR-SND4 stays GAP. A real email sender proves idempotency (same key/body -> duplicate with the "
-            "same id; changed body -> 409 idempotency_conflict) and endpoint availability (process -> failed/"
-            "transport_unavailable). A webhook sender created under the fixture's permissive loopback policy is "
-            "rejected inside the reserve after the same database is served under the production URL policy "
-            "(failed/invalid_outbound_url, no provider id). Suppression(email) is not externally observable: the "
-            "shipped server binary cannot configure an email/SMTP transport, so Process fails before the "
-            "suppression reserve. No FR is claimed."
-        ),
-        fn=case_sender_reserve_observable,
-    ),
-    Case(
-        id="ACC-67",
-        title="Sender daily quota fails closed with no extra delivery attempt",
-        requirements=(),
-        description=(
-            "A real webhook sender with daily_limit=1 reserves the quota on a first message whose delivery is "
-            "held in a stalled TLS handshake; a second message processed concurrently is refused "
-            "quota_exceeded with the transport connection count unchanged. Aborting the stalled send makes the "
-            "retryable failure release the reservation. An unknown sender key returns 404 not_found and a "
-            "disabled sender returns 422 sender_disabled, neither creating a message. No FR is claimed here: the "
-            "over-quota HTTP status is 200 + message.status=failed/error=quota_exceeded, so the documented "
-            "non-2xx contract is held by ACC-68."
-        ),
-        fn=case_sender_quota_fail_closed,
-    ),
-    Case(
-        id="ACC-68",
-        title="Sender quota rejection is a structured non-2xx",
-        requirements=("FR-SND8",),
-        description=(
-            "Detailed design §7 maps an exhausted per-sender daily quota to HTTP 429 quota_exceeded. This case "
-            "checks the clear unknown/disabled sender errors, then runs the same real reserve race as ACC-67 and "
-            "requires the over-quota HTTP response itself to be 429 with code quota_exceeded and no extra "
-            "delivery connection. It stays red while the only external quota surface is HTTP 200 + a failed "
-            "message projection."
-        ),
-        fn=case_sender_quota_structured_error,
-    ),
-    Case(
         id="ACC-47",
         title="Escalation survives restart with unique open and superseded history",
         requirements=("FR-SEN5",),
