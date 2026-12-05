@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	agent "acpprod/internal/agent-adapter"
 	"acpprod/internal/app"
 	"acpprod/internal/ports"
 )
@@ -30,12 +31,13 @@ type Config struct {
 	ConfigDebounce time.Duration
 	ConfigPoll     time.Duration
 
-	AgentKey           string
-	AgentCmd           string
-	AgentArgs          string
-	AgentEnv           map[string]string
-	AgentAllow         []string
 	ACPProtocolVersion int
+
+	AgentKey   string
+	AgentCmd   string
+	AgentArgs  string
+	AgentEnv   map[string]string
+	AgentAllow []string
 
 	MCPCommand  string
 	MCPAPIURL   string
@@ -88,11 +90,15 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	configWatch := fs.Bool("config-watch", envBool(getenv, "ACP_PROD_CONFIG_WATCH", true), "hot-reload the file config on change (0 disables)")
 	configDebounce := fs.Duration("config-debounce", envDuration(getenv, "ACP_PROD_CONFIG_DEBOUNCE", 500*time.Millisecond), "how long a changed config file set must stay stable before it is applied")
 	configPoll := fs.Duration("config-poll", envDuration(getenv, "ACP_PROD_CONFIG_POLL", 500*time.Millisecond), "file config watcher scan cadence")
+	protocolDefault, err := parseACPProtocolVersion(getenv("ACP_PROD_ACP_PROTOCOL_VERSION"))
+	if err != nil {
+		return nil, err
+	}
+	fs.IntVar(&cfg.ACPProtocolVersion, "acp-protocol-version", protocolDefault, "ACP protocolVersion requested in initialize (1 stable, 2 preview)")
+
 	fs.StringVar(&cfg.AgentKey, "agent-key", envOr(getenv, "ACP_PROD_AGENT_KEY", "claude-acp"), "adapter key sessions are created under")
-	fs.IntVar(&cfg.ACPProtocolVersion, "acp-protocol-version", envInt(getenv, "ACP_PROD_ACP_PROTOCOL_VERSION", 0), "ACP protocolVersion requested in initialize (0 keeps the stable default)")
 	fs.StringVar(&cfg.AgentCmd, "agent-cmd", envOr(getenv, "ACP_PROD_AGENT_CMD", ""), "agent executable (empty uses the adapter's builtin template)")
 	fs.StringVar(&cfg.AgentArgs, "agent-args", envOr(getenv, "ACP_PROD_AGENT_ARGS", ""), "space-separated extra agent arguments")
-	fs.StringVar(&cfg.SenderEmailAddr, "sender-email-addr", envOr(getenv, "ACP_PROD_SENDER_EMAIL_ADDR", ""), "SMTP host:port for email senders (empty disables)")
 	fs.StringVar(&cfg.MCPCommand, "mcp-command", envOr(getenv, "ACP_PROD_MCP_COMMAND", "acp-mcp"), "MCP server executable injected into session/new (empty disables)")
 	fs.StringVar(&cfg.MCPAPIURL, "mcp-api-url", envOr(getenv, "ACP_PROD_MCP_API_URL", ""), "control-plane base URL for the injected MCP server (empty uses http://<listen>)")
 	fs.DurationVar(&cfg.MCPTokenTTL, "mcp-token-ttl", envDuration(getenv, "ACP_PROD_MCP_TOKEN_TTL", 24*time.Hour), "lifetime of the session-scoped MCP token (1m..168h)")
@@ -100,12 +106,16 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	fs.IntVar(&cfg.MaxResidentSessions, "max-resident-sessions", envInt(getenv, "ACP_PROD_MAX_RESIDENT_SESSIONS", 0), "max resident agent processes; least-recently-used idle sessions are suspended (0 disables)")
 	fs.DurationVar(&cfg.TurnTimeout, "turn-timeout", envDuration(getenv, "ACP_PROD_TURN_TIMEOUT", 30*time.Minute), "bound on one session/prompt before cancel/fail (FR-T4)")
 	fs.DurationVar(&cfg.ReclaimInterval, "reclaim-interval", envDuration(getenv, "ACP_PROD_RECLAIM_INTERVAL", 30*time.Second), "idle/max-resident reclaim scan cadence")
+	fs.StringVar(&cfg.SenderEmailAddr, "sender-email-addr", envOr(getenv, "ACP_PROD_SENDER_EMAIL_ADDR", ""), "SMTP host:port for email senders (empty disables)")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
 	if fs.NArg() > 0 {
 		return nil, fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	if err := agent.ValidateProtocolVersion(cfg.ACPProtocolVersion); err != nil {
+		return nil, fmt.Errorf("--acp-protocol-version: %w", err)
 	}
 
 	fileReload, err := app.LoadGlobalHotReload(cfg.ConfigRoot)
@@ -160,6 +170,21 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	cfg.ClassifierAllowPrivate = envBool(getenv, "ACP_PROD_CLASSIFIER_ALLOW_PRIVATE", false)
 
 	return cfg, nil
+}
+
+func parseACPProtocolVersion(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return agent.DefaultProtocolVersion, nil
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, fmt.Errorf("ACP_PROD_ACP_PROTOCOL_VERSION=%q: want an integer (1 or 2)", raw)
+	}
+	if err := agent.ValidateProtocolVersion(v); err != nil {
+		return 0, fmt.Errorf("ACP_PROD_ACP_PROTOCOL_VERSION=%q: %w", raw, err)
+	}
+	return v, nil
 }
 
 func buildAgentArgv(cmd, args string) []string {

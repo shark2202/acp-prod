@@ -66,6 +66,43 @@ func TestSplitPatterns(t *testing.T) {
 	}
 }
 
+// TestParseACPProtocolVersion pins FR-S7 startup selection: empty keeps the
+// stable v1 default, 1 and 2 are accepted, and everything else fails startup
+// instead of silently falling back.
+func TestParseACPProtocolVersion(t *testing.T) {
+	cases := []struct {
+		raw     string
+		want    int
+		wantErr bool
+	}{
+		{raw: "", want: 1},
+		{raw: "  ", want: 1},
+		{raw: "1", want: 1},
+		{raw: "2", want: 2},
+		{raw: " 2 ", want: 2},
+		{raw: "0", wantErr: true},
+		{raw: "3", wantErr: true},
+		{raw: "99", wantErr: true},
+		{raw: "-1", wantErr: true},
+		{raw: "v2", wantErr: true},
+	}
+	for _, tc := range cases {
+		got, err := parseACPProtocolVersion(tc.raw)
+		if tc.wantErr {
+			if err == nil {
+				t.Fatalf("parseACPProtocolVersion(%q)=%d, want error", tc.raw, got)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("parseACPProtocolVersion(%q): %v", tc.raw, err)
+		}
+		if got != tc.want {
+			t.Fatalf("parseACPProtocolVersion(%q)=%d want %d", tc.raw, got, tc.want)
+		}
+	}
+}
+
 func boolPtr(v bool) *bool                  { return &v }
 func durPtr(v time.Duration) *time.Duration { return &v }
 func intPtr(v int) *int                     { return &v }
