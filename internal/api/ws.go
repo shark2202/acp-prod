@@ -23,11 +23,16 @@ const (
 	wsProtocol     = "acp.realtime.v1"
 	wsGUID         = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 	maxWSFrameSize = 4 << 20
+
+	// wsCloseNormal is RFC 6455 normal closure and the fallback for empty or
+	// malformed close payloads.
+	wsCloseNormal = 1000
 )
 
 var (
 	errWSFrameTooLarge = errors.New("ws: frame too large")
 	errWSFragmented    = errors.New("ws: fragmented frames unsupported")
+	errWSClosed        = errors.New("ws: close already sent")
 )
 
 // wsIn / wsOut are the JSON text-frame envelopes (docs/12 §3.2).
@@ -107,7 +112,8 @@ func (s *Server) serveWS(c *wsConn, p ports.Principal) {
 			return
 		}
 		switch op {
-		case 0x8: // close
+		case 0x8: // close: complete the closing handshake with a close frame
+			_ = c.writeClose(wsCloseResponseCode(payload))
 			return
 		case 0x9: // ping
 			_ = c.writeFrame(0xA, payload)
@@ -141,6 +147,15 @@ func (s *Server) serveWS(c *wsConn, p ports.Principal) {
 		case "ping":
 			_ = c.writeJSON(wsOut{Type: "pong", TS: in.TS})
 		case "close":
+			var cp struct {
+				Code int `json:"code"`
+			}
+			_ = json.Unmarshal(in.Payload, &cp)
+			code := cp.Code
+			if !validWSCloseCode(code) {
+				code = wsCloseNormal
+			}
+			_ = c.writeClose(code)
 			return
 		default:
 			// ack is advisory and has no stream effect; command frames belong to
@@ -154,12 +169,22 @@ func (s *Server) serveWS(c *wsConn, p ports.Principal) {
 	}
 }
 
+// wsSubSpec is one validated subscription from a subscribe frame.
+type wsSubSpec struct {
+	id      string
+	from    uint64
+	session string
+	types   []string
+	debug   bool
+}
+
 func (s *Server) wsSubscribe(ctx context.Context, c *wsConn, p ports.Principal, in wsIn, resumeDefault uint64, resumeSet bool) {
 	var msg struct {
 		Subscriptions []struct {
-			ID      string `json:"id"`
-			FromSeq uint64 `json:"from_seq"`
-			Filters struct {
+			ID         string `json:"id"`
+			FromSeq    uint64 `json:"from_seq"`
+			ResumeFrom uint64 `json:"resume_from"`
+			Filters    struct {
 				SessionID string   `json:"session_id"`
 				Types     []string `json:"types"`
 				Debug     bool     `json:"debug"`
@@ -172,27 +197,58 @@ func (s *Server) wsSubscribe(ctx context.Context, c *wsConn, p ports.Principal, 
 		}})
 		return
 	}
-	one := msg.Subscriptions[0]
-	if one.Filters.Debug && !hasAdmin(p.Scopes) {
-		_ = c.writeJSON(wsOut{Type: "error", ID: in.ID, Payload: map[string]any{
-			"code": "insufficient_scope", "message": "missing scope admin:*",
-		}})
-		return
+
+	// Validate and resolve the whole frame before opening anything: one bad
+	// item rejects every subscription, matching the single-subscription
+	// error semantics.
+	specs := make([]wsSubSpec, 0, len(msg.Subscriptions))
+	seen := make(map[string]bool, len(msg.Subscriptions))
+	for i, sub := range msg.Subscriptions {
+		id := sub.ID
+		if id == "" {
+			if len(msg.Subscriptions) == 1 {
+				id = "sub-main"
+			} else {
+				id = fmt.Sprintf("sub-%d", i+1)
+			}
+		}
+		if seen[id] {
+			_ = c.writeJSON(wsOut{Type: "error", ID: in.ID, Payload: map[string]any{
+				"code": "invalid_request", "message": "duplicate subscription id " + id,
+			}})
+			return
+		}
+		seen[id] = true
+		if sub.Filters.Debug && !hasAdmin(p.Scopes) {
+			_ = c.writeJSON(wsOut{Type: "error", ID: in.ID, Payload: map[string]any{
+				"code": "insufficient_scope", "message": "missing scope admin:*",
+			}})
+			return
+		}
+		from := sub.FromSeq
+		if from == 0 {
+			from = sub.ResumeFrom
+		}
+		if from == 0 && resumeSet {
+			from = resumeDefault
+		}
+		specs = append(specs, wsSubSpec{
+			id:      id,
+			from:    from,
+			session: sub.Filters.SessionID,
+			types:   sub.Filters.Types,
+			debug:   sub.Filters.Debug,
+		})
 	}
 
-	from := one.FromSeq
-	if from == 0 && resumeSet {
-		from = resumeDefault
-	}
-	subID := one.ID
-	if subID == "" {
-		subID = "sub-main"
-	}
-
-	// A rejected cursor is answered with resync before subscribed: the client
-	// must pull a snapshot and resubscribe (docs/12 §3.5).
-	if from > 0 {
-		rs, err := s.cursorResync(context.Background(), from)
+	// A rejected cursor is answered with resync before any subscribed frame:
+	// the client must pull a snapshot and resubscribe (docs/12 §3.5). No
+	// session exists yet, so rejecting one item rejects the whole frame.
+	for _, sp := range specs {
+		if sp.from == 0 {
+			continue
+		}
+		rs, err := s.cursorResync(ctx, sp.from)
 		if err != nil {
 			_ = c.writeJSON(wsOut{Type: "error", ID: in.ID, Payload: map[string]any{
 				"code": "service_unavailable", "message": err.Error(),
@@ -206,46 +262,68 @@ func (s *Server) wsSubscribe(ctx context.Context, c *wsConn, p ports.Principal, 
 	}
 
 	rt := NewRealtime(s.deps.EventLog, WithMaxBacklog(uint64(s.deps.MaxBacklog)))
-	sess, err := rt.Open(ctx, Request{
-		Filter: ports.Filter{SessionID: one.Filters.SessionID, Debug: one.Filters.Debug},
-		From:   from,
-		Types:  one.Filters.Types,
-	})
-	if err != nil {
-		_ = c.writeJSON(wsOut{Type: "error", ID: in.ID, Payload: map[string]any{
-			"code": "service_unavailable", "message": err.Error(),
-		}})
-		return
-	}
-	if err := c.writeJSON(wsOut{Type: "subscribed", Payload: map[string]any{
-		"id": subID, "cursor": sess.Cursor(),
-	}}); err != nil {
-		sess.Close()
-		return
-	}
-
-	go func() {
-		defer sess.Close()
-		for {
-			it, err := sess.Next(ctx)
-			if err != nil {
-				return
-			}
-			switch {
-			case it.Resync != nil:
-				if err := c.writeJSON(wsOut{Type: "resync", Payload: it.Resync}); err != nil {
-					return
-				}
-			case it.Event != nil:
-				if err := c.writeJSON(wsOut{Type: "event", Payload: map[string]any{
-					"subscription_id": subID,
-					"event":           eventEnvelope(*it.Event),
-				}}); err != nil {
-					return
-				}
+	sessions := make([]*Session, len(specs))
+	closeAll := func() {
+		for _, sess := range sessions {
+			if sess != nil {
+				sess.Close()
 			}
 		}
-	}()
+	}
+	for i, sp := range specs {
+		sess, err := rt.Open(ctx, Request{
+			Filter: ports.Filter{SessionID: sp.session, Debug: sp.debug},
+			From:   sp.from,
+			Types:  sp.types,
+		})
+		if err != nil {
+			closeAll()
+			_ = c.writeJSON(wsOut{Type: "error", ID: in.ID, Payload: map[string]any{
+				"code": "service_unavailable", "message": err.Error(),
+			}})
+			return
+		}
+		sessions[i] = sess
+	}
+
+	// Every session is live before the first subscribed frame, and all
+	// subscribed frames precede the fan-out goroutines, so events can never
+	// overtake the announcement of their subscription.
+	for i, sp := range specs {
+		if err := c.writeJSON(wsOut{Type: "subscribed", Payload: map[string]any{
+			"id": sp.id, "cursor": sessions[i].Cursor(),
+		}}); err != nil {
+			closeAll()
+			return
+		}
+	}
+
+	for i, sp := range specs {
+		sess := sessions[i]
+		subID := sp.id
+		go func() {
+			defer sess.Close()
+			for {
+				it, err := sess.Next(ctx)
+				if err != nil {
+					return
+				}
+				switch {
+				case it.Resync != nil:
+					if err := c.writeJSON(wsOut{Type: "resync", Payload: it.Resync}); err != nil {
+						return
+					}
+				case it.Event != nil:
+					if err := c.writeJSON(wsOut{Type: "event", Payload: map[string]any{
+						"subscription_id": subID,
+						"event":           eventEnvelope(*it.Event),
+					}}); err != nil {
+						return
+					}
+				}
+			}
+		}()
+	}
 }
 
 // cursorResync mirrors Realtime.Open's window check so the WS binding can emit
@@ -278,6 +356,47 @@ func wsAccept(key string) string {
 	return base64.StdEncoding.EncodeToString(sum[:])
 }
 
+// validWSCloseCode reports whether code may appear on the wire. 1004 is
+// reserved, 1005/1006/1015 must never be sent, and 1016-2999 are unassigned;
+// 3000-4999 covers registered and private-use codes (including the protocol's
+// 4400-4499 range).
+func validWSCloseCode(code int) bool {
+	switch {
+	case code == 1004 || code == 1005 || code == 1006 || code == 1015:
+		return false
+	case code >= 1000 && code <= 1014:
+		return true
+	case code >= 3000 && code <= 4999:
+		return true
+	}
+	return false
+}
+
+// wsCloseResponseCode picks the status code to echo for a client close frame.
+// An empty body and malformed bodies (wrong length or a code that is invalid on
+// the wire) fall back to normal closure instead of echoing bad input.
+func wsCloseResponseCode(payload []byte) int {
+	if len(payload) == 0 {
+		return wsCloseNormal
+	}
+	if len(payload) < 2 || len(payload) > 125 {
+		return wsCloseNormal
+	}
+	code := int(binary.BigEndian.Uint16(payload[:2]))
+	if !validWSCloseCode(code) {
+		return wsCloseNormal
+	}
+	return code
+}
+
+// writeClose completes the RFC 6455 closing handshake. writeFrame makes it
+// terminal, so fan-out goroutines cannot emit data after this frame.
+func (c *wsConn) writeClose(code int) error {
+	var body [2]byte
+	binary.BigEndian.PutUint16(body[:], uint16(code))
+	return c.writeFrame(0x8, body[:])
+}
+
 // wsConn is a minimal RFC 6455 text-frame connection. mask selects client-style
 // masking when writing; reads unmask client frames automatically.
 type wsConn struct {
@@ -286,6 +405,9 @@ type wsConn struct {
 	mask bool
 
 	wmu sync.Mutex
+	// closeSent is guarded by wmu and makes the close frame terminal: once it
+	// is written no later event can slip out behind it.
+	closeSent bool
 }
 
 func (c *wsConn) writeJSON(v any) error {
@@ -299,6 +421,9 @@ func (c *wsConn) writeJSON(v any) error {
 func (c *wsConn) writeFrame(op byte, payload []byte) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
+	if c.closeSent {
+		return errWSClosed
+	}
 
 	frame := make([]byte, 0, len(payload)+14)
 	frame = append(frame, 0x80|op)
@@ -333,6 +458,9 @@ func (c *wsConn) writeFrame(op byte, payload []byte) error {
 	}
 	frame = append(frame, payload...)
 	_, err := c.conn.Write(frame)
+	if err == nil && op == 0x8 {
+		c.closeSent = true
+	}
 	return err
 }
 
