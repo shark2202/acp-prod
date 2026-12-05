@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 53 / 72 |
 | OpenAPI 已路由 | 72 / 72（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 456（internal）/ 457（internal+cmd） |
+| 测试函数 | 458（internal）/ 459（internal+cmd） |
 | CLI case 标签（含嵌套） | 87 |
 | docs（00–18） | 19 |
 
@@ -397,12 +397,12 @@ FR 域计数（供 §1 行校验）：
 - [x] `ConfigApplyIf`：`expected_generation` 或 `If-Match` 乐观写；generation 不匹配返回 409 `config_conflict`，不覆盖已提交版本。
 - [x] 冲突记录保存落败文件快照 + 当前文档元数据；`GET /v1/config/status.conflicts` 不泄露文档体；`take_file` / `take_api` 都可收敛。
 - [x] `ACC-58` 真实双写者并发注入：一个 2xx、一个 409；take_file 重放落败版本，take_api 保留 API 胜者并回写；全量 **56/56 PASS**，FR **86/116**、30 GAP，FR-CFG7 PASS。
-### P40 nudge_append 渲染/MCP 字段拒绝 — **部分交付（FR-SEN16 仍 GAP）**
+### P40 nudge_append 渲染/MCP 字段拒绝 — **部分交付（P45 补齐）**
 
 - [x] `nudge_append` 注入时按白名单单次替换：wait_reason、stop_reason、recent_input、last_error、reason 来自真实 session/turn/event；无表达式。
 - [x] MCP `acp_supervision_set`（含 self）对 `nudge_append` 字段级 422；admin API/文件面仍可写。
 - [x] ACC-59 真实覆盖渲染与 MCP 拒绝；全量 **57/57 PASS**。
-- [ ] **FR-SEN16 仍为 GAP**：`plan` 无 acp_prod 存储、`last_assistant` 无真实写入者；不伪造覆盖。
+- [x] P45 补齐：`last_assistant` 由持久化 `turn` 表 `output` 列 渲染；`plan` 无真实来源时保持空，不编造；ACC-70 覆盖白名单/校验/渲染，FR-SEN16 PASS。
 ### P41 Sentinel response_duplicate loop breaker — **已交付（本轮）**
 
 - [x] 判定顺序加入确定性 `response_duplicate`：归一化文本相似度 ≥0.95、连续 2 次，或连续相同工具序列；不调 LLM/网络。
@@ -430,6 +430,13 @@ FR 域计数（供 §1 行校验）：
 - [x] **FR-SND7 PASS**（`ACC-69`）：真实 session + email sender + `POST /v1/senders/{id}/messages`（带 `session_id`）→ `GET /v1/messages/{id}` 取得 `cnv_` token → `POST /v1/replies` 202 返回同 session、真实 turn；`GET /v1/turns/{id}` 为 `source=email`，`GET /v1/sessions/{id}/turns` 可见；SSE 收到 `email.replied`；未知 token 404 `reply_unroutable` 且不注入 turn。
 - [x] 全量 **66/66 PASS**，FR **93/116**、23 GAP。
 - [ ] 边界：公共入站面仅为鉴权后的 `POST /v1/replies` provider-webhook 形状；IMAP/In-Reply-To/第三方签名摄取未验证；未知 token 无持久化 `unrouted` 队列。
+### P45 SEN16 last_assistant 与完整 nudge_append 校验 — **已交付（本轮）**
+
+- [x] **FR-SEN16 PASS**（`ACC-70`）：固定信封 + 全部 7 个白名单变量；`{{last_assistant}}` 从真实 `turn` 表 `output` 列 渲染，`{{plan}}`/`{{last_error}}` 无来源时为空、不编造；无未渲染 token；`nudge_count=1`、一次 `supervision.nudged`、动作为 nudge、不产生 Escalation。
+- [x] 验证 `{{goal}}`/未知变量/表达式/函数/控制字符/控制块/2049 字节 → 422 `validation_failed` + `/nudge_append`，策略不变；2048 字节可写；MCP operator/self 字段拒绝；admin API 与 `supervision.json` 可写；classifier secret 不出现在 nudge 文本。
+- [x] 修复产品时序缺陷：`OnTurnQueued` 在 worker kick 前同步持久化 durable turn 行，避免快速 agent 先完成导致 `saveTurnOutput` 更新 0 行、`last_assistant` 为空；新增 `TestOnTurnQueuedRunsBeforeWorkerKick`、`TestAppTurnOutputPersistsBeforePark_SEN16`。
+- [x] 全量 **67/67 PASS**，FR **94/116**、22 GAP；测试 **458 internal / 459 internal+cmd**。
+- [ ] 边界：`{{plan}}` 仍无 acp_prod 存储，按设计渲染空；不支持 agent-side plan 推断。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -441,7 +448,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（66 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**66 PASS / 0 FAIL**；FR 已映射 93/116，其余 23 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（67 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**67 PASS / 0 FAIL**；FR 已映射 94/116，其余 22 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
