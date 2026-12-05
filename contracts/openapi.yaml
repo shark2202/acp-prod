@@ -843,7 +843,8 @@ paths:
               $ref: '#/components/schemas/WebhookEndpointCreate'
       responses:
         '201':
-          description: Created; secret is returned once
+          description: |
+            Created. Secret material is never echoed back, for create or rotation.
           content:
             application/json:
               schema:
@@ -875,12 +876,17 @@ paths:
       x-acp-tool: acp_webhook_endpoint_update
       x-acp-scope: operator
       x-acp-risk: medium
+      description: |
+        Partial update. Sending secret or secret_ref rotates the signing key: the
+        previous key stays valid for a server-decided grace window, after which
+        only the new key is accepted. The grace deadline is not currently exposed
+        in the response (see WEBHOOK-ROTATION-GRACE-NOT-OBSERVABLE).
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WebhookEndpointCreate'
+              $ref: '#/components/schemas/WebhookEndpointUpdate'
       responses:
         '200':
           description: Updated
@@ -2328,6 +2334,12 @@ components:
     WebhookEndpointCreate:
       type: object
       required: [name]
+      anyOf:
+        - required: [secret]
+        - required: [secret_ref]
+      description: |
+        One of `secret` or `secret_ref` is mandatory: the server rejects a create
+        with neither (400 secret_ref is required). There is no default secret.
       properties:
         name:
           type: string
@@ -2343,19 +2355,48 @@ components:
           type: integer
           default: 86400
         rate_limit:
-          type: object
-          properties:
-            per_second:
-              type: integer
-            per_minute:
-              type: integer
+          type: string
+          pattern: '^[0-9]+/(s|sec|second|m|min|minute|h|hr|hour|[0-9]+s)$'
+          example: 600/1m
+          description: |
+            Ingestion rate limit written as "<n>/<unit>", e.g. "600/1m", "10/s",
+            "7200/1h", "30/90s". Previously documented as an object
+            {per_second, per_minute}; that shape is silently ignored, because the
+            stored value is parsed as a string and an unparseable value leaves the
+            endpoint with NO limit rather than a default one (fail-open).
         ip_allowlist:
           type: array
           items:
             type: string
+          deprecated: true
+          description: |
+            ACCEPTED BUT NOT ENFORCED. The value is stored in
+            webhook_endpoint.ip_allowlist and read back in the row projection, but
+            no code path consults it when serving POST /hooks/{endpoint_key}, so it
+            grants no access control today. Do not treat it as a security boundary.
+            Kept in the schema only so the shape is stable when enforcement lands.
+            open defect: WEBHOOK-IP-ALLOWLIST-UNENFORCED
         status:
           type: string
           enum: [active, paused, disabled]
+        secret:
+          type: string
+          writeOnly: true
+          minLength: 1
+          description: |
+            Plaintext signing secret. Stored as "literal:<value>". Intended for
+            local testing only; production integrations should use secret_ref.
+            Secret material is never returned by any endpoint.
+        secret_ref:
+          type: string
+          writeOnly: true
+          pattern: '^(env|file|inline|literal):'
+          description: |
+            Reference to the signing secret, prefix mandatory: env:<VAR>,
+            file:<path>, inline:<value> or literal:<value>. An unrecognised prefix
+            is not rejected: the ref string itself is then used as the key, which
+            makes every signature forgeable by anyone who has read the config. When
+            both secret and secret_ref are sent, secret_ref wins.
 
     WebhookEndpoint:
       allOf:
@@ -2369,9 +2410,21 @@ components:
               type: string
             url:
               type: string
+              readOnly: true
+              description: |
+                Derived server-side as "/hooks/" + endpoint_key. Not writable: any
+                value sent in a create or update body is ignored.
+            endpoint_key:
+              type: string
+              description: Value used in the public ingress path /hooks/{endpoint_key}.
             secret:
               type: string
-              description: Returned only on create and secret rotation.
+              readOnly: true
+              description: |
+                Never populated. No response returns secret material, including the
+                201 from create and the 200 from a secret rotation; the caller must
+                keep the secret it supplied. This field exists only so generated
+                clients do not have to special-case its absence.
             signature_header:
               type: string
             timestamp_header:
@@ -2379,6 +2432,49 @@ components:
             created_at:
               type: string
               format: date-time
+            updated_at:
+              type: string
+              format: date-time
+            generation:
+              type: integer
+              description: |
+                Incremented on every successful update, including secret rotation.
+
+    WebhookEndpointUpdate:
+      type: object
+      description: |
+        Partial update: every field is optional and an omitted field keeps its
+        current value. PATCH previously reused WebhookEndpointCreate, which told
+        generated clients that name was required and that a full body was expected.
+      properties:
+        name:
+          type: string
+        allowed_methods:
+          type: array
+          items:
+            type: string
+        max_body_bytes:
+          type: integer
+        dedup_window_seconds:
+          type: integer
+        rate_limit:
+          type: string
+          pattern: '^[0-9]+/(s|sec|second|m|min|minute|h|hr|hour|[0-9]+s)$'
+        status:
+          type: string
+          enum: [active, paused, disabled]
+        secret:
+          type: string
+          writeOnly: true
+          minLength: 1
+          description: Rotate the signing secret by supplying a new plaintext value.
+        secret_ref:
+          type: string
+          writeOnly: true
+          pattern: '^(env|file|inline|literal):'
+          description: |
+            Rotate the signing secret to a reference. Takes precedence over secret
+            when both are present.
 
     WebhookEndpointList:
       type: object
