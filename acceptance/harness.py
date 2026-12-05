@@ -128,10 +128,16 @@ def wait_until(fn: Callable[[], bool], timeout: float, interval: float = 0.1) ->
 
 
 class ServerFixture:
-    """Builds and runs the real product binaries for one acceptance run."""
+    """Builds and runs the real product binaries for one acceptance run.
 
-    def __init__(self, repo_root: Path, work_root: Path | None = None):
+    ``token`` is the deployment's bearer credential.  It defaults to the shared
+    acceptance token so every existing case is unchanged, while an isolation
+    case can give each independent deployment its own API key.
+    """
+
+    def __init__(self, repo_root: Path, work_root: Path | None = None, token: str = TOKEN):
         self.repo_root = repo_root
+        self.token = token
         self.work_root = Path(work_root) if work_root else Path(tempfile.mkdtemp(prefix="acp-acceptance-"))
         self.bin_dir = self.work_root / "bin"
         self.data_dir = self.work_root / "data"
@@ -172,13 +178,22 @@ class ServerFixture:
                 raise RuntimeError(f"build {name} failed ({proc.returncode}):\n{proc.stdout}")
 
     def start(self, env_overrides: dict[str, str] | None = None, agent_args: list[str] | None = None) -> None:
+        # The fixture attribute is the supported way to give a deployment its
+        # own credential.  A conflicting ACP_PROD_TOKEN in env_overrides would
+        # silently decouple the running server from self.token (and from the
+        # readiness probe below), so reject it instead of guessing.
+        if env_overrides and "ACP_PROD_TOKEN" in env_overrides and env_overrides["ACP_PROD_TOKEN"] != self.token:
+            raise ValueError(
+                "ServerFixture.start(): use ServerFixture(token=...) to set the fixture bearer, "
+                "not a conflicting ACP_PROD_TOKEN in env_overrides"
+            )
         self.build()
         self.port = free_port()
         self.base_url = f"http://127.0.0.1:{self.port}"
         env = dict(os.environ)
         env.update(
             {
-                "ACP_PROD_TOKEN": TOKEN,
+                "ACP_PROD_TOKEN": self.token,
                 "ACP_PROD_LISTEN": f"127.0.0.1:{self.port}",
                 "ACP_PROD_DB": str(self.data_dir / "acp.db"),
                 "ACP_PROD_OBJECT_ROOT": str(self.data_dir / "objects"),
@@ -206,7 +221,7 @@ class ServerFixture:
             stdout=self._log_handle,
             stderr=subprocess.STDOUT,
         )
-        http = HTTP(self.base_url)
+        http = HTTP(self.base_url, token=self.token)
         ok = wait_until(
             lambda: http.get("/healthz").status == 200 and http.get("/readyz").status == 200,
             timeout=30,
