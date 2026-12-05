@@ -1,5 +1,23 @@
 # 目录更新日志
 
+## 2026-12-05（集成 App 交付：CLI + 运行时 + 内嵌 WebUI）
+
+* 新增 `app/` 单二进制：`app serve` 同源提供 `/v1`、`/hooks`、健康/指标与内嵌 SPA；
+  CLI 子命令透传 `internal/cli`，`app doctor` 诊断。
+* 抽取 `internal/appserver` 作为共享 composition root（`cmd/server` 与 `app` 不再漂移），
+  保留 FR-S7 `--acp-protocol-version` / `ACP_PROD_ACP_PROTOCOL_VERSION`。
+* 内嵌 UI 使用 `-tags appassets`；未构建资产时 fail closed（503 + 构建提示）。
+* 验收 14/14 PASS：Go 测试、集成构建、内嵌首页/资源/CSP、同源鉴权、
+  CLI 透传、真实运行时 SSE、doctor、Chrome 浏览器冒烟。
+* 交付：`app/dist/app`、`app/delivery/acp-prod-app-v1.0.0.tar.gz`、
+  `app/acceptance/reports/latest.html`、`app/Dockerfile`。
+
+## 2026-12-05（ACP v1/v2 协商）
+
+* **S7**：P42 增加 `ACP_PROD_ACP_PROTOCOL_VERSION`/`--acp-protocol-version`，initialize 请求版本可配；agent 回复必须一致，非法值启动拒绝。
+* **验收**：ACC-61 真实覆盖 v1/v2/99/env=3；全量 59/59 PASS，FR 88/116，28 GAP。
+* **边界**：v2 仅 initialize + 共用 session/new/prompt；进程级选择，不支持并发混合版本。
+
 ## 2026-12-04（response_duplicate）
 
 * **SEN10**：P41 加入确定性 response_duplicate（相似度/工具序列），nudge 优先，max_repeats=3 升级 loop；事件/指标可见。

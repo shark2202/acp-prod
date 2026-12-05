@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 50 / 69 |
 | OpenAPI 已路由 | 69 / 69（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 433（internal）/ 440（internal+cmd） |
+| 测试函数 | 450（internal）/ 451（internal+cmd） |
 | CLI case 标签（含嵌套） | 87 |
 | docs（00–18） | 19 |
 
@@ -255,7 +255,7 @@ FR 域计数（供 §1 行校验）：
 - [x] `ACC-33` Supervision 策略门控（enabled=false 不动作、escalate_on_hard_blocker=false、max_nudges=0→heartbeat）；映射 `FR-SEN11/SEN3`。
 - [x] `ACC-34` 多文件 config 全有或全无（合法 senders + 悬空 sessions 整体 422，generation/hash/files/projection 不变）；映射 `FR-CFG5`。
 - [x] 全量 **34/34 PASS**，FR **64/116**、52 GAP；连续两次全量复跑无 flake；`--case` 不覆盖 latest.*。
-- 未做（P17 当时）：S4/S5 无公开 suspend/resume 入口；S7/S8/S9 需要能协商不同 ACP 版本/声明 configOptions/发起 fs/terminal/auth 的 fixture；CFG4/6/8/12 v1 file provider 未暴露 watch/hot_reload/file_missing 公共面。后续 **P37/P38 已覆盖 S8/S9、S2**，**P36 已覆盖 CFG12**，**CFG4/6/8 已由 ACC-42/43 覆盖**，**CFG7 已由 ACC-58 覆盖**；S7、ENV4/5 仍为 GAP。
+- 未做（P17 当时）：S4/S5 无公开 suspend/resume 入口；S7/S8/S9 需要能协商不同 ACP 版本/声明 configOptions/发起 fs/terminal/auth 的 fixture；CFG4/6/8/12 v1 file provider 未暴露 watch/hot_reload/file_missing 公共面。后续 **P37/P38 已覆盖 S8/S9、S2**，**P36 已覆盖 CFG12**，**CFG4/6/8 已由 ACC-42/43 覆盖**，**CFG7 已由 ACC-58 覆盖**；S7 已由 ACC-61 覆盖；ENV4/5 仍为 GAP。
 ### P18 Session suspend/resume public lifecycle — **已交付（本轮）**
 
 - [x] `POST /v1/sessions/{id}/suspend`：回收 agent 进程、会话保持可恢复；运行中回合/已关闭 409；mcp:self 只能操作自身会话。
@@ -410,6 +410,12 @@ FR 域计数（供 §1 行校验）：
 - [x] turn 输出字段 同步持久化，工具序列来自真实 `turn.completed` 事件；检测独立于 park 去重。
 - [x] `ACC-60` 真实覆盖文本重复、工具循环、nudge 禁用、detector 禁用、loop、去重独立；全量 **58/58 PASS**，FR **87/116**、29 GAP，FR-SEN10 PASS。
 - [ ] 边界：`response_duplicate.action` 仅解析/投影，不覆盖 FR-SEN10 的 nudge→loop 阶梯；仍开环检测每次 tick 可重复发 `anomaly.detected`；lookback 64 回合，`max_repeats>62` 无法到 loop。
+### P42 ACP v1/v2 协商 — **已交付（本轮）**
+
+- [x] `ACP_PROD_ACP_PROTOCOL_VERSION` / `--acp-protocol-version`（默认 1，支持 1/2）；initialize 请求使用所选版本。
+- [x] agent 回复必须与请求版本一致；不匹配 502 `agent_protocol_mismatch`；未知字段安全忽略；非法启动值拒绝。
+- [x] `ACC-61` 真实覆盖 v1 默认、v2 + 未知字段、agent 99 拒绝、env=3 启动拒绝；全量 **59/59 PASS**，FR **88/116**、28 GAP，FR-S7 PASS。
+- [ ] 边界：v2 仅覆盖 initialize + 共用 `session/new`/`session/prompt`；v2-only prompt lifecycle、idempotencyKey、subagent/tool cancel 语义未实现；版本为进程级，不支持并发混合版本会话。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -421,7 +427,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（58 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**58 PASS / 0 FAIL**；FR 已映射 87/116，其余 29 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（59 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**59 PASS / 0 FAIL**；FR 已映射 88/116，其余 28 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
