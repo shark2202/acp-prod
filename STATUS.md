@@ -8,13 +8,13 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `e172ff5` |
-| 独立验收 | **57/57 PASS**，FR **86/116**，30 GAP |
-| 测试函数 | **425 internal / 432 internal+cmd** |
+| 代码/证据 HEAD | `929d8cc` |
+| 独立验收 | **58/58 PASS**，FR **87/116**，29 GAP |
+| 测试函数 | **433 internal / 440 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 50 paths · 69 ops（69/69）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS；claims/closure/consistency PASS |
 
-P25–P40 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN12 已过独立验收，SEN16 仍缺渲染/工具字段级拒绝）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 仍缺 v1/v2 双契约；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；P6/P7 仍为 GAP。
+P25–P41 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN12 已过独立验收，SEN16 仍缺渲染/工具字段级拒绝）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 仍缺 v1/v2 双契约；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；response_duplicate 由 P41 交付；P6/P7 仍为 GAP。
 
 ## 1. 目标
 
@@ -677,6 +677,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-04T15:49Z **P39：公共配置条件写/冲突注入**：ConfigApplyIf 支持 expected_generation/If-Match；并发双写者一个 2xx、一个 409，冲突快照不泄露文档体；take_file/take_api 收敛。ACC-58 真实覆盖；全量 **56/56 PASS**、FR **86/116**、30 GAP；CFG7 PASS。
 
 - 2026-12-04T23:18Z **P40：nudge_append 渲染/MCP 字段拒绝**：wait_reason/stop_reason/recent_input/last_error/reason 从真实存储渲染；MCP `acp_supervision_set` 对 nudge_append 422，admin API 可写。ACC-59 通过；全量 **57/57 PASS**、FR **86/116**、30 GAP；FR-SEN16 因 plan/last_assistant 无来源仍 GAP。
+
+- 2026-12-04T23:59Z **P41：Sentinel response_duplicate**：确定性文本/工具循环检测，nudge 优先，max_repeats=3 升级 loop；事件与指标可见；ACC-60 真实覆盖。全量 **58/58 PASS**、FR **87/116**、29 GAP；SEN10 PASS。边界：action 不影响阶梯，lookback 64，开环每 tick 可重复 anomaly。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

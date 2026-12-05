@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-04（response_duplicate）
+
+* **SEN10**：P41 加入确定性 response_duplicate（相似度/工具序列），nudge 优先，max_repeats=3 升级 loop；事件/指标可见。
+* **验收**：ACC-60 覆盖文本、工具循环、nudge/detector 禁用、loop、去重独立；全量 58/58 PASS，FR 87/116，29 GAP。
+* **边界**：action 不覆盖阶梯；lookback 64；开环每 tick 可重复 anomaly。
+
 ## 2026-12-04（nudge_append 渲染）
 
 * **SEN16 部分**：P40 渲染 wait_reason/stop_reason/recent_input/last_error/reason；MCP `acp_supervision_set` 字段级拒绝；admin API/文件面可写。

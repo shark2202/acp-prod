@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 50 / 69 |
 | OpenAPI 已路由 | 69 / 69（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 425（internal）/ 432（internal+cmd） |
+| 测试函数 | 433（internal）/ 440（internal+cmd） |
 | CLI case 标签（含嵌套） | 87 |
 | docs（00–18） | 19 |
 
@@ -403,6 +403,13 @@ FR 域计数（供 §1 行校验）：
 - [x] MCP `acp_supervision_set`（含 self）对 `nudge_append` 字段级 422；admin API/文件面仍可写。
 - [x] ACC-59 真实覆盖渲染与 MCP 拒绝；全量 **57/57 PASS**。
 - [ ] **FR-SEN16 仍为 GAP**：`plan` 无 acp_prod 存储、`last_assistant` 无真实写入者；不伪造覆盖。
+### P41 Sentinel response_duplicate loop breaker — **已交付（本轮）**
+
+- [x] 判定顺序加入确定性 `response_duplicate`：归一化文本相似度 ≥0.95、连续 2 次，或连续相同工具序列；不调 LLM/网络。
+- [x] 首次命中 nudge（仅 nudge 启用时）；超过 `max_repeats=3` 升级 `loop`；nudge 禁用/ detector 禁用分别不注入/不动作；发布 `anomaly.detected`/`anomaly.resolved` 与指标。
+- [x] turn 输出字段 同步持久化，工具序列来自真实 `turn.completed` 事件；检测独立于 park 去重。
+- [x] `ACC-60` 真实覆盖文本重复、工具循环、nudge 禁用、detector 禁用、loop、去重独立；全量 **58/58 PASS**，FR **87/116**、29 GAP，FR-SEN10 PASS。
+- [ ] 边界：`response_duplicate.action` 仅解析/投影，不覆盖 FR-SEN10 的 nudge→loop 阶梯；仍开环检测每次 tick 可重复发 `anomaly.detected`；lookback 64 回合，`max_repeats>62` 无法到 loop。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -414,7 +421,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（57 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**57 PASS / 0 FAIL**；FR 已映射 86/116，其余 30 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（58 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**58 PASS / 0 FAIL**；FR 已映射 87/116，其余 29 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
