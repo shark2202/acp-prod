@@ -5376,8 +5376,8 @@ def case_sender_quota_structured_error(ctx: CaseContext) -> list[str]:
     The detailed design (§7) maps quota_exceeded to HTTP 429.  This case checks
     the clear no-sender errors first, then runs the same real reserve race as
     ACC-67 and requires the over-quota HTTP response itself to be 429 with the
-    structured code.  It must stay red while the only external quota surface is
-    HTTP 200 + message.status=failed/error=quota_exceeded.
+    structured code.  The durable message remains failed/quota_exceeded and no
+    extra delivery connection is opened.
     """
     api = ctx.http
     unknown = api.post(
@@ -5422,25 +5422,27 @@ def case_sender_quota_structured_error(ctx: CaseContext) -> list[str]:
 
     obs = _snd8_quota_race(api, "68")
     body = obs.get("second_body") or {}
-    attempts = body.get("attempts") or []
     require(
         obs.get("accepts_after_second") == obs.get("accepts_after_first"),
         f"quota rejection opened another delivery connection: {obs.get('accepts_after_first')} -> {obs.get('accepts_after_second')}",
     )
-    require(body.get("status") == "failed", f"over-quota message status={body.get('status')}: {body}")
-    require(body.get("error") == "quota_exceeded", f"over-quota message error={body.get('error')}: {body}")
     require(
         obs.get("second_status") == 429,
         "over-quota process must be a structured non-2xx: "
         f"HTTP {obs.get('second_status')} body={json.dumps(body)[:600]} "
-        f"attempts={attempts} sender_used_today={obs.get('used_after_second')} "
+        f"sender_used_today={obs.get('used_after_second')} "
         f"transport_connections={obs.get('accepts_after_first')}->{obs.get('accepts_after_second')}",
     )
     require(body.get("code") == "quota_exceeded", f"over-quota problem code={body.get('code')}: {body}")
+    message = _json(api.get(f"/v1/messages/{obs.get('second_id')}"), 200, "get over-quota audit message")
+    attempts = message.get("attempts") or []
+    require(message.get("status") == "failed", f"over-quota message status={message.get('status')}: {message}")
+    require(message.get("error") == "quota_exceeded", f"over-quota message error={message.get('error')}: {message}")
+    require(bool(attempts) and attempts[-1].get("code") == "quota_exceeded", f"over-quota attempts={attempts}")
 
     return [
         f"no available sender: unknown key -> 404 not_found; disabled {disabled_id} -> 422 sender_disabled",
-        f"over-quota {obs.get('second_id')}: HTTP 429 code=quota_exceeded",
+        f"over-quota {obs.get('second_id')}: HTTP 429 code=quota_exceeded, audit row failed/quota_exceeded",
         f"no extra delivery attempt: connections={obs.get('accepts_after_first')}->{obs.get('accepts_after_second')}",
     ]
 
@@ -5778,8 +5780,7 @@ CASES: list[Case] = [
             "Detailed design §7 maps an exhausted per-sender daily quota to HTTP 429 quota_exceeded. This case "
             "checks the clear unknown/disabled sender errors, then runs the same real reserve race as ACC-67 and "
             "requires the over-quota HTTP response itself to be 429 with code quota_exceeded and no extra "
-            "delivery connection. It stays red while the only external quota surface is HTTP 200 + a failed "
-            "message projection."
+            "delivery connection, while the durable message row remains failed/quota_exceeded."
         ),
         fn=case_sender_quota_structured_error,
     ),
