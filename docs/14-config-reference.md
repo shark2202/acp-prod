@@ -511,6 +511,7 @@ API Key 本身在运行时经 API 管理，**不**由环境变量预置（引导
 | `ACP_AGENT_ENV_JSON` | 无 | 透传给 agent 的环境变量（JSON 对象，禁止密钥明文外泄到日志） |
 | `ACP_PROD_AGENT_ENV_JSON` | 无 | v1 `cmd/server` 实际读取：显式覆盖到 agent 子进程的环境变量（JSON 对象，值必须为字符串；显式值优先于继承值且不受 env_block 过滤） |
 | `ACP_PROD_AGENT_ENV_ALLOW` | 空 | v1 `cmd/server` 实际读取：从服务端进程继承给 agent 子进程的环境变量模式（逗号分隔，支持 `PREFIX_*`）；凭据可只保留在父进程环境中 |
+| `ACP_PROD_SUPERVISION_CALLBACK_URL` | 空 | escalation callback 的 HTTPS 目标；空则 callback 渠道 `skipped`；必须通过 `netpolicy` SSRF 校验 |
 | `ACP_PROD_SENDER_EMAIL_ADDR` | 空 | email sender 的 SMTP `host:port`；空禁用 email transport；密码/凭据不在此变量 |
 | `ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE` | `0` | v1 `cmd/server` 实际读取：`1` 允许出站事件回调解析到私网/环回地址（仅本地/测试；生产保持 `0`） |
 

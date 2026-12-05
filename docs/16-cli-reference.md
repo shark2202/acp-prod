@@ -167,6 +167,7 @@ acp-prod serve [flags]
 | `--log-format <json\|text>` | `json` | `ACP_PROD_LOG_FORMAT` | 日志格式 |
 | `--pid-file <path>` | 无 | `ACP_PROD_PID_FILE` | 守护 PID 文件 |
 | `--graceful-shutdown <dur>` | `30s` | `ACP_PROD_GRACEFUL_SHUTDOWN_SECONDS` | 排空等待 |
+| `--supervision-callback-url <url>` | 空 | `ACP_PROD_SUPERVISION_CALLBACK_URL` | escalation callback 的 HTTPS 目标；空时 callback `skipped`（FR-SEN6） |
 | `--sender-email-addr <host:port>` | 空 | `ACP_PROD_SENDER_EMAIL_ADDR` | email sender 的 SMTP 地址；空禁用 email transport（FR-SND4） |
 | `--turn-timeout <dur>` | `30m` | `ACP_PROD_TURN_TIMEOUT` | 单次 session/prompt 上限；到点 cancel 并标记 `turn_timeout`（FR-T4） |
 | `--acp-protocol-version <1\|2>` | `1` | `ACP_PROD_ACP_PROTOCOL_VERSION` | ACP `initialize.protocolVersion`；1 稳定，2 预览，其他值启动拒绝（FR-S7） |

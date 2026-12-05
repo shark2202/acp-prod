@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 53 / 72 |
 | OpenAPI 已路由 | 72 / 72（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 464（internal）/ 465（internal+cmd） |
+| 测试函数 | 465（internal）/ 466（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -479,6 +479,12 @@ FR 域计数（供 §1 行校验）：
 - [x] `ServerFixture` 支持 per-fixture token，默认行为不变；`ACC-01` 默认 token 回归 PASS。
 - [x] 全量 **74/74 PASS**，FR **101/116**、15 GAP；测试 **464 internal / 465 internal+cmd**。
 - [ ] 边界：`healthz`/`readyz` 是进程级探针、不校验 bearer；401 断言落在 `/v1/whoami` 与 `/v1/sessions`。
+### P53 SEN6 默认 inbox+callback 与失败隔离 — **已交付（本轮）**
+
+- [x] **FR-SEN6 PASS**（`ACC-78`）：未配置 `modules.notifiers`/`notify_order` 时默认尝试 `inbox+callback`；inbox delivered、callback 失败（`callback_url_blocked`）后 escalation 仍 `awaiting_reply`，不是 `open`/回滚；事件 `escalation.notified` + `escalation.notify_failed` 同时存在；durable 读仍可见，human reply 200 并唤醒 `source=supervision_reply` turn。
+- [x] `--supervision-callback-url` / `ACP_PROD_SUPERVISION_CALLBACK_URL` 接入 appserver；空值 callback `skipped`。
+- [x] 全量 **75/75 PASS**，FR **102/116**、14 GAP；测试 **465 internal / 466 internal+cmd**。
+- [ ] 边界：callback 目标是不可解析 HTTPS 主机，错误码为 `callback_url_blocked`；未验证真实 TLS 回调成功；SEN14（Notifier/Kernel 解耦三形态互换）仍 GAP。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -490,7 +496,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（74 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**74 PASS / 0 FAIL**；FR 已映射 101/116，其余 15 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（75 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**75 PASS / 0 FAIL**；FR 已映射 102/116，其余 14 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

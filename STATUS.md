@@ -8,11 +8,11 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `922e652` |
-| 独立验收 | **74/74 PASS**，FR **101/116**，15 GAP |
-| 测试函数 | **464 internal / 465 internal+cmd** |
+| 代码/证据 HEAD | `7368616` |
+| 独立验收 | **75/75 PASS**，FR **102/116**，14 GAP |
+| 测试函数 | **465 internal / 466 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
-| 门禁 | `make a0` PASS；`release_gate` PASS（`922e652`）；claims/closure **37/37**/consistency **35/35** PASS |
+| 门禁 | `make a0` PASS；`release_gate` PASS（`7368616`）；claims/closure **37/37**/consistency **35/35** PASS |
 
 P25–P42 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN16 已由 P45/ACC-70 补齐）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 v1/v2 协商由 P42 交付；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；response_duplicate 由 P41 交付；ACP v1/v2 协商由 P42 交付（v2 仅 initialize+共用 session/prompt）；P6/P7 仍为 GAP。
 
@@ -701,6 +701,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-05T07:54Z **P51：SND4 真实 email reserve/抑制**：`ACP_PROD_SENDER_EMAIL_ADDR` 接入 appserver；ACC-76 真实 SMTP sink 验证首封 sent、抑制 suppressed 且无第二连接、配额 429 + 审计行；ACC-66/67/76 合覆盖 idempotency/URL/quota/availability/suppression，FR-SND4 PASS。全量 **73/73 PASS**、FR **100/116**、16 GAP；测试 **464 internal / 465 internal+cmd**。边界：仅 SMTP host:port，无认证/TLS 凭据，未验真实 ESP/SPF/DKIM/DMARC。
 
 - 2026-12-05T08:08Z **P52：ENV2 独立部署面**：ACC-77 两节点不同 bearer token/端口/DB/object/config，A token 在 B 401、无 token 401、各自 token 200；B 对 A session/turns/audit/SSE 404/无数据，A/B 各自独立运行；ServerFixture 支持 per-fixture token 且默认行为不变。FR-ENV2 PASS。全量 **74/74 PASS**、FR **101/116**、15 GAP；测试 **464 internal / 465 internal+cmd**。边界：healthz/readyz 进程级不校验 bearer。
+
+- 2026-12-05T08:22Z **P53：SEN6 默认 inbox+callback/失败隔离**：`ACP_PROD_SUPERVISION_CALLBACK_URL`/`--supervision-callback-url` 接入 appserver；ACC-78 默认渠道 inbox+callback，inbox delivered、callback 失败（callback_url_blocked），escalation 仍 awaiting_reply；事件同时有 notified/notify_failed；human reply 200 唤醒 supervision_reply turn。FR-SEN6 PASS。全量 **75/75 PASS**、FR **102/116**、14 GAP；测试 **465 internal / 466 internal+cmd**。边界：callback 目标不可解析，错误码 callback_url_blocked；未验真实 TLS 回调成功；SEN14 仍 GAP。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```
