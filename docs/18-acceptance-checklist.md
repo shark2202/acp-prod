@@ -499,14 +499,14 @@ FR 域计数（供 §1 行校验）：
 
 - [x] **FR-A5 PASS**（`ACC-81`）：`POST /v1/approvals/{id}/decide` 的 `remember:true` 在 approve/deny 后按 `(workspace, environment, tool)` 写入 allow/deny 规则；后续同工具审批自动 approved/denied（`decided_by=rule`），allow 走 OnDecide 动作；规则可见、可撤销；跨工具隔离；撤销后恢复 pending。
 - [x] 迁移 0008 `approval_rule`；新增 `GET /v1/approval-rules`、`DELETE /v1/approval-rules/{tool}`；非法/空 tool 拒绝。
-- [x] 全量 **78/78 PASS**，FR **104/116**、12 GAP；测试 **471 internal / 472 internal+cmd**。
+- [x] 全量 **78/78 PASS**，FR **104/116**、12 GAP；测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：跨 workspace/environment 的规则隔离由单元测试覆盖，未全部走真实双租户黑盒。
 
 ### P57 W4 签名 webhook ingress 延迟 — **已交付（本轮）**
 
 - [x] **FR-W4 PASS**（`ACC-82`）：真实 server + 签名 webhook，5 波 × 20 并发 POST；100/100 返回 202，响应仅 `delivery_id/status`，不等待 agent；去重返回原 delivery_id；最终生成 `source=webhook` turn。
 - [x] worst-of-5 p99 **6.81ms < 100ms**（各波 5.95/5.65/5.35/6.64/6.81ms）；slow-agent 回合 1.00s 时 ingress p99 仍 6.81ms，阈值未放宽。
-- [x] 全量 **79/79 PASS**，FR **105/116**、11 GAP；测试基线 **471 internal / 472 internal+cmd**。
+- [x] 全量 **79/79 PASS**，FR **105/116**、11 GAP；测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：负载为单机 20 并发 × 5 波，不等于多租户生产洪峰。
 
 ### P58 E4 有界订阅 lag/resync — **已交付（本轮）**

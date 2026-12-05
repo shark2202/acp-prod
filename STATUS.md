@@ -708,9 +708,9 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-05T09:30Z **P55：ENV4 跨环境 config 提升审计**：新增 audit_log.detail 迁移与 export/apply 专用审计（操作者、source/target、diff 摘要、无正文/密钥）；ACC-80 两真实 dev/prod 节点验证 export→dry-run→apply、prod 配置一致、非法 source header 422、运行态不迁移。FR-ENV4 PASS。全量 **77/77 PASS**、FR **103/116**、13 GAP；测试基线见 `BEGIN:auto` 块。ENV5 仍 GAP。
 
-- 2026-12-05T13:52Z **P56：A5 approval remember 规则**：per-tool allow/deny 规则按 workspace/env/tool 作用域，decide 带 remember 写入，后续审批自动 approved/denied 并走 OnDecide；GET/DELETE 规则可见可撤销；ACC-81 真实 server PASS。FR-A5 PASS。全量 **78/78 PASS**、FR **104/116**、12 GAP；测试 **471 internal / 472 internal+cmd**。边界：跨 workspace/environment 隔离仅单测。
+- 2026-12-05T13:52Z **P56：A5 approval remember 规则**：per-tool allow/deny 规则按 workspace/env/tool 作用域，decide 带 remember 写入，后续审批自动 approved/denied 并走 OnDecide；GET/DELETE 规则可见可撤销；ACC-81 真实 server PASS。FR-A5 PASS。全量 **78/78 PASS**、FR **104/116**、12 GAP；测试基线见 `BEGIN:auto` 块。边界：跨 workspace/environment 隔离仅单测。
 
-- 2026-12-05T14:12Z **P57：W4 签名 ingress p99**：ACC-82 真实 server + 签名 webhook，5×20 并发，100/100 202，worst p99 6.81ms <100ms，slow-agent 1s 不阻塞 ingress，去重原 delivery_id，最终 webhook turn。FR-W4 PASS。全量 **79/79 PASS**、FR **105/116**、11 GAP；测试基线 **471 internal / 472 internal+cmd**。边界：单机 20 并发≠生产洪峰。
+- 2026-12-05T14:12Z **P57：W4 签名 ingress p99**：ACC-82 真实 server + 签名 webhook，5×20 并发，100/100 202，worst p99 6.81ms <100ms，slow-agent 1s 不阻塞 ingress，去重原 delivery_id，最终 webhook turn。FR-W4 PASS。全量 **79/79 PASS**、FR **105/116**、11 GAP；测试基线见 `BEGIN:auto` 块。边界：单机 20 并发≠生产洪峰。
 
 - 2026-12-05T14:59Z **P58：E4 有界订阅 lag/resync**：新增 `ACP_PROD_EVENT_SUB_BUFFER`（默认1024，4..65536）；订阅满时跳过并合成 `stream.lag`，Realtime 转 resync，事件写者不阻塞；ACC-83 慢 SSE 收到 lag=2171 gap、快 SSE 3595 事件、turn p99 6.7ms；FR-E4 PASS。全量 **80/80 PASS**、FR **106/116**、10 GAP；测试 **475 internal / 476 internal+cmd**。门禁待宿主降载后重跑。
 
