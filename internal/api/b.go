@@ -281,6 +281,15 @@ func (s *Server) handleProcessMessage(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
+	// SND8: an exhausted daily sender quota is a delivery rejection, not a
+	// processed message. The row stays failed/quota_exceeded for audit and
+	// idempotency, but the HTTP contract surfaces it as a structured 429. Every
+	// other terminal state (transport_unavailable, suppressed, ...) keeps the
+	// 200 projection so callers see the recorded outcome.
+	if out["status"] == "failed" && out["error"] == "quota_exceeded" {
+		writeSenderQuotaExceeded(w, r, s.deps.Now())
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 

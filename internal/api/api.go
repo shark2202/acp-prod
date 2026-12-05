@@ -1140,6 +1140,34 @@ func writeRateLimited(w http.ResponseWriter, r *http.Request, d ports.Decision) 
 	})
 }
 
+// writeSenderQuotaExceeded renders the SND8 daily sender quota rejection as a
+// structured 429. The message row stays failed/quota_exceeded for audit and
+// idempotency; only the HTTP outcome of POST /v1/messages/{id}/process changes.
+// Retry-After reflects the quota's UTC-day reset, mirroring the sender reserve.
+func writeSenderQuotaExceeded(w http.ResponseWriter, r *http.Request, now time.Time) {
+	secs := int((nextUTCMidnight(now).Sub(now) + time.Second - 1) / time.Second)
+	if secs < 1 {
+		secs = 1
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(secs))
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(http.StatusTooManyRequests)
+	_ = json.NewEncoder(w).Encode(problemDoc{
+		Type:       "https://acp.prod/errors/quota_exceeded",
+		Title:      "Quota exceeded",
+		Status:     http.StatusTooManyRequests,
+		Detail:     "sender daily quota exceeded",
+		Code:       "quota_exceeded",
+		RequestID:  requestIDFrom(r),
+		RetryAfter: &secs,
+	})
+}
+
+func nextUTCMidnight(now time.Time) time.Time {
+	u := now.UTC()
+	return time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC).Add(24 * time.Hour)
+}
+
 // enforceQuota checks one workspace hard limit (FR-OPS3) before the handler
 // performs its side effect. It writes the denial itself and reports true when
 // the caller must stop. Nil quota disables enforcement; a checker error fails
