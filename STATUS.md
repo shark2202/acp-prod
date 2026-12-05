@@ -9,7 +9,7 @@
 | 指标 | 实测 |
 |---|---|
 | 代码/证据 HEAD | `b2eb8bc` |
-| 独立验收 | **70/70 PASS**，FR **97/116**，19 GAP |
+| 独立验收 | **71/71 PASS**，FR **98/116**，18 GAP |
 | 测试函数 | **460 internal / 461 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS（`b2eb8bc`）；claims/closure **37/37**/consistency **35/35** PASS |
@@ -693,6 +693,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-05T05:35Z **P47：SEN13 detector 确定性 + 模块管理员边界**：ACC-72 真实覆盖 response_duplicate 在 classifier 已配置时 0 次 classifier 请求、text/tool 异常 3 次后 nudge→loop；detector 关闭时 0 动作且 classifier 实际调用；classifier 连接拒绝 NOOP；mcp:self/operator 不能直接写/安装模块，admin 可安装并写策略。全量 **69/69 PASS**、FR **96/116**、20 GAP；测试 **458 internal / 459 internal+cmd**。边界：operator MCP 先 pending_approval，422+Pointer 在审批应用/admin 写入边界。
 
 - 2026-12-05T05:52Z **P48：CLI6 本地 DB 管理完整面**：新增 `db vacuum` 与 `shell --read-only`（一次性 stdin 查询、只读连接 + query_only、拒绝写/多语句），ACC-73 真实覆盖 migrate/backup/check/幂等 migrate/vacuum/只读 SELECT/写拒绝；FR-CLI6 PASS。全量 **70/70 PASS**、FR **97/116**、19 GAP；测试 **460 internal / 461 internal+cmd**。边界：vacuum 活跃写库受 busy timeout 影响；--db 由 ACP_PROD_DB 提供。
+
+- 2026-12-05T07:30Z **P49：ENV3 会话环境钉定**：ACC-74 用两个真实环境节点（dev/prod，独立端口/DB/object/config）验证 A 的 session/turn 只在 A；B 读/写/列表均 404，事件/审计无 A 数据；B 独立运行；停 A 后 B 健康且不接管。FR-ENV3 PASS。全量 **71/71 PASS**、FR **98/116**、18 GAP；测试 **460 internal / 461 internal+cmd**。边界：ENV2 仍 GAP（共用静态 token，未证独立凭据/ingress/API key）；foreign session turns 空 200 非 404，不泄露数据。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```
