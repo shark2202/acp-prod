@@ -8,11 +8,11 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `3aad360` |
-| 独立验收 | **77/77 PASS**，FR **103/116**，13 GAP |
-| 测试函数 | **467 internal / 468 internal+cmd** |
+| 代码/证据 HEAD | `0baad27` |
+| 独立验收 | **78/78 PASS**，FR **104/116**，12 GAP |
+| 测试函数 | **471 internal / 472 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
-| 门禁 | `make a0` PASS；`release_gate` PASS（`3aad360`）；claims/closure **37/37**/consistency **35/35** PASS |
+| 门禁 | `make a0` PASS；`release_gate` PASS（`0baad27`）；claims/closure **37/37**/consistency **35/35** PASS |
 
 P25–P42 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN16 已由 P45/ACC-70 补齐）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 v1/v2 协商由 P42 交付；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；response_duplicate 由 P41 交付；ACP v1/v2 协商由 P42 交付（v2 仅 initialize+共用 session/prompt）；P6/P7 仍为 GAP。
 
@@ -706,7 +706,9 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 
 - 2026-12-05T09:19Z **P54：ACC4 黑盒证据（FR 仍 GAP）**：ACC-79 验证 live DB 无 HTTP 暴露、运行中 CLI backup/check/只读 shell 通过、写语句 exit 2、migrate 只在副本幂等；同用户 sqlite3 仍能 BEGIN IMMEDIATE 写 live DB（0644），single-writer/only-runtime-writes 不能黑盒证明，FR-ACC4 保持 GAP。全量 **76/76 PASS**、FR **102/116**、14 GAP；测试基线不变。
 
-- 2026-12-05T09:30Z **P55：ENV4 跨环境 config 提升审计**：新增 audit_log.detail 迁移与 export/apply 专用审计（操作者、source/target、diff 摘要、无正文/密钥）；ACC-80 两真实 dev/prod 节点验证 export→dry-run→apply、prod 配置一致、非法 source header 422、运行态不迁移。FR-ENV4 PASS。全量 **77/77 PASS**、FR **103/116**、13 GAP；测试 **467 internal / 468 internal+cmd**。ENV5 仍 GAP。
+- 2026-12-05T09:30Z **P55：ENV4 跨环境 config 提升审计**：新增 audit_log.detail 迁移与 export/apply 专用审计（操作者、source/target、diff 摘要、无正文/密钥）；ACC-80 两真实 dev/prod 节点验证 export→dry-run→apply、prod 配置一致、非法 source header 422、运行态不迁移。FR-ENV4 PASS。全量 **77/77 PASS**、FR **103/116**、13 GAP；测试基线见 `BEGIN:auto` 块。ENV5 仍 GAP。
+
+- 2026-12-05T13:52Z **P56：A5 approval remember 规则**：per-tool allow/deny 规则按 workspace/env/tool 作用域，decide 带 remember 写入，后续审批自动 approved/denied 并走 OnDecide；GET/DELETE 规则可见可撤销；ACC-81 真实 server PASS。FR-A5 PASS。全量 **78/78 PASS**、FR **104/116**、12 GAP；测试 **471 internal / 472 internal+cmd**。边界：跨 workspace/environment 隔离仅单测。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

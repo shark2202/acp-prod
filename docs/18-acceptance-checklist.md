@@ -16,11 +16,11 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 104 |
-| OpenAPI path / op | 53 / 72 |
-| OpenAPI 已路由 | 72 / 72（缺 0） |
+| `/v1` 路由 | 106 |
+| OpenAPI path / op | 55 / 74 |
+| OpenAPI 已路由 | 74 / 74（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 467（internal）/ 468（internal+cmd） |
+| 测试函数 | 471（internal）/ 472（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -493,8 +493,15 @@ FR 域计数（供 §1 行校验）：
 
 - [x] **FR-ENV4 PASS**（`ACC-80`）：dev `config/export` → prod dry-run/apply，带 `X-ACP-Source-Environment: dev`；prod 配置等于 dev 导出；审计行含操作者、source/target env、diff（file_count/added/sha256/generation）；非法 header 422 且无审计行；dev session/turn 未迁移，prod 不可读。
 - [x] `audit_log.detail` 迁移 0007；export/apply 专用审计 detail 仅路径/计数/digest/generation，不含文档正文或密钥；`GET /v1/audit` 返回 `detail`。
-- [x] 全量 **77/77 PASS**，FR **103/116**、13 GAP；测试 **467 internal / 468 internal+cmd**。
+- [x] 全量 **77/77 PASS**，FR **103/116**、13 GAP；测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：ENV5 prod 守卫仍 GAP；审计 detail 不替代完整配置 diff 展示。
+### P56 A5 approval remember 规则 — **已交付（本轮）**
+
+- [x] **FR-A5 PASS**（`ACC-81`）：`POST /v1/approvals/{id}/decide` 的 `remember:true` 在 approve/deny 后按 `(workspace, environment, tool)` 写入 allow/deny 规则；后续同工具审批自动 approved/denied（`decided_by=rule`），allow 走 OnDecide 动作；规则可见、可撤销；跨工具隔离；撤销后恢复 pending。
+- [x] 迁移 0008 `approval_rule`；新增 `GET /v1/approval-rules`、`DELETE /v1/approval-rules/{tool}`；非法/空 tool 拒绝。
+- [x] 全量 **78/78 PASS**，FR **104/116**、12 GAP；测试 **471 internal / 472 internal+cmd**。
+- [ ] 边界：跨 workspace/environment 的规则隔离由单元测试覆盖，未全部走真实双租户黑盒。
+
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -506,7 +513,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（77 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**77 PASS / 0 FAIL**；FR 已映射 103/116，其余 13 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（78 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**78 PASS / 0 FAIL**；FR 已映射 104/116，其余 12 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
