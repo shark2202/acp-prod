@@ -4039,6 +4039,342 @@ def case_sen16_nudge_append_render(ctx: CaseContext) -> list[str]:
         other.cleanup()
 
 
+def case_sen16_nudge_append_whitelist(ctx: CaseContext) -> list[str]:
+    """FR-SEN16: nudge_append is a bounded, administrator-only postscript.
+
+    A real supervised fake-agent turn ends with the distinctive assistant text
+    ``fake reply`` and parks with wait_reason=supervision; the local classifier
+    returns continue.  The per-policy append uses every whitelisted variable, so
+    last_assistant is read from the persisted turn.output while plan and
+    last_error render empty rather than being invented.  A second no-append
+    session proves the zero-config fixed envelope; both sessions must nudge
+    exactly once (nudge_count=1, one supervision.nudged, no escalation), and a
+    hard-blocker session with the same append must still escalate without an
+    injected turn.  Invalid real PUTs (goal, unknown, expression, function,
+    control character, 2049 bytes) fail with 422 validation_failed and
+    /nudge_append without moving the policy; exactly 2048 bytes is accepted.
+    acp_supervision_set (operator and self) rejects the field while the direct
+    admin API and supervision.json file face accept it.
+    """
+    fake = _FakeClassifier()
+    other = ServerFixture(ctx.server.repo_root)
+    try:
+        other.start(
+            env_overrides={
+                "ACP_PROD_CLASSIFIER_URL": f"http://127.0.0.1:{fake.port}/classify",
+                "ACP_PROD_CLASSIFIER_MODEL": "acceptance-small",
+                "ACP_PROD_CLASSIFIER_API_KEY": "env:ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY",
+                "ACP_PROD_ACCEPTANCE_CLASSIFIER_KEY": "acceptance-sen16-whitelist-key",
+                "ACP_PROD_CLASSIFIER_TIMEOUT": "500ms",
+                "ACP_PROD_CLASSIFIER_ALLOW_PRIVATE": "1",
+            },
+            agent_args=["resume=1"],
+        )
+        api = HTTP(other.base_url)
+        local = CaseContext(ctx.repo_root, other, api)
+
+        def create_session(name: str) -> str:
+            created = _json(
+                api.post(
+                    "/v1/sessions",
+                    {"agent": "fake", "name": name, "supervision_enabled": True},
+                ),
+                201,
+                f"create {name}",
+            )
+            sid = str(created.get("session_id") or "")
+            require(bool(sid), f"create {name}: no session_id in {created}")
+            return sid
+
+        sid_append = create_session("acceptance-sen16-append")
+        sid_plain = create_session("acceptance-sen16-plain")
+
+        append = (
+            "wait={{wait_reason}} stop={{stop_reason}} "
+            "last=[{{last_assistant}}] input=[{{recent_input}}] "
+            "plan=[{{plan}}] err=[{{last_error}}] why={{reason}}"
+        )
+        expected_append = (
+            "wait=supervision stop=end_turn last=[fake reply] "
+            "input=[sen16 append probe] plan=[] err=[] why=classifier_continue"
+        )
+
+        def policy(sid: str) -> dict[str, Any]:
+            return _json(api.get(f"/v1/sessions/{sid}/supervision"), 200, f"policy {sid}")
+
+        _set_supervision_policy(local, sid_append, nudge_append=append)
+        policy_before = policy(sid_append)
+        require(policy_before.get("nudge_append") == append, f"initial append={policy_before}")
+
+        invalid_appends: list[tuple[str, str]] = [
+            ("goal variable", "continue {{goal}}"),
+            ("unknown variable", "continue {{mystery}}"),
+            ("expression filter", "continue {{wait_reason|upper}}"),
+            ("function call", "continue {{upper(wait_reason)}}"),
+            ("control character", "continue\u0001now"),
+            ("control block", "{% if wait_reason %}continue{% endif %}"),
+            ("over 2KiB", "a" * 2049),
+        ]
+        for label, bad in invalid_appends:
+            rejected = api.request(
+                "PUT",
+                f"/v1/sessions/{sid_append}/supervision",
+                {"enabled": True, "nudge_append": bad},
+            )
+            require(rejected.status == 422, f"{label}: status={rejected.status} body={rejected.text[:400]}")
+            problem = rejected.json()
+            require(problem.get("code") == "validation_failed", f"{label}: problem={problem}")
+            require(
+                _problem_fields(problem) == ["/nudge_append"],
+                f"{label}: pointers={_problem_fields(problem)} want [/nudge_append]",
+            )
+        require(policy(sid_append) == policy_before, f"rejected appends moved the policy: {policy(sid_append)}")
+
+        two_kib = "a" * 2048
+        boundary = _set_supervision_policy(local, sid_append, nudge_append=two_kib)
+        require(boundary.get("nudge_append") == two_kib, "a 2048-byte append was not stored")
+        _set_supervision_policy(local, sid_append, nudge_append=append)
+        require(policy(sid_append) == policy_before, "boundary round-trip moved the policy")
+
+        _set_supervision_policy(local, sid_plain)
+        fake.plan(sid_append, verdict="continue")
+        fake.plan(sid_plain, verdict="continue")
+        _json(
+            api.post(f"/v1/sessions/{sid_append}/turns", {"text": "sen16 append probe"}),
+            202,
+            "sen16 append probe turn",
+        )
+        _json(
+            api.post(f"/v1/sessions/{sid_plain}/turns", {"text": "sen16 plain probe"}),
+            202,
+            "sen16 plain probe turn",
+        )
+
+        def supervision_turns(sid: str) -> list[dict[str, Any]]:
+            return [t for t in _session_turns(local, sid) if t.get("source") == "supervision"]
+
+        require(
+            wait_until(lambda: bool(supervision_turns(sid_append)), timeout=30),
+            f"append nudge not injected: {_session_turns(local, sid_append)}",
+        )
+        append_text = _turn_text(supervision_turns(sid_append)[0])
+        # Disable immediately after the first nudge so a later Sentinel tick
+        # cannot add another nudge while the second session is still starting.
+        _set_supervision_policy(local, sid_append, enabled=False, nudge_append=append)
+        require(
+            wait_until(lambda: bool(supervision_turns(sid_plain)), timeout=30),
+            f"plain nudge not injected: {_session_turns(local, sid_plain)}",
+        )
+        plain_text = _turn_text(supervision_turns(sid_plain)[0])
+        _set_supervision_policy(local, sid_plain, enabled=False)
+
+        def metrics(sid: str) -> dict[str, Any]:
+            db_path = other.data_dir / "acp.db"
+            with sqlite3.connect(str(db_path), timeout=5) as db:
+                count_row = db.execute(
+                    "SELECT nudge_count FROM supervision_state WHERE session_id = ?",
+                    (sid,),
+                ).fetchone()
+                nudged_rows = db.execute(
+                    "SELECT COALESCE(data,'') FROM event "
+                    "WHERE session_id = ? AND type = 'supervision.nudged' ORDER BY seq",
+                    (sid,),
+                ).fetchall()
+                escalations = db.execute(
+                    "SELECT COUNT(*) FROM escalation WHERE session_id = ?",
+                    (sid,),
+                ).fetchone()[0]
+                turns = db.execute(
+                    "SELECT source, COALESCE(output,'') FROM turn WHERE session_id = ? ORDER BY rowid",
+                    (sid,),
+                ).fetchall()
+            nudged: list[dict[str, Any]] = []
+            for (raw,) in nudged_rows:
+                try:
+                    nudged.append(json.loads(raw) if raw else {})
+                except Exception:  # noqa: BLE001 - stored data is part of the assertion
+                    nudged.append({})
+            return {
+                "nudge_count": None if count_row is None else int(count_row[0]),
+                "nudged": nudged,
+                "escalations": int(escalations),
+                "turns": turns,
+            }
+
+        before_append = metrics(sid_append)
+        before_plain = metrics(sid_plain)
+        for label, m in (("append", before_append), ("plain", before_plain)):
+            require(m["nudge_count"] == 1, f"{label} nudge_count={m['nudge_count']} want 1: {m}")
+            require(
+                len(m["nudged"]) == 1 and m["nudged"][0].get("nudge_count") == 1,
+                f"{label} supervision.nudged={m['nudged']} want one count=1",
+            )
+            require(m["escalations"] == 0, f"{label} escalated during the nudge: {m['escalations']}")
+            require(
+                any(src == "api" and out == "fake reply" for src, out in m["turns"]),
+                f"{label} did not persist the assistant output in turn.output: {m['turns']}",
+            )
+
+        # Both policies were disabled immediately after their first nudge. Wait
+        # at least one Sentinel tick to prove the append added no later action.
+        time.sleep(6.2)
+
+        after_append = metrics(sid_append)
+        after_plain = metrics(sid_plain)
+        require(after_append["nudge_count"] == 1, f"append nudged again after disable: {after_append}")
+        require(after_plain["nudge_count"] == 1, f"plain nudged again after disable: {after_plain}")
+        require(len(supervision_turns(sid_append)) == 1, f"append injected more turns: {_session_turns(local, sid_append)}")
+        require(len(supervision_turns(sid_plain)) == 1, f"plain injected more turns: {_session_turns(local, sid_plain)}")
+        require(after_append["escalations"] == 0, f"append escalated: {after_append}")
+        require(after_plain["escalations"] == 0, f"plain escalated: {after_plain}")
+
+        require(plain_text.strip() != "", f"zero-config nudge text is empty: {plain_text!r}")
+        require(append_text.startswith(plain_text), f"append did not follow the fixed envelope: {append_text!r}")
+        require(
+            append_text[len(plain_text):].strip() == expected_append,
+            f"append suffix={append_text[len(plain_text):]!r} want {expected_append!r}",
+        )
+        require(expected_append in append_text, f"append variables missing: {append_text!r}")
+        require("{{" not in append_text and "}}" not in append_text, f"append kept an unrendered token: {append_text!r}")
+        require("{{" not in plain_text and "}}" not in plain_text, f"plain nudge kept an unrendered token: {plain_text!r}")
+        require("last=[fake reply]" in append_text, f"last_assistant did not render the turn output: {append_text!r}")
+        require("plan=[]" in append_text, f"plan was not empty: {append_text!r}")
+        require("plan=[fake reply]" not in append_text, "plan was invented from the assistant output")
+        classifier_secret = "acceptance-sen16-whitelist-key"
+        require(
+            classifier_secret not in append_text and classifier_secret not in plain_text,
+            "the injected nudge text carried the classifier secret",
+        )
+
+        # Real MCP operator call: acp_supervision_set must reject the field.
+        operator = _json(
+            api.post("/v1/mcp-tokens", {"session_id": sid_append, "scope": "operator"}),
+            201,
+            "create sen16 operator token",
+        )
+        self_token = _json(
+            api.post("/v1/mcp-tokens", {"session_id": sid_append, "scope": "self"}),
+            201,
+            "create sen16 self token",
+        )
+        spec = str(ctx.repo_root / "contracts" / "openapi.yaml")
+        requests = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "acceptance-sen16-whitelist", "version": "1"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "acp_supervision_set",
+                    "arguments": {"session_id": sid_append, "enabled": True, "nudge_append": "mcp {{wait_reason}}"},
+                },
+            },
+        ]
+        env = dict(os.environ)
+        env.update({"ACP_PROD_MCP_TOKEN": str(operator.get("token")), "ACP_PROD_API_URL": other.base_url})
+        proc = subprocess.run(
+            [str(other.bin("acp-mcp")), "--spec", spec, "--url", other.base_url],
+            cwd=ctx.repo_root,
+            env=env,
+            input="\n".join(json.dumps(r) for r in requests) + "\n",
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=40,
+        )
+        require(proc.returncode == 0, f"sen16 acp-mcp exit={proc.returncode} stderr={proc.stderr[:500]}")
+        responses = {r.get("id"): r for r in (json.loads(line) for line in proc.stdout.splitlines() if line.strip())}
+        denied = responses.get(2, {}).get("result", {})
+        denied_text = str((denied.get("content") or [{}])[0].get("text", ""))
+        require(denied.get("isError") is True, f"mcp nudge_append was not rejected: {responses.get(2)}")
+        require("validation_failed" in denied_text, f"mcp reject code: {denied_text[:300]}")
+        require("/nudge_append" in denied_text, f"mcp reject lost the JSON Pointer: {denied_text[:300]}")
+
+        approvals = _json(api.get(f"/v1/approvals?session_id={sid_append}&limit=20"), 200, "sen16 approvals")
+        require(not _items(approvals), f"mcp nudge_append opened an approval: {approvals}")
+        after_mcp = policy(sid_append)
+        require(after_mcp.get("nudge_append") == append, f"mcp reject changed the policy: {after_mcp}")
+        require(after_mcp.get("enabled") is False, f"mcp reject re-enabled the policy: {after_mcp}")
+
+        # mcp:self is refused policy writes entirely, but the field is still
+        # rejected with the same structured pointer (not a generic scope error).
+        self_denied = local.http.request(
+            "PUT",
+            f"/v1/sessions/{sid_append}/supervision",
+            {"nudge_append": "self {{reason}}"},
+            token=str(self_token.get("token")),
+            headers={"X-ACP-Surface": "mcp"},
+        )
+        require(self_denied.status == 422, f"self nudge_append status={self_denied.status} body={self_denied.text[:300]}")
+        self_problem = self_denied.json()
+        require(self_problem.get("code") == "validation_failed", f"self nudge_append problem={self_problem}")
+        require(
+            _problem_fields(self_problem) == ["/nudge_append"],
+            f"self nudge_append pointers={_problem_fields(self_problem)}",
+        )
+
+        # The direct administrator API write stays accepted.
+        admin = _json(
+            api.request(
+                "PUT",
+                f"/v1/sessions/{sid_append}/supervision",
+                {"enabled": False, "nudge_append": "admin {{wait_reason}}"},
+            ),
+            200,
+            "admin nudge_append write",
+        )
+        require(admin.get("nudge_append") == "admin {{wait_reason}}", f"admin append not stored: {admin}")
+
+        # The supervision.json file face applies the same validator and writes.
+        file_doc = json.dumps(
+            {
+                "version": 1,
+                "sessions": {sid_append: {"enabled": False, "nudge_append": "file {{reason}}"}},
+            },
+            separators=(",", ":"),
+        )
+        _json(
+            api.post("/v1/config/apply", {"files": {"supervision.json": file_doc}}),
+            200,
+            "sen16 supervision.json apply",
+        )
+        file_policy = policy(sid_append)
+        require(file_policy.get("nudge_append") == "file {{reason}}", f"file append not stored: {file_policy}")
+        require(file_policy.get("enabled") is False, f"file apply re-enabled the policy: {file_policy}")
+
+        # Append is only wording: a deterministic hard blocker still escalates
+        # and never receives an injected turn.
+        sid_block = create_session("acceptance-sen16-blocker")
+        _set_supervision_policy(local, sid_block, nudge_append=append)
+        _park(local, sid_block, "blocker")
+        blocker_esc = _wait_escalation_kind(local, sid_block, "blocker", timeout=20)
+        require(blocker_esc.get("reason") == "hard_blocker", f"blocker escalation={blocker_esc}")
+        require(not supervision_turns(sid_block), f"append nudged a hard blocker: {_session_turns(local, sid_block)}")
+        block_metrics = metrics(sid_block)
+        require(block_metrics["nudge_count"] == 0, f"blocker nudge_count={block_metrics}")
+        require(not block_metrics["nudged"], f"blocker supervision.nudged={block_metrics['nudged']}")
+
+        for row in (operator, self_token):
+            if row.get("id"):
+                api.delete(f"/v1/mcp-tokens/{row.get('id')}")
+        for sid in (sid_append, sid_plain, sid_block):
+            api.delete(f"/v1/sessions/{sid}")
+
+        return [
+            f"append={sid_append}: fixed envelope + {expected_append!r}",
+            f"plain={sid_plain}: zero-config fixed envelope {plain_text!r}",
+            "last_assistant=fake reply from persisted turn.output; plan/last_error empty; no unrendered token",
+            "nudge_count=1, one supervision.nudged(count=1), one source=supervision turn, no escalation after disable",
+            "invalid PUTs: goal/unknown/expression/function/control/2049 => 422 validation_failed /nudge_append; 2048 accepted; policy unchanged",
+            "acp_supervision_set operator+self => 422 /nudge_append; admin API and supervision.json file writes accepted",
+            "hard blocker with append => blocker escalation, no injected turn, nudge_count=0",
+        ]
+    finally:
+        fake.stop()
+        other.cleanup()
+
+
 def case_acp_client_capability_denial(ctx: CaseContext) -> list[str]:
     """FR-S9: the ACP client advertises no fs/terminal/auth capability and
     rejects every inbound request for one with JSON-RPC -32601."""
@@ -6107,6 +6443,26 @@ CASES: list[Case] = [
             "acp_prod storage and {{last_assistant}} has no writer in this build, so FR-SEN16 stays GAP."
         ),
         fn=case_sen16_nudge_append_render,
+    ),
+    Case(
+        id="ACC-70",
+        title="nudge_append whitelist renders last_assistant and fails invalid writes closed",
+        requirements=("FR-SEN16",),
+        description=(
+            "A real supervised fake-agent turn ends with the distinctive assistant text fake reply and "
+            "parks with wait_reason=supervision; a local classifier returns continue. A per-policy "
+            "nudge_append using all seven whitelisted variables renders wait_reason, stop_reason, "
+            "last_assistant, recent_input and reason from real storage, renders plan and last_error empty "
+            "(no invention), and follows the fixed envelope; a second no-append session proves the "
+            "zero-config envelope. Both sessions nudge once (nudge_count=1, one supervision.nudged, no "
+            "escalation), and a hard-blocker session with the same append still escalates without an "
+            "injected turn. Real PUTs reject {{goal}}, an unknown variable, an expression, a function, a "
+            "control character and 2049 bytes with 422 validation_failed + /nudge_append and no policy "
+            "write; 2048 bytes is accepted. acp_supervision_set (operator and self) rejects the field, "
+            "while the direct admin API and supervision.json file face remain writable. {{plan}} has no "
+            "source in this build and renders empty rather than a guessed plan."
+        ),
+        fn=case_sen16_nudge_append_whitelist,
     ),
     Case(
         id="ACC-60",

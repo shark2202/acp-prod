@@ -1,10 +1,44 @@
 package app_test
 
 import (
+	"context"
 	"net/http"
 	"path/filepath"
 	"testing"
+	"time"
 )
+
+// SEN16: a fast completed turn must persist its assistant text in turn.output.
+// The durable turn row is inserted by the supervisor's OnTurnQueued hook before
+// the worker is kicked; without that ordering the turn can complete (and its
+// output update hit zero rows) before the row exists.
+func TestAppTurnOutputPersistsBeforePark_SEN16(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "sen16-output.db")
+	_, rt, srv := startA3RuntimeFull(t, dbPath, helperArgv("resume=1"), nil, "")
+	sid := createSession(t, srv)
+
+	created := callJSON(t, authReq(t, "POST", srv.URL+"/v1/sessions/"+sid+"/turns", map[string]any{
+		"text": "sen16 output probe",
+	}), http.StatusAccepted)
+	turnID, _ := created["turn_id"].(string)
+	if turnID == "" {
+		t.Fatalf("turn response missing turn_id: %v", created)
+	}
+
+	deadline := time.Now().Add(10 * time.Second)
+	var output string
+	for time.Now().Before(deadline) {
+		_ = rt.DB.QueryRowContext(context.Background(),
+			`SELECT COALESCE(output,'') FROM turn WHERE id=?`, turnID).Scan(&output)
+		if output != "" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if output != "fake reply" {
+		t.Fatalf("turn %s output=%q want %q", turnID, output, "fake reply")
+	}
+}
 
 // SEN16: acp_supervision_set must reject nudge_append at the field level with a
 // structured 422 + JSON Pointer (before Approval or any write), for both an

@@ -427,3 +427,77 @@ func codeIs(err error, code string) bool {
 	var pe *ports.Error
 	return errors.As(err, &pe) && pe.Code == code
 }
+
+// probeQueue is a TurnQueue that records whether the worker claimed the turn.
+// It never returns a claimable turn, so Prompt's worker exits after the probe.
+type probeQueue struct {
+	claimed     chan struct{}
+	claimedOnce sync.Once
+}
+
+func (q *probeQueue) Enqueue(context.Context, string, ports.TurnInput) (ports.TurnID, error) {
+	return ports.TurnID("turn_probe"), nil
+}
+
+func (q *probeQueue) Claim(context.Context, string, time.Duration) (ports.Turn, error) {
+	q.claimedOnce.Do(func() { close(q.claimed) })
+	return ports.Turn{}, errors.New("probe: no claimable turn")
+}
+
+func (q *probeQueue) Ack(context.Context, string, ports.TurnResult) error { return nil }
+func (q *probeQueue) Nack(context.Context, string, bool) error            { return nil }
+func (q *probeQueue) Depth(context.Context, string) (int, error)          { return 0, nil }
+func (q *probeQueue) ReapExpired(context.Context, time.Time) ([]ports.TurnID, error) {
+	return nil, nil
+}
+
+// OnTurnQueued must run before the per-session worker is kicked: the
+// composition root persists the durable turn row there, and a fast agent must
+// not complete (and write turn.output) before that row exists. If kick happened
+// first, the probe worker would claim before the hook returns.
+func TestOnTurnQueuedRunsBeforeWorkerKick(t *testing.T) {
+	q := &probeQueue{claimed: make(chan struct{})}
+	store := supervisor.NewStore()
+	store.Put(&supervisor.Session{
+		ID: "sess_probe", WorkspaceID: "ws", EnvironmentID: "env",
+		AgentKey: "fake", Status: "idle",
+	})
+
+	hookEntered := make(chan struct{})
+	releaseHook := make(chan struct{})
+	claimedBeforeHookReturned := false
+	opts := supervisor.Options{
+		OnTurnQueued: func(context.Context, string, string, ports.TurnInput) {
+			// Give a wrongly-started worker time to reach Claim.
+			time.Sleep(50 * time.Millisecond)
+			select {
+			case <-q.claimed:
+				claimedBeforeHookReturned = true
+			default:
+			}
+			close(hookEntered)
+			<-releaseHook
+		},
+	}
+	sup := supervisor.New(nil, q, store, opts)
+	t.Cleanup(sup.Shutdown)
+
+	errCh := make(chan error, 1)
+	go func() {
+		_, err := sup.Prompt(context.Background(), "sess_probe", ports.TurnInput{Text: "x"})
+		errCh <- err
+	}()
+	<-hookEntered
+	if claimedBeforeHookReturned {
+		t.Fatal("worker claimed the turn before OnTurnQueued returned")
+	}
+	close(releaseHook)
+	select {
+	case <-q.claimed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("worker never claimed after OnTurnQueued returned")
+	}
+	if err := <-errCh; err != nil {
+		t.Fatalf("Prompt: %v", err)
+	}
+}
