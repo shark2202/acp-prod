@@ -9,7 +9,7 @@
 | 指标 | 实测 |
 |---|---|
 | 代码/证据 HEAD | `0f0ec3f` |
-| 独立验收 | **68/68 PASS**，FR **95/116**，21 GAP |
+| 独立验收 | **69/69 PASS**，FR **96/116**，20 GAP |
 | 测试函数 | **458 internal / 459 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
 | 门禁 | `make a0` PASS；`release_gate` PASS（`12c6f03`）；claims/closure **37/37**/consistency **35/35** PASS |
@@ -689,6 +689,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-05T04:44Z **P45：SEN16 last_assistant + 完整 nudge_append 校验**：ACC-70 真实渲染 7 个白名单变量（`{{last_assistant}}` 来自 `turn.output`；`{{plan}}`/`{{last_error}}` 空不编造），验证 `{{goal}}`/未知/表达式/函数/控制字符/2049B → 422 `/nudge_append`，MCP operator/self 字段拒绝、admin/文件可写，`nudge_count=1` 且动作不变。修复 `OnTurnQueued` 在 worker kick 前持久化 durable turn 行（避免快速完成丢 `turn.output`）；新增 supervisor/app 测试。全量 **67/67 PASS**、FR **94/116**、22 GAP；测试 **458 internal / 459 internal+cmd**。边界：plan 无存储，按设计为空。
 
 - 2026-12-05T05:15Z **P46：SEN15 nudge 语义 + human reply source**：ACC-71 真实覆盖 actions 不含 nudge/enabled=false 不注入、max_nudges=1/2 的计数与 heartbeat 升级、nudge 不单独创建 Escalation/通知、固定信封不编造 goal；产品修复 human escalation reply 走独立 `WakeReply`，注入 `source=supervision_reply`，与 nudge `source=supervision` 区分（ACC-48 同步）。全量 **68/68 PASS**、FR **95/116**、21 GAP；测试 **458 internal / 459 internal+cmd**。边界：无 agent-side goal/open-task 状态，nudge 仅固定信封+受限 append。
+
+- 2026-12-05T05:35Z **P47：SEN13 detector 确定性 + 模块管理员边界**：ACC-72 真实覆盖 response_duplicate 在 classifier 已配置时 0 次 classifier 请求、text/tool 异常 3 次后 nudge→loop；detector 关闭时 0 动作且 classifier 实际调用；classifier 连接拒绝 NOOP；mcp:self/operator 不能直接写/安装模块，admin 可安装并写策略。全量 **69/69 PASS**、FR **96/116**、20 GAP；测试 **458 internal / 459 internal+cmd**。边界：operator MCP 先 pending_approval，422+Pointer 在审批应用/admin 写入边界。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```
