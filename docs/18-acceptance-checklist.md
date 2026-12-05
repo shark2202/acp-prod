@@ -460,7 +460,7 @@ FR 域计数（供 §1 行校验）：
 
 - [x] **FR-ENV3 PASS**（`ACC-74`）：两个真实 ServerFixture（`ACP_PROD_ENV=dev`/`prod`，独立端口/DB/object/config）验证 A 的 session 与 turn 只在 A；B GET/list/turn 全部 404，事件/审计无 A 数据；B 独立运行自己的 session；停 A 后 B 健康、数据完整、仍不接管 A。
 - [x] 全量 **71/71 PASS**，FR **98/116**、18 GAP；当时测试基线见 `BEGIN:auto` 块。
-- [ ] 边界：FR-ENV2 仍 GAP（两节点共用静态 `ACP_PROD_TOKEN`，未证独立凭据/ingress/API key）；`GET /v1/sessions/{foreign}/turns` 返回空 200 而非 404（不泄露数据，已记录）。
+- [ ] 边界：P52/ACC-77 已补 ENV2 的独立 token/ingress/DB/object/config；`GET /v1/sessions/{foreign}/turns` 返回空 200 而非 404（不泄露数据，已记录）。
 ### P50 CLI3 profile 与 0600 token_file — **已交付（本轮）**
 
 - [x] **FR-CLI3 PASS**（`ACC-75`）：真实 `acp` + 临时 HOME/config 验证 `--profile`/`ACP_PROD_PROFILE` 选择 `profiles.<name>.{api_url,env,workspace,token_file}`；flags/env 覆盖 profile；0600 token_file 提供 Bearer；0644 拒绝 exit 3 且不发请求；缺失 profile exit 2；内联 token/argv token 拒绝；token 不出现在输出/config。
@@ -473,6 +473,12 @@ FR 域计数（供 §1 行校验）：
 - [x] `--sender-email-addr` / `ACP_PROD_SENDER_EMAIL_ADDR` 已接入 appserver；空值保持禁用。
 - [x] 全量 **73/73 PASS**，FR **100/116**、16 GAP；测试 **464 internal / 465 internal+cmd**。
 - [ ] 边界：只配置 SMTP host:port，未配置认证/TLS 凭据；真实 ESP/SPF/DKIM/DMARC 外呼未验证。
+### P52 ENV2 独立部署面 — **已交付（本轮）**
+
+- [x] **FR-ENV2 PASS**（`ACC-77`）：两个真实部署节点使用不同 bearer token、端口、DB、object/config root；A 的 token 在 B 401、无 token 401、各自 token 200；B 对 A 的 session/turns/audit/SSE 全部 404 或无数据，A/B 各自独立建 session/run turn。
+- [x] `ServerFixture` 支持 per-fixture token，默认行为不变；`ACC-01` 默认 token 回归 PASS。
+- [x] 全量 **74/74 PASS**，FR **101/116**、15 GAP；测试 **464 internal / 465 internal+cmd**。
+- [ ] 边界：`healthz`/`readyz` 是进程级探针、不校验 bearer；401 断言落在 `/v1/whoami` 与 `/v1/sessions`。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -484,7 +490,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（73 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**73 PASS / 0 FAIL**；FR 已映射 100/116，其余 16 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（74 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**74 PASS / 0 FAIL**；FR 已映射 101/116，其余 15 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
