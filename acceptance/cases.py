@@ -6847,6 +6847,249 @@ def case_sender_reply_conversation_token(ctx: CaseContext) -> list[str]:
     ]
 
 
+class _Acc75ControlPlane:
+    """Loopback control plane that records exactly what the real CLI sent.
+
+    The case is a black-box CLI test, so the profile's api_url points here and
+    the recorded Authorization / scope headers are the evidence that the profile
+    (not the environment) supplied them.
+    """
+
+    def __init__(self) -> None:
+        self._mu = threading.Lock()
+        self.requests: list[dict[str, str]] = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+                with outer._mu:
+                    outer.requests.append(
+                        {
+                            "path": self.path,
+                            "auth": self.headers.get("Authorization") or "",
+                            "env": self.headers.get("X-Environment-Id") or "",
+                            "workspace": self.headers.get("X-Workspace-Id") or "",
+                        }
+                    )
+                payload = b'{"data":[]}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - stdlib signature
+                pass
+
+        self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.base_url = f"http://127.0.0.1:{self._httpd.server_address[1]}"
+        self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
+        self._thread.start()
+
+    def snapshot(self) -> list[dict[str, str]]:
+        with self._mu:
+            return list(self.requests)
+
+    def stop(self) -> None:
+        self._httpd.shutdown()
+        self._httpd.server_close()
+        self._thread.join(timeout=5)
+
+
+def case_cli_profile_config(ctx: CaseContext) -> list[str]:
+    """FR-CLI3: a named profile drives API/env/workspace and a 0600 token file.
+
+    The real acp binary runs against a temporary HOME whose
+    ~/.config/acp-prod/config.json has profiles.dev (api_url/env/workspace/
+    token_file) and profiles.alt. A loopback control plane records the bearer
+    and scope headers. The case proves profile selection (flag and env), flag >
+    env > profile precedence, 0600 enforcement (0644 rejected), and a stable
+    usage error for a missing profile or an inline token; the token never
+    appears in argv or on stdout/stderr. Keychain login is not implemented, so
+    0600 file storage is the only credential mechanism claimed.
+    """
+    work = ctx.server.work_root / "acc75"
+    home = work / "home"
+    cfg_dir = home / ".config" / "acp-prod"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    token_value = "acc75-profile-token-not-a-secret"
+    token_path = cfg_dir / "dev.token"
+    token_path.write_text(token_value + "\n", encoding="utf-8")
+    token_path.chmod(0o600)
+
+    api = _Acc75ControlPlane()
+    alt = _Acc75ControlPlane()
+    acp = str(ctx.server.bin("acp"))
+    try:
+        cfg_path = cfg_dir / "config.json"
+        cfg = {
+            "profiles": {
+                "dev": {
+                    "api_url": api.base_url,
+                    "env": "dev",
+                    "workspace": "ws-acc75",
+                    "token_file": "dev.token",
+                },
+                "alt": {
+                    "api_url": alt.base_url,
+                    "env": "prod",
+                    "workspace": "ws-alt",
+                    "token_file": "dev.token",
+                },
+                "leaky": {"api_url": api.base_url, "token": "acc75-inline-secret"},
+            }
+        }
+        cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+        cfg_path.chmod(0o600)
+
+        env = dict(os.environ)
+        for key in [k for k in env if k.startswith("ACP_PROD_")]:
+            del env[key]
+        env["HOME"] = str(home)
+
+        def run(
+            args: list[str],
+            extra_env: dict[str, str] | None = None,
+            stdin_text: str | None = None,
+        ) -> subprocess.CompletedProcess[str]:
+            proc_env = dict(env)
+            if extra_env:
+                proc_env.update(extra_env)
+            return subprocess.run(
+                [acp, *args],
+                cwd=str(ctx.repo_root),
+                env=proc_env,
+                input=stdin_text,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=30,
+            )
+
+        # 1. --profile dev: api_url, token_file, env and workspace all come from
+        #    the profile; the token is not echoed.
+        dev = run(["agents", "ls", "--profile", "dev"])
+        require(dev.returncode == 0, f"ACC-75 profile dev exit={dev.returncode} stderr={dev.stderr[-400:]}")
+        requests = api.snapshot()
+        require(len(requests) == 1, f"ACC-75 profile made {len(requests)} requests, want 1: {requests}")
+        req = requests[0]
+        require(req["path"] == "/v1/agents", f"ACC-75 path={req['path']}")
+        require(req["auth"] == "Bearer " + token_value, f"ACC-75 token_file not used: {req['auth']!r}")
+        require(req["env"] == "dev", f"ACC-75 profile env={req['env']!r} want dev")
+        require(req["workspace"] == "ws-acc75", f"ACC-75 profile workspace={req['workspace']!r}")
+        require(not alt.snapshot(), "ACC-75 profile dev reached the alt api_url")
+        require(token_value not in dev.stdout and token_value not in dev.stderr, "ACC-75 token leaked to output")
+        require("acc75-inline-secret" not in dev.stdout + dev.stderr, "ACC-75 inline token leaked")
+
+        # 2. ACP_PROD_PROFILE selects the same way without --profile.
+        alt_run = run(["agents", "ls"], {"ACP_PROD_PROFILE": "alt"})
+        require(alt_run.returncode == 0, f"ACC-75 ACP_PROD_PROFILE exit={alt_run.returncode} stderr={alt_run.stderr[-400:]}")
+        alt_requests = alt.snapshot()
+        require(len(alt_requests) == 1, f"ACC-75 ACP_PROD_PROFILE requests={alt_requests}")
+        require(
+            alt_requests[0]["env"] == "prod" and alt_requests[0]["workspace"] == "ws-alt",
+            f"ACC-75 ACP_PROD_PROFILE scope={alt_requests[0]}",
+        )
+        require(len(api.snapshot()) == 1, "ACC-75 ACP_PROD_PROFILE also called the dev api_url")
+
+        # 3. Explicit flags outrank the profile for api/env/workspace, while the
+        #    profile token_file still authenticates.
+        flag_run = run(
+            [
+                "agents",
+                "ls",
+                "--profile",
+                "dev",
+                "--api",
+                alt.base_url,
+                "--env",
+                "uat",
+                "--workspace",
+                "ws-flag",
+            ]
+        )
+        require(flag_run.returncode == 0, f"ACC-75 flag override exit={flag_run.returncode} stderr={flag_run.stderr[-400:]}")
+        flag_req = alt.snapshot()[-1]
+        require(
+            flag_req["env"] == "uat" and flag_req["workspace"] == "ws-flag",
+            f"ACC-75 flag override not applied: {flag_req}",
+        )
+        require(flag_req["auth"] == "Bearer " + token_value, "ACC-75 flag override lost the profile token")
+
+        # 4. Environment outranks the profile when no flag is set.
+        env_run = run(
+            ["agents", "ls"],
+            {
+                "ACP_PROD_PROFILE": "dev",
+                "ACP_PROD_API_URL": alt.base_url,
+                "ACP_PROD_ENV": "test",
+                "ACP_PROD_WORKSPACE": "ws-env",
+            },
+        )
+        require(env_run.returncode == 0, f"ACC-75 env override exit={env_run.returncode} stderr={env_run.stderr[-400:]}")
+        env_req = alt.snapshot()[-1]
+        require(
+            env_req["env"] == "test" and env_req["workspace"] == "ws-env",
+            f"ACC-75 env override not applied: {env_req}",
+        )
+
+        # 5. A group/other-readable token file is rejected before any request.
+        token_path.chmod(0o644)
+        loose = run(["agents", "ls", "--profile", "dev"])
+        require(loose.returncode == 3, f"ACC-75 loose token file exit={loose.returncode} want 3")
+        require("chmod 600" in loose.stderr, f"ACC-75 loose token stderr={loose.stderr!r}")
+        require(token_value not in loose.stdout and token_value not in loose.stderr, "ACC-75 loose token leaked")
+        require(len(api.snapshot()) == 1, "ACC-75 loose token file still issued a request")
+        token_path.chmod(0o600)
+
+        # 6. Missing profile is a stable usage/config error (flag and env form).
+        missing_runs = (
+            run(["agents", "ls", "--profile", "missing"]),
+            run(["agents", "ls"], {"ACP_PROD_PROFILE": "missing"}),
+        )
+        for missing in missing_runs:
+            require(missing.returncode == 2, f"ACC-75 missing profile exit={missing.returncode} want 2")
+            require(
+                'profile "missing" not found in ' + str(cfg_path) in missing.stderr,
+                f"ACC-75 missing profile stderr={missing.stderr!r}",
+            )
+            require(token_value not in missing.stdout and token_value not in missing.stderr, "ACC-75 missing profile leaked")
+        require(len(api.snapshot()) == 1 and len(alt.snapshot()) == 3, "ACC-75 missing profile issued a request")
+
+        # 7. A profile that stores a token value is rejected; only token_file is
+        #    an accepted credential reference.
+        leaky = run(["agents", "ls", "--profile", "leaky"])
+        require(leaky.returncode == 2, f"ACC-75 inline token exit={leaky.returncode} want 2")
+        require("token_file" in leaky.stderr, f"ACC-75 inline token stderr={leaky.stderr!r}")
+        require("acc75-inline-secret" not in leaky.stdout + leaky.stderr, "ACC-75 inline token echoed")
+        require(len(api.snapshot()) == 1, "ACC-75 inline token config issued a request")
+
+        # 8. A token in argv is rejected before any request.
+        argv_token = "acc75-argv-secret"
+        argv = run(["agents", "ls", "--profile", "dev", "--token", argv_token])
+        require(argv.returncode == 2, f"ACC-75 argv token exit={argv.returncode} want 2")
+        require("--token is not accepted" in argv.stderr, f"ACC-75 argv token stderr={argv.stderr!r}")
+        require(argv_token not in argv.stdout + argv.stderr, "ACC-75 argv token echoed")
+        require(len(api.snapshot()) == 1, "ACC-75 argv token issued a request")
+
+        # 9. The credential really lives in the 0600 file, not in config.json.
+        require(oct(token_path.stat().st_mode & 0o777) == "0o600", "ACC-75 token file is not 0600")
+        require(token_value not in cfg_path.read_text(encoding="utf-8"), "ACC-75 token value stored in config.json")
+
+        return [
+            f"profile dev -> api_url={api.base_url} env=dev workspace=ws-acc75 token_file=0600",
+            "ACP_PROD_PROFILE=alt selects the alt profile (env=prod workspace=ws-alt)",
+            "flag override --api/--env/--workspace wins over profile; env ACP_PROD_API_URL/ENV/WORKSPACE wins over profile",
+            "token_file 0644 rejected exit=3 with chmod 600 and no request; 0600 accepted",
+            'missing profile -> exit=2 `profile "missing" not found in <config>`; inline token -> exit=2; --token argv -> exit=2',
+            "token never on argv/stdout/stderr; config.json contains no token value",
+            "keychain login is not implemented; 0600 token file is the only credential storage claimed",
+        ]
+    finally:
+        api.stop()
+        alt.stop()
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -7464,6 +7707,23 @@ CASES: list[Case] = [
             "cursor produces resync exit 1 and a malformed cursor is a usage exit 2."
         ),
         fn=case_cli_events_tail_follow,
+    ),
+    Case(
+        id="ACC-75",
+        title="CLI profile config: api/env/workspace, 0600 token_file, no argv/output leak",
+        requirements=("FR-CLI3",),
+        description=(
+            "The real acp binary runs with a temporary HOME whose ~/.config/acp-prod/config.json "
+            "holds profiles.dev (api_url/env/workspace/token_file), profiles.alt and a profile that "
+            "stores an inline token. A loopback control plane records Authorization and "
+            "X-Environment-Id/X-Workspace-Id: --profile dev and ACP_PROD_PROFILE=alt select profiles, "
+            "flags and ACP_PROD_* env vars outrank profile values, and the 0600 token_file supplies "
+            "the bearer. chmod 0644 is rejected with exit 3 and no request; a missing profile is a "
+            "stable exit 2 `profile \"...\" not found`; an inline token is rejected; --token in argv "
+            "is rejected. The token never appears on argv/stdout/stderr or in config.json. Keychain "
+            "login is not implemented, so 0600 file storage is the only credential mechanism claimed."
+        ),
+        fn=case_cli_profile_config,
     ),
     Case(
         id="ACC-47",
