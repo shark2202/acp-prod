@@ -7184,17 +7184,17 @@ def case_environment_session_pinning(ctx: CaseContext) -> list[str]:
     object root and config root. A session is created and run on A; B is then
     probed for any ability to read, continue, migrate to or adopt that session,
     both while A is up and after A is stopped. Event and audit scopes are also
-    checked for cross-environment leakage. This does not prove FR-ENV2:
-    independent credentials/ingress/API keys are not exercised (both nodes use
-    the same bearer token), so ENV2 stays GAP.
+    checked for cross-environment leakage. Independent credentials/ingress are
+    not exercised here (both nodes use the default bearer); ACC-77 covers
+    FR-ENV2's per-deployment API key/ingress/DB/storage/config surfaces.
     """
     node_a = ServerFixture(ctx.server.repo_root)
     node_b = ServerFixture(ctx.server.repo_root)
     try:
         node_a.start(env_overrides={"ACP_PROD_ENV": "dev"})
         node_b.start(env_overrides={"ACP_PROD_ENV": "prod"})
-        api_a = HTTP(node_a.base_url)
-        api_b = HTTP(node_b.base_url)
+        api_a = HTTP(node_a.base_url, token=node_a.token)
+        api_b = HTTP(node_b.base_url, token=node_b.token)
 
         for attr in ("port", "data_dir", "config_dir", "work_root"):
             require(
@@ -7351,7 +7351,166 @@ def case_environment_session_pinning(ctx: CaseContext) -> list[str]:
             f"node B managed session={sid_b} turn={tid_b} succeeded source=api; {len(events_b)} SSE events all env=prod/session={sid_b}; B audit shows {resource_b_turn}",
             f"A stopped: process exited and port {node_a.port} is closed; B healthz/readyz=200, session={sid_b} and turn={tid_b} intact, second turn={tid_b2} succeeded",
             f"after A stopped B still GETs A's session as 404, event scope for {sid_a} stays empty ({len(frames_after)} events), and its list/audit never contains {sid_a}: no migration or takeover",
-            "FR-ENV2 stays GAP: DB/object/config roots and ports are separate, but independent credentials/ingress/API key are not demonstrated (both nodes accept the same bearer token).",
+            "FR-ENV2 is not claimed by this case: both nodes use the default bearer; ACC-77 exercises per-deployment API keys/ingress/DB/storage/config.",
+        ]
+    finally:
+        node_b.cleanup()
+        node_a.cleanup()
+
+
+# --- FR-ENV2: one deployment per environment, independent trust surfaces -----
+
+
+def _env2_401(resp: Any, label: str) -> None:
+    require(resp.status == 401, f"{label}: status={resp.status} want 401 body={resp.text[:300]}")
+    problem = resp.json() if resp.body else {}
+    require(
+        isinstance(problem, dict) and problem.get("code") == "unauthorized",
+        f"{label}: problem={problem} want code unauthorized",
+    )
+
+
+def case_environment_deployment_isolation(ctx: CaseContext) -> list[str]:
+    """FR-ENV2: two deployments expose fully independent environment surfaces.
+
+    Two real servers run in one test: node A as env=dev and node B as env=prod.
+    Each is started with its own bearer token, port, DB file, object root and
+    config root.  Each node answers health/readiness with its own credential and
+    whoami names its environment; the other node's token and an anonymous
+    request are rejected with 401 unauthorized on the /v1 API.  A managed
+    session is created and a real turn succeeds on A under A's token.  Node B
+    under B's token cannot read, list, continue or stream A's session, turns,
+    events or audit, and never echoes A's ids.  B independently creates and
+    runs its own session under its own token; A cannot see B's either.  The
+    case only claims FR-ENV2 PASS when independent API keys, ingress ports, DB
+    files, object roots and config roots are all observed.
+    """
+    token_a = "acceptance-env2-dev-token-not-a-secret"
+    token_b = "acceptance-env2-prod-token-not-a-secret"
+    node_a = ServerFixture(ctx.server.repo_root, token=token_a)
+    node_b = ServerFixture(ctx.server.repo_root, token=token_b)
+    try:
+        node_a.start(env_overrides={"ACP_PROD_ENV": "dev"})
+        node_b.start(env_overrides={"ACP_PROD_ENV": "prod"})
+        api_a = HTTP(node_a.base_url, token=node_a.token)
+        api_b = HTTP(node_b.base_url, token=node_b.token)
+        foreign_on_a = HTTP(node_a.base_url, token=token_b)
+        foreign_on_b = HTTP(node_b.base_url, token=token_a)
+        anon_a = HTTP(node_a.base_url, token="")
+        anon_b = HTTP(node_b.base_url, token="")
+
+        require(node_a.token != node_b.token, "the two deployments share a bearer token")
+        require(node_a.port != node_b.port, f"deployments share ingress port {node_a.port}")
+        require(node_a.base_url != node_b.base_url, f"deployments share ingress URL {node_a.base_url}")
+
+        db_a = node_a.data_dir / "acp.db"
+        db_b = node_b.data_dir / "acp.db"
+        objects_a = node_a.data_dir / "objects"
+        objects_b = node_b.data_dir / "objects"
+        for label, path_a, path_b in (
+            ("DB", db_a, db_b),
+            ("object root", objects_a, objects_b),
+            ("config root", node_a.config_dir, node_b.config_dir),
+            ("work root", node_a.work_root, node_b.work_root),
+        ):
+            require(path_a != path_b, f"deployments share {label}: A={path_a} B={path_b}")
+            require(path_a.exists(), f"node A {label} does not exist: {path_a}")
+            require(path_b.exists(), f"node B {label} does not exist: {path_b}")
+
+        # Each node answers its own health/readiness with its own credential.
+        for label, api in (("A", api_a), ("B", api_b)):
+            for path in ("/healthz", "/readyz"):
+                resp = api.get(path)
+                require(resp.status == 200, f"node {label} {path} with own token status={resp.status}")
+
+        who_a = _json(api_a.get("/v1/whoami"), 200, "whoami node A")
+        who_b = _json(api_b.get("/v1/whoami"), 200, "whoami node B")
+        require(who_a.get("environment_id") == "dev", f"node A env={who_a.get('environment_id')!r} want dev")
+        require(who_b.get("environment_id") == "prod", f"node B env={who_b.get('environment_id')!r} want prod")
+
+        # A credential issued for one deployment is not accepted by the other,
+        # and the API is closed without a credential.
+        for label, api in (("node A with B's token", foreign_on_a), ("node B with A's token", foreign_on_b)):
+            _env2_401(api.get("/v1/whoami"), label + " whoami")
+            _env2_401(api.get("/v1/sessions?limit=100"), label + " list sessions")
+        for label, api in (("node A without token", anon_a), ("node B without token", anon_b)):
+            _env2_401(api.get("/v1/whoami"), label + " whoami")
+            _env2_401(api.get("/v1/sessions?limit=100"), label + " list sessions")
+        require(api_a.get("/v1/sessions?limit=100").status == 200, "node A rejects its own token on list sessions")
+        require(api_b.get("/v1/sessions?limit=100").status == 200, "node B rejects its own token on list sessions")
+
+        # A real managed session and turn on A, under A's token only.
+        sid_a, detail_a = _create_session_http(api_a, "env2-node-a")
+        require(detail_a.get("mode") == "managed", f"node A session mode={detail_a.get('mode')!r} want managed")
+        tid_a, turn_a = _run_prompt(api_a, sid_a, "env2 turn on node a")
+        require(turn_a.get("status") == "succeeded", f"node A turn={turn_a}")
+
+        # B, authenticated as itself, must not be able to reach A's resources.
+        cross = api_b.get(f"/v1/sessions/{sid_a}")
+        require(cross.status == 404, f"node B GET A session status={cross.status} want 404: {cross.text[:300]}")
+        require((cross.json() or {}).get("code") == "not_found", f"node B GET A session problem={cross.text[:300]}")
+        require(sid_a not in cross.text, "node B 404 echoed A's session id")
+
+        listed_b = _session_list(api_b)
+        require(all(row.get("id") != sid_a for row in listed_b), f"node B list exposed A's session: {listed_b}")
+        require(sid_a not in json.dumps(listed_b), "node B session list body contains A's session id")
+
+        turns_cross = api_b.get(f"/v1/sessions/{sid_a}/turns")
+        if turns_cross.status == 200:
+            require(_items(turns_cross.json() or {}) == [], f"node B listed A's turns: {turns_cross.text[:300]}")
+            require(sid_a not in turns_cross.text, "node B turns list echoed A's session id")
+            turns_cross_note = "turns=200 empty"
+        else:
+            require(turns_cross.status == 404, f"node B list A turns status={turns_cross.status} want 404 or empty 200")
+            turns_cross_note = f"turns={turns_cross.status}"
+
+        turn_cross = api_b.get(f"/v1/turns/{tid_a}")
+        require(turn_cross.status == 404, f"node B GET A turn status={turn_cross.status} want 404")
+        require(tid_a not in turn_cross.text, "node B 404 echoed A's turn id")
+        takeover = api_b.post(f"/v1/sessions/{sid_a}/turns", {"text": "env2 cross-environment write"})
+        require(takeover.status == 404, f"node B turn into A session status={takeover.status} want 404: {takeover.text[:300]}")
+        require(sid_a not in takeover.text, "node B takeover 404 echoed A's session id")
+
+        audit_b = _audit_rows(api_b)
+        require(all(sid_a not in json.dumps(row) for row in audit_b), f"node B audit references A's session: {audit_b}")
+
+        conn, resp = _sse_open_for(api_b, f"/v1/events?session_id={sid_a}", timeout=2.0)
+        try:
+            frames_cross = _sse_read_until_turn_completed(resp)
+        finally:
+            conn.close()
+        require(frames_cross == [], f"node B event scope delivered A's session events: {frames_cross}")
+
+        # B independently creates and runs its own session under B's token.
+        sid_b, detail_b = _create_session_http(api_b, "env2-node-b")
+        require(detail_b.get("mode") == "managed", f"node B session mode={detail_b.get('mode')!r} want managed")
+        tid_b, turn_b = _run_prompt(api_b, sid_b, "env2 turn on node b")
+        require(turn_b.get("status") == "succeeded", f"node B turn={turn_b}")
+        audit_b = _audit_rows(api_b)
+        require(all(sid_a not in json.dumps(row) for row in audit_b), f"node B audit references A's session: {audit_b}")
+        cross_a = api_a.get(f"/v1/sessions/{sid_b}")
+        require(cross_a.status == 404, f"node A GET B session status={cross_a.status} want 404")
+        require(sid_b not in cross_a.text, "node A 404 echoed B's session id")
+        listed_a = _session_list(api_a)
+        require(sid_b not in json.dumps(listed_a), "node A session list body contains B's session id")
+        audit_a = _audit_rows(api_a)
+        require(all(sid_b not in json.dumps(row) for row in audit_a), f"node A audit references B's session: {audit_a}")
+        require(any(row.get("resource") == f"/v1/sessions/{sid_b}/turns" for row in audit_b), f"node B audit lacks its own turn resource: {audit_b}")
+
+        # The two deployments own distinct, present storage roots and non-empty
+        # database files.
+        for label, path in (("node A DB", db_a), ("node B DB", db_b)):
+            require(path.is_file() and path.stat().st_size > 0, f"{label} missing or empty: {path}")
+
+        return [
+            f"node A env=dev url={node_a.base_url} port={node_a.port} db={db_a} objects={objects_a} config={node_a.config_dir}",
+            f"node B env=prod url={node_b.base_url} port={node_b.port} db={db_b} objects={objects_b} config={node_b.config_dir}",
+            "credentials: each node accepts only its own bearer (own whoami/list=200); B token on A=401 unauthorized, A token on B=401 unauthorized, no token=401 unauthorized",
+            "ingress/storage: ports and DB/object/config/work paths are distinct and all present; both DB files are non-empty",
+            f"node A managed session={sid_a} turn={tid_a} succeeded under A's token",
+            f"node B under B's token cannot read A: GET session=404 not_found (no id echo), list excludes it, {turns_cross_note}, GET turn=404, POST turn=404; audit/event scope contain no A id",
+            f"node B managed session={sid_b} turn={tid_b} succeeded under B's token; A GET B session=404 and A list/audit never contain B's id",
+            "FR-ENV2 PASS: independent API keys, ingress ports, DB files, object roots and config roots demonstrated on two real deployments",
         ]
     finally:
         node_b.cleanup()
@@ -8249,11 +8408,29 @@ CASES: list[Case] = [
             "X-Environment-Id/query scope, cannot create a session in dev, delivers no A-session events, and "
             "its audit never references A. B independently creates its own managed session and turn, whose "
             "events carry environment_id=prod. Stopping A leaves B's health and its session/turn intact, a "
-            "second B turn succeeds, and B still 404s A's session and never adopts it. FR-ENV2 stays GAP: "
-            "separate DB/object/config roots and ports are observed, but independent credentials, ingress and "
-            "API keys are not demonstrated (both nodes accept the same bearer token)."
+            "second B turn succeeds, and B still 404s A's session and never adopts it. FR-ENV2 is not "
+            "claimed here: both nodes use the default bearer, so independent credentials/ingress/API keys "
+            "are left to ACC-77."
         ),
         fn=case_environment_session_pinning,
+    ),
+    Case(
+        id="ACC-77",
+        title="Independent deployments: per-environment API key, ingress, DB, object/config roots",
+        requirements=("FR-ENV2",),
+        description=(
+            "Two real ServerFixture deployments run in one test: node A env=dev and node B env=prod, each "
+            "started with its own bearer token and its own free port/DB/object root/config root. Each node's "
+            "health/ready and whoami succeed under its own token and name its environment; the other node's "
+            "token and an anonymous request are 401 unauthorized on /v1. A managed session and real turn "
+            "succeed on A under A's token. Node B under B's token gets 404 not_found (id not echoed) for A's "
+            "session, cannot list it, gets an empty/404 turn list and 404 for the turn and for a turn write, "
+            "and its audit and SSE event scope never contain A's id. B independently creates and runs its own "
+            "session under B's token, and A cannot read B's session/list/audit. DB/object/config/work paths "
+            "are asserted distinct and present and both DB files non-empty, so FR-ENV2 PASS is only claimed "
+            "when independent credentials, ingress, DB, storage and config roots are all demonstrated."
+        ),
+        fn=case_environment_deployment_isolation,
     ),
     Case(
         id="ACC-75",
