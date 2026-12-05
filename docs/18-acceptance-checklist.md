@@ -467,6 +467,12 @@ FR 域计数（供 §1 行校验）：
 - [x] 修复 `app` 二进制的 CLI 入口未启用 profile 的问题（`cli.New("","").WithProfiles()`），与 `cmd/acp` 一致。
 - [x] 全量 **72/72 PASS**，FR **99/116**、17 GAP；测试 **464 internal / 465 internal+cmd**。
 - [ ] 边界：keychain/OIDC login 未实现；仅 0600 token_file。
+### P51 SND4 真实 email reserve 与抑制 — **已交付（本轮）**
+
+- [x] **FR-SND4 PASS**（`ACC-76`）：真实 server + loopback SMTP sink，`ACP_PROD_SENDER_EMAIL_ADDR` 启用 email transport；首封 email `200 status=sent` 且 sink 收到正确 envelope；抑制地址 `200 status=suppressed` 且不产生第二封/第二连接；`daily_limit=1` 耗尽返回 429 `quota_exceeded`、审计行 `failed/quota_exceeded`。ACC-66/67/76 共同覆盖 idempotency/URL policy/quota/availability/suppression。
+- [x] `--sender-email-addr` / `ACP_PROD_SENDER_EMAIL_ADDR` 已接入 appserver；空值保持禁用。
+- [x] 全量 **73/73 PASS**，FR **100/116**、16 GAP；测试 **464 internal / 465 internal+cmd**。
+- [ ] 边界：只配置 SMTP host:port，未配置认证/TLS 凭据；真实 ESP/SPF/DKIM/DMARC 外呼未验证。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -478,7 +484,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（72 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**72 PASS / 0 FAIL**；FR 已映射 99/116，其余 17 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（73 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**73 PASS / 0 FAIL**；FR 已映射 100/116，其余 16 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
