@@ -69,6 +69,11 @@ type Config struct {
 	ClassifierAPIKeyRef    string
 	ClassifierTimeout      time.Duration
 	ClassifierAllowPrivate bool
+
+	// SupervisionCallbackURL is the notifier's outbound webhook target (FR-SEN6).
+	// Empty disables the callback channel; the default inbox+callback fan-out then
+	// records callback as skipped instead of failing.
+	SupervisionCallbackURL string
 }
 
 // ParseConfig parses serve flags with the documented precedence. getenv is
@@ -107,6 +112,7 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	fs.DurationVar(&cfg.TurnTimeout, "turn-timeout", envDuration(getenv, "ACP_PROD_TURN_TIMEOUT", 30*time.Minute), "bound on one session/prompt before cancel/fail (FR-T4)")
 	fs.DurationVar(&cfg.ReclaimInterval, "reclaim-interval", envDuration(getenv, "ACP_PROD_RECLAIM_INTERVAL", 30*time.Second), "idle/max-resident reclaim scan cadence")
 	fs.StringVar(&cfg.SenderEmailAddr, "sender-email-addr", envOr(getenv, "ACP_PROD_SENDER_EMAIL_ADDR", ""), "SMTP host:port for email senders (empty disables)")
+	fs.StringVar(&cfg.SupervisionCallbackURL, "supervision-callback-url", envOr(getenv, "ACP_PROD_SUPERVISION_CALLBACK_URL", ""), "notifier callback webhook URL (https, public; empty disables the callback channel)")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -162,6 +168,7 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	cfg.DailyTurns = envInt(getenv, "ACP_PROD_WORKSPACE_DAILY_TURNS", 0)
 	cfg.SenderRate = ratePerMinute(envInt(getenv, "ACP_PROD_SENDER_RATE", 0))
 	cfg.SenderEmailAddr = strings.TrimSpace(cfg.SenderEmailAddr)
+	cfg.SupervisionCallbackURL = strings.TrimSpace(cfg.SupervisionCallbackURL)
 	cfg.EventCallbackAllowPrivate = getenv("ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE") == "1"
 	cfg.ClassifierURL = getenv("ACP_PROD_CLASSIFIER_URL")
 	cfg.ClassifierModel = getenv("ACP_PROD_CLASSIFIER_MODEL")

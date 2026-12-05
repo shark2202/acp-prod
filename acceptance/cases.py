@@ -1719,11 +1719,164 @@ def _escalation_by_id(ctx: CaseContext, sid: str, esc_id: str) -> dict[str, Any]
     raise AcceptanceFailure(f"session {sid} has no escalation {esc_id}: {_escalations_for(ctx, sid)}")
 
 
+def _wait_escalation_ready(ctx: CaseContext, sid: str, kind: str, timeout: float = 20.0) -> dict[str, Any]:
+    """Wait until an open-like escalation has its per-channel notifications recorded.
+
+    The escalation row is committed before notification I/O, so a read that only
+    filters by kind can observe status=open with an empty notifications list.
+    """
+    deadline = time.monotonic() + timeout
+    last: list[dict[str, Any]] = []
+    while time.monotonic() < deadline:
+        last = [e for e in _escalations_for(ctx, sid) if e.get("kind") == kind]
+        for esc in last:
+            if esc.get("status") in OPEN_ESCALATION_STATUS and esc.get("notifications"):
+                return esc
+        time.sleep(0.2)
+    raise AcceptanceFailure(f"session {sid} escalation {kind} never recorded notifications: {last}")
+
+
+def _sen6_escalation_events(server: ServerFixture, esc_id: str) -> list[dict[str, Any]]:
+    """Read the supervision timeline for one escalation (acceptance DB probe)."""
+    db_path = server.data_dir / "acp.db"
+    with sqlite3.connect(str(db_path), timeout=5) as db:
+        rows = db.execute(
+            "SELECT type, COALESCE(data,'') FROM escalation_event "
+            "WHERE escalation_id = ? ORDER BY created_at, rowid",
+            (esc_id,),
+        ).fetchall()
+    out: list[dict[str, Any]] = []
+    for typ, raw in rows:
+        try:
+            data = json.loads(raw) if raw else {}
+        except Exception:  # noqa: BLE001 - malformed DB data is a test failure
+            data = {}
+        out.append({"type": str(typ), "data": data})
+    return out
+
+
 def _restart_server(ctx: CaseContext) -> None:
     """Restart the real server against the same data dir (black-box restart)."""
     ctx.server.stop()
     ctx.server.start()
     ctx.http.base_url = ctx.server.base_url
+
+
+def case_default_notifier_callback_isolation(ctx: CaseContext) -> list[str]:
+    """FR-SEN6: default inbox+callback; a callback failure never rolls back.
+
+    A dedicated real server is started with ACP_PROD_SUPERVISION_CALLBACK_URL
+    pointing at an unresolvable public host.  No modules.notifiers or
+    notify_order is set, so the evaluator must use its inbox+callback default.
+    The callback attempt fails while the durable inbox (the escalation row)
+    succeeds: the escalation becomes awaiting_reply and the per-channel
+    notifications record inbox=delivered and callback=failed with an error code.
+    The real event timeline must contain escalation.notified (inbox) and
+    escalation.notify_failed (callback).  The escalation stays readable and a
+    human reply resolves it and wakes the session with source=supervision_reply;
+    a callback failure neither closes nor rolls back the escalation.
+    """
+    callback_url = "https://callback.invalid/acp"
+    node = ServerFixture(ctx.server.repo_root)
+    try:
+        node.start(env_overrides={"ACP_PROD_SUPERVISION_CALLBACK_URL": callback_url})
+        api = HTTP(node.base_url, token=node.token)
+        node_ctx = CaseContext(node.repo_root, node, api)
+
+        sid, _ = _create_session_http(api, "acceptance-sen6-callback")
+        _set_supervision_policy(node_ctx, sid, classify_after_seconds=0)
+        _park(node_ctx, sid, "ask_user")
+        esc = _wait_escalation_ready(node_ctx, sid, "question")
+        esc_id = str(esc.get("id"))
+        require(bool(esc_id), f"escalation missing id: {esc}")
+
+        notifications = [n for n in (esc.get("notifications") or []) if isinstance(n, dict)]
+        require(
+            len(notifications) == 2,
+            f"default channels must be exactly inbox+callback: {esc.get('notifications')}",
+        )
+        by_channel = {str(n.get("channel")): n for n in notifications}
+        require(set(by_channel) == {"inbox", "callback"}, f"notification channels={notifications}")
+        inbox = by_channel["inbox"]
+        callback = by_channel["callback"]
+        require(inbox.get("status") == "delivered", f"inbox receipt={inbox}")
+        require(bool(inbox.get("delivery_id")), f"inbox receipt has no delivery id: {inbox}")
+        require(callback.get("status") == "failed", f"callback receipt={callback}")
+        require(bool(callback.get("error_code")), f"callback failure has no error code: {callback}")
+        require(
+            esc.get("status") == "awaiting_reply",
+            f"one delivered channel must yield awaiting_reply, got {esc.get('status')}: {esc}",
+        )
+
+        timeline = _sen15_events(node, sid)
+        notified = [
+            e for e in timeline
+            if e["type"] == "escalation.notified"
+            and e["data"].get("escalation_id") == esc_id
+            and e["data"].get("channel") == "inbox"
+        ]
+        notify_failed = [
+            e for e in timeline
+            if e["type"] == "escalation.notify_failed"
+            and e["data"].get("escalation_id") == esc_id
+            and e["data"].get("channel") == "callback"
+        ]
+        require(bool(notified), f"no escalation.notified for inbox in event timeline: {timeline}")
+        require(bool(notify_failed), f"no escalation.notify_failed for callback in event timeline: {timeline}")
+
+        supervision = _sen6_escalation_events(node, esc_id)
+        require(
+            any(e["type"] == "notified" and e["data"].get("channel") == "inbox" for e in supervision),
+            f"no notified supervision timeline entry: {supervision}",
+        )
+        require(
+            any(e["type"] == "notify_failed" and e["data"].get("channel") == "callback" for e in supervision),
+            f"no notify_failed supervision timeline entry: {supervision}",
+        )
+
+        # Durable read after the failed callback: still open-like and unchanged.
+        durable = _escalation_by_id(node_ctx, sid, esc_id)
+        require(
+            durable.get("status") == "awaiting_reply",
+            f"callback failure rolled back the escalation: {durable}",
+        )
+        require(
+            durable.get("notifications") == notifications,
+            f"notifications changed after the callback failure: {durable}",
+        )
+
+        text = "Human answer: callback failure acknowledged; proceed."
+        reply = _json(
+            api.post(f"/v1/escalations/{esc_id}/reply", {"text": text}),
+            200,
+            "reply after callback failure",
+        )
+        require(
+            reply.get("status") == "resolved" and reply.get("resolution") == "resolved",
+            f"reply did not resolve the escalation: {reply}",
+        )
+        require(reply.get("reply") == text, f"reply text not persisted: {reply}")
+
+        turns = _wait_session_turns(node_ctx, sid, 1)
+        injected = [
+            t for t in turns
+            if t.get("source") == "supervision_reply" and _turn_text(t) == text
+        ]
+        require(len(injected) == 1, f"reply did not wake a supervision_reply turn: {turns}")
+        require(injected[0].get("status") == "succeeded", f"reply turn={injected[0]}")
+
+        resolved = _escalation_by_id(node_ctx, sid, esc_id)
+        require(resolved.get("status") == "resolved", f"escalation not resolved after reply: {resolved}")
+
+        return [
+            f"server={node.base_url} callback_url={callback_url}; no modules.notifiers/notify_order so default channels=inbox+callback",
+            f"session={sid} escalation={esc_id} status=awaiting_reply notifications={json.dumps(notifications)}",
+            f"callback error_code={callback.get('error_code')}; escalation stayed readable and open-like",
+            f"event timeline: {len(notified)} escalation.notified(inbox), {len(notify_failed)} escalation.notify_failed(callback); supervision timeline: {[e['type'] for e in supervision]}",
+            f"human reply resolved {esc_id} and injected supervision_reply turn={injected[0].get('id')}",
+        ]
+    finally:
+        node.cleanup()
 
 
 def case_escalation_persistence_supersede(ctx: CaseContext) -> list[str]:
@@ -8448,6 +8601,22 @@ CASES: list[Case] = [
             "login is not implemented, so 0600 file storage is the only credential mechanism claimed."
         ),
         fn=case_cli_profile_config,
+    ),
+    Case(
+        id="ACC-78",
+        title="Default inbox+callback notifier isolates a callback failure from the escalation",
+        requirements=("FR-SEN6",),
+        description=(
+            "A real server is started with ACP_PROD_SUPERVISION_CALLBACK_URL=https://callback.invalid/acp "
+            "and no modules.notifiers/notify_order, so a parked session escalates through the default "
+            "inbox+callback channel set. The callback attempt fails while the durable inbox succeeds: the "
+            "escalation is awaiting_reply with exactly one inbox=delivered receipt and one callback=failed "
+            "receipt carrying an error code, and both escalation.notified(inbox) and "
+            "escalation.notify_failed(callback) appear in the event and supervision timelines. The "
+            "escalation stays readable and a human reply resolves it and wakes a supervision_reply turn, "
+            "proving the callback failure neither closed nor rolled back the escalation."
+        ),
+        fn=case_default_notifier_callback_isolation,
     ),
     Case(
         id="ACC-47",

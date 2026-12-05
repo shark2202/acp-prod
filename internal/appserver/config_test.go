@@ -86,6 +86,37 @@ func TestParseConfigSenderEmailAddr(t *testing.T) {
 	}
 }
 
+func TestParseConfigSupervisionCallbackURL(t *testing.T) {
+	cfg, err := ParseConfig(nil, envMap(map[string]string{
+		"ACP_PROD_SUPERVISION_CALLBACK_URL": "  https://callback.example.test/acp  ",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SupervisionCallbackURL != "https://callback.example.test/acp" {
+		t.Fatalf("env callback url=%q", cfg.SupervisionCallbackURL)
+	}
+
+	cfg, err = ParseConfig(
+		[]string{"--supervision-callback-url", " https://flag.example.test/hook "},
+		envMap(map[string]string{"ACP_PROD_SUPERVISION_CALLBACK_URL": "https://env.example.test/ignored"}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SupervisionCallbackURL != "https://flag.example.test/hook" {
+		t.Fatalf("flag callback url=%q", cfg.SupervisionCallbackURL)
+	}
+
+	cfg, err = ParseConfig(nil, envMap(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SupervisionCallbackURL != "" {
+		t.Fatalf("default callback url=%q want empty (disables callback)", cfg.SupervisionCallbackURL)
+	}
+}
+
 func TestParseConfigRejectsInvalidAgentEnv(t *testing.T) {
 	_, err := ParseConfig(nil, envMap(map[string]string{"ACP_PROD_AGENT_ENV_JSON": `["not","an","object"]`}))
 	if err == nil {
