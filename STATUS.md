@@ -8,11 +8,11 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `b2eb8bc` |
-| 独立验收 | **71/71 PASS**，FR **98/116**，18 GAP |
-| 测试函数 | **460 internal / 461 internal+cmd** |
+| 代码/证据 HEAD | `459a516` |
+| 独立验收 | **72/72 PASS**，FR **99/116**，17 GAP |
+| 测试函数 | **464 internal / 465 internal+cmd** |
 | `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
-| 门禁 | `make a0` PASS；`release_gate` PASS（`b2eb8bc`）；claims/closure **37/37**/consistency **35/35** PASS |
+| 门禁 | `make a0` PASS；`release_gate` PASS（`459a516`）；claims/closure **37/37**/consistency **35/35** PASS |
 
 P25–P42 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN16 已由 P45/ACC-70 补齐）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 v1/v2 协商由 P42 交付；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；response_duplicate 由 P41 交付；ACP v1/v2 协商由 P42 交付（v2 仅 initialize+共用 session/prompt）；P6/P7 仍为 GAP。
 
@@ -695,6 +695,8 @@ D 经四轮**自派子代理**对抗式复验（默认 FAIL、只读、探针用
 - 2026-12-05T05:52Z **P48：CLI6 本地 DB 管理完整面**：新增 `db vacuum` 与 `shell --read-only`（一次性 stdin 查询、只读连接 + query_only、拒绝写/多语句），ACC-73 真实覆盖 migrate/backup/check/幂等 migrate/vacuum/只读 SELECT/写拒绝；FR-CLI6 PASS。全量 **70/70 PASS**、FR **97/116**、19 GAP；测试 **460 internal / 461 internal+cmd**。边界：vacuum 活跃写库受 busy timeout 影响；--db 由 ACP_PROD_DB 提供。
 
 - 2026-12-05T07:30Z **P49：ENV3 会话环境钉定**：ACC-74 用两个真实环境节点（dev/prod，独立端口/DB/object/config）验证 A 的 session/turn 只在 A；B 读/写/列表均 404，事件/审计无 A 数据；B 独立运行；停 A 后 B 健康且不接管。FR-ENV3 PASS。全量 **71/71 PASS**、FR **98/116**、18 GAP；测试 **460 internal / 461 internal+cmd**。边界：ENV2 仍 GAP（共用静态 token，未证独立凭据/ingress/API key）；foreign session turns 空 200 非 404，不泄露数据。
+
+- 2026-12-05T07:39Z **P50：CLI3 profile + 0600 token_file**：ACC-75 真实 acp 验证 --profile/ACP_PROD_PROFILE 选择 api_url/env/workspace/token_file，flags/env 覆盖 profile，0600 有效、0644 exit 3 不发请求、缺失 profile exit 2、内联/argv token 拒绝、token 不出现在输出/config；app CLI 入口也启用 profiles。FR-CLI3 PASS。全量 **72/72 PASS**、FR **99/116**、17 GAP；测试 **464 internal / 465 internal+cmd**。边界：keychain/OIDC login 未实现。
 
 ## 7. 可复跑命令（提交/门禁用）
 ```

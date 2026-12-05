@@ -62,7 +62,7 @@ CLI 的环境（`--env`）必须与 token 绑定环境一致，否则服务端�
 | `--env <dev\|test\|uat\|prod>` | `ACP_PROD_ENV`（§13.1 同名） | profile `env` | 环境硬边界；与 token 绑定一致，否则 404 |
 | `--workspace <id>` | `ACP_PROD_WORKSPACE`（§13.1 同名） | profile `workspace` | 工作区 |
 | `--profile <name>` | `ACP_PROD_PROFILE` | `default` | 选择 profile |
-| `--config <path>` | `ACP_PROD_CONFIG` | `~/.config/acp-prod/config.json` | profile 文件路径 |
+| `--config <path>` | `ACP_PROD_CONFIG` | `~/.config/acp-prod/config.json` | profile 文件路径；目录形式可用 `ACP_PROD_CONFIG_DIR/config.json` |
 | `--output <json\|table\|yaml>` | `ACP_PROD_OUTPUT` | 非 tty `json` | 输出格式；`yaml` 仅输出，输入仍只收 JSON |
 | `--no-color` | `NO_COLOR` | false | 关闭颜色 |
 | `--timeout <dur>` | `ACP_PROD_TIMEOUT` | `30s` | 单请求超时 |
@@ -247,7 +247,7 @@ acp-prod login [--profile <name>] [--api <url>] [--env <env>] [--workspace <id>]
 | `--no-browser` | false | 不自动开浏览器，打印 URL/码 |
 | `--token-stdin` | false | 直接粘贴 token（CI）；写 keychain / 0600 文件 |
 
-token 不写 argv、不写日志、不写 shell history。成功后写入 `profiles.<name>`，`whoami` 可自检。
+token 不写 argv、不写日志、不写 shell history。**当前构建未实现 OIDC login/logout**；可用 `--token-stdin` 或 0600 文件提供 token，并在 `profiles.<name>.token_file` 引用。
 
 ### 6.2 `logout`
 
@@ -255,7 +255,7 @@ token 不写 argv、不写日志、不写 shell history。成功后写入 `profi
 acp-prod logout [--profile <name>] [--all]
 ```
 
-删除 token（keychain / 0600）；`--all` 清所有 profile 的 token。profile 定义本身保留。
+规划中的 logout；当前构建只支持 0600 token_file，未实现 keychain/OIDC token 删除。
 
 ### 6.3 `whoami`
 

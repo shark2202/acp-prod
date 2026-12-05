@@ -95,8 +95,7 @@ func withUI(api http.Handler) http.Handler {
 }
 
 func runCLI(args []string) {
-	base := envOr("ACP_PROD_API_URL", "http://127.0.0.1:8080")
-	runner := cli.New(base, "")
+	runner := cli.New("", "").WithProfiles()
 	if dbPath := os.Getenv("ACP_PROD_DB"); dbPath != "" {
 		runner = runner.WithMaintenance(cli.DBMaintenance{
 			Backup: func(ctx context.Context, dst string) error {

@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 53 / 72 |
 | OpenAPI 已路由 | 72 / 72（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 460（internal）/ 461（internal+cmd） |
+| 测试函数 | 464（internal）/ 465（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -454,13 +454,19 @@ FR 域计数（供 §1 行校验）：
 
 - [x] **FR-CLI6 PASS**（`ACC-73`）：真实 `acp` + 临时 DB 覆盖 `db migrate`、`backup --to`、`check`、幂等 migrate、`vacuum`、`shell --read-only SELECT`；写语句 exit 2 且行数不变；缺少 `--read-only` exit 2。
 - [x] `db shell` 一次性 stdin 查询（非交互 REPL），只读连接 `mode=ro` + `PRAGMA query_only=1`，拒绝多语句/PRAGMA 赋值；无 HTTP/网络暴露。
-- [x] 全量 **70/70 PASS**，FR **97/116**、19 GAP；测试 **460 internal / 461 internal+cmd**。
+- [x] 全量 **70/70 PASS**，FR **97/116**、19 GAP；当时测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：`vacuum` 在活跃写库上可能受 SQLite busy timeout 影响；`--db` 仍通过 `ACP_PROD_DB` 提供，不是独立全局 flag。
 ### P49 ENV3 会话环境钉定 — **已交付（本轮）**
 
 - [x] **FR-ENV3 PASS**（`ACC-74`）：两个真实 ServerFixture（`ACP_PROD_ENV=dev`/`prod`，独立端口/DB/object/config）验证 A 的 session 与 turn 只在 A；B GET/list/turn 全部 404，事件/审计无 A 数据；B 独立运行自己的 session；停 A 后 B 健康、数据完整、仍不接管 A。
-- [x] 全量 **71/71 PASS**，FR **98/116**、18 GAP；测试 **460 internal / 461 internal+cmd**。
+- [x] 全量 **71/71 PASS**，FR **98/116**、18 GAP；当时测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：FR-ENV2 仍 GAP（两节点共用静态 `ACP_PROD_TOKEN`，未证独立凭据/ingress/API key）；`GET /v1/sessions/{foreign}/turns` 返回空 200 而非 404（不泄露数据，已记录）。
+### P50 CLI3 profile 与 0600 token_file — **已交付（本轮）**
+
+- [x] **FR-CLI3 PASS**（`ACC-75`）：真实 `acp` + 临时 HOME/config 验证 `--profile`/`ACP_PROD_PROFILE` 选择 `profiles.<name>.{api_url,env,workspace,token_file}`；flags/env 覆盖 profile；0600 token_file 提供 Bearer；0644 拒绝 exit 3 且不发请求；缺失 profile exit 2；内联 token/argv token 拒绝；token 不出现在输出/config。
+- [x] 修复 `app` 二进制的 CLI 入口未启用 profile 的问题（`cli.New("","").WithProfiles()`），与 `cmd/acp` 一致。
+- [x] 全量 **72/72 PASS**，FR **99/116**、17 GAP；测试 **464 internal / 465 internal+cmd**。
+- [ ] 边界：keychain/OIDC login 未实现；仅 0600 token_file。
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -472,7 +478,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（71 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**71 PASS / 0 FAIL**；FR 已映射 98/116，其余 18 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（72 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**72 PASS / 0 FAIL**；FR 已映射 99/116，其余 17 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
