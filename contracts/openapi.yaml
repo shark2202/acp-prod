@@ -953,7 +953,15 @@ paths:
     post:
       tags: [Messages]
       operationId: sendSenderMessage
-      summary: Accept an outbound message for one sender
+      deprecated: true
+      x-acp-alias-of: /v1/messages
+      summary: Accept an outbound message for one sender (alias of POST /v1/messages)
+      description: |
+        Alias operation. internal/api/b.go:59 and :60 register this path and
+        POST /v1/messages to the same handler (handleAcceptMessage), so both accept
+        the identical body and the sender_id in the path is not required to match
+        it. Canonical operation is POST /v1/messages (operationId sendMessage).
+        Retained for existing integrations; no removal date is set yet.
       parameters:
         - name: sender_id
           in: path
