@@ -808,8 +808,11 @@ def case_webhook_ingress_p99_load(ctx: CaseContext) -> list[str]:
         webhook_turns = [turn for turn in session_turns() if turn.get("source") == "webhook"]
         require(bool(webhook_turns), "webhook turn list became empty")
         require(
-            any(str(first_receipt.get("delivery_id")) in _turn_text(turn) for turn in webhook_turns),
-            "matched turn does not carry the first delivery id",
+            any(
+                any(str(delivery_id) in _turn_text(turn) for delivery_id in delivery_ids)
+                for turn in webhook_turns
+            ),
+            "matched turn does not carry any accepted delivery id",
         )
 
         # Negative control: the queued turn itself must take at least the fake

@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 55 / 74 |
 | OpenAPI 已路由 | 74 / 74（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 471（internal）/ 472（internal+cmd） |
+| 测试函数 | 475（internal）/ 476（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -509,6 +509,13 @@ FR 域计数（供 §1 行校验）：
 - [x] 全量 **79/79 PASS**，FR **105/116**、11 GAP；测试基线 **471 internal / 472 internal+cmd**。
 - [ ] 边界：负载为单机 20 并发 × 5 波，不等于多租户生产洪峰。
 
+### P58 E4 有界订阅 lag/resync — **已交付（本轮）**
+
+- [x] **FR-E4 PASS**（`ACC-83`）：`ACP_PROD_EVENT_SUB_BUFFER=4`；慢 SSE 不读时事件写者不阻塞，收到 `resync reason=lag`（last_seq=1436、next_real_seq=3608、gap=2171）；快 SSE 收到 3595 个严格递增 seq；turn POST p99 6.7ms/峰值 26.2ms；healthz/readyz 200。
+- [x] 订阅缓冲可配（默认 1024，范围 4..65536，非法启动失败）；溢出合成 `stream.lag` 只转 resync，不暴露为普通事件。
+- [x] 全量 **80/80 PASS**，FR **106/116**、10 GAP；测试 **475 internal / 476 internal+cmd**。
+- [ ] 边界：lag 计数按匹配事件计算；WS/SSE 共用该 resync，未单独压测每连接帧队列上限。
+
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -520,7 +527,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（79 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**79 PASS / 0 FAIL**；FR 已映射 105/116，其余 11 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（80 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**80 PASS / 0 FAIL**；FR 已映射 106/116，其余 10 明确为 GAP。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
