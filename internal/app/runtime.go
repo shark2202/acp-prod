@@ -322,7 +322,7 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		_ = database.Close()
 		return nil, err
 	}
-	agents, err := newAgentRegistry(ctx, database, cfg.AgentKey, cfg.AgentArgv, "managed", cfg.WorkspaceID, cfg.EnvironmentID)
+	agents, err := newAgentRegistry(ctx, database, cfg.AgentKey, cfg.AgentArgv, "managed", cfg.WorkspaceID, cfg.EnvironmentID, cfg.ACPProtocolVersion)
 	if err != nil {
 		_ = database.Close()
 		return nil, fmt.Errorf("app: agent registry: %w", err)

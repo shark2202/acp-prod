@@ -168,6 +168,7 @@ acp-prod serve [flags]
 | `--pid-file <path>` | 无 | `ACP_PROD_PID_FILE` | 守护 PID 文件 |
 | `--graceful-shutdown <dur>` | `30s` | `ACP_PROD_GRACEFUL_SHUTDOWN_SECONDS` | 排空等待 |
 | `--turn-timeout <dur>` | `30m` | `ACP_PROD_TURN_TIMEOUT` | 单次 session/prompt 上限；到点 cancel 并标记 `turn_timeout`（FR-T4） |
+| `--acp-protocol-version <1\|2>` | `1` | `ACP_PROD_ACP_PROTOCOL_VERSION` | ACP `initialize.protocolVersion`；1 稳定，2 预览，其他值启动拒绝（FR-S7） |
 | `--no-watch` | false | — | 关闭文件面热更新（[09 §3](09-config-and-mcp.md)） |
 | `--check` | false | — | 只做配置校验后退出，不常驻 |
 | `--boot-token-stdin` | false | — | 从 stdin 读引导 token（`ACP_PROD_BOOTSTRAP_ADMIN_TOKEN`），避免 argv 泄露 |

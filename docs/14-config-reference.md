@@ -560,6 +560,7 @@ stdio 传输无监听地址：由 TUI/IDE 作为 agent 条目拉起 `acp-prod ga
 | `ACP_PROD_WORKSPACE_MAX_SESSIONS` | `0` | workspace 最大非终态会话数（FR-OPS3；0 关闭） |
 | `ACP_PROD_WORKSPACE_DAILY_TURNS` | `0` | workspace 每 UTC 日最大回合数（FR-OPS3；0 关闭，超限 429 `quota_exceeded` + `Retry-After`） |
 | `ACP_PROD_TURN_TIMEOUT` | `30m` | 单次 session/prompt 上限；到点 cancel 并标记 `turn_timeout`（FR-T4） |
+| `ACP_PROD_ACP_PROTOCOL_VERSION` | `1` | ACP `initialize.protocolVersion`（1 稳定 / 2 预览）；其他值启动拒绝 |
 | `ACP_PROD_CLASSIFIER_URL` | 空 | Sentinel 分类器 HTTP 端点；空=不启用（nil classifier，模糊停车 NOOP） |
 | `ACP_PROD_CLASSIFIER_MODEL` | 空 | 分类请求中的模型名；空则由 provider 默认 |
 | `ACP_PROD_CLASSIFIER_TIMEOUT` | `5s` | 单次分类请求上限；超时按 `errored` fail-safe |

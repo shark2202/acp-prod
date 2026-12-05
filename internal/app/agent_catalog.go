@@ -32,7 +32,7 @@ func (r *Runtime) AgentProbe(ctx context.Context, env ports.EnvScope, id string)
 	}
 	adapter := e.Adapter
 	if adapter == nil {
-		adapter, err = buildAgentAdapter(e.AdapterName, e.Argv)
+		adapter, err = buildAgentAdapter(e.AdapterName, e.Argv, r.agents.protocolVersionOrDefault())
 		if err != nil {
 			return nil, err
 		}

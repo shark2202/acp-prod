@@ -33,28 +33,33 @@ type agentEntry struct {
 }
 
 type agentRegistry struct {
-	mu      sync.RWMutex
-	byKey   map[string]*agentEntry
-	primary *agentEntry
+	mu              sync.RWMutex
+	byKey           map[string]*agentEntry
+	primary         *agentEntry
+	protocolVersion int
 }
 
 func agentMapKey(ws, env, key string) string { return ws + "\x00" + env + "\x00" + key }
 
-func buildAgentAdapter(adapterName string, argv []string) (ports.AgentAdapter, error) {
+func buildAgentAdapter(adapterName string, argv []string, protocolVersion int) (ports.AgentAdapter, error) {
 	if adapterName == "" {
 		return nil, fmt.Errorf("agent: adapter is required")
 	}
 	if len(argv) == 0 {
 		reg := agent.NewRegistry()
-		return reg.For(adapterName)
+		adapter, err := reg.For(adapterName)
+		if err != nil {
+			return nil, err
+		}
+		return adapter.WithProtocolVersion(protocolVersion), nil
 	}
-	return agent.NewAdapter(adapterName, append([]string(nil), argv...)), nil
+	return agent.NewAdapter(adapterName, append([]string(nil), argv...)).WithProtocolVersion(protocolVersion), nil
 }
 
 // newAgentRegistry builds the primary entry and loads every durable agent row.
 // A row that shadows the primary key is ignored so the process configuration
 // remains authoritative for the boot agent.
-func newAgentRegistry(ctx context.Context, database *db.DB, primaryKey string, primaryArgv []string, primaryAccessMode, primaryWS, primaryEnv string) (*agentRegistry, error) {
+func newAgentRegistry(ctx context.Context, database *db.DB, primaryKey string, primaryArgv []string, primaryAccessMode, primaryWS, primaryEnv string, protocolVersion int) (*agentRegistry, error) {
 	if primaryAccessMode == "" {
 		primaryAccessMode = "managed"
 	}
@@ -64,7 +69,7 @@ func newAgentRegistry(ctx context.Context, database *db.DB, primaryKey string, p
 	if primaryEnv == "" {
 		primaryEnv = "dev"
 	}
-	primaryAdapter, err := buildAgentAdapter(primaryKey, primaryArgv)
+	primaryAdapter, err := buildAgentAdapter(primaryKey, primaryArgv, protocolVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +78,7 @@ func newAgentRegistry(ctx context.Context, database *db.DB, primaryKey string, p
 		Argv: append([]string(nil), primaryArgv...), AccessMode: primaryAccessMode,
 		Status: "available", Adapter: primaryAdapter,
 	}
-	reg := &agentRegistry{byKey: map[string]*agentEntry{}, primary: primary}
+	reg := &agentRegistry{byKey: map[string]*agentEntry{}, primary: primary, protocolVersion: protocolVersion}
 	if database == nil {
 		return reg, nil
 	}
@@ -104,13 +109,20 @@ func newAgentRegistry(ctx context.Context, database *db.DB, primaryKey string, p
 		if e.Key == primaryKey && e.WorkspaceID == primaryWS && e.EnvironmentID == primaryEnv {
 			continue // process configuration is authoritative for the boot agent
 		}
-		adapterImpl, err := buildAgentAdapter(e.AdapterName, e.Argv)
+		adapterImpl, err := buildAgentAdapter(e.AdapterName, e.Argv, reg.protocolVersion)
 		if err == nil {
 			e.Adapter = adapterImpl
 		}
 		reg.byKey[agentMapKey(e.WorkspaceID, e.EnvironmentID, e.Key)] = &e
 	}
 	return reg, rows.Err()
+}
+
+func (r *agentRegistry) protocolVersionOrDefault() int {
+	if r == nil {
+		return agent.DefaultProtocolVersion
+	}
+	return r.protocolVersion
 }
 
 func (r *agentRegistry) lookup(ws, env, key string) *agentEntry {

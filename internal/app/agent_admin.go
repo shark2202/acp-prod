@@ -52,7 +52,7 @@ func (r *Runtime) AgentCreate(ctx context.Context, env ports.EnvScope, in map[st
 	if !validAccessMode(accessMode) {
 		return nil, subValidation("access_mode must be managed|gateway|both", "/access_mode")
 	}
-	adapterImpl, err := buildAgentAdapter(adapterName, argv)
+	adapterImpl, err := buildAgentAdapter(adapterName, argv, r.agents.protocolVersionOrDefault())
 	if err != nil {
 		return nil, subValidation("adapter cannot be resolved: "+err.Error(), "/adapter")
 	}
@@ -184,7 +184,7 @@ func (r *Runtime) AgentUpdate(ctx context.Context, env ports.EnvScope, id string
 		}
 		e.Status = status
 	}
-	adapterImpl, err := buildAgentAdapter(e.AdapterName, e.Argv)
+	adapterImpl, err := buildAgentAdapter(e.AdapterName, e.Argv, r.agents.protocolVersionOrDefault())
 	if err != nil {
 		return nil, subValidation("adapter cannot be resolved: "+err.Error(), "/adapter")
 	}
