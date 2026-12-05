@@ -423,7 +423,7 @@ FR 域计数（供 §1 行校验）：
 - [x] **FR-ACC3 PASS**（`ACC-62`：握手/认证/欢迎/心跳/ack/subscribe/过滤/resume/future resync/close code/双订阅多路复用）。
 - [x] `POST /v1/messages/{id}/process` 配额耗尽返回结构化 **HTTP 429** `quota_exceeded`（problem+json + `Retry-After`），消息行仍为 `failed/quota_exceeded`，不额外投递；其他失败（如 `transport_unavailable`）仍为 200 投影。
 - [x] **FR-SND8 PASS**（`ACC-68`：404/422 无 sender 错误、429 + code、审计行、无额外连接）；`ACC-67` 保留 fail-closed 机制验证。
-- [x] 全量 **65/65 PASS**，FR **92/116**、24 GAP；测试 **456 internal / 457 internal+cmd**。
+- [x] 全量 **65/65 PASS**，FR **92/116**、24 GAP；当时测试基线见 `BEGIN:auto` 块。
 - [ ] 边界：WS 单连接订阅上限/`unsubscribe`、显式 slow-consumer `lag` 仍未实现；`FR-E4` 保持 GAP。`Retry-After` 由下一个 UTC 午夜计算，未读取 sender 持久化 `reset_at`。
 ### P44 Sender 回复 conversation-token 路由 — **已交付（本轮）**
 
