@@ -37,6 +37,7 @@ from .harness import (
     wait_until,
 )
 from .proxy import ResumeCutProxy
+from .fixtures.fake_telegram import FakeTelegram
 from .wsclient import (
     OP_CLOSE,
     OP_PONG,
@@ -9494,6 +9495,120 @@ def case_process_channel_form(ctx: CaseContext) -> list[str]:
         fixture.cleanup()
 
 
+def case_telegram_connector_blackbox(ctx: CaseContext) -> list[str]:
+    """C6 mechanism: a real process connector talks to a local fake vendor.
+
+    The product spawns cmd/telegram-channel as a process plugin. The plugin
+    performs a real HTTP getUpdates/sendMessage round-trip against a local fake
+    Telegram API, and its inbound notification becomes a source=channel turn.
+    This is deliberately NOT counted as FR-C6 PASS: api.telegram.org and a real
+    chat are still required for the vendor E2E.
+    """
+    token = "acceptance-telegram-token"
+    fake = FakeTelegram(token)
+    fake.start()
+    fixture = ServerFixture(ctx.server.repo_root)
+    fixture.start(
+        env_overrides={
+            "TELEGRAM_BOT_TOKEN": token,
+            "TELEGRAM_API_BASE": fake.url,
+        }
+    )
+    api = HTTP(fixture.base_url)
+    local = CaseContext(ctx.repo_root, fixture, api)
+    try:
+        sid, _ = _create_session(local, "acceptance-c6-telegram")
+        plugin = _json(
+            api.post(
+                "/v1/plugins",
+                {
+                    "key": "acc-telegram",
+                    "kind": "channel",
+                    "integration": "process",
+                    "version": "1.0.0",
+                    "entrypoint": [str(ctx.server.bin_dir / "telegram-channel")],
+                    "config": {
+                        "poll_timeout_seconds": 0.2,
+                        "chat_id": "4242",
+                        "env_allow": [
+                            "PATH",
+                            "HOME",
+                            "TMPDIR",
+                            "TELEGRAM_BOT_TOKEN",
+                            "TELEGRAM_API_BASE",
+                        ],
+                    },
+                },
+            ),
+            201,
+            "install Telegram connector",
+        )
+        plugin_id = plugin.get("plugin_id")
+        require(bool(plugin_id), f"Telegram plugin={plugin}")
+        require(token not in json.dumps(plugin), "bot token must not appear in the plugin spec")
+        started = api.post(f"/v1/plugins/{plugin_id}/start", {})
+        require(started.status == 200, f"start Telegram plugin status={started.status} body={started.text[:400]}")
+
+        channel = _json(
+            api.post(
+                "/v1/channels",
+                {
+                    "key": "acc-telegram-channel",
+                    "kind": "chat",
+                    "name": "C6 Telegram channel",
+                    "plugin": "acc-telegram",
+                    "direction": "bidirectional",
+                },
+            ),
+            201,
+            "create Telegram channel",
+        )
+        channel_id = channel.get("id")
+        require(bool(channel_id), f"Telegram channel={channel}")
+        started = api.post(f"/v1/channels/{channel_id}/start", {})
+        require(started.status == 200, f"start Telegram channel status={started.status} body={started.text[:400]}")
+        binding = _json(
+            api.post(
+                "/v1/channel-bindings",
+                {"channel": channel_id, "session": sid, "target": {"chat": "4242"}},
+            ),
+            201,
+            "bind Telegram channel",
+        )
+        binding_id = binding.get("id")
+        require(bool(binding_id), f"Telegram binding={binding}")
+
+        sent = api.post(
+            f"/v1/channel-bindings/{binding_id}/outbound",
+            {"kind": "message", "text": "to Telegram"},
+        )
+        require(sent.status == 202, f"Telegram outbound status={sent.status} body={sent.text[:400]}")
+        require(wait_until(lambda: bool(fake.sends()), timeout=15), "fake Telegram did not receive sendMessage")
+        outbound = fake.sends()[0]
+        require(str(outbound.get("chat_id")) == "4242", f"Telegram chat_id={outbound.get('chat_id')!r}")
+        require(outbound.get("text") == "to Telegram", f"Telegram text={outbound.get('text')!r}")
+
+        turns = _wait_session_turns(local, sid, 1)
+        channel_turns = [t for t in turns if t.get("source") == "channel"]
+        require(len(channel_turns) == 1, f"Telegram inbound turns={[(t.get('source'), _turn_text(t)) for t in turns]}")
+        require("reply from telegram" in _turn_text(channel_turns[0]), f"Telegram turn text={_turn_text(channel_turns[0])}")
+
+        stopped = api.post(f"/v1/plugins/{plugin_id}/stop", {"reason": "acceptance"})
+        require(stopped.status == 200, f"stop Telegram plugin status={stopped.status} body={stopped.text[:400]}")
+        after = api.post(f"/v1/channels/{channel_id}/start", {})
+        require(after.status == 503, f"channel start after stop status={after.status} body={after.text[:400]}")
+        return [
+            f"process plugin={plugin_id} -> channel={channel_id} bind/outbound=202",
+            "fake Telegram received sendMessage; token stayed in env, not the plugin spec",
+            f"fake inbound update -> source=channel turn seq={channel_turns[0].get('seq')}",
+            "plugin stop -> channel start 503 channel_module_missing",
+            "FR-C6 remains GAP: fake vendor is not api.telegram.org real-vendor E2E",
+        ]
+    finally:
+        fake.stop()
+        fixture.cleanup()
+
+
 def _pid_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
@@ -10577,6 +10692,21 @@ CASES: list[Case] = [
             "case."
         ),
         fn=case_process_notifier_blackbox,
+    ),
+    Case(
+        id="ACC-91",
+        title="Telegram connector blackbox: process form + local fake vendor",
+        requirements=(),
+        description=(
+            "The product installs cmd/telegram-channel as a process channel plugin and starts it "
+            "with only env_allow. The connector performs a real HTTP getUpdates/sendMessage "
+            "round-trip against a local fake Telegram Bot API: outbound carries chat_id/text, the "
+            "fake queues a real inbound message, and the connector's inbound notification becomes "
+            "a source=channel turn. Plugin stop unregisters the module. This proves the C6 "
+            "connector mechanism end to end, but it is deliberately not counted as FR-C6 PASS: "
+            "api.telegram.org and a real chat still require credentials."
+        ),
+        fn=case_telegram_connector_blackbox,
     ),
     Case(
         id="ACC-47",
