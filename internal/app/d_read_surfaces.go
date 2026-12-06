@@ -214,7 +214,7 @@ func turnMap(id, session, status, source, input, output, errText, idem, queued, 
 	if v := jsonAny(input); v != nil {
 		out["input"] = v
 	}
-	if v := jsonAny(output); v != nil {
+	if v := jsonAnyOrText(output); v != nil {
 		out["output"] = v
 	}
 	if v := jsonAny(errText); v != nil {
@@ -267,6 +267,20 @@ func jsonAny(raw string) any {
 		return nil
 	}
 	return v
+}
+
+// jsonAnyOrText keeps a plain-text value visible when it is not JSON. Turn
+// output is persisted as assistant text, not a JSON document; dropping it
+// through jsonAny made completed turns look empty in the API and WebUI.
+func jsonAnyOrText(raw string) any {
+	if raw == "" {
+		return nil
+	}
+	var v any
+	if json.Unmarshal([]byte(raw), &v) == nil {
+		return v
+	}
+	return raw
 }
 
 func jsonList(raw string) []any {

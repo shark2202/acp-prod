@@ -26,9 +26,15 @@ func TestReadSurfacesTurnsAgentsTriggerRuns(t *testing.T) {
 	if tid == "" {
 		t.Fatalf("turn row missing id: %v", first)
 	}
+	if out, _ := first["output"].(string); out == "" {
+		t.Fatalf("turn list omitted persisted plain-text output: %v", first)
+	}
 	got := callJSON(t, authReq(t, "GET", srv.URL+"/v1/turns/"+tid, nil), http.StatusOK)
 	if got["id"] != tid || got["session_id"] != sid {
 		t.Fatalf("turn get=%v want id=%s session=%s", got, tid, sid)
+	}
+	if out, _ := got["output"].(string); out == "" {
+		t.Fatalf("turn get omitted persisted plain-text output: %v", got)
 	}
 	callJSON(t, authReq(t, "GET", srv.URL+"/v1/turns/turn_missing", nil), http.StatusNotFound)
 	bad := callJSON(t, authReq(t, "GET", srv.URL+"/v1/sessions/"+sid+"/turns?after=abc", nil), http.StatusUnprocessableEntity)
