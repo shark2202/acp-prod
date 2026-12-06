@@ -596,7 +596,10 @@ func (h *Host) StopChannel(ctx context.Context, env ports.EnvScope, id, reason s
 	return h.GetChannel(ctx, env, ch.id)
 }
 
-// CreateBinding binds a channel target to a session (UNIQUE(channel_id,target)).
+// CreateBinding binds a channel target to a session. A target carries at most
+// one live binding: re-binding it to a different session replaces the old row
+// in the same transaction and audits the replacement (FR-C4). Re-binding the
+// same target to the same session is idempotent and returns the existing row.
 func (h *Host) CreateBinding(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error) {
 	chRef := str(body["channel"])
 	session := str(body["session"])
@@ -616,6 +619,12 @@ func (h *Host) CreateBinding(ctx context.Context, env ports.EnvScope, body map[s
 	allow, _ := json.Marshal(body["allowlist"])
 	now := nowRFC(h.opt.Now)
 	id := newID("cbd_")
+	var (
+		keepID     string // existing binding returned unchanged (idempotent)
+		oldID      string // binding replaced by this call
+		oldSession string
+		oldGen     int
+	)
 	err = h.immediate(ctx, func(conn *sql.Conn) error {
 		var sess int
 		if e := conn.QueryRowContext(ctx, `SELECT 1 FROM agent_session WHERE id=?`, session).Scan(&sess); e != nil {
@@ -624,12 +633,40 @@ func (h *Host) CreateBinding(ctx context.Context, env ports.EnvScope, body map[s
 			}
 			return e
 		}
-		_, e := conn.ExecContext(ctx,
+		// A target is stored as deterministic JSON (encoding/json sorts object
+		// keys), so the stored text identifies the same target.
+		var prevStatus string
+		e := conn.QueryRowContext(ctx,
+			`SELECT id, session_id, status, generation FROM channel_binding
+			  WHERE workspace_id=? AND environment_id=? AND channel_id=? AND target=?`,
+			env.WorkspaceID, env.EnvironmentID, ch.id, string(targetRaw)).
+			Scan(&keepID, &oldSession, &prevStatus, &oldGen)
+		switch {
+		case errors.Is(e, sql.ErrNoRows):
+			keepID, oldSession, oldGen = "", "", 0
+		case e != nil:
+			return e
+		case oldSession == session && prevStatus == "active":
+			// Same target, same session: keep exactly what is already live.
+			return nil
+		default:
+			// Different session (or a non-active leftover): delete the old row
+			// first so the UNIQUE(channel_id,target) slot stays single-owner.
+			if _, e := conn.ExecContext(ctx, `DELETE FROM channel_binding WHERE id=?`, keepID); e != nil {
+				return e
+			}
+			oldID, keepID = keepID, ""
+		}
+		gen := 1
+		if oldID != "" {
+			gen = oldGen + 1
+		}
+		_, e = conn.ExecContext(ctx,
 			`INSERT INTO channel_binding (id, workspace_id, environment_id, channel_id, session_id,
 			                              target, direction, status, allowlist, generation, created_at, updated_at)
-			 VALUES (?,?,?,?,?,?,?, 'active', ?, 1, ?, ?)`,
+			 VALUES (?,?,?,?,?,?,?, 'active', ?, ?, ?, ?)`,
 			id, env.WorkspaceID, env.EnvironmentID, ch.id, session, string(targetRaw), direction,
-			string(allow), now, now)
+			string(allow), gen, now, now)
 		return e
 	})
 	if err != nil {
@@ -638,9 +675,28 @@ func (h *Host) CreateBinding(ctx context.Context, env ports.EnvScope, body map[s
 		}
 		return nil, err
 	}
-	// If the channel is already running, subscribe the new binding immediately.
+	if keepID != "" {
+		return h.getBinding(ctx, env, keepID)
+	}
+	// After commit: retire the replaced binding's in-memory subscription and
+	// outbound worker, then subscribe the new binding if the channel is running.
+	// The audit event is emitted only after the durable state is committed.
+	if oldID != "" {
+		h.stopBindingRuntime(oldID)
+	}
 	if ch.status == "running" {
 		h.bindSubscriptions(ctx, ch)
+	}
+	if oldID != "" {
+		h.emit(ctx, ch, "channel.binding_replaced", map[string]any{
+			"channel_id":     ch.id,
+			"old_binding_id": oldID,
+			"new_binding_id": id,
+			"old_session_id": oldSession,
+			"new_session_id": session,
+			"target":         target,
+			"direction":      direction,
+		})
 	}
 	return h.getBinding(ctx, env, id)
 }
@@ -676,16 +732,7 @@ func (h *Host) DeleteBinding(ctx context.Context, env ports.EnvScope, id string)
 	if err != nil {
 		return err
 	}
-	h.mu.Lock()
-	if s, ok := h.subs[b.id]; ok {
-		s.cancel()
-		delete(h.subs, b.id)
-	}
-	if w, ok := h.workers[b.id]; ok {
-		close(w.stop)
-		delete(h.workers, b.id)
-	}
-	h.mu.Unlock()
+	h.stopBindingRuntime(b.id)
 	res, err := h.opt.DB.ExecContext(ctx, `DELETE FROM channel_binding WHERE id=?`, id)
 	if err != nil {
 		return err
@@ -694,6 +741,21 @@ func (h *Host) DeleteBinding(ctx context.Context, env ports.EnvScope, id string)
 		return ports.ErrNotFound
 	}
 	return nil
+}
+
+// stopBindingRuntime cancels the in-memory subscription and closes the outbound
+// worker for one binding id (if any). The durable row is the caller's concern.
+func (h *Host) stopBindingRuntime(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if s, ok := h.subs[id]; ok {
+		s.cancel()
+		delete(h.subs, id)
+	}
+	if w, ok := h.workers[id]; ok {
+		close(w.stop)
+		delete(h.workers, id)
+	}
 }
 
 func (h *Host) getBinding(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error) {
