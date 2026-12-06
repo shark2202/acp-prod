@@ -2,7 +2,7 @@
 
 - **交付形态**：单二进制 `app`（CLI + 运行时 + 内嵌 WebUI，同源单进程）
 - **版本**：1.0.0
-- **基线 commit**：`3180e0f`（app 代码/验收）；最终文档与发布资产见 `ad4eae6`
+- **基线 commit**：`3180e0f`（app 代码/验收）；最终文档与发布资产以仓库 `main` 与 Release 资产为准
 - **二进制**：`app/dist/app`（14 MiB；SHA-256 `502a6d2702cd68379a4e4b875ced143e1ff64993ff7b29a2bd645e8794429781`）
 - **交付包**：`app/delivery/acp-prod-app-v1.0.0.tar.gz`（7.9 MiB；SHA-256 以 `app/delivery/SHA256SUMS` 与 Release 资产为准）
 - **对外发布**：<https://github.com/shark2202/acp-prod/releases/tag/app-v1.0.0>（tag `app-v1.0.0`，资产含 tar.gz + SHA256SUMS）
