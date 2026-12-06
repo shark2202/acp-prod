@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 59 / 80 |
 | OpenAPI 已路由 | 80 / 80（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 550（internal）/ 551（internal+cmd） |
+| 测试函数 | 558（internal）/ 560（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -588,6 +588,13 @@ FR 域计数（供 §1 行校验）：
 - [x] 迁移 `0009_escalation_token_hash`：新 escalation 只存 `sha256(token)` + digest prefix，`ReplyByToken` hash 后 constant-time 比较；旧明文行双读，未回填。
 - [x] process notifier 新增强制 `hello`（`acp-sentinel-notifier/1` + inbound/outbound 能力），静默/错协议子进程 Start 失败并被 kill。
 - [x] **FR-SEN14 PASS**：`ACC-90` 用真实 process notifier 黑盒覆盖 plugins.json 发现、awaiting_reply、K2 信封、token reply→resolved+`supervision_reply` 回合、child reap；残余 token 旧行回填、API notifier 仍走 channel 协商、无真实 vendor 互操作均已登记，不改变 FR 判定。
+
+### P68 Telegram connector 代码 + 假 vendor（C6 机制）— **FR-C6 仍 GAP**
+
+- [x] 新增 `cmd/telegram-channel` + `internal/channel-telegram`：process-form NDJSON JSON-RPC（hello/start/send/health/stop + inbound 通知），Telegram Bot API `getUpdates` 长轮询与 `sendMessage`；token 只从 `TELEGRAM_BOT_TOKEN` 读取，绝不进 argv/stderr，错误信息按 token 脱敏。
+- [x] `Start` 不要求 `BindingID`（plugin-host 只传 `ChannelID`/`Config`）；首个 `send` 的 `Outbound.BindingRef` 学习 chat→binding 映射，inbound 用该映射寻址 host subscription，避免入站丢消息。
+- [x] 测试：httptest 假 Telegram 覆盖完整协议、真实入站通知、offset 前进、429 重试、4xx 不杀进程、stop 取消长轮询、缺 token fail-closed、零/短 poll timeout 不热循环；`go test -race -count=3` 通过。
+- [ ] **FR-C6 仍 GAP**：本地假 vendor 只证明 connector 机制，不是 Telegram 真实双向 E2E；真实 `api.telegram.org` + 测试 chat 需要用户凭据，当前环境没有。
 
 ### P6 独立 D 验收 — 待外部
 

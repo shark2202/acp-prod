@@ -8,9 +8,9 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | 功能代码 `98c3f62`（gate 工作树指纹 + C7 scopes）；验收/文档已提交，报告指纹见 `acceptance/reports/latest.json` |
-| 独立验收 | **87/87 PASS**，FR **114/116**，2 GAP（FR-ACC4 已书面豁免；C6 待真实凭据） |
-| 测试函数 | **550 internal / 551 internal+cmd** |
+| 代码/证据 HEAD | 功能代码 `c7a36ca`（Telegram process-form connector merge；含 gate 工作树指纹 + C7 scopes）；验收/文档见 `acceptance/reports/latest.json` |
+| 独立验收 | **87/87 PASS**，FR **114/116**，2 GAP（FR-ACC4 已书面豁免；C6 待真实凭据；connector 代码+假 vendor 测试已落） |
+| 测试函数 | **558 internal / 560 internal+cmd** |
 | `/v1` 路由 / OpenAPI | 见 `BEGIN:auto` 块；closure/consistency 在 `make a0` 中通过 |
 | 门禁 | `make a0` **PASS**；`release_gate` 9/10 步骤通过，第 10 步因 C6 的 open P0=1 **红**（ACC4 已 WAIVED，不再假绿） |
 
