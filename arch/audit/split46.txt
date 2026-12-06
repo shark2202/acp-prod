@@ -1,0 +1,58 @@
+代码唯一路径 77 / openapi 唯一路径 55
+未归一、忽略方法：代码有 openapi 无 = 46   <-- 这就是 46
+
+A 类：仅路径参数命名差异（归一后 openapi 里有） = 24
+B 类：归一后 openapi 仍无（真缺）              = 22
+
+--- A 类逐条（代码写法 -> openapi 已有写法） ---
+  /hooks/{key}                                       -> /hooks/{endpoint_key}
+  /v1/agents/{id}                                    -> /v1/agents/{agent_id}
+  /v1/agents/{id}/probe                              -> /v1/agents/{agent_id}/probe
+  /v1/approvals/{id}/decide                          -> /v1/approvals/{approval_id}/decide
+  /v1/escalations/{id}/reply                         -> /v1/escalations/{escalation_id}/reply
+  /v1/messages/{id}                                  -> /v1/messages/{message_id}
+  /v1/messages/{id}/process                          -> /v1/messages/{message_id}/process
+  /v1/messages/{id}/replay                           -> /v1/messages/{message_id}/replay
+  /v1/senders/{id}/messages                          -> /v1/senders/{sender_id}/messages
+  /v1/sessions/{id}                                  -> /v1/sessions/{session_id}
+  /v1/sessions/{id}/complete                         -> /v1/sessions/{session_id}/complete
+  /v1/sessions/{id}/config                           -> /v1/sessions/{session_id}/config
+  /v1/sessions/{id}/events                           -> /v1/sessions/{session_id}/events
+  /v1/sessions/{id}/park                             -> /v1/sessions/{session_id}/park
+  /v1/sessions/{id}/resume                           -> /v1/sessions/{session_id}/resume
+  /v1/sessions/{id}/supervision                      -> /v1/sessions/{session_id}/supervision
+  /v1/sessions/{id}/suspend                          -> /v1/sessions/{session_id}/suspend
+  /v1/sessions/{id}/turns                            -> /v1/sessions/{session_id}/turns
+  /v1/triggers/{id}                                  -> /v1/triggers/{trigger_id}
+  /v1/triggers/{id}/run                              -> /v1/triggers/{trigger_id}/run
+  /v1/triggers/{id}/runs                             -> /v1/triggers/{trigger_id}/runs
+  /v1/turns/{id}                                     -> /v1/turns/{turn_id}
+  /v1/turns/{id}/cancel                              -> /v1/turns/{turn_id}/cancel
+  /v1/webhook-endpoints/{id}                         -> /v1/webhook-endpoints/{endpoint_id}
+
+--- B 类逐条（真缺，含方法） ---
+  ['GET', 'POST']              /v1/bindings                                   代码有方法 ['GET', 'POST']  openapi 有 -
+  ['DELETE']                   /v1/bindings/{id}                              代码有方法 ['DELETE']  openapi 有 -
+  ['DELETE', 'GET']            /v1/channels/{id}                              代码有方法 ['DELETE', 'GET']  openapi 有 -
+  ['POST']                     /v1/channels/{id}/start                        代码有方法 ['POST']  openapi 有 -
+  ['POST']                     /v1/channels/{id}/stop                         代码有方法 ['POST']  openapi 有 -
+  ['POST']                     /v1/messages/{id}/bounced                      代码有方法 ['POST']  openapi 有 -
+  ['POST']                     /v1/messages/{id}/delivered                    代码有方法 ['POST']  openapi 有 -
+  ['GET', 'POST']              /v1/plugins                                    代码有方法 ['GET', 'POST']  openapi 有 -
+  ['GET']                      /v1/plugins/{id}                               代码有方法 ['GET']  openapi 有 -
+  ['GET']                      /v1/plugins/{id}/health                        代码有方法 ['GET']  openapi 有 -
+  ['POST']                     /v1/plugins/{id}/start                         代码有方法 ['POST']  openapi 有 -
+  ['POST']                     /v1/plugins/{id}/stop                          代码有方法 ['POST']  openapi 有 -
+  ['POST']                     /v1/plugins/{id}/upgrade                       代码有方法 ['POST']  openapi 有 -
+  ['GET', 'POST']              /v1/senders                                    代码有方法 ['GET', 'POST']  openapi 有 -
+  ['DELETE', 'GET']            /v1/senders/{id}                               代码有方法 ['DELETE', 'GET']  openapi 有 -
+  ['GET']                      /v1/sessions/{id}/snapshot                     代码有方法 ['GET']  openapi 有 -
+  ['GET', 'POST']              /v1/suppressions                               代码有方法 ['GET', 'POST']  openapi 有 -
+  ['GET']                      /v1/webhook-deliveries                         代码有方法 ['GET']  openapi 有 -
+  ['POST']                     /v1/webhook-deliveries/{id}/replay             代码有方法 ['POST']  openapi 有 -
+  ['GET', 'POST']              /v1/webhooks                                   代码有方法 ['GET', 'POST']  openapi 有 -
+  ['DELETE', 'GET', 'PATCH']   /v1/webhooks/{id}                              代码有方法 ['DELETE', 'GET', 'PATCH']  openapi 有 -
+  ['GET']                      /v1/ws                                         代码有方法 ['GET']  openapi 有 -
+
+结论：46 = 24(纯改名) + 22(真缺路径)
+      真缺按操作数计 = 31

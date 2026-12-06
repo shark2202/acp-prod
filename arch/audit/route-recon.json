@@ -1,0 +1,442 @@
+{
+ "counts": {
+  "code_raw": 107,
+  "openapi_raw": 74,
+  "docs_raw": 111,
+  "code_dedup": 107,
+  "openapi_dedup": 74,
+  "docs_dedup": 111
+ },
+ "code_minus_openapi": [
+  {
+   "method": "DELETE",
+   "path": "/v1/bindings/{}",
+   "loc": "internal/api/b.go:81"
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/channels/{}",
+   "loc": "internal/api/b.go:75"
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/senders/{}",
+   "loc": "internal/api/b.go:58"
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/webhooks/{}",
+   "loc": "internal/api/api.go:236"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/bindings",
+   "loc": "internal/api/b.go:80"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/channels/{}",
+   "loc": "internal/api/b.go:74"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/messages",
+   "loc": "internal/api/b.go:61"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/plugins",
+   "loc": "internal/api/b.go:85"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/plugins/{}",
+   "loc": "internal/api/b.go:86"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/plugins/{}/health",
+   "loc": "internal/api/b.go:90"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/senders",
+   "loc": "internal/api/b.go:56"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/senders/{}",
+   "loc": "internal/api/b.go:57"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/sessions/{}/snapshot",
+   "loc": "internal/api/api.go:204"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/suppressions",
+   "loc": "internal/api/b.go:68"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/webhook-deliveries",
+   "loc": "internal/api/api.go:242"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/webhooks",
+   "loc": "internal/api/api.go:233"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/webhooks/{}",
+   "loc": "internal/api/api.go:234"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ws",
+   "loc": "internal/api/api.go:219"
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/webhooks/{}",
+   "loc": "internal/api/api.go:235"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/approvals",
+   "loc": "internal/api/api.go:255"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/bindings",
+   "loc": "internal/api/b.go:78"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/channels/{}/start",
+   "loc": "internal/api/b.go:76"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/channels/{}/stop",
+   "loc": "internal/api/b.go:77"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/messages/{}/bounced",
+   "loc": "internal/api/b.go:66"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/messages/{}/delivered",
+   "loc": "internal/api/b.go:65"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/plugins",
+   "loc": "internal/api/b.go:84"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/plugins/{}/start",
+   "loc": "internal/api/b.go:87"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/plugins/{}/stop",
+   "loc": "internal/api/b.go:88"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/plugins/{}/upgrade",
+   "loc": "internal/api/b.go:89"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/senders",
+   "loc": "internal/api/b.go:55"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/suppressions",
+   "loc": "internal/api/b.go:67"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/webhook-deliveries/{}/replay",
+   "loc": "internal/api/api.go:243"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/webhooks",
+   "loc": "internal/api/api.go:232"
+  }
+ ],
+ "docs_minus_code": [
+  {
+   "method": "DELETE",
+   "path": "/v1/channel-bindings/{}",
+   "loc": "docs/04-api-contract.md:220"
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/keys/{}",
+   "loc": "docs/04-api-contract.md:261"
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/sender-pools/{}",
+   "loc": "docs/04-api-contract.md:194"
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/suppressions/{}",
+   "loc": "docs/04-api-contract.md:203"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/approvals/{}",
+   "loc": "docs/04-api-contract.md:143"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/approvals?status=pending&session_id=",
+   "loc": "docs/04-api-contract.md:142"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/channel-bindings",
+   "loc": "docs/04-api-contract.md:218"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/channels/{}/health",
+   "loc": "docs/04-api-contract.md:216"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/escalations/{}",
+   "loc": "docs/04-api-contract.md:231"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/escalations?status=open",
+   "loc": "docs/04-api-contract.md:230"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/keys",
+   "loc": "docs/04-api-contract.md:259"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/sender-pools",
+   "loc": "docs/04-api-contract.md:192"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/sessions/{}/events/history",
+   "loc": "docs/04-api-contract.md:126"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/sessions/{}/transcript",
+   "loc": "docs/04-api-contract.md:127"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/webhook-deliveries/{}",
+   "loc": "docs/04-api-contract.md:175"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/webhook-endpoints/{}/deliveries",
+   "loc": "docs/04-api-contract.md:174"
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/channel-bindings/{}",
+   "loc": "docs/04-api-contract.md:219"
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/channels/{}",
+   "loc": "docs/04-api-contract.md:212"
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/sender-pools/{}",
+   "loc": "docs/04-api-contract.md:193"
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/senders/{}",
+   "loc": "docs/04-api-contract.md:188"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escalations/{}/reopen",
+   "loc": "docs/04-api-contract.md:234"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escalations/{}/resolve",
+   "loc": "docs/04-api-contract.md:232"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/keys",
+   "loc": "docs/04-api-contract.md:260"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/sender-pools",
+   "loc": "docs/04-api-contract.md:191"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/senders/{}/verify",
+   "loc": "docs/04-api-contract.md:190"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/triggers/{}/activate",
+   "loc": "docs/04-api-contract.md:159"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/triggers/{}/deactivate",
+   "loc": "docs/04-api-contract.md:160"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/webhook-endpoints/{}/rotate-secret",
+   "loc": "docs/04-api-contract.md:173"
+  }
+ ],
+ "code_minus_docs": [
+  {
+   "method": "DELETE",
+   "path": "/v1/bindings/{}",
+   "loc": "internal/api/b.go:81"
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/webhooks/{}",
+   "loc": "internal/api/api.go:236"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/approvals",
+   "loc": "internal/api/api.go:256"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/bindings",
+   "loc": "internal/api/b.go:80"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/escalations",
+   "loc": "internal/api/api.go:250"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/messages",
+   "loc": "internal/api/b.go:61"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/plugins",
+   "loc": "internal/api/b.go:85"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/plugins/{}",
+   "loc": "internal/api/b.go:86"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/plugins/{}/health",
+   "loc": "internal/api/b.go:90"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/webhook-deliveries",
+   "loc": "internal/api/api.go:242"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/webhooks",
+   "loc": "internal/api/api.go:233"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/webhooks/{}",
+   "loc": "internal/api/api.go:234"
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ws",
+   "loc": "internal/api/api.go:219"
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/webhooks/{}",
+   "loc": "internal/api/api.go:235"
+  },
+  {
+   "method": "POST",
+   "path": "/hooks/{}",
+   "loc": "internal/api/api.go:167"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/approvals",
+   "loc": "internal/api/api.go:255"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/bindings",
+   "loc": "internal/api/b.go:78"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/messages/{}/bounced",
+   "loc": "internal/api/b.go:66"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/messages/{}/delivered",
+   "loc": "internal/api/b.go:65"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/plugins",
+   "loc": "internal/api/b.go:84"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/plugins/{}/start",
+   "loc": "internal/api/b.go:87"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/plugins/{}/stop",
+   "loc": "internal/api/b.go:88"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/plugins/{}/upgrade",
+   "loc": "internal/api/b.go:89"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/webhooks",
+   "loc": "internal/api/api.go:232"
+  }
+ ],
+ "openapi_minus_code": []
+}

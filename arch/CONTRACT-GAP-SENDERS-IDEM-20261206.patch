@@ -1,0 +1,279 @@
+--- gate_base/contracts/openapi.yaml	2026-12-05 21:47:07
++++ gate_patch/contracts/openapi.yaml	2026-12-06 00:25:01
+@@ -298,6 +298,9 @@
+       responses:
+         '201':
+           description: Created
++          headers:
++            Idempotency-Replayed:
++              $ref: '#/components/headers/Idempotency-Replayed'
+           content:
+             application/json:
+               schema:
+@@ -513,6 +516,9 @@
+       responses:
+         '202':
+           description: Queued
++          headers:
++            Idempotency-Replayed:
++              $ref: '#/components/headers/Idempotency-Replayed'
+           content:
+             application/json:
+               schema:
+@@ -940,9 +946,79 @@
+             application/json:
+               schema:
+                 $ref: '#/components/schemas/WebhookReceipt'
++        default:
++          $ref: '#/components/responses/Problem'
++
++  /v1/senders:
++    get:
++      tags: [Senders]
++      operationId: listSenders
++      summary: List senders for the caller's tenant
++      x-acp-scope: operator
++      x-acp-risk: read
++      parameters:
++        - $ref: '#/components/parameters/Limit'
++      responses:
++        '200':
++          description: Sender list
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/SenderList'
+         default:
+           $ref: '#/components/responses/Problem'
++    post:
++      tags: [Senders]
++      operationId: upsertSender
++      summary: Create or update a sender
++      x-acp-scope: operator
++      x-acp-risk: medium
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema:
++              $ref: '#/components/schemas/SenderCreate'
++      responses:
++        '201':
++          description: Created
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/Sender'
++        default:
++          $ref: '#/components/responses/Problem'
+ 
++  /v1/senders/{sender_id}:
++    parameters:
++      - $ref: '#/components/parameters/SenderId'
++    get:
++      tags: [Senders]
++      operationId: getSender
++      summary: Fetch one sender
++      x-acp-scope: operator
++      x-acp-risk: read
++      responses:
++        '200':
++          description: Sender
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/Sender'
++        default:
++          $ref: '#/components/responses/Problem'
++    delete:
++      tags: [Senders]
++      operationId: deleteSender
++      summary: Delete a sender
++      x-acp-scope: operator
++      x-acp-risk: high
++      responses:
++        '204':
++          description: Deleted
++        default:
++          $ref: '#/components/responses/Problem'
++
+   /v1/senders/{sender_id}/messages:
+     post:
+       tags: [Messages]
+@@ -964,6 +1040,9 @@
+       responses:
+         '202':
+           description: Accepted or duplicate
++          headers:
++            Idempotency-Replayed:
++              $ref: '#/components/headers/Idempotency-Replayed'
+           content:
+             application/json:
+               schema:
+@@ -1023,6 +1102,9 @@
+       responses:
+         '202':
+           description: Accepted
++          headers:
++            Idempotency-Replayed:
++              $ref: '#/components/headers/Idempotency-Replayed'
+           content:
+             application/json:
+               schema:
+@@ -1686,6 +1768,14 @@
+           $ref: '#/components/responses/Problem'
+ 
+ components:
++  headers:
++    Idempotency-Replayed:
++      description: |
++        仅当本次请求命中 Idempotency-Key 重放时返回，值为字符串 "true"。
++        首次创建不出现该头。用于区分"新建"与"重放"，不用于权限或缓存判定。
++      schema:
++        type: string
++        enum: ['true']
+   securitySchemes:
+     bearerAuth:
+       type: http
+@@ -1709,8 +1799,24 @@
+     IdempotencyKey:
+       name: Idempotency-Key
+       in: header
++      description: |
++        客户端生成的去重键，作用域为 (调用方身份, 该键)。服务端以键 + 请求体指纹
++        归一化后判定重放。语义承诺（可判定）：
++
++        1. **并发**：同一 (调用方身份, Idempotency-Key) 的并发请求，至多一个产生
++           副作用；其余请求返回重放（成功响应 + `Idempotency-Replayed: true`）
++           或 `409` 冲突。服务端必须在"检查是否已存在"与"写入结果"之间持有同一把锁，
++           不得分成两个临界区。
++        2. **同键同体**：返回与首次相同的结果 id，并带 `Idempotency-Replayed: true`。
++        3. **同键不同体**：返回 `409`，错误码 `idempotency_key_reused`，不产生副作用。
++        4. **缺键**：返回 `422`，错误码 `idempotency_key_required`。
++        5. **失效**：键在 24 小时后可被回收，回收后同键视为新请求。
++
++        注意：`Idempotency-Replayed` 只在命中重放时出现，首次创建不返回该头。
++        客户端不得以"是否出现该头"作为幂等的唯一判据，须同时比对响应体 id。
+       schema:
+         type: string
++        minLength: 1
+     AgentId:
+       name: agent_id
+       in: path
+@@ -1737,6 +1843,12 @@
+         type: string
+     TriggerId:
+       name: trigger_id
++      in: path
++      required: true
++      schema:
++        type: string
++    SenderId:
++      name: sender_id
+       in: path
+       required: true
+       schema:
+@@ -2331,6 +2443,15 @@
+       properties:
+         name:
+           type: string
++        secret:
++          type: string
++          writeOnly: true
++          description: |
++            调用方自备的对称签名密钥，仅用于创建请求，永不回显。
++            缺省时服务端生成一次性密钥并在 201 响应里返回一次。
++            与 secret_ref 互斥；两者都不传时等价于由服务端生成。
++        secret_ref:
++          $ref: '#/components/schemas/SecretRef'
+         allowed_methods:
+           type: array
+           items:
+@@ -2402,7 +2523,76 @@
+         status:
+           type: string
+           enum: [accepted, duplicate, no_match]
++
++    SecretRef:
++      type: string
++      pattern: '^(env|file|inline|literal):.+$'
++      description: |
++        凭据引用，必须带显式 scheme 前缀，四选一：
++        - `env:NAME`       读取服务进程环境变量 NAME
++        - `file:/abs/path` 读取服务进程可读的绝对路径
++        - `literal:VALUE`  服务端管理的字面量（webhook 创建路径使用）
++        - `inline:VALUE`   同上，保留以兼容既有写法
++        裸值（无前缀）不是合法引用：服务端解析器的 default 分支会把它当作
++        字面量密钥使用（fail-open），因此本字段在契约层显式拒绝裸值。
++      examples:
++        - 'env:WEBHOOK_SIGNING_KEY'
++
++    SenderCreate:
++      type: object
++      required: [type]
++      properties:
++        type:
++          type: string
++          enum: [email, webhook]
++        name:
++          type: string
++        enabled:
++          type: boolean
++        daily_limit:
++          type: integer
++          minimum: 0
++        spec:
++          $ref: '#/components/schemas/SenderSpec'
+ 
++    SenderSpec:
++      type: object
++      additionalProperties: true
++      properties:
++        url:
++          type: string
++        method:
++          type: string
++          enum: [POST, PUT]
++        secret_ref:
++          $ref: '#/components/schemas/SecretRef'
++        allow_private_ip:
++          type: boolean
++          default: false
++        timeout_seconds:
++          type: integer
++          minimum: 1
++        provider:
++          type: string
++        from_email:
++          type: string
++          format: email
++        credential_ref:
++          $ref: '#/components/schemas/SecretRef'
++      description: |
++        additionalProperties 保留为 true，因为 type=email 的 provider 扩展键尚未收敛。
++        但 secret_ref 与 credential_ref 已显式声明类型，客户端类型生成器会产出
++        受约束的字段，而不是 Record<string, unknown>。
++
++    SenderList:
++      type: object
++      required: [senders]
++      properties:
++        senders:
++          type: array
++          items:
++            $ref: '#/components/schemas/Sender'
++
+     Sender:
+       type: object
+       required: [id, type, status]
+@@ -2422,9 +2612,7 @@
+           type: string
+           enum: [active, verified, failed, disabled]
+         spec:
+-          type: object
+-          additionalProperties: true
+-          description: type=email 时为 provider/from/verified/can_receive/credential_ref；type=webhook 时为 url/method/secret_ref/allow_private_ip/timeout_seconds/retry_policy。
++          $ref: '#/components/schemas/SenderSpec'
+ 
+     MessageCreate:
+       type: object
