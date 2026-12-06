@@ -16,6 +16,7 @@ import (
 	event "acpprod/internal/event-bus-outbox"
 	"acpprod/internal/platform/db"
 	"acpprod/internal/platform/netpolicy"
+	"acpprod/internal/platform/secretref"
 	"acpprod/internal/ports"
 )
 
@@ -117,19 +118,16 @@ func (r *Runtime) checkSecretRefAt(ctx context.Context, ref, pointer string) err
 	if ref == "" {
 		return subValidation("secret is required", pointer)
 	}
-	// The contract accepts only env:/file: references. A bare value (or the
-	// resolver's inline fallback) would be stored and echoed as plaintext, so it
-	// is rejected before it reaches the database.
-	switch {
-	case strings.HasPrefix(ref, "env:"):
-		if strings.TrimSpace(strings.TrimPrefix(ref, "env:")) == "" {
-			return subValidation("secret env reference must name a variable", pointer)
-		}
-	case strings.HasPrefix(ref, "file:"):
-		if strings.TrimSpace(strings.TrimPrefix(ref, "file:")) == "" {
-			return subValidation("secret file reference must name a path", pointer)
-		}
-	default:
+	// The platform helper enforces the scheme syntax plus a set/non-empty
+	// env:/file: target. Event subscriptions and agent auth_ref store and echo
+	// the reference, so inline:/literal: values (which are the plaintext
+	// secret) stay rejected on this surface even though webhook endpoints
+	// accept them.
+	kind, _, err := secretref.Parse(ref)
+	if err != nil {
+		return subValidation("secret reference is invalid", pointer)
+	}
+	if kind != secretref.KindEnv && kind != secretref.KindFile {
 		return subValidation("secret must be an env: or file: reference", pointer)
 	}
 	if r.SecretResolver == nil {

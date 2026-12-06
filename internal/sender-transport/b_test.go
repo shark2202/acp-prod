@@ -466,16 +466,18 @@ func TestSND5_StateMachine(t *testing.T) {
 // --- SND1/SND3: kind/sender mismatch and SSRF policy -----------------------
 
 func TestSND1SND3_TransportChecks(t *testing.T) {
+	t.Setenv("ACP_TEST_SENDER_SECRET", "test-secret")
 	database := openDB(t)
 	d := New(Options{DB: database, Transports: map[string]ports.SenderTransport{
-		"email":   &fakeTransport{},
-		"webhook": NewWebhookTransport(WebhookOptions{AllowPrivate: false}),
+		"email": &fakeTransport{},
 	}})
 	ctx := context.Background()
-	_, _ = d.UpsertSender(ctx, env, map[string]any{
+	if _, err := d.UpsertSender(ctx, env, map[string]any{
 		"key": "hook", "type": "webhook",
-		"spec": map[string]any{"url": "https://api.example.com/hook", "secret_ref": "secret://h"},
-	})
+		"spec": map[string]any{"url": "https://api.example.com/hook", "secret_ref": "env:ACP_TEST_SENDER_SECRET"},
+	}); err != nil {
+		t.Fatalf("upsert sender: %v", err)
+	}
 	// SND1: message kind must match sender type.
 	if _, err := d.Accept(ctx, env, SendRequest{SenderKey: "hook", Kind: "email", To: []string{"x@a.test"}, Body: "b"}); err == nil {
 		t.Fatal("kind/sender mismatch must be rejected")
@@ -495,6 +497,7 @@ func TestSND1SND3_TransportChecks(t *testing.T) {
 // --- B-3: real outbound webhook send + HMAC signature -----------------------
 
 func TestB3_WebhookSend(t *testing.T) {
+	t.Setenv("ACP_TEST_SENDER_SECRET", "topsecret")
 	database := openDB(t)
 	var (
 		mu    sync.Mutex
@@ -519,14 +522,14 @@ func TestB3_WebhookSend(t *testing.T) {
 		Transports: map[string]ports.SenderTransport{
 			"webhook": NewWebhookTransport(WebhookOptions{
 				AllowPrivate: true, Client: srv.Client(), Timeout: 3 * time.Second,
-				Resolver: staticResolver{"secret://h": secret},
+				Resolver: staticResolver{"env:ACP_TEST_SENDER_SECRET": secret},
 			}),
 		},
 	})
 	ctx := context.Background()
 	if _, err := d.UpsertSender(ctx, env, map[string]any{
 		"key": "hook", "type": "webhook",
-		"spec": map[string]any{"url": srv.URL, "secret_ref": "secret://h"},
+		"spec": map[string]any{"url": srv.URL, "secret_ref": "env:ACP_TEST_SENDER_SECRET"},
 	}); err != nil {
 		t.Fatalf("upsert: %v", err)
 	}
