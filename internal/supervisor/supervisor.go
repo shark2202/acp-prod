@@ -64,6 +64,12 @@ type Options struct {
 	// closed).
 	DecidePermission func(policy, class string, interactive bool, decided *bool, timedOut bool) string
 
+	// DefaultPermissionPolicy is applied to a session whose SessionSpec leaves
+	// PermissionPolicy empty. Empty means approve-reads, the documented A1-3
+	// default; a production server sets deny-all (FR-ENV5). An explicit
+	// per-session policy always wins.
+	DefaultPermissionPolicy string
+
 	// ApprovalTimeout bounds how long a "pending" permission waits for a
 	// decision before it is denied (FR-A3); defaults to 5m.
 	ApprovalTimeout time.Duration
@@ -188,6 +194,9 @@ func (o *Options) applyDefaults() {
 	}
 	if o.DecidePermission == nil {
 		o.DecidePermission = func(string, string, bool, *bool, bool) string { return "deny" }
+	}
+	if strings.TrimSpace(o.DefaultPermissionPolicy) == "" {
+		o.DefaultPermissionPolicy = "approve-reads"
 	}
 	if o.ApprovalTimeout <= 0 {
 		o.ApprovalTimeout = 5 * time.Minute
@@ -637,6 +646,12 @@ func (s *Supervisor) Ensure(ctx context.Context, spec ports.SessionSpec) (ports.
 	id := s.opts.ID()
 	if id == "" {
 		id = newSessionID()
+	}
+	// A session created without an explicit policy inherits the supervisor
+	// default: approve-reads normally, deny-all on a production server
+	// (FR-ENV5). An explicit per-session value is never overwritten.
+	if strings.TrimSpace(spec.PermissionPolicy) == "" {
+		spec.PermissionPolicy = s.opts.DefaultPermissionPolicy
 	}
 	rec := &Session{
 		ID:                 id,

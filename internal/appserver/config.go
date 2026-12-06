@@ -15,6 +15,7 @@ import (
 
 	agent "acpprod/internal/agent-adapter"
 	"acpprod/internal/app"
+	authn "acpprod/internal/authn-authz"
 	event "acpprod/internal/event-bus-outbox"
 	"acpprod/internal/ports"
 )
@@ -80,6 +81,21 @@ type Config struct {
 	// Empty disables the callback channel; the default inbox+callback fan-out then
 	// records callback as skipped instead of failing.
 	SupervisionCallbackURL string
+
+	// IsProduction reports whether the FR-ENV5 production guard is active. It is
+	// set only by an explicit ACP_PROD_ENV=prod (or ACP_PROD_IS_PRODUCTION=1)
+	// and every production-only requirement below is enforced at startup: a
+	// strong explicit token, a non-default workspace, non-zero quotas, and no
+	// dev seed. A half-configured production process fails ParseConfig instead
+	// of starting with development defaults.
+	IsProduction bool
+
+	// DefaultPermissionPolicy is the session permission policy applied to
+	// sessions created without an explicit permission_policy. Non-production
+	// defaults to approve-reads; production defaults to deny-all, and an
+	// explicit ACP_PROD_DEFAULT_PERMISSION_POLICY must name one of the three
+	// documented policies.
+	DefaultPermissionPolicy string
 }
 
 // ParseConfig parses serve flags with the documented precedence. getenv is
@@ -195,7 +211,119 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	cfg.ClassifierTimeout = envDuration(getenv, "ACP_PROD_CLASSIFIER_TIMEOUT", 5*time.Second)
 	cfg.ClassifierAllowPrivate = envBool(getenv, "ACP_PROD_CLASSIFIER_ALLOW_PRIVATE", false)
 
+	// FR-ENV5 runs last: every value it constrains (environment, token,
+	// workspace, quotas, permission policy) is resolved by now, and a violation
+	// must abort startup before any listener, database, or agent process exists.
+	if err := resolveProductionGuard(cfg, getenv); err != nil {
+		return nil, err
+	}
+
 	return cfg, nil
+}
+
+// minProdTokenLength is the smallest ACP_PROD_TOKEN accepted in production.
+const minProdTokenLength = 32
+
+// devTokenValues never reach production: they are copied from examples, tests,
+// and acceptance scripts, and guessing them is trivial.
+var devTokenValues = map[string]bool{
+	"dev":              true,
+	"test":             true,
+	"secret":           true,
+	"changeme":         true,
+	"acceptance-token": true,
+}
+
+// resolveProductionGuard applies FR-ENV5. Production is always explicit —
+// ACP_PROD_ENV=prod or ACP_PROD_IS_PRODUCTION=1 — never inferred from a
+// default. Production then fails closed on a weak token, a default workspace,
+// disabled quotas, an unknown permission policy, or an enabled dev seed.
+func resolveProductionGuard(cfg *Config, getenv func(string) string) error {
+	prod := strings.EqualFold(strings.TrimSpace(cfg.Environment), "prod") ||
+		envTruthy(getenv, "ACP_PROD_IS_PRODUCTION")
+
+	policy := strings.TrimSpace(getenv("ACP_PROD_DEFAULT_PERMISSION_POLICY"))
+	if policy != "" && !validPermissionPolicy(policy) {
+		return fmt.Errorf("ACP_PROD_DEFAULT_PERMISSION_POLICY=%q: must be one of %s, %s, %s",
+			policy, authn.PolicyApproveAll, authn.PolicyApproveReads, authn.PolicyDenyAll)
+	}
+
+	cfg.IsProduction = prod
+	if !prod {
+		cfg.DefaultPermissionPolicy = authn.PolicyApproveReads
+		if policy != "" {
+			cfg.DefaultPermissionPolicy = policy
+		}
+		return nil
+	}
+
+	// A process that says it is production must also name the environment it
+	// serves: ACP_PROD_ENV is never implicit, so ACP_PROD_IS_PRODUCTION alone
+	// cannot start against the built-in "dev" environment scope.
+	if !strings.EqualFold(strings.TrimSpace(cfg.Environment), "prod") {
+		return fmt.Errorf("ACP_PROD_ENV=%q: production requires ACP_PROD_ENV=prod set explicitly", cfg.Environment)
+	}
+	if err := validateProdToken(cfg.Token); err != nil {
+		return err
+	}
+	workspace := strings.TrimSpace(cfg.Workspace)
+	if workspace == "" || strings.EqualFold(workspace, "default") {
+		return fmt.Errorf("ACP_PROD_WORKSPACE=%q: production requires an explicit workspace other than \"default\"", cfg.Workspace)
+	}
+	// Quotas are disabled by default (0); production requires both dimensions
+	// so a runaway client cannot create unbounded sessions or turns.
+	if cfg.MaxSessions <= 0 || cfg.DailyTurns <= 0 {
+		return fmt.Errorf("ACP_PROD_WORKSPACE_MAX_SESSIONS=%d ACP_PROD_WORKSPACE_DAILY_TURNS=%d: production requires both quotas > 0",
+			cfg.MaxSessions, cfg.DailyTurns)
+	}
+	// Dev seeding (fixtures, demo rows) is a development-only convenience. Both
+	// spellings are rejected so an operator cannot enable it by accident.
+	for _, key := range []string{"ACP_PROD_SEED_DEV", "ACP_PROD_ALLOW_DEV_SEED"} {
+		if envTruthy(getenv, key) {
+			return fmt.Errorf("%s: dev seed is not allowed in production", key)
+		}
+	}
+
+	cfg.DefaultPermissionPolicy = authn.PolicyDenyAll
+	if policy != "" {
+		cfg.DefaultPermissionPolicy = policy
+	}
+	return nil
+}
+
+// validateProdToken rejects an absent, short, or placeholder production token.
+// The token value itself is never echoed for a real one; only the known
+// placeholders are named.
+func validateProdToken(token string) error {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return fmt.Errorf("ACP_PROD_TOKEN: production requires an explicit non-empty token")
+	}
+	if devTokenValues[strings.ToLower(token)] {
+		return fmt.Errorf("ACP_PROD_TOKEN: development placeholder tokens are not allowed in production")
+	}
+	if len(token) < minProdTokenLength {
+		return fmt.Errorf("ACP_PROD_TOKEN: production token must be at least %d characters", minProdTokenLength)
+	}
+	return nil
+}
+
+func validPermissionPolicy(policy string) bool {
+	switch policy {
+	case authn.PolicyApproveAll, authn.PolicyApproveReads, authn.PolicyDenyAll:
+		return true
+	}
+	return false
+}
+
+// envTruthy reports whether an env setting is explicitly enabled (1/true).
+func envTruthy(getenv func(string) string, key string) bool {
+	raw := strings.TrimSpace(getenv(key))
+	if raw == "" {
+		return false
+	}
+	b, err := strconv.ParseBool(raw)
+	return err == nil && b
 }
 
 func parseACPProtocolVersion(raw string) (int, error) {

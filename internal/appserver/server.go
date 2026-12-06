@@ -14,6 +14,7 @@ import (
 
 	"acpprod/internal/app"
 	"acpprod/internal/ports"
+	"acpprod/internal/supervisor"
 )
 
 // Run starts the runtime and blocks until ctx is cancelled or the server
@@ -55,37 +56,7 @@ func Run(ctx context.Context, cfg *Config, wrap func(http.Handler) http.Handler,
 	defer access.Close()
 
 	startCtx, cancelStart := context.WithTimeout(context.Background(), 30*time.Second)
-	runtime, err := app.NewRuntime(startCtx, app.RuntimeConfig{
-		DBPath:                            cfg.DBPath,
-		ConfigDir:                         cfg.ConfigRoot,
-		ConfigWatch:                       &cfg.ConfigWatch,
-		ConfigWatchDebounce:               cfg.ConfigDebounce,
-		ConfigWatchPoll:                   cfg.ConfigPoll,
-		AgentKey:                          cfg.AgentKey,
-		AgentArgv:                         buildAgentArgv(cfg.AgentCmd, cfg.AgentArgs),
-		AgentEnv:                          cfg.AgentEnv,
-		AgentEnvAllow:                     cfg.AgentAllow,
-		ACPProtocolVersion:                cfg.ACPProtocolVersion,
-		MCPCommand:                        cfg.MCPCommand,
-		MCPAPIURL:                         cfg.MCPAPIURL,
-		MCPTokenTTL:                       cfg.MCPTokenTTL,
-		IdleTTL:                           cfg.IdleTTL,
-		MaxResidentSessions:               cfg.MaxResidentSessions,
-		ReclaimInterval:                   cfg.ReclaimInterval,
-		TurnTimeout:                       cfg.TurnTimeout,
-		EventCallbackAllowPrivate:         cfg.EventCallbackAllowPrivate,
-		EventSubBuffer:                    cfg.EventSubBuffer,
-		SupervisionClassifierURL:          cfg.ClassifierURL,
-		SupervisionClassifierModel:        cfg.ClassifierModel,
-		SupervisionClassifierAPIKeyRef:    cfg.ClassifierAPIKeyRef,
-		SupervisionClassifierTimeout:      cfg.ClassifierTimeout,
-		SupervisionClassifierAllowPrivate: cfg.ClassifierAllowPrivate,
-		SupervisionCallbackURL:            cfg.SupervisionCallbackURL,
-		SupervisionTickInterval:           5 * time.Second,
-		ApprovalExpireInterval:            30 * time.Second,
-		SenderRate:                        cfg.SenderRate,
-		SenderEmailAddr:                   cfg.SenderEmailAddr,
-	})
+	runtime, err := app.NewRuntime(startCtx, runtimeConfig(cfg))
 	cancelStart()
 	if err != nil {
 		return err
@@ -135,6 +106,46 @@ func Run(ctx context.Context, cfg *Config, wrap func(http.Handler) http.Handler,
 	}
 	<-serverErr
 	return nil
+}
+
+// runtimeConfig maps the effective server configuration onto the runtime core.
+// Extracted from Run so the FR-ENV5 supervisor defaults (deny-all sessions on
+// a production server) are testable without binding a listener.
+func runtimeConfig(cfg *Config) app.RuntimeConfig {
+	return app.RuntimeConfig{
+		DBPath:                            cfg.DBPath,
+		ConfigDir:                         cfg.ConfigRoot,
+		ConfigWatch:                       &cfg.ConfigWatch,
+		ConfigWatchDebounce:               cfg.ConfigDebounce,
+		ConfigWatchPoll:                   cfg.ConfigPoll,
+		AgentKey:                          cfg.AgentKey,
+		AgentArgv:                         buildAgentArgv(cfg.AgentCmd, cfg.AgentArgs),
+		AgentEnv:                          cfg.AgentEnv,
+		AgentEnvAllow:                     cfg.AgentAllow,
+		ACPProtocolVersion:                cfg.ACPProtocolVersion,
+		MCPCommand:                        cfg.MCPCommand,
+		MCPAPIURL:                         cfg.MCPAPIURL,
+		MCPTokenTTL:                       cfg.MCPTokenTTL,
+		IdleTTL:                           cfg.IdleTTL,
+		MaxResidentSessions:               cfg.MaxResidentSessions,
+		ReclaimInterval:                   cfg.ReclaimInterval,
+		TurnTimeout:                       cfg.TurnTimeout,
+		EventCallbackAllowPrivate:         cfg.EventCallbackAllowPrivate,
+		EventSubBuffer:                    cfg.EventSubBuffer,
+		SupervisionClassifierURL:          cfg.ClassifierURL,
+		SupervisionClassifierModel:        cfg.ClassifierModel,
+		SupervisionClassifierAPIKeyRef:    cfg.ClassifierAPIKeyRef,
+		SupervisionClassifierTimeout:      cfg.ClassifierTimeout,
+		SupervisionClassifierAllowPrivate: cfg.ClassifierAllowPrivate,
+		SupervisionCallbackURL:            cfg.SupervisionCallbackURL,
+		SupervisionTickInterval:           5 * time.Second,
+		ApprovalExpireInterval:            30 * time.Second,
+		SenderRate:                        cfg.SenderRate,
+		SenderEmailAddr:                   cfg.SenderEmailAddr,
+		// FR-ENV5: sessions created without an explicit permission_policy
+		// inherit this default (approve-reads in dev, deny-all in production).
+		Supervisor: supervisor.Options{DefaultPermissionPolicy: cfg.DefaultPermissionPolicy},
+	}
 }
 
 // RateSpec is re-exported for callers that want to build a config without
