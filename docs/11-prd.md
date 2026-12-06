@@ -86,7 +86,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 - 不实现 LLM 循环、工具执行、记忆、RAG、规划器（归 ACP agent）。
 - 不做 colony / worker / tracker / 多 agent 对等协作（ACP 只有父子子会话，见 10 §14）。
 - 不做 ACP 远程传输（stdio 基线；Agent 与 supervisor 同机）。
-- 不捆绑 Web/桌面/移动 UI；`web` channel 只是通知出口，不是产品界面。
+- 核心 runtime 不捆绑独立 Web/桌面/移动 UI；单二进制 `app` 内嵌 WebUI 作为单一产品交付的默认客户端；`web` channel 只是通知出口，不是控制面。
 - 不承诺 OS 级沙箱；ACP 权限是 `session/request_permission` 审批边界，不是安全容器；作为 Client 禁用 `fs/*` / `terminal/*` 客户端方法与 ACP 认证方法。
 - 文件面 v1 只支持严格 JSON（不支持 YAML/TOML）；文件不承载运行时事实。
 - 不做邮件营销 / campaign；Sender 是 agent 的出站出口，不是营销工具。

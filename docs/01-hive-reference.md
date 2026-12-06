@@ -143,7 +143,7 @@ Hive 是单用户本地应用：API 监听本机，没有工作区概念，sessi
 - **colony / worker / tracker / playbook**：多 agent 扇出与共享任务表是另一个产品层。ACP Prod 的会话是单 agent；需要扇出时，由该 agent 自己的工具完成，或由上层系统编排多个会话。
 - **queen mail / 组织图**：多 agent 通信模型不在 v1。
 - **agent loop 内部实现**：LLM 调用、工具注册、记忆、反思、soul、skills 全部归 ACP agent。
-- **前端 dashboard 的殖民地面板**：本产品不做任何前端；界面由 TUI/第三方基于 API 自建。
+- **前端 dashboard 的殖民地面板**：本产品不复制 Hive 的 dashboard；`app` 内嵌 WebUI 是公开 API 的默认客户端，第三方也可基于 API 自建界面。
 - **Python/Go 双实现 parity**：本产品是单一 Go 实现，不背双端逐字对齐的历史包袱。
 - **会话 fork/supersede / successor 链**：ACP 没有 fork 原语，v1 不提供；会话不能热切 agent，也不做 successor 解析。
 

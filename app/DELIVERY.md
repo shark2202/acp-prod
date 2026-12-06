@@ -137,9 +137,9 @@ make app-acceptance  # 构建 + HTTP/CLI/SSE + Chrome 冒烟
 
 ### TUI：不在本产品交付范围
 
-产品定位是 **headless runtime**；TUI 指的是用户已有的
+核心 runtime 定位是 **headless**；TUI 指的是用户已有的
 Claude Code / Codex / Pi-Agent 等终端 agent，通过 `/v1` + WS/SSE 或 ACP 网关
-作为客户端使用运行时。仓库中没有内置 TUI 源码/二进制，`app` 也不包含 TUI。
+作为客户端使用运行时。仓库中没有内置 TUI 源码/二进制，`app` 含 WebUI 但不含 TUI。
 文档中的 `gateway` stdio 前端仍是目标能力，未在本次交付中实现。
 
 如果需要一个**自研 TUI**（例如基于 bubbletea/tview 的第一方控制台），它是
