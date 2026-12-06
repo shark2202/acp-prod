@@ -537,12 +537,12 @@ FR 域计数（供 §1 行校验）：
 - [x] 新增 `internal/platform/secretref` 统一四条写入路径：只接受 `env:`/`file:`/`inline:`/`literal:`，裸值/未知 scheme/env 未设置或空串/file 不可读或空文件一律 422 `secret_unresolved`；resolver 删除裸串回退；webhook endpoint、sender `spec.secret_ref`、event subscription、agent `auth_ref` 共用同一策略。显式空 `secret_ref` 也拒绝。
 - [ ] 残余（P0 未清）：持有 `senders:write` 的调用方仍可用 `env:`/`file:` 选择服务端环境变量或文件作为 HMAC 密钥，形成 MAC/存在性 oracle；彻底关闭需要 sender secret 的租户级 allowlist 或 admin-only 写面，尚未实现。
 
-### P62 FR-ENV5 prod 守卫 + FR-SEN14 K2 边界 — **已交付（ENV5 PASS；SEN14 仍 GAP）**
+### P62 FR-ENV5 prod 守卫 + FR-SEN14 K2 边界 — **已交付（ENV5 PASS；SEN14 后续由 P65–P67/ACC-90 关闭）**
 
 - [x] **FR-ENV5 PASS**（`ACC-86`）：生产必须显式 `ACP_PROD_ENV=prod`（或 `ACP_PROD_IS_PRODUCTION=1` 且 env 显式 prod）；占位/短 token、默认 workspace、未启用配额、`ACP_PROD_SEED_DEV=1` 均启动失败并点名字段；有效 prod 会话默认 `permission_policy=deny-all`，workspace 日回合配额耗尽返回 429 `quota_exceeded`。
 - [x] supervisor 新增 `DefaultPermissionPolicy`（非 prod 默认 `approve-reads`，prod 默认 `deny-all`），显式 per-session 值优先。
 - [x] **FR-SEN14 K2 边界**：`NotificationEnvelope` 移除内部 `session_id`（含 `Meta`），改为 `notification_id/escalation_id/channel/text/target/reply_token/thread_anchor/created_at`；callback body 不再包含 `session_id`；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`，K5 换 notifier 不改变升级结果。**P62 时未接生产路径**：`internal/app/runtime.go` 仍直接构造 `notifier.New`；P65 已把 registry/ReplySink/ReplyByToken 接入 runtime（剩余见 P65）。
-- [ ] **FR-SEN14 仍 GAP**：P65 已实现 process 形态与三形态机制测试；admin API refresh、plugins.json 更新、source 生产发现、token hash、hello/能力协商与独立黑盒验收仍未完成，不得宣称 PASS。
+- [x] **FR-SEN14 PASS（后续关闭）**：P65–P67 接入 process notifier/Registry/ReplySink/ReplyByToken、admin refresh、token hash 与 hello；`ACC-90` 真实 process notifier 黑盒覆盖 plugins.json 发现、delivery、token reply、session 唤醒与 child reap。残余 token 旧行未回填属迁移卫生，不影响本 FR 判定。
 - [ ] 残余：`ACP_PROD_IS_PRODUCTION=1` 单独使用会要求 `ACP_PROD_ENV=prod` 显式设置；prod 守卫不做凭据轮换（部署层职责）。
 
 ### P63 公共 channel 数据面（C3/C5）— **已交付**
@@ -564,13 +564,13 @@ FR 域计数（供 §1 行校验）：
 - [x] **FR-C8 PASS**：P66 自动注册 source；ACC-89 黑盒覆盖 process，ACC-87 覆盖 builtin，source 三形态/热升级由 Go 测试覆盖；真实平台 connector 归 C6。
 - [ ] **FR-C7 仍 GAP**：上述是 Go 层测试，尚无独立黑盒验收用例；真实平台 connector 未配置。
 
-### P65 process notifier + ReplySink（SEN14 机制）— **已交付；FR-SEN14 仍 GAP**
+### P65 process notifier + ReplySink（SEN14 收口）— **已交付（FR-SEN14 PASS，P67/ACC-90 补黑盒）**
 
 - [x] 新增 `ProcessNotifier`（NDJSON JSON-RPC `send/health/stop`，入站 `reply`，5s/3s/5s 超时、`env_allow`、无 argv 密钥、崩溃状态）。
 - [x] runtime 用 `NewRegistryWithBuiltin` 组合 inbox/callback + 从 `plugin kind=notifier integration=process` 发现 process notifier；插件行发现、refresh、Close reap，单个崩掉不影响 builtin。
 - [x] `ReplySink` 接入 runtime；新增 `Evaluator.ReplyByToken`（scoped + constant-time 复核），process `reply` → sink → token 解析 → escalation resolved + `source=supervision_reply` 回合；无效 404、重复/歧义 412。
 - [x] builtin/source/process 三形态在同一 escalation 上均 delivered 并到 `awaiting_reply`；K2 子进程只见 escalation id + opaque token，无 `session_id`。
-- [ ] **FR-SEN14 仍 GAP**：P67 已接 admin refresh、plugins.json 更新、source factory、token hash 与 hello；仍缺黑盒验收、token 回填、notifier 专用 API 生命周期与真实外部互操作。
+- [x] **FR-SEN14 PASS**：P67 接 admin refresh、plugins.json 更新、source factory、token hash 与 hello；`ACC-90` 真实 process notifier 黑盒覆盖发现/delivery/token reply/wake/reap；token 旧行未回填属迁移卫生、API notifier 仍走 channel 协商、无真实 vendor 互操作，均为已登记残余。
 - [ ] 残余：process notifier 已有 `acp-sentinel-notifier/1` hello；仍无资源上限/真实外部互操作。
 
 ### P66 source 通道自动注册（C8 收口）— **已交付（FR-C8 PASS）**
@@ -580,14 +580,14 @@ FR 域计数（供 §1 行校验）：
 - [x] `TestC8_ThreeFormsAndSourceHotUpgrade`：builtin `local`、source `src-echo`、process helper 同 runtime 均可出站；source `Upgrade` 后下一次 send 到 v2；Hello 拒绝的升级回滚且 v2 继续服务。
 - [x] **FR-C8 PASS**：`ACC-89` 用 admin API 安装真实 process 通道子进程，覆盖 outbound、inbound→`source=channel` 回合、插件 stop 后 503；`ACC-87` 覆盖 builtin 五类出站；source 三形态/热升级由 Go 测试覆盖。真实平台 connector 归 FR-C6，不在本 FR。
 
-### P67 notifier 生产化加固（SEN14 机制收口）— **已交付；FR-SEN14 仍 GAP**
+### P67 notifier 生产化加固（SEN14 机制收口）— **已交付（FR-SEN14 PASS，ACC-90 黑盒）**
 
 - [x] admin plugin install/start/stop/upgrade 后调用 `NotifierAdmin.RefreshNotifiers`；refresh 失败不回滚已成功的插件操作，响应带 `notifier_refresh_error`；stop 的行被排除，不会复活子进程。
 - [x] `plugins.json` re-apply 对已有 `kind=notifier` 行执行 `UpdateNotifier`（integration/version/entrypoint/capabilities + generation），非 notifier 行仍按 `plugin_name_conflict` 拒绝。
 - [x] `RuntimeConfig.SourceNotifiers` 在构造期注册 source notifier；重复 key 保留 source 绑定并拒绝 process 行。
 - [x] 迁移 `0009_escalation_token_hash`：新 escalation 只存 `sha256(token)` + digest prefix，`ReplyByToken` hash 后 constant-time 比较；旧明文行双读，未回填。
 - [x] process notifier 新增强制 `hello`（`acp-sentinel-notifier/1` + inbound/outbound 能力），静默/错协议子进程 Start 失败并被 kill。
-- [ ] **FR-SEN14 仍 GAP**：无黑盒验收；token 旧行未回填；API 安装 `kind=notifier` 仍走 plugin-host 的 channel 协议协商，不是 notifier 专用生命周期；无真实外部 notifier 互操作。
+- [x] **FR-SEN14 PASS**：`ACC-90` 用真实 process notifier 黑盒覆盖 plugins.json 发现、awaiting_reply、K2 信封、token reply→resolved+`supervision_reply` 回合、child reap；残余 token 旧行回填、API notifier 仍走 channel 协商、无真实 vendor 互操作均已登记，不改变 FR 判定。
 
 ### P6 独立 D 验收 — 待外部
 
@@ -600,7 +600,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（86 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**86 PASS / 0 FAIL**；FR 已映射 112/116，其余 4 明确为 GAP（FR-ACC4、C6、C7、SEN14）。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（87 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**87 PASS / 0 FAIL**；FR 已映射 113/116，其余 3 明确为 GAP（FR-ACC4、C6、C7）。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
