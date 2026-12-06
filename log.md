@@ -13,7 +13,7 @@
 * **FR-SEN14 K2**：`NotificationEnvelope` 删除内部 `session_id`，callback body 不再泄露；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`。P65 已把 registry/ReplySink/ReplyByToken 接入 runtime；剩余缺口见上条。
 * **门禁**：`acceptance/requirements.py` 按未转义 `|` 切分并 fail-closed 校验 priority（真值 P0 110/P1 6）；`release_gate` 第 10 步改用生产 Go 代码树哈希，空树 fail closed。修复 `git ls-tree '*.go'` 恒空导致的新假绿。
 * **安全 H-09**：新增 `internal/platform/secretref`，统一 event subscription / agent auth_ref / webhook endpoint / sender `secret_ref` 四条写入路径；裸值、未知 scheme、env 未设置或空串、file 不可读或空文件一律 422 `secret_unresolved`，resolver 删除裸串回退，显式空 `secret_ref` 也拒绝。残余：`senders:write` 仍可用 `env:`/`file:` 形成 MAC/存在性 oracle，需租户 allowlist 或 admin-only 写面。
-* **验收**：全量 **85/85 PASS**，FR **111/116**、5 GAP；`make a0` PASS；`release_gate` 第 10 步因剩余 4 条 P0 GAP 红（真实状态，不再假绿）。
+* **验收**：全量 **86/86 PASS**，FR **112/116**、4 GAP；`make a0` PASS；`release_gate` 第 10 步因剩余 3 条 P0 GAP 红（真实状态，不再假绿）。
 
 ## 2026-12-05（Agent Groups 需求-设计链）
 
