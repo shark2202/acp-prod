@@ -1,5 +1,11 @@
 # 目录更新日志
 
+## 2026-12-06（P70：WebUI 重复 turn 修复）
+
+* **根因**：`turns.send()` 先插入本地 optimistic turn，runtime 的 `turn.queued`/`turn.started` 可能在 POST 响应前先到，事件 reducer 已用真实 `turn_id` 建行；POST 返回后旧逻辑再把本地行改写成同一真实 id，造成同一 id 两条记录，后续完成事件只更新其中一条。
+* **修复**：检测到 event-backed 真实 turn 时，把 optimistic 的输入/可用状态合并进该行并删除本地行；无事件竞态时保持原替换路径。
+* **回归**：新增 `webui/tests/unit/turns-store.spec.ts` 竞态用例；`app/tools/browser-smoke.mjs` 与 `webui/tools/runtime-smoke.mjs` 增加真实 UI 的唯一 turn id 断言，并改为断言持久化输出而非旧降级提示。`make app-acceptance` **PASS**（含 Chrome smoke）。
+
 ## 2026-12-06（P69：真实对话 session 闭环与 resume cwd 修复）
 
 * **API 可读输出**：`internal/app/d_read_surfaces.go` 新增 `jsonAnyOrText()`，纯文本 `turn.output` 不再被 `jsonAny()` 丢弃；`/v1/sessions/{id}/turns` 与 WebUI 时间线显示真实 assistant 回复。OpenAPI `Turn.output` 允许 string/object，`webui` 能力缺口文档同步。
