@@ -1,6 +1,7 @@
 package appserver
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -165,5 +166,186 @@ func TestParseConfigRejectsInvalidAgentEnv(t *testing.T) {
 func TestParseConfigRejectsUnexpectedArgs(t *testing.T) {
 	if _, err := ParseConfig([]string{"extra"}, envMap(nil)); err == nil {
 		t.Fatal("expected unexpected argument error")
+	}
+}
+
+// TestParseConfigProductionGuard pins FR-ENV5: production is opt-in and every
+// production requirement fails startup closed, while the dev defaults stay
+// untouched.
+func TestParseConfigProductionGuard(t *testing.T) {
+	const strongToken = "0123456789abcdef0123456789abcdef"
+
+	prodEnv := func(overrides map[string]string) map[string]string {
+		env := map[string]string{
+			"ACP_PROD_ENV":                    "prod",
+			"ACP_PROD_TOKEN":                  strongToken,
+			"ACP_PROD_WORKSPACE":              "prod-ws",
+			"ACP_PROD_WORKSPACE_MAX_SESSIONS": "8",
+			"ACP_PROD_WORKSPACE_DAILY_TURNS":  "200",
+		}
+		for k, v := range overrides {
+			if v == "" {
+				delete(env, k)
+				continue
+			}
+			env[k] = v
+		}
+		return env
+	}
+	// A token that names production but omits the environment: production must
+	// not be inferred from the built-in "dev" default.
+	impliedProd := func() map[string]string {
+		env := prodEnv(nil)
+		delete(env, "ACP_PROD_ENV")
+		env["ACP_PROD_IS_PRODUCTION"] = "1"
+		return env
+	}
+
+	cases := []struct {
+		name       string
+		env        map[string]string
+		wantErr    []string
+		wantProd   bool
+		wantPolicy string
+	}{
+		{
+			name:     "valid production",
+			env:      prodEnv(nil),
+			wantProd: true, wantPolicy: "deny-all",
+		},
+		{
+			name:    "production without token",
+			env:     prodEnv(map[string]string{"ACP_PROD_TOKEN": ""}),
+			wantErr: []string{"ACP_PROD_TOKEN"},
+		},
+		{
+			name:    "production short token",
+			env:     prodEnv(map[string]string{"ACP_PROD_TOKEN": strongToken[:31]}),
+			wantErr: []string{"ACP_PROD_TOKEN"},
+		},
+		{
+			name:    "production placeholder token",
+			env:     prodEnv(map[string]string{"ACP_PROD_TOKEN": "acceptance-token"}),
+			wantErr: []string{"ACP_PROD_TOKEN"},
+		},
+		{
+			name:    "production default workspace",
+			env:     prodEnv(map[string]string{"ACP_PROD_WORKSPACE": ""}),
+			wantErr: []string{"ACP_PROD_WORKSPACE"},
+		},
+		{
+			name:    "production missing quotas",
+			env:     prodEnv(map[string]string{"ACP_PROD_WORKSPACE_MAX_SESSIONS": "", "ACP_PROD_WORKSPACE_DAILY_TURNS": ""}),
+			wantErr: []string{"ACP_PROD_WORKSPACE_MAX_SESSIONS", "ACP_PROD_WORKSPACE_DAILY_TURNS"},
+		},
+		{
+			name:    "production zero daily turns",
+			env:     prodEnv(map[string]string{"ACP_PROD_WORKSPACE_DAILY_TURNS": "0"}),
+			wantErr: []string{"ACP_PROD_WORKSPACE_MAX_SESSIONS", "ACP_PROD_WORKSPACE_DAILY_TURNS"},
+		},
+		{
+			name:    "production rejects seed dev",
+			env:     prodEnv(map[string]string{"ACP_PROD_SEED_DEV": "1"}),
+			wantErr: []string{"ACP_PROD_SEED_DEV"},
+		},
+		{
+			name:    "production rejects allow dev seed",
+			env:     prodEnv(map[string]string{"ACP_PROD_ALLOW_DEV_SEED": "1"}),
+			wantErr: []string{"ACP_PROD_ALLOW_DEV_SEED"},
+		},
+		{
+			name:    "production implied without ACP_PROD_ENV",
+			env:     impliedProd(),
+			wantErr: []string{"ACP_PROD_ENV"},
+		},
+		{
+			name:    "production rejects unknown policy",
+			env:     prodEnv(map[string]string{"ACP_PROD_DEFAULT_PERMISSION_POLICY": "deny-some"}),
+			wantErr: []string{"ACP_PROD_DEFAULT_PERMISSION_POLICY"},
+		},
+		{
+			name:       "production explicit approve-all",
+			env:        prodEnv(map[string]string{"ACP_PROD_DEFAULT_PERMISSION_POLICY": "approve-all"}),
+			wantProd:   true,
+			wantPolicy: "approve-all",
+		},
+		{
+			name:       "production env is case insensitive",
+			env:        prodEnv(map[string]string{"ACP_PROD_ENV": " PROD "}),
+			wantProd:   true,
+			wantPolicy: "deny-all",
+		},
+		{
+			name:       "dev defaults",
+			env:        nil,
+			wantPolicy: "approve-reads",
+		},
+		{
+			name:       "dev ignores the seed flag",
+			env:        map[string]string{"ACP_PROD_SEED_DEV": "1"},
+			wantPolicy: "approve-reads",
+		},
+		{
+			name:       "dev accepts an explicit policy",
+			env:        map[string]string{"ACP_PROD_DEFAULT_PERMISSION_POLICY": "deny-all"},
+			wantPolicy: "deny-all",
+		},
+		{
+			name:    "dev rejects an unknown policy",
+			env:     map[string]string{"ACP_PROD_DEFAULT_PERMISSION_POLICY": "deny-some"},
+			wantErr: []string{"ACP_PROD_DEFAULT_PERMISSION_POLICY"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := ParseConfig(nil, envMap(tc.env))
+			if len(tc.wantErr) > 0 {
+				if err == nil {
+					t.Fatalf("ParseConfig() = %+v, want error naming %v", cfg, tc.wantErr)
+				}
+				for _, want := range tc.wantErr {
+					if !strings.Contains(err.Error(), want) {
+						t.Fatalf("error %q does not name %s", err, want)
+					}
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ParseConfig(): %v", err)
+			}
+			if cfg.IsProduction != tc.wantProd {
+				t.Fatalf("IsProduction=%v want %v", cfg.IsProduction, tc.wantProd)
+			}
+			if cfg.DefaultPermissionPolicy != tc.wantPolicy {
+				t.Fatalf("DefaultPermissionPolicy=%q want %q", cfg.DefaultPermissionPolicy, tc.wantPolicy)
+			}
+		})
+	}
+}
+
+// TestRuntimeConfigCarriesProductionPolicy proves the composition root forwards
+// the guarded default into supervisor.Options instead of dropping it.
+func TestRuntimeConfigCarriesProductionPolicy(t *testing.T) {
+	prod, err := ParseConfig(nil, envMap(map[string]string{
+		"ACP_PROD_ENV":                    "prod",
+		"ACP_PROD_TOKEN":                  "0123456789abcdef0123456789abcdef",
+		"ACP_PROD_WORKSPACE":              "prod-ws",
+		"ACP_PROD_WORKSPACE_MAX_SESSIONS": "1",
+		"ACP_PROD_WORKSPACE_DAILY_TURNS":  "1",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := runtimeConfig(prod).Supervisor.DefaultPermissionPolicy; got != "deny-all" {
+		t.Fatalf("prod runtime supervisor default=%q want deny-all", got)
+	}
+
+	dev, err := ParseConfig(nil, envMap(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := runtimeConfig(dev).Supervisor.DefaultPermissionPolicy; got != "approve-reads" {
+		t.Fatalf("dev runtime supervisor default=%q want approve-reads", got)
 	}
 }
