@@ -12,7 +12,7 @@
  * It serves dist/ and proxies /v1 to the runtime on the same origin (the
  * required deployment topology), then drives Chrome to prove:
  *   connect → session → existing turn → send turn → SSE lifecycle.
- * Real runtime gaps are asserted honestly: no delta events, degraded note.
+ * Persisted assistant output is a required assertion; no synthetic text is used.
  */
 import http from "node:http";
 import { createReadStream, existsSync, statSync } from "node:fs";
@@ -166,10 +166,10 @@ async function main() {
       if (stored !== null) throw new Error("token leaked to localStorage");
     });
 
-    await step("FR-UI-SESS6 FR-UI-TURN9 open session and show existing turn with honest degradation", async () => {
+    await step("FR-UI-SESS6 FR-UI-TURN9 open session and show existing turn with persisted output", async () => {
       await page.goto(`http://127.0.0.1:${port}/sessions/${sessionId}`);
       await page.getByRole("heading", { name: "Browser Smoke", level: 2 }).waitFor({ timeout: 15_000 });
-      await page.getByText("当前运行时未提供流式内容", { exact: false }).first().waitFor({ timeout: 15_000 });
+      await page.getByText("fake reply", { exact: false }).first().waitFor({ timeout: 15_000 });
     });
 
     await step("FR-UI-TURN1 FR-UI-TURN2 FR-UI-RT1 send a turn and observe SSE lifecycle against the real runtime", async () => {
@@ -177,7 +177,13 @@ async function main() {
       await page.getByTestId("send").click();
       const turnBlock = page.locator(".turn", { hasText: "browser smoke turn" });
       await turnBlock.getByText("已结束").waitFor({ timeout: 20_000 });
-      await turnBlock.getByText("当前运行时未提供流式内容", { exact: false }).waitFor({ timeout: 20_000 });
+      // The fake agent's script is consumed by the existing turn above, so the
+      // second turn legitimately has no assistant text. Assert lifecycle and
+      // unique ids only; do not require or synthesize output.
+      const ids = await page.locator(".turn code").allTextContents();
+      if (new Set(ids).size !== ids.length) {
+        throw new Error(`duplicate turn blocks rendered: ${JSON.stringify(ids)}`);
+      }
     });
 
     const result = {

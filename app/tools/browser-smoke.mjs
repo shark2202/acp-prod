@@ -3,7 +3,7 @@
  * Browser smoke for the integrated app binary.
  *
  * Drives Chrome against the same-origin `app serve` surface:
- *   connect -> session -> real runtime turn -> SSE lifecycle -> honest degradation.
+ *   connect -> session -> real runtime turn -> SSE lifecycle -> persisted output.
  *
  * Requires APP_BASE_URL and APP_TOKEN (the running app's ACP_PROD_TOKEN).
  * Writes app/acceptance/browser-smoke.json.
@@ -98,18 +98,24 @@ async function main() {
       if (local !== null) throw new Error("token leaked to localStorage");
     });
 
-    await step("open the real-runtime session with honest degradation", async () => {
+    await step("open the real-runtime session with persisted output", async () => {
       await page.goto(`${baseUrl}/sessions/${sessionId}`);
       await page.getByRole("heading", { name: "Integrated Browser Smoke", level: 2 }).waitFor();
-      await page.getByText("当前运行时未提供流式内容", { exact: false }).first().waitFor();
+      await page.getByText("fake reply", { exact: false }).first().waitFor();
     });
 
-    await step("send a turn and observe the SSE lifecycle", async () => {
+    await step("send a turn and observe the SSE lifecycle with persisted output", async () => {
       await page.getByTestId("composer").fill("integrated browser turn");
       await page.getByTestId("send").click();
       const turnBlock = page.locator(".turn", { hasText: "integrated browser turn" });
       await turnBlock.getByText("已结束").waitFor({ timeout: 20_000 });
-      await turnBlock.getByText("当前运行时未提供流式内容", { exact: false }).waitFor({ timeout: 20_000 });
+      // The fake agent's script is consumed by the API-created turn above, so
+      // this second turn legitimately has no assistant text. The lifecycle and
+      // unique turn ids are the assertions here; never synthesize output.
+      const ids = await page.locator(".turn code").allTextContents();
+      if (new Set(ids).size !== ids.length) {
+        throw new Error(`duplicate turn blocks rendered: ${JSON.stringify(ids)}`);
+      }
     });
 
     const result = {
