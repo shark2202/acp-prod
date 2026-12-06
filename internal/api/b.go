@@ -762,11 +762,12 @@ func (s *Server) handleStartPlugin(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
-	// A process-form plugin is spawned and started by the plugin host. The
-	// channel host only learns the live module, so a channel row whose plugin
-	// key matches resolves to it (FR-C8). Registration failure is fail-closed:
-	// the plugin is stopped instead of running with no routing.
-	if strVal(row["integration"]) == "process" {
+	// A source/process-form plugin is built and started by the plugin host.
+	// The channel host only learns the live module, so a channel row whose
+	// plugin key matches resolves to it (FR-C8). Builtin modules were already
+	// registered at assembly. Registration failure is fail-closed: the plugin
+	// is stopped instead of running with no routing.
+	if strVal(row["integration"]) != "builtin" {
 		if s.deps.ChannelAdmin == nil {
 			_ = s.deps.PluginAdmin.Stop(r.Context(), id, "channel_host_unavailable")
 			writeProblem(w, r, ports.ErrUnsupported)
@@ -812,10 +813,12 @@ func (s *Server) handleStopPlugin(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
-	// Detach the stopped plugin's module by its plugin row key. A channel that
-	// still references it fails its next start/send with channel_module_missing
-	// instead of crashing the host (FR-C8).
-	if strVal(row["integration"]) == "process" && s.deps.ChannelAdmin != nil {
+	// Detach the stopped plugin's module by its plugin row key. Builtin modules
+	// stay registered for the process lifetime; source and process modules are
+	// owned by their plugin. A channel that still references a detached module
+	// fails its next start/send with channel_module_missing instead of crashing
+	// the host (FR-C8).
+	if strVal(row["integration"]) != "builtin" && s.deps.ChannelAdmin != nil {
 		if key := strVal(row["key"]); key != "" {
 			s.deps.ChannelAdmin.Unregister(key)
 		}

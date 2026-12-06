@@ -74,6 +74,13 @@ func (c *appTestChannel) Health(context.Context) (ports.ModuleHealth, error) {
 // fake email transport, one builtin channel module).
 func startB(t *testing.T) (*app.Runtime, *httptest.Server, *appTestChannel, *fakeEmailTransport) {
 	t.Helper()
+	return startBWithModules(t, nil)
+}
+
+// startBWithModules is startB plus extra channel-module factories (e.g. a
+// source-form fixture). The builtin "local" module is always present.
+func startBWithModules(t *testing.T, extra map[string]func() ports.ChannelModule) (*app.Runtime, *httptest.Server, *appTestChannel, *fakeEmailTransport) {
+	t.Helper()
 	access, err := app.NewAccess(app.AccessConfig{
 		ObjectRoot:    t.TempDir(),
 		APIBaseURL:    "http://127.0.0.1",
@@ -88,21 +95,25 @@ func startB(t *testing.T) (*app.Runtime, *httptest.Server, *appTestChannel, *fak
 	}
 	mail := &fakeEmailTransport{}
 	var mod *appTestChannel
+	modules := map[string]func() ports.ChannelModule{
+		"local": func() ports.ChannelModule {
+			c := newAppTestChannel()
+			if mod == nil {
+				mod = c
+			}
+			return c
+		},
+	}
+	for key, factory := range extra {
+		modules[key] = factory
+	}
 	rt, err := app.NewRuntime(context.Background(), app.RuntimeConfig{
 		DBPath:           filepath.Join(t.TempDir(), "acp.db"),
 		AgentKey:         "fake",
 		AgentArgv:        helperArgv(),
 		SenderTransports: map[string]ports.SenderTransport{"email": mail},
-		ChannelModules: map[string]func() ports.ChannelModule{
-			"local": func() ports.ChannelModule {
-				c := newAppTestChannel()
-				if mod == nil {
-					mod = c
-				}
-				return c
-			},
-		},
-		RuntimeVersion: "1.0.0",
+		ChannelModules:   modules,
+		RuntimeVersion:   "1.0.0",
 	})
 	if err != nil {
 		t.Fatalf("NewRuntime: %v", err)

@@ -178,8 +178,10 @@ type RuntimeConfig struct {
 	// SenderRate bounds outbound dispatch per sender (D2). Limit<=0 disables it.
 	SenderRate ports.RateSpec
 
-	// B: channels. ChannelModules registers builtin channel factories by plugin
-	// key; each factory also backs a builtin plugin. ChannelQueueSize bounds each
+	// B: channels. ChannelModules registers channel factories by plugin key;
+	// every factory backs a plugin, but only builtin-form manifests are
+	// registered with the channel host at assembly (source-form modules are
+	// registered when their plugin starts). ChannelQueueSize bounds each
 	// binding's outbound queue (<=0 uses 256).
 	ChannelModules   map[string]func() ports.ChannelModule
 	ChannelQueueSize int
@@ -597,8 +599,12 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		if factory == nil {
 			continue
 		}
+		// Every module is available to the plugin host as a factory, so a
+		// source plugin can be installed and started by key. Only builtin-form
+		// modules are registered with the channel host up front; source-form
+		// modules become routable when their plugin starts (FR-C8).
 		pluginHost.RegisterBuiltin(key, factory)
-		if m := factory(); m != nil {
+		if m := factory(); m != nil && m.Manifest().Integration == "builtin" {
 			_ = chanHost.Register(ctx, m)
 		}
 	}
