@@ -137,7 +137,11 @@ func newID() string {
 	seqNo++
 	n := seqNo
 	seqMu.Unlock()
-	return "turn_" + itoa(n)
+	// The turn table's primary key is global, while the in-process sequence
+	// resets when the server restarts. Include the wall clock so a post-restart
+	// turn cannot collide with an already durable turn id and overwrite its
+	// output via saveTurnOutput.
+	return "turn_" + itoa(time.Now().UnixNano()) + "_" + itoa(n)
 }
 
 func itoa(n int64) string {
