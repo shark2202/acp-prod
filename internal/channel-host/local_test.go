@@ -144,10 +144,12 @@ func TestC3_BoundedQueueLocalModuleDelay(t *testing.T) {
 	if !waitFor(t, 3*time.Second, func() bool { return mod.SentCount() == 3 }) {
 		t.Fatalf("local module sends=%d want 3 (warmup + two survivors)", mod.SentCount())
 	}
-	outs := events.eventsOf("channel.outbound")
-	if len(outs) != 3 {
-		t.Fatalf("channel.outbound events=%d want 3", len(outs))
+	// SentCount increments inside Send before the worker persists the receipt
+	// and emits channel.outbound, so wait for the event rather than racing it.
+	if !waitFor(t, 3*time.Second, func() bool { return len(events.eventsOf("channel.outbound")) == 3 }) {
+		t.Fatalf("channel.outbound events=%d want 3", len(events.eventsOf("channel.outbound")))
 	}
+	outs := events.eventsOf("channel.outbound")
 	var sentSeqs []uint64
 	for _, e := range outs {
 		seq, _ := e.Data["seq"].(uint64)
