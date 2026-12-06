@@ -589,19 +589,17 @@ POST /v1/channel-bindings
 }
 ```
 
-入站事件归一：
+入站事件归一（事件不带内部 `session_id`；去重键是 `binding_id + platform_message_id`）：
 
 ```json
 {
   "type": "channel.inbound",
-  "session_id": "sess_01J...",
   "data": {
-    "channel_id": "chn_01J...",
     "binding_id": "cbd_01J...",
+    "channel_id": "chn_01J...",
     "sender": "U0456EFGH",
-    "text": "补丁看起来没问题，提交吧",
-    "thread_ref": { "channel": "C0123ABCD", "ts": "1764500000.123" },
-    "platform_message_id": "1764500000.123"
+    "platform_message_id": "1764500000.123",
+    "text_preview": "补丁看起来没问题，提交吧"
   }
 }
 ```
