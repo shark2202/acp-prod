@@ -36,7 +36,7 @@ status: stable
 | `insufficient_scope` | 403 | 否 | key 缺少 scope |
 | `forbidden` | 403 | 否 | 有 scope 但策略不允许 |
 | `not_found` | 404 | 否 | 资源不存在或不属于该 workspace |
-| `conflict` | 409 | 否 | 状态冲突（如重复绑定） |
+| `conflict` | 409 | 否 | 状态冲突（如会话忙） |
 | `idempotency_conflict` | 409 | 否 | 同 key 不同请求体 |
 | `precondition_failed` | 412 | 否 | `If-Match` 不匹配 |
 | `rate_limited` | 429 | 是 | 触发限流；看 `Retry-After` |
@@ -125,7 +125,7 @@ status: stable
 | `channel_start_failed` | 502 | 是 | 握手/启动失败 |
 | `channel_direction_unsupported` | 422 | 否 | 单向通道被用于双向操作 |
 | `binding_not_found` | 404 | 否 | 绑定不存在 |
-| `binding_conflict` | 409 | 否 | 目标已绑定其他会话 |
+| `binding_conflict` | 409 | 否 | 并发创建竞态；正常重复绑定替换旧行，不返回此码 |
 | `sender_not_allowed` | 403 | 否 | 入站发送者不在 allowlist |
 | `platform_message_duplicate` | 409 | 否 | 平台消息已处理（内部可见） |
 

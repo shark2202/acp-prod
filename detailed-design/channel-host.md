@@ -79,7 +79,7 @@ binding：`active ↔ paused`；越权/失效 → `rejected`（不删行，留�
 | 场景 | code | HTTP | 依据 |
 | --- | --- | --- | --- |
 | 通道不存在 | `channel_not_found` | 404 | §1 |
-| binding 冲突 | `binding_conflict` | 409 | §1 |
+| binding 并发竞态 | `binding_conflict` | 409 | §6；正常重复绑定替换旧行，不返回此码 |
 | 单向通道作回复入口 | `channel_one_way` | 422 | §1 |
 | allowlist/绑定失败 | `channel_rejected` | 403 | §1 |
 | 出站队列溢出 | 记录 `channel.dropped` | — | [02 §7](../docs/02-architecture.md) |

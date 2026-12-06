@@ -117,7 +117,7 @@ sources:
 | Channel 停止 | `POST /v1/channels/{channel_id}/stop` | `channels:write` | live | — |
 | Channel 健康 | `GET /v1/channels/{channel_id}/health` | `channels:read` | contract | 实现状态待探测 |
 | Binding 列表 | `GET /v1/channel-bindings` | `channels:read` | live | — |
-| Binding 创建 | `POST /v1/channel-bindings` | `channels:write` | live | 冲突 409 |
+| Binding 创建 | `POST /v1/channel-bindings` | `channels:write` | live | 重复目标替换旧绑定；仅并发竞态 409 |
 | Binding 删除 | `DELETE /v1/channel-bindings/{binding_id}` | `channels:write` | contract | 实现状态待探测 |
 | Sender 列表 | `GET /v1/senders` | `senders:read` | live | — |
 | Sender 创建 | `POST /v1/senders` | `senders:write` | live | — |

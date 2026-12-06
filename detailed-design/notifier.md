@@ -30,7 +30,7 @@ type ReplySink func(ctx context.Context, r Reply) error
 
 ## 3. 数据结构
 
-`NotificationEnvelope`：`escalation_id`、`kind`、`question`、`session_id`、`token`、`channels[]`、`deadline`、`redacted_summary`。`DeliveryReceipt`：`channel`、`delivery_id`、`status`、`retryable`、`error_code`。按会话选择通知模块的决定来自 `supervision_policy.notifiers`，Notifier 只执行不选择。
+`NotificationEnvelope`：`notification_id`、`escalation_id`、`channel`、`text`、`target`、`reply_token?`、`thread_anchor?`、`created_at`。信封**不含**内部 `session_id`、策略、密钥或绝对路径（K2）；`DeliveryReceipt`：`channel`、`delivery_id`、`status`、`retryable`、`error_code`。按会话选择通知模块的决定来自 `supervision_policy.notifiers`，Notifier 只执行不选择。
 
 ## 4. 关键流程
 

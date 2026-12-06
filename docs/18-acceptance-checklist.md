@@ -78,7 +78,7 @@ FR 域计数（供 §1 行校验）：
 | 人机监督与审批 | park→升级→回复→续跑；审批不可自批 | SEN/A | HTTP + inbox/callback | A3、D5、K1–K6 | 机制已落 |
 | 平台治理 | 租户/环境隔离、限流、审计、用量、计费 | ACC/ENV/OPS | HTTP + metrics | D1–D4、release gate | 机制已落；审计 best-effort |
 | 开发者与 Agent 界面 | 25 工具、CLI、MCP 接入 | MCP/CLI | stdio + HTTP + CLI | MCP E2E、C3b、CLI 测试 | MCP stdio/HTTP/scope 已验；CLI 87 case 标签（probe/catalog/config read/write/rollback/replay、mcp tokens 可用）；`session/new`/`resume` 注入已接（P12） |
-| 运维与发布 | 健康、指标、告警、drain、发布门 | OPS | HTTP + scripts | D4/D7、9 步门 | 机制已落；独立 VERDICT 未成立 |
+| 运维与发布 | 健康、指标、告警、drain、发布门 | OPS | HTTP + scripts | D4/D7、10 步门 | 机制已落；独立 VERDICT 未成立 |
 
 ## 3. 产品面清单矩阵
 
@@ -513,7 +513,7 @@ FR 域计数（供 §1 行校验）：
 
 - [x] **FR-E4 PASS**（`ACC-83`）：`ACP_PROD_EVENT_SUB_BUFFER=4`；慢 SSE 不读时事件写者不阻塞，收到 `resync reason=lag`（last_seq=1436、next_real_seq=3608、gap=2171）；快 SSE 收到 3595 个严格递增 seq；turn POST p99 6.7ms/峰值 26.2ms；healthz/readyz 200。
 - [x] 订阅缓冲可配（默认 1024，范围 4..65536，非法启动失败）；溢出合成 `stream.lag` 只转 resync，不暴露为普通事件。
-- [x] 全量 **80/80 PASS**，FR **106/116**、10 GAP；测试 **475 internal / 476 internal+cmd**。
+- [x] 全量 **80/80 PASS**，FR **106/116**、10 GAP；测试基线见当时 `BEGIN:auto` 块。
 - [ ] 边界：lag 计数按匹配事件计算；WS/SSE 共用该 resync，未单独压测每连接帧队列上限。
 
 ### P59 FR-C4 重复目标绑定替换与审计 — **已交付（本轮）**
