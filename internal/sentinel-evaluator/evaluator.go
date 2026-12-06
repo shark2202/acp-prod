@@ -355,6 +355,23 @@ func (e *Evaluator) tokenFor(escalationID, sessionID string) string {
 	return hex.EncodeToString(mac.Sum(nil)[:12])
 }
 
+// tokenDigest is the at-rest form of a reply token: SHA-256 hex. The token is
+// already an HMAC, so this digest never needs the HMAC key to verify a
+// presented token; it only prevents the bearer value itself from sitting in the
+// database.
+func tokenDigest(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// tokenPrefix is a short, non-secret digest prefix for lookup/diagnostics.
+func tokenPrefix(digest string) string {
+	if len(digest) < 8 {
+		return digest
+	}
+	return digest[:8]
+}
+
 // emit appends events AFTER the caller's transaction has committed.
 func (e *Evaluator) emit(ctx context.Context, events []ports.Event) {
 	if e.opt.Events == nil || len(events) == 0 {

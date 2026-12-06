@@ -6,25 +6,34 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"acpprod/internal/ports"
 )
 
-func escalationToken(t *testing.T, d interface {
+func escalationToken(t *testing.T, e *Evaluator, d interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }, sessionID string) string {
 	t.Helper()
-	var token string
+	var id, sid, token, hash string
 	if err := d.QueryRowContext(context.Background(),
-		`SELECT COALESCE(token,'') FROM escalation WHERE session_id = ?`, sessionID).Scan(&token); err != nil {
+		`SELECT id, session_id, COALESCE(token,''), COALESCE(token_hash,'') FROM escalation WHERE session_id = ?`,
+		sessionID).Scan(&id, &sid, &token, &hash); err != nil {
 		t.Fatalf("read token for %s: %v", sessionID, err)
 	}
-	return token
+	if token != "" {
+		return token // legacy plaintext row
+	}
+	if hash == "" {
+		t.Fatalf("escalation for %s has neither plaintext nor hash", sessionID)
+	}
+	return e.tokenFor(id, sid)
 }
 
 // ReplyByToken resolves the opaque notifier token to its one escalation, wakes
 // the session, and refuses a duplicate/unknown token without side effects.
 func TestReplyByTokenResolvesAndRejectsDuplicate(t *testing.T) {
+	t.Run("legacy_plaintext_dual_read", testReplyByTokenLegacyPlaintextDualRead)
 	d, _ := newTestDB(t)
 	wakes := 0
 	e := New(d, Options{
@@ -42,9 +51,26 @@ func TestReplyByTokenResolvesAndRejectsDuplicate(t *testing.T) {
 	if res := mustTick(t, e, "tok1"); res.Action != ActionEscalate {
 		t.Fatalf("tick action=%q want escalate", res.Action)
 	}
-	token := escalationToken(t, d, "tok1")
+	token := escalationToken(t, e, d, "tok1")
 	if token == "" {
 		t.Fatal("escalation has no token")
+	}
+	// At rest only the SHA-256 digest and its short prefix are stored; the
+	// bearer token itself must never be in the escalation row.
+	var storedToken, storedHash, storedPrefix string
+	if err := d.QueryRowContext(context.Background(),
+		`SELECT COALESCE(token,''), COALESCE(token_hash,''), COALESCE(token_prefix,'') FROM escalation WHERE session_id = ?`,
+		"tok1").Scan(&storedToken, &storedHash, &storedPrefix); err != nil {
+		t.Fatalf("read stored token: %v", err)
+	}
+	if storedToken != "" {
+		t.Fatalf("plaintext token at rest: %q", storedToken)
+	}
+	if storedHash != tokenDigest(token) {
+		t.Fatalf("stored hash=%q want sha256 of the reply token", storedHash)
+	}
+	if storedPrefix != storedHash[:8] {
+		t.Fatalf("stored prefix=%q want digest prefix %q", storedPrefix, storedHash[:8])
 	}
 
 	// Unknown token: 404, no resolve, no wake.
@@ -110,13 +136,15 @@ func TestReplyByTokenAmbiguousIs412(t *testing.T) {
 			t.Fatalf("%s action=%q want escalate", sid, res.Action)
 		}
 	}
-	token := escalationToken(t, d, "amb1")
-	other := escalationToken(t, d, "amb2")
+	token := escalationToken(t, e, d, "amb1")
+	other := escalationToken(t, e, d, "amb2")
 	if token == "" || other == "" || token == other {
 		t.Fatalf("tokens=%q/%q want two distinct non-empty tokens", token, other)
 	}
+	digest := tokenDigest(token)
 	if _, err := d.ExecContext(context.Background(),
-		`UPDATE escalation SET token = ? WHERE session_id = ?`, token, "amb2"); err != nil {
+		`UPDATE escalation SET token_hash = ?, token_prefix = ? WHERE session_id = ?`,
+		digest, tokenPrefix(digest), "amb2"); err != nil {
 		t.Fatalf("duplicate token setup: %v", err)
 	}
 
@@ -132,6 +160,38 @@ func TestReplyByTokenAmbiguousIs412(t *testing.T) {
 		if esc, _ := escFor(t, e, sid); esc["status"] == "resolved" {
 			t.Fatalf("ambiguous token resolved %s: %v", sid, esc)
 		}
+	}
+}
+
+// A pre-migration escalation keeps its plaintext token and NULL hash. The
+// bounded dual-read must still resolve it so an upgrade does not strand open
+// escalations; new rows never take this path.
+func testReplyByTokenLegacyPlaintextDualRead(t *testing.T) {
+	d, _ := newTestDB(t)
+	wakes := 0
+	e := New(d, Options{
+		WakeReply: func(_ context.Context, sid, text string) error {
+			wakes++
+			if sid != "legacy1" || text != "legacy reply" {
+				t.Fatalf("wake=%s/%q want legacy1/legacy reply", sid, text)
+			}
+			return nil
+		},
+	})
+	seedWaitingSession(t, d, "legacy1", waitAskUser)
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, err := d.ExecContext(context.Background(), `
+		INSERT INTO escalation (id, session_id, workspace_id, environment_id, kind, status, question, token, created_at, updated_at)
+		VALUES ('esc_legacy', 'legacy1', ?, ?, 'question', 'awaiting_reply', 'legacy?', 'legacy-token-1', ?, ?)`,
+		testWS, testEnv, now, now); err != nil {
+		t.Fatalf("insert legacy escalation: %v", err)
+	}
+	out, err := e.ReplyByToken(context.Background(), testScope, "legacy-token-1", "legacy reply", "human")
+	if err != nil {
+		t.Fatalf("legacy reply by token: %v", err)
+	}
+	if out["status"] != "resolved" || wakes != 1 {
+		t.Fatalf("legacy reply status=%v wakes=%d want resolved/1", out["status"], wakes)
 	}
 }
 

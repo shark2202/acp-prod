@@ -505,6 +505,8 @@ func TestAPI_RateLimit429(t *testing.T) {
 // (service_unavailable) instead of panicking or hanging. handleWS checks the log
 // before touching the transport, so no upgrade headers are needed.
 func TestAPI_EventLogNilDegradesClosed(t *testing.T) {
+	t.Run("plugin_admin_refresh", testPluginAdminRefreshNotifiersAndSurfacesError)
+	t.Run("plugin_admin_refresh_nil", testPluginAdminRefreshNilDegrades)
 	srv := NewServer(Deps{
 		Authenticator: staticAuth{tokens: map[string]ports.Principal{"tok": testPrincipal()}},
 	})

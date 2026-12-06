@@ -137,6 +137,15 @@ func (r *Runtime) applyPluginsFile(ctx context.Context, raw []byte) error {
 		spec.Config = cfg
 		if _, err := r.Plugin.Install(ctx, spec); err != nil {
 			if appErrCode(err) == "plugin_name_conflict" {
+				// A re-applied plugins.json must be able to change an existing
+				// notifier's version/entrypoint/config. Channel and builtin
+				// rows keep the historical skip (UpdateNotifier rejects them
+				// with the same conflict code), so their behavior is unchanged.
+				if spec.Kind == "notifier" {
+					if _, uerr := r.Plugin.UpdateNotifier(ctx, spec); uerr != nil && appErrCode(uerr) != "plugin_name_conflict" {
+						return fmt.Errorf("app: update notifier plugin %q: %w", spec.Key, uerr)
+					}
+				}
 				continue
 			}
 			return fmt.Errorf("app: project plugin %q: %w", spec.Key, err)

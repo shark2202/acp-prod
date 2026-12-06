@@ -198,6 +198,7 @@ func waitFor(t *testing.T, d time.Duration, cond func() bool) bool {
 // --- PL1: builtin + source + process co-exist ------------------------------
 
 func TestPL1_ThreeForms(t *testing.T) {
+	t.Run("update_notifier", testUpdateNotifierOnlyTouchesNotifierRows)
 	database := openDB(t)
 	h := New(Options{DB: database, Env: testEnv, RuntimeVersion: "1.0.0"})
 	ctx := context.Background()
@@ -248,6 +249,59 @@ func TestPL1_ThreeForms(t *testing.T) {
 		t.Fatalf("duplicate code=%v", err)
 	}
 	_ = h.Stop(ctx, procID, "done")
+}
+
+// UpdateNotifier is the plugins.json re-apply path: a kind=notifier row gets
+// its version/entrypoint/capabilities rewritten and generation bumped, while a
+// non-notifier row still reports plugin_name_conflict (channel/builtin behavior
+// is preserved).
+func testUpdateNotifierOnlyTouchesNotifierRows(t *testing.T) {
+	database := openDB(t)
+	h := New(Options{DB: database, Env: testEnv, RuntimeVersion: "1.0.0"})
+	ctx := context.Background()
+	h.RegisterBuiltin("bi", func() ports.ChannelModule { return newTestModule("bi", "1.0.0") })
+	if _, err := h.Install(ctx, ports.PluginSpec{Key: "bi", Kind: "channel", Integration: "builtin", Version: "1.0.0"}); err != nil {
+		t.Fatalf("install builtin: %v", err)
+	}
+	_, err := h.UpdateNotifier(ctx, ports.PluginSpec{
+		Key: "bi", Kind: "notifier", Integration: "process", Version: "9.9.9",
+		Entrypoint: helperArgv(),
+	})
+	var pe *ports.Error
+	if !errors.As(err, &pe) || pe.Code != "plugin_name_conflict" {
+		t.Fatalf("channel row update err=%v want plugin_name_conflict", err)
+	}
+
+	key := "ntf.cfg"
+	if _, err := h.Install(ctx, ports.PluginSpec{
+		Key: key, Kind: "notifier", Integration: "process", Version: "1.0.0",
+		Entrypoint: helperArgv(),
+	}); err != nil {
+		t.Fatalf("install notifier: %v", err)
+	}
+	if _, err := h.UpdateNotifier(ctx, ports.PluginSpec{
+		Key: key, Kind: "notifier", Integration: "process", Version: "2.0.0",
+		Entrypoint: helperArgv("v2"), Config: map[string]any{"env_allow": []any{"PATH"}},
+	}); err != nil {
+		t.Fatalf("update notifier: %v", err)
+	}
+	var version, caps string
+	var generation int
+	if err := database.QueryRowContext(ctx,
+		`SELECT COALESCE(version,''), COALESCE(capabilities,''), generation FROM plugin WHERE key=?`, key).
+		Scan(&version, &caps, &generation); err != nil {
+		t.Fatalf("read updated row: %v", err)
+	}
+	if version != "2.0.0" || generation != 2 {
+		t.Fatalf("version/generation=%s/%d want 2.0.0/2", version, generation)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal([]byte(caps), &cfg); err != nil {
+		t.Fatalf("decode capabilities: %v", err)
+	}
+	if _, ok := cfg["env_allow"]; !ok {
+		t.Fatalf("capabilities=%s missing env_allow", caps)
+	}
 }
 
 // --- PL1: a crashing process is isolated -----------------------------------

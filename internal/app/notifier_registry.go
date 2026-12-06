@@ -18,10 +18,10 @@ type processNotifierEntry struct {
 }
 
 // RegisterNotifier binds an in-process (builtin/source) notifier to a channel
-// name on the runtime's dispatch registry. It is the injection point for
-// source-form notifiers, whose constructors are compiled into the binary and
-// therefore cannot be discovered from a plugin row alone. Duplicate channels
-// are rejected by the registry.
+// name on the runtime's dispatch registry. It is the late injection point for
+// source-form notifiers; RuntimeConfig.SourceNotifiers is the construction-time
+// equivalent and is applied before process discovery. Duplicate channels are
+// rejected by the registry.
 func (r *Runtime) RegisterNotifier(channel string, n ports.Notifier) error {
 	reg, ok := r.Notifier.(*notifier.Registry)
 	if !ok {
@@ -44,6 +44,8 @@ func (r *Runtime) IngestReply(ctx context.Context, reply ports.Reply) error {
 // RefreshNotifiers reconciles the process-form notifier set with the
 // kind='notifier' plugin rows in this runtime's scope. It is called at
 // construction, after a plugins.json projection, and after an admin install.
+// Rows explicitly stopped by an admin are left out, so the post-stop refresh
+// removes the child rather than immediately respawning it.
 //
 // Fail-safe contract: one bad or crashing process notifier never blocks the
 // builtin inbox/callback registry. A spawn or registration failure is logged,
@@ -62,6 +64,7 @@ func (r *Runtime) RefreshNotifiers(ctx context.Context) error {
 		  FROM plugin
 		 WHERE workspace_id = ? AND environment_id = ?
 		   AND kind = 'notifier' AND integration = 'process' AND enabled = 1
+		   AND status <> 'stopped'
 		 ORDER BY key`,
 		r.configEnv.WorkspaceID, r.configEnv.EnvironmentID)
 	if err != nil {

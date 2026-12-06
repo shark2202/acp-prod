@@ -3,7 +3,10 @@ package app_test
 import (
 	"bufio"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -13,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"acpprod/internal/app"
 	"acpprod/internal/notifier"
 	"acpprod/internal/ports"
 )
@@ -58,6 +62,11 @@ func TestSEN14NotifierHelper(t *testing.T) {
 			continue
 		}
 		switch req.Method {
+		case "hello":
+			enc(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{
+				"protocol":     "acp-sentinel-notifier/1",
+				"capabilities": map[string]any{"inbound": true, "outbound": true},
+			}})
 		case "send":
 			if crash {
 				os.Exit(7)
@@ -94,6 +103,20 @@ func sen14NotifierArgv(extra ...string) []string {
 	return append(base, extra...)
 }
 
+// sen14ReplyToken reproduces the Kernel's deterministic HMAC token derivation
+// so a black-box test can reply with the plaintext token that is no longer
+// stored at rest.
+func sen14ReplyToken(secret []byte, escalationID, sessionID string) string {
+	mac := hmac.New(sha256.New, secret)
+	mac.Write([]byte(escalationID + "|" + sessionID))
+	return hex.EncodeToString(mac.Sum(nil)[:12])
+}
+
+func sen14TokenDigest(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
 func installSourceNotifierRow(t *testing.T, rt interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, key string) {
@@ -112,6 +135,7 @@ type escalationView struct {
 	ID            string
 	Status        string
 	Token         string
+	TokenHash     string
 	Reply         string
 	Notifications string
 }
@@ -125,16 +149,17 @@ func loadEscalation(t *testing.T, rt interface {
 		reply   sql.NullString
 		notifs  sql.NullString
 		token   sql.NullString
+		hash    sql.NullString
 		status  string
 		created string
 	)
 	if err := rt.QueryRowContext(context.Background(), `
-		SELECT id, status, COALESCE(token,''), COALESCE(notifications,''), reply, created_at
+		SELECT id, status, COALESCE(token,''), COALESCE(token_hash,''), COALESCE(notifications,''), reply, created_at
 		  FROM escalation WHERE session_id = ?`, sessionID).
-		Scan(&esc.ID, &status, &token, &notifs, &reply, &created); err != nil {
+		Scan(&esc.ID, &status, &token, &hash, &notifs, &reply, &created); err != nil {
 		t.Fatalf("load escalation: %v", err)
 	}
-	esc.Status, esc.Token, esc.Notifications, esc.Reply = status, token.String, notifs.String, reply.String
+	esc.Status, esc.Token, esc.TokenHash, esc.Notifications, esc.Reply = status, token.String, hash.String, notifs.String, reply.String
 	return esc
 }
 
@@ -143,8 +168,23 @@ func loadEscalation(t *testing.T, rt interface {
 // the process reply flows ReplySink -> ReplyByToken -> the same session wakes,
 // and a duplicate reply cannot resolve it twice.
 func TestAppSEN14_ThreeFormInterchange(t *testing.T) {
+	t.Run("source_binding_wins_duplicate", testAppSEN14SourceBindingWinsDuplicateProcess)
+	t.Run("admin_install_goes_live", testAppSEN14AdminInstallGoesLive)
+	t.Run("plugins_file_reapply_updates_notifier", testAppSEN14PluginsFileReapplyUpdatesNotifier)
 	capturePath := filepath.Join(t.TempDir(), "process-envelope.json")
-	_, rt, srv := startA3Runtime(t, filepath.Join(t.TempDir(), "sen14.db"), helperArgv("resume=1"), nil)
+	var srcEnv ports.NotificationEnvelope
+	_, rt, srv := startA3RuntimeWith(t, filepath.Join(t.TempDir(), "sen14.db"), helperArgv("resume=1"), nil, "", func(cfg *app.RuntimeConfig) {
+		// Source form: the compiled-in constructor is registered at runtime
+		// construction, before process discovery.
+		cfg.SourceNotifiers = map[string]func() ports.Notifier{
+			"src.notify": func() ports.Notifier {
+				return notifier.FuncNotifier(func(_ context.Context, env ports.NotificationEnvelope) (ports.DeliveryReceipt, error) {
+					srcEnv = env
+					return ports.DeliveryReceipt{ID: "ntf_src", Status: "delivered", At: time.Now().UTC()}, nil
+				})
+			},
+		}
+	})
 	sid := createSession(t, srv)
 	park(t, rt, sid, "ask_user")
 
@@ -161,16 +201,8 @@ func TestAppSEN14_ThreeFormInterchange(t *testing.T) {
 		t.Fatalf("refresh notifiers: %v", err)
 	}
 
-	// Source form: the compiled-in constructor is registered at the composition
-	// boundary; the row makes the key visible to policy validation.
+	// The source row makes the compiled-in key visible to policy validation.
 	installSourceNotifierRow(t, rt.DB, "src.notify")
-	var srcEnv ports.NotificationEnvelope
-	if err := rt.RegisterNotifier("src.notify", notifier.FuncNotifier(func(_ context.Context, env ports.NotificationEnvelope) (ports.DeliveryReceipt, error) {
-		srcEnv = env
-		return ports.DeliveryReceipt{ID: "ntf_src", Status: "delivered", At: time.Now().UTC()}, nil
-	})); err != nil {
-		t.Fatalf("register source notifier: %v", err)
-	}
 
 	putPolicy(t, srv, sid, map[string]any{
 		"enabled": true, "classify_after_seconds": 0, "max_nudges": 5,
@@ -215,13 +247,17 @@ func TestAppSEN14_ThreeFormInterchange(t *testing.T) {
 	if err := json.Unmarshal(raw, &captured); err != nil {
 		t.Fatalf("decode process envelope: %v", err)
 	}
-	if captured["escalation_id"] != esc.ID || captured["reply_token"] != esc.Token || esc.Token == "" {
-		t.Fatalf("process envelope=%v want escalation %s and token %s", captured, esc.ID, esc.Token)
+	capturedToken, _ := captured["reply_token"].(string)
+	if captured["escalation_id"] != esc.ID || capturedToken == "" {
+		t.Fatalf("process envelope=%v want escalation %s and a reply token", captured, esc.ID)
+	}
+	if esc.Token != "" || esc.TokenHash == "" || esc.TokenHash == capturedToken {
+		t.Fatalf("token at rest: token=%q hash=%q want only a digest", esc.Token, esc.TokenHash)
 	}
 	if strings.Contains(strings.ToLower(string(raw)), "session") {
 		t.Fatalf("K2: process envelope leaks a session identifier: %s", raw)
 	}
-	if srcEnv.EscalationID != esc.ID || srcEnv.ReplyToken != esc.Token || srcEnv.Text == "" {
+	if srcEnv.EscalationID != esc.ID || srcEnv.ReplyToken != capturedToken || srcEnv.Text == "" {
 		t.Fatalf("source envelope=%+v want the same escalation/token/text", srcEnv)
 	}
 
@@ -255,7 +291,10 @@ func TestAppSEN14_ThreeFormInterchange(t *testing.T) {
 // ReplySink -> ReplyByToken. An unknown token is a typed 404 and resolves
 // nothing.
 func TestAppSEN14_BuiltinIngestReplyByToken(t *testing.T) {
-	_, rt, srv := startA3Runtime(t, filepath.Join(t.TempDir(), "sen14b.db"), helperArgv("resume=1"), nil)
+	secret := []byte("sen14-test-token-secret")
+	_, rt, srv := startA3RuntimeWith(t, filepath.Join(t.TempDir(), "sen14b.db"), helperArgv("resume=1"), nil, "", func(cfg *app.RuntimeConfig) {
+		cfg.SupervisionTokenSecret = secret
+	})
 	sid := createSession(t, srv)
 	park(t, rt, sid, "ask_user")
 	putPolicy(t, srv, sid, map[string]any{
@@ -266,8 +305,12 @@ func TestAppSEN14_BuiltinIngestReplyByToken(t *testing.T) {
 		t.Fatalf("tick: %v", err)
 	}
 	esc := loadEscalation(t, rt.DB, sid)
-	if esc.Status != "awaiting_reply" || esc.Token == "" {
-		t.Fatalf("escalation=%+v want awaiting_reply with token", esc)
+	if esc.Status != "awaiting_reply" || esc.TokenHash == "" || esc.Token != "" {
+		t.Fatalf("escalation=%+v want awaiting_reply with only a token hash", esc)
+	}
+	token := sen14ReplyToken(secret, esc.ID, sid)
+	if esc.TokenHash != sen14TokenDigest(token) {
+		t.Fatalf("token hash=%q does not match the derived token", esc.TokenHash)
 	}
 
 	err := rt.IngestReply(context.Background(), ports.Reply{Token: "not-a-token", Text: "nope", By: "human"})
@@ -279,7 +322,7 @@ func TestAppSEN14_BuiltinIngestReplyByToken(t *testing.T) {
 		t.Fatalf("invalid reply resolved the escalation: %+v", got)
 	}
 
-	if err := rt.IngestReply(context.Background(), ports.Reply{Token: esc.Token, Text: "builtin reply", By: "human"}); err != nil {
+	if err := rt.IngestReply(context.Background(), ports.Reply{Token: token, Text: "builtin reply", By: "human"}); err != nil {
 		t.Fatalf("builtin ingest reply: %v", err)
 	}
 	deadline := time.Now().Add(5 * time.Second)

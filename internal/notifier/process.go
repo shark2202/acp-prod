@@ -48,6 +48,9 @@ type ProcessOptions struct {
 	SendTimeout   time.Duration
 	StopTimeout   time.Duration
 	HealthTimeout time.Duration
+	// HelloTimeout bounds the mandatory protocol negotiation after spawn; zero
+	// uses the same 5s default as Send.
+	HelloTimeout time.Duration
 }
 
 // ProcessNotifier implements ports.Notifier over one child process.
@@ -116,6 +119,24 @@ type processReply struct {
 	ReceivedAt time.Time `json:"received_at"`
 }
 
+// processHelloParams is the capability negotiation every child must answer
+// before it is used: the host states the protocol and the directions it needs,
+// and the child must confirm both inbound (reply) and outbound (send).
+type processHelloParams struct {
+	Protocol     string              `json:"protocol"`
+	Capabilities processCapabilities `json:"capabilities"`
+}
+
+type processCapabilities struct {
+	Inbound  bool `json:"inbound"`
+	Outbound bool `json:"outbound"`
+}
+
+type processHelloResult struct {
+	Protocol     string              `json:"protocol"`
+	Capabilities processCapabilities `json:"capabilities"`
+}
+
 // NewProcess builds a process notifier for spec. The child is spawned by Start
 // (or lazily by the first Send), so construction never fails.
 func NewProcess(spec ports.PluginSpec, opt ProcessOptions) *ProcessNotifier {
@@ -148,7 +169,44 @@ func (p *ProcessNotifier) Start(ctx context.Context) error {
 		}
 		return nil
 	}
-	return p.spawn(ctx)
+	if err := p.spawn(ctx); err != nil {
+		return err
+	}
+	// Hello is mandatory: a child that cannot confirm the protocol and both
+	// directions is never used, so a half-implemented transport cannot swallow
+	// an escalation (or invent an outbound-only one).
+	if err := p.negotiate(ctx); err != nil {
+		p.kill()
+		p.mu.Lock()
+		p.started = false
+		p.mu.Unlock()
+		return err
+	}
+	return nil
+}
+
+// negotiate performs the bounded hello handshake. The child must echo
+// acp-sentinel-notifier/1 and advertise inbound+outbound; anything else is a
+// protocol error and Start fails closed.
+func (p *ProcessNotifier) negotiate(ctx context.Context) error {
+	cctx, cancel := context.WithTimeout(ctx, p.helloTimeout())
+	defer cancel()
+	var hello processHelloResult
+	err := p.call(cctx, "hello", processHelloParams{
+		Protocol:     processProtocol,
+		Capabilities: processCapabilities{Inbound: true, Outbound: true},
+	}, &hello)
+	if err != nil {
+		return &ports.Error{Code: "notifier_protocol_error", Message: "process notifier hello failed: " + err.Error(), HTTPStatus: 502}
+	}
+	if hello.Protocol != processProtocol || !hello.Capabilities.Inbound || !hello.Capabilities.Outbound {
+		return &ports.Error{
+			Code:       "notifier_protocol_error",
+			Message:    "process notifier hello did not confirm " + processProtocol + " with inbound+outbound",
+			HTTPStatus: 502,
+		}
+	}
+	return nil
 }
 
 func (p *ProcessNotifier) spawn(ctx context.Context) error {
@@ -445,6 +503,13 @@ func (p *ProcessNotifier) stopTimeout() time.Duration {
 func (p *ProcessNotifier) healthTimeout() time.Duration {
 	if p.opt.HealthTimeout > 0 {
 		return p.opt.HealthTimeout
+	}
+	return defaultProcessHealthTimeout
+}
+
+func (p *ProcessNotifier) helloTimeout() time.Duration {
+	if p.opt.HelloTimeout > 0 {
+		return p.opt.HelloTimeout
 	}
 	return defaultProcessHealthTimeout
 }
