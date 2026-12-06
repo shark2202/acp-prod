@@ -13,7 +13,10 @@ VERSION="${1:-${VERSION:-$(git -C "$ROOT" describe --tags --always --dirty 2>/de
 cd "$ROOT"
 
 echo "==> webui install"
-(cd webui && npm ci --no-audit --no-fund)
+# The integrated app acceptance runs the browser smoke after this build; keep
+# devDependencies (Playwright) installed or the smoke would fail with a missing
+# module even though the production bundle is fine.
+(cd webui && NODE_ENV=development npm ci --include=dev --no-audit --no-fund)
 
 echo "==> webui build"
 (cd webui && npm run build)
