@@ -33,7 +33,7 @@ API 是本产品唯一的控制面契约。TUI、CLI、SDK、第三方集成都�
 | Webhook 入口 | endpoint 自己的 HMAC 签名，不使用 Bearer |
 | 出站回调 | 我们签名，客户端校验 |
 
-Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:write`、`triggers:*`、`webhooks:*`、`senders:*`、`messages:write`、`channels:*`、`supervision:*`、`events:read`、`usage:read`、`admin:*`。缺失 scope 返回 `403 insufficient_scope`。
+Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:write`、`triggers:*`、`webhooks:*`、`senders:*`、`messages:write`、`channels:*`、`supervision:*`、`events:read`、`usage:read`、`admin:*`。缺失 scope 返回 `403 insufficient_scope`。部署主 key 的 scopes 可用 `ACP_PROD_API_SCOPES`（逗号分隔）配置，默认 `admin:*`；自定义插件安装/启动仍要求 admin，非管理员即使有 `plugins:write` 也返回 403。
 
 ### 1.3 幂等
 
