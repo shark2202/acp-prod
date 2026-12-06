@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 59 / 80 |
 | OpenAPI 已路由 | 80 / 80（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 549（internal）/ 550（internal+cmd） |
+| 测试函数 | 550（internal）/ 551（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -533,7 +533,7 @@ FR 域计数（供 §1 行校验）：
 ### P61 门禁假绿修复与 secret_ref 策略统一 — **已交付（本轮，无 FR 声明）**
 
 - [x] `acceptance/requirements.py` 的 markdown 单元格切分改为只按未转义 `|` 切分；priority 非 `P0–P3` 时 fail closed（负向对照 `P0x` 实测报错）。解析真值 **P0 110 / P1 6**。
-- [x] `scripts/release_gate.sh` 第 10 步改用**生产 Go 代码树哈希**指纹（文档改动不失效、代码改动立即失效）；空树 fail closed。此前 `git ls-tree ... '*.go'` 不展开路径模式，哈希恒为空串，是新的假绿通道，已修。
+- [x] `scripts/release_gate.sh` 第 10 步改用**工作树 Go 内容哈希**指纹（含未提交改动；文档改动不失效、任何 Go 改动立即失效）；空树 fail closed。此前先是用 HEAD 树导致未提交代码不可见，后用 `git ls-tree '*.go'` 恒空，两个假绿通道都已修。
 - [x] 新增 `internal/platform/secretref` 统一四条写入路径：只接受 `env:`/`file:`/`inline:`/`literal:`，裸值/未知 scheme/env 未设置或空串/file 不可读或空文件一律 422 `secret_unresolved`；resolver 删除裸串回退；webhook endpoint、sender `spec.secret_ref`、event subscription、agent `auth_ref` 共用同一策略。显式空 `secret_ref` 也拒绝。
 - [ ] 残余（P0 未清）：持有 `senders:write` 的调用方仍可用 `env:`/`file:` 选择服务端环境变量或文件作为 HMAC 密钥，形成 MAC/存在性 oracle；彻底关闭需要 sender secret 的租户级 allowlist 或 admin-only 写面，尚未实现。
 
@@ -554,7 +554,7 @@ FR 域计数（供 §1 行校验）：
 - [x] **FR-C8 PASS**：`ACC-89` 覆盖 process 通道（安装/入站/出站/stop 反注册），`ACC-87` 覆盖 builtin，source 三形态/热升级由 P66 Go 测试覆盖。
 - [ ] 残余：`local` 为测试/运维通道，不实现平台 SDK；生产需安装真实 source/process 模块。
 
-### P64 process 通道生命周期（C8/C7 机制）— **C8 PASS；C7 仍 GAP**
+### P64 process 通道生命周期（C8/C7 机制）— **C8/C7 PASS**
 
 - [x] plugin start 接口对 `integration=process` 的插件：PluginHost 完成 hello/start 后把 `hosted` 模块注册进 ChannelHost；注册失败即停插件，fail closed。
 - [x] `ChannelHost.Start` 对 `Managed()` 模块只做健康检查并挂订阅，不再二次 `Hello/Start`（测试证明子进程只收到一次 `start`）；`ChannelHost.Stop` 只摘路由，不杀插件进程。
@@ -562,7 +562,7 @@ FR 域计数（供 §1 行校验）：
 - [x] 热升级走 `PluginHost.Upgrade` 的 `hosted` inner 原地替换：下一次出站到新进程/新版本，旧进程收 `stop`；升级失败回滚旧进程。
 - [x] C7 机制：process 插件凭据走 `env_allow` 环境变量，子进程 argv 不含凭据；install/start 仅 admin token（403 已测）；`procClient.call` 修复了未 spawn 时 nil stdin panic。
 - [x] **FR-C8 PASS**：P66 自动注册 source；ACC-89 黑盒覆盖 process，ACC-87 覆盖 builtin，source 三形态/热升级由 Go 测试覆盖；真实平台 connector 归 C6。
-- [ ] **FR-C7 仍 GAP**：上述是 Go 层测试，尚无独立黑盒验收用例；真实平台 connector 未配置。
+- [x] **FR-C7 PASS**：`ACC-89` 用有效非管理员 token（`plugins:write,channels:write`）安装插件得 403；同一用例证明凭据只经 `env_allow` 注入、子进程 argv 不含凭据；Admin `ACP_PROD_API_SCOPES` 可显式配置 scope，默认仍 `admin:*`。
 
 ### P65 process notifier + ReplySink（SEN14 收口）— **已交付（FR-SEN14 PASS，P67/ACC-90 补黑盒）**
 
@@ -600,7 +600,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（87 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**87 PASS / 0 FAIL**；FR 已映射 113/116，其余 3 明确为 GAP（FR-ACC4、C6、C7）。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（87 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**87 PASS / 0 FAIL**；FR 已映射 114/116，其余 2 明确为 GAP（FR-ACC4、C6）。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

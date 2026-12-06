@@ -194,7 +194,10 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	}
 
 	cfg.Token = getenv("ACP_PROD_TOKEN")
-	cfg.Scopes = []string{"admin:*"}
+	cfg.Scopes = splitPatterns(getenv("ACP_PROD_API_SCOPES"))
+	if len(cfg.Scopes) == 0 {
+		cfg.Scopes = []string{"admin:*"}
+	}
 	cfg.RateLimit = envInt(getenv, "ACP_PROD_RATE_LIMIT", 600)
 	cfg.WorkspaceRate = ratePerMinute(envInt(getenv, "ACP_PROD_WORKSPACE_RATE", 0))
 	cfg.EndpointRate = ratePerMinute(envInt(getenv, "ACP_PROD_ENDPOINT_RATE", 0))

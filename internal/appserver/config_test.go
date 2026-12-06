@@ -32,6 +32,18 @@ func TestParseConfigDefaultsAndFlags(t *testing.T) {
 	}
 }
 
+func TestParseConfigScopesEnv(t *testing.T) {
+	cfg, err := ParseConfig([]string{"--listen", "127.0.0.1:0"}, envMap(map[string]string{
+		"ACP_PROD_API_SCOPES": "plugins:write, channels:write ",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Scopes) != 2 || cfg.Scopes[0] != "plugins:write" || cfg.Scopes[1] != "channels:write" {
+		t.Fatalf("scopes=%v", cfg.Scopes)
+	}
+}
+
 func TestParseConfigEnvPrecedence(t *testing.T) {
 	cfg, err := ParseConfig(nil, envMap(map[string]string{
 		"ACP_PROD_LISTEN":                 "127.0.0.1:9999",

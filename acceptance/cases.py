@@ -9388,6 +9388,25 @@ def case_process_channel_form(ctx: CaseContext) -> list[str]:
     api = HTTP(fixture.base_url)
     local = CaseContext(ctx.repo_root, fixture, api)
     try:
+        # FR-C7 admin-only install: a valid non-admin token with plugins:write
+        # must still be rejected by the admin gate.
+        limited = ServerFixture(ctx.server.repo_root, token="acceptance-limited-token-not-a-secret")
+        limited.start(env_overrides={"ACP_PROD_API_SCOPES": "plugins:write,channels:write"})
+        limited_api = HTTP(limited.base_url, token=limited.token)
+        try:
+            denied = limited_api.post(
+                "/v1/plugins",
+                {
+                    "key": "acc-c7-denied",
+                    "kind": "channel",
+                    "integration": "process",
+                    "version": "1.0.0",
+                    "entrypoint": [sys.executable, str(ctx.repo_root / "acceptance/fixtures/proc_channel.py")],
+                },
+            )
+            require(denied.status == 403, f"non-admin plugin install status={denied.status} body={denied.text[:400]}")
+        finally:
+            limited.cleanup()
         sid, _ = _create_session(local, "acceptance-c8-proc")
         plugin = _json(
             api.post(
@@ -10527,12 +10546,13 @@ CASES: list[Case] = [
     Case(
         id="ACC-89",
         title="Process channel: install, inbound/outbound, env-not-argv, unregister on stop",
-        requirements=("FR-C8",),
+        requirements=("FR-C8", "FR-C7"),
         description=(
             "A real process-form channel plugin is installed over the admin API and speaks "
             "acp-channel/1 NDJSON. Outbound reaches the child; the child's inbound notification "
             "becomes a source=channel turn; argv carries no credential while env_allow delivers it; "
-            "plugin stop unregisters the module and channel start returns 503 channel_module_missing. "
+            "a valid non-admin token with plugins:write gets 403 on install; plugin stop unregisters "
+            "the module and channel start returns 503 channel_module_missing. "
             "Builtin form is ACC-87; source-factory form is covered by the C8 Go tests because source "
             "modules are compiled, not installable over HTTP."
         ),
