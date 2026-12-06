@@ -8,7 +8,7 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | 功能代码 `d254b7c`（channel data plane + process/source channel + notifier hardening）；验收/文档已提交，报告指纹见 `acceptance/reports/latest.json` |
+| 代码/证据 HEAD | 功能代码 `98c3f62`（gate 工作树指纹 + C7 scopes）；验收/文档已提交，报告指纹见 `acceptance/reports/latest.json` |
 | 独立验收 | **87/87 PASS**，FR **114/116**，2 GAP |
 | 测试函数 | **550 internal / 551 internal+cmd** |
 | `/v1` 路由 / OpenAPI | 见 `BEGIN:auto` 块；closure/consistency 在 `make a0` 中通过 |

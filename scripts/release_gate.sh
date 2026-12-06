@@ -12,7 +12,7 @@
 #   7. contract/behavior consistency (contracts/check_consistency.py)
 #   8. migration up -> down -> up roundtrip
 #   9. OpenAPI document parses
-#  10. acceptance coverage: report bound to this commit, zero open P0
+#  10. acceptance coverage: report bound to this working tree, zero open P0
 # Any failure exits non-zero; success prints "RELEASE GATE: PASS".
 set -Eeuo pipefail
 
