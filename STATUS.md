@@ -8,7 +8,7 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | 功能代码 `c7a36ca`（Telegram process-form connector merge；含 gate 工作树指纹 + C7 scopes）；验收/文档见 `acceptance/reports/latest.json` |
+| 代码/证据 HEAD | 功能代码 `a989e11`（移除 Telegram/Slack 集成；含 gate 工作树指纹 + C7 scopes）；验收/文档见 `acceptance/reports/latest.json` |
 | 独立验收 | **87/87 PASS**，FR **114/116**，2 GAP（FR-ACC4、FR-C6 均已有书面豁免） |
 | 测试函数 | **550 internal / 551 internal+cmd** |
 | `/v1` 路由 / OpenAPI | 见 `BEGIN:auto` 块；closure/consistency 在 `make a0` 中通过 |
