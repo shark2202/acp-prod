@@ -1,6 +1,6 @@
 # 目录更新日志
 
-## 2026-12-06（P59–P68：C4 / SEN9 / 门禁与 secret_ref / ENV5 / C3-C5 / C8 进程与 source 通道 / SEN14 通知硬化 / C6 Telegram connector）
+## 2026-12-06（P59–P68：C4 / SEN9 / 门禁与 secret_ref / ENV5 / C3-C5 / C8 进程与 source 通道 / SEN14 通知硬化 / C6 外部集成移除）
 
 * **FR-C4**：`channel_binding` 同一目标重复绑定改为“旧行删除 + 新行接管”，同会话幂等；提交后退役旧 subscription/worker 并发出 `channel.binding_replaced` 审计事件；`ACC-84` 真实 SSE 覆盖替换与审计，`ACC-29` 同步。
 * **FR-SEN9**：新增 `response_timeout` 策略（默认 120s/900s，≤1800s），supervisor 以首 token/整回合双阈值检测，命中发 `anomaly.detected` 并以 `first_token_timeout`/`turn_timeout` 取消；监督会话 park `waiting/error` 后由 Sentinel 升级 `blocker`。`ACC-85` 真实 server + SSE 覆盖。
@@ -13,8 +13,8 @@
 * **FR-SEN14 K2**：`NotificationEnvelope` 删除内部 `session_id`，callback body 不再泄露；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`。P65 已把 registry/ReplySink/ReplyByToken 接入 runtime；剩余缺口见上条。
 * **门禁**：`acceptance/requirements.py` 按未转义 `|` 切分并 fail-closed 校验 priority（真值 P0 110/P1 6）；`release_gate` 第 10 步改用**工作树 Go 内容哈希**（含未提交改动，文档改动不失效），空树 fail closed。修复了两个假绿通道：HEAD 树看不到未提交代码、`git ls-tree '*.go'` 恒空。
 * **安全 H-09**：新增 `internal/platform/secretref`，统一 event subscription / agent auth_ref / webhook endpoint / sender `secret_ref` 四条写入路径；裸值、未知 scheme、env 未设置或空串、file 不可读或空文件一律 422 `secret_unresolved`，resolver 删除裸串回退，显式空 `secret_ref` 也拒绝。残余：`senders:write` 仍可用 `env:`/`file:` 形成 MAC/存在性 oracle，需租户 allowlist 或 admin-only 写面。
-* **FR-C6 机制**：新增 `cmd/telegram-channel` + `internal/channel-telegram`，process-form NDJSON JSON-RPC（hello/start/send/health/stop + inbound），Telegram Bot API `getUpdates`/`sendMessage`；token 只从 `TELEGRAM_BOT_TOKEN` 读取并脱敏，`Start` 不要求 `BindingID`，由首个 `send` 的 `Outbound.BindingRef` 学习 chat→binding；httptest 假 vendor 覆盖协议、入站、offset、429、4xx、stop 取消、缺 token、零超时不热循环。**FR-C6 仍 GAP**：真实 `api.telegram.org` 双向 E2E 需要用户凭据。
-* **验收**：全量 **88/88 PASS**，FR **114/116**、2 GAP（FR-ACC4、FR-C6 均已有书面豁免；C6 不做真实 Telegram/Slack 集成，connector+ACC-91 假 vendor 仅作机制参考）；`make a0` PASS；`release_gate` **10/10 PASS**（2 条 P0 waived，真实状态，不冒充 PASS）。
+* **FR-C6 外部集成移除**：用户 2026-12-06 决定 Telegram/Slack 国内不可用，删除 `cmd/telegram-channel`、`internal/channel-telegram`、`acceptance/fixtures/fake_telegram.py`、`ACC-91` 及构建目标；Channel 本体与 Sentinel 的 SEN14 process notifier 不受影响。FR-C6 保持 GAP，写入 `acceptance/waivers/FR-C6.json` 豁免。
+* **验收**：全量 **87/87 PASS**，FR **114/116**、2 GAP（FR-ACC4、FR-C6 均已有书面豁免；C6 不集成 Telegram/Slack）；`make a0` PASS；`release_gate` **10/10 PASS**（2 条 P0 waived，真实状态，不冒充 PASS）。
 
 ## 2026-12-05（Agent Groups 需求-设计链）
 

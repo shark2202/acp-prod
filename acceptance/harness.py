@@ -158,7 +158,6 @@ class ServerFixture:
             "fake-agent": "./cmd/fake-agent",
             "acp-mcp": "./cmd/acp-mcp",
             "acp": "./cmd/acp",
-            "telegram-channel": "./cmd/telegram-channel",
         }
         env = dict(os.environ)
         env.setdefault("CGO_ENABLED", "0")

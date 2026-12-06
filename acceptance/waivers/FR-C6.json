@@ -3,14 +3,14 @@
   "status": "accepted",
   "approved_by": "user",
   "approved_at": "2026-12-06",
-  "scope": "Telegram/Slack real-vendor bidirectional E2E",
-  "rationale": "Product decision on 2026-12-06: do not integrate Telegram or Slack in this delivery. The optional process-form Telegram connector and ACC-91 fake-vendor mechanism test remain as non-enabled reference code, but no real api.telegram.org or Slack traffic is part of the product. FR-C6 therefore stays GAP rather than being marked PASS.",
+  "scope": "Telegram/Slack real-vendor bidirectional E2E; both connectors removed",
+  "rationale": "User decided on 2026-12-06 that Telegram and Slack are not usable in mainland China and directed removal of both integrations. The optional Telegram connector, its fake-vendor fixture, and ACC-91 were removed; no default or installable Telegram/Slack connector remains. FR-C6 stays GAP rather than being marked PASS.",
   "compensating_controls": [
+    "no Telegram/Slack connector code or acceptance build target remains",
     "no builtin Telegram/Slack channel is registered",
-    "the process-form connector is installable only by an admin and is not enabled by default",
-    "ACC-91 proves the process-form mechanism against a local fake vendor",
-    "channel data-plane behavior remains covered by ACC-87/88/89"
+    "channel data-plane behavior remains covered by ACC-87/88/89",
+    "the local process-form mechanism remains covered by ACC-89"
   ],
-  "residual_risk": "No real Telegram or Slack bidirectional E2E was run; vendor-specific API, rate limits, media, and delivery semantics are unverified.",
+  "residual_risk": "No real Telegram or Slack bidirectional E2E was run; both platforms are out of product scope for regional availability reasons.",
   "review_by": "2027-06-30"
 }
