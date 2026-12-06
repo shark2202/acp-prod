@@ -29,6 +29,8 @@ func TestProcessHelper(t *testing.T) {
 	crash := hasProcessArg("crash=1")
 	ignoreStop := hasProcessArg("ignore-stop=1")
 	hangSend := hasProcessArg("hang-send=1")
+	noHello := hasProcessArg("no-hello=1")
+	badHello := hasProcessArg("bad-hello=1")
 
 	if envFile != "" {
 		probe := os.Getenv("NOTIFIER_ALLOWED") + "|" + os.Getenv("NOTIFIER_SECRET")
@@ -54,6 +56,18 @@ func TestProcessHelper(t *testing.T) {
 			continue
 		}
 		switch req.Method {
+		case "hello":
+			if noHello {
+				continue // no response: the host must fail the bounded handshake
+			}
+			proto := processProtocol
+			if badHello {
+				proto = "acp-sentinel-notifier/0"
+			}
+			enc(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: rawJSON(map[string]any{
+				"protocol":     proto,
+				"capabilities": map[string]any{"inbound": true, "outbound": true},
+			})})
 		case "send":
 			if crash {
 				os.Exit(7)
@@ -138,10 +152,31 @@ func testProcessSpec(argv []string, envAllow ...string) ports.PluginSpec {
 	}
 }
 
+// A child must complete the hello handshake before Start succeeds. A silent
+// child fails the bounded handshake and is killed: no send can be attempted to
+// a transport that never confirmed the protocol and both directions.
+func testProcessStartRequiresHello(t *testing.T) {
+	for _, extra := range []string{"no-hello=1", "bad-hello=1"} {
+		proc := NewProcess(testProcessSpec(processHelperArgv(extra), "PATH", "HOME", "TMPDIR"), ProcessOptions{
+			HelloTimeout: 200 * time.Millisecond,
+		})
+		err := proc.Start(context.Background())
+		var pe *ports.Error
+		if !errors.As(err, &pe) || pe.Code != "notifier_protocol_error" {
+			t.Fatalf("%s: start err=%v want notifier_protocol_error", extra, err)
+		}
+		if proc.Alive() {
+			t.Fatalf("%s: child still alive after failed hello", extra)
+		}
+		_ = proc.Stop(context.Background())
+	}
+}
+
 // A process notifier delivers the same envelope as the in-process outlets and
 // forwards an inbound reply to the sink with only the opaque token (K2); the
 // child never sees a session id.
 func TestProcessNotifierSendAndReply_K2(t *testing.T) {
+	t.Run("requires_hello", testProcessStartRequiresHello)
 	capturePath := t.TempDir() + "/envelope.json"
 	replies := make(chan ports.Reply, 1)
 	spec := testProcessSpec(processHelperArgv("capture="+capturePath, "reply=1"), "PATH", "HOME", "TMPDIR")

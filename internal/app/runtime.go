@@ -184,6 +184,12 @@ type RuntimeConfig struct {
 	ChannelModules   map[string]func() ports.ChannelModule
 	ChannelQueueSize int
 
+	// B: notifiers. SourceNotifiers registers compiled-in source notifier
+	// factories by channel key. They are bound into the dispatch registry at
+	// construction, before process discovery, so a process row with the same key
+	// is rejected rather than replacing the compiled-in implementation.
+	SourceNotifiers map[string]func() ports.Notifier
+
 	// B: plugins. RuntimeVersion is compared against a manifest's
 	// min_runtime_version; PluginSafePoint gates hot upgrades.
 	RuntimeVersion  string
@@ -631,6 +637,25 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		processNotifiers:     make(map[string]*processNotifierEntry),
 		replySink:            replySink,
 		builtinNotifier:      builtinNotifier,
+	}
+	// Source-form notifiers are compiled in: their factories are registered
+	// first, before any process row is discovered. A process notifier claiming
+	// the same channel therefore loses the registry conflict instead of
+	// replacing the in-process transport.
+	for key, factory := range cfg.SourceNotifiers {
+		if factory == nil {
+			continue
+		}
+		n := factory()
+		if n == nil {
+			continue
+		}
+		if err := notif.Register(key, n); err != nil {
+			rt.stopProcessNotifiers()
+			webhook.Close()
+			_ = database.Close()
+			return nil, fmt.Errorf("app: source notifier %q: %w", key, err)
+		}
 	}
 	// Process-form notifier plugins may already be installed (restart of a
 	// durable DB). Discovery is fail-safe: a bad process never blocks the

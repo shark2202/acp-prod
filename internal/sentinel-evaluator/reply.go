@@ -127,16 +127,19 @@ func (e *Evaluator) ReplyByToken(ctx context.Context, env ports.EnvScope, token,
 }
 
 // escalationByToken returns the unique escalation in env whose stored token
-// equals token. It queries by token (the column is stored verbatim as the HMAC
-// hex produced by tokenFor) and then re-verifies in constant time so a database
-// collation quirk cannot turn a near match into an ownership match.
+// digest matches token. New rows store only the SHA-256 digest and a short
+// digest prefix; legacy rows still carry the plaintext token and a NULL hash,
+// so the lookup is a bounded dual-read (hash first, plaintext fallback). Every
+// returned row is re-verified in constant time so a database collation quirk
+// cannot turn a near match into an ownership match.
 func (e *Evaluator) escalationByToken(ctx context.Context, env ports.EnvScope, token string) (*escRow, error) {
+	digest := tokenDigest(token)
 	query := `
 		SELECT id, session_id, workspace_id, environment_id, kind, status, COALESCE(resolution, ''),
-		       COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''),
+		       COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''), COALESCE(token_hash, ''), COALESCE(token_prefix, ''),
 		       COALESCE(notifications, ''), COALESCE(reply, ''), created_at, updated_at, resolved_at
-		  FROM escalation WHERE token = ?`
-	args := []any{token}
+		  FROM escalation WHERE (token_hash = ? OR token = ?)`
+	args := []any{digest, token}
 	if env.WorkspaceID != "" {
 		query += ` AND workspace_id = ?`
 		args = append(args, env.WorkspaceID)
@@ -159,11 +162,13 @@ func (e *Evaluator) escalationByToken(ctx context.Context, env ports.EnvScope, t
 			resolved         sql.NullString
 		)
 		if err := rows.Scan(&esc.ID, &esc.SessionID, &esc.WorkspaceID, &esc.EnvironmentID, &esc.Kind,
-			&esc.Status, &esc.Resolution, &esc.Reason, &esc.Question, &esc.Token,
+			&esc.Status, &esc.Resolution, &esc.Reason, &esc.Question, &esc.Token, &esc.TokenHash, &esc.TokenPrefix,
 			&esc.Notifications, &esc.Reply, &created, &updated, &resolved); err != nil {
 			return nil, err
 		}
-		if subtle.ConstantTimeCompare([]byte(esc.Token), []byte(token)) != 1 {
+		hashMatch := esc.TokenHash != "" && subtle.ConstantTimeCompare([]byte(esc.TokenHash), []byte(digest)) == 1
+		plainMatch := esc.Token != "" && subtle.ConstantTimeCompare([]byte(esc.Token), []byte(token)) == 1
+		if !hashMatch && !plainMatch {
 			continue
 		}
 		esc.CreatedAt = parseRFC(created)
@@ -299,7 +304,7 @@ func (e *Evaluator) ListEscalations(ctx context.Context, env ports.EnvScope, sta
 		limit = 100
 	}
 	query := `SELECT id, session_id, workspace_id, environment_id, kind, status, COALESCE(resolution, ''),
-	                 COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''),
+	                 COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''), COALESCE(token_hash, ''), COALESCE(token_prefix, ''),
 	                 COALESCE(notifications, ''), COALESCE(reply, ''), created_at, updated_at, resolved_at
 	            FROM escalation WHERE workspace_id = ? AND environment_id = ?`
 	args := []any{env.WorkspaceID, env.EnvironmentID}
@@ -326,7 +331,7 @@ func (e *Evaluator) ListEscalations(ctx context.Context, env ports.EnvScope, sta
 			resolved         sql.NullString
 		)
 		if err := rows.Scan(&esc.ID, &esc.SessionID, &esc.WorkspaceID, &esc.EnvironmentID, &esc.Kind,
-			&esc.Status, &esc.Resolution, &esc.Reason, &esc.Question, &esc.Token,
+			&esc.Status, &esc.Resolution, &esc.Reason, &esc.Question, &esc.Token, &esc.TokenHash, &esc.TokenPrefix,
 			&esc.Notifications, &esc.Reply, &created, &updated, &resolved); err != nil {
 			return nil, err
 		}
@@ -341,7 +346,7 @@ func (e *Evaluator) ListEscalations(ctx context.Context, env ports.EnvScope, sta
 func (e *Evaluator) getEscalation(ctx context.Context, id string) (*escRow, error) {
 	return e.queryEscalation(ctx, `
 		SELECT id, session_id, workspace_id, environment_id, kind, status, COALESCE(resolution, ''),
-		       COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''),
+		       COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''), COALESCE(token_hash, ''), COALESCE(token_prefix, ''),
 		       COALESCE(notifications, ''), COALESCE(reply, ''), created_at, updated_at, resolved_at
 		  FROM escalation WHERE id = ?`, id)
 }
@@ -349,7 +354,7 @@ func (e *Evaluator) getEscalation(ctx context.Context, id string) (*escRow, erro
 func (e *Evaluator) openEscalations(ctx context.Context, sessionID string) ([]escRow, error) {
 	rows, err := e.db.QueryContext(ctx, `
 		SELECT id, session_id, workspace_id, environment_id, kind, status, COALESCE(resolution, ''),
-		       COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''),
+		       COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''), COALESCE(token_hash, ''), COALESCE(token_prefix, ''),
 		       COALESCE(notifications, ''), COALESCE(reply, ''), created_at, updated_at, resolved_at
 		  FROM escalation
 		 WHERE session_id = ? AND status IN ('open','notifying','awaiting_reply','nudged')`,
@@ -366,7 +371,7 @@ func (e *Evaluator) openEscalations(ctx context.Context, sessionID string) ([]es
 			resolved         sql.NullString
 		)
 		if err := rows.Scan(&esc.ID, &esc.SessionID, &esc.WorkspaceID, &esc.EnvironmentID, &esc.Kind,
-			&esc.Status, &esc.Resolution, &esc.Reason, &esc.Question, &esc.Token,
+			&esc.Status, &esc.Resolution, &esc.Reason, &esc.Question, &esc.Token, &esc.TokenHash, &esc.TokenPrefix,
 			&esc.Notifications, &esc.Reply, &created, &updated, &resolved); err != nil {
 			return nil, err
 		}

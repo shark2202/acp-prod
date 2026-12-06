@@ -27,6 +27,14 @@ func startA3Runtime(t *testing.T, dbPath string, argv []string, classify ports.C
 
 func startA3RuntimeFull(t *testing.T, dbPath string, argv []string, classify ports.ClassifyFn, configDir string) (*app.Access, *app.Runtime, *httptest.Server) {
 	t.Helper()
+	return startA3RuntimeWith(t, dbPath, argv, classify, configDir, nil)
+}
+
+// startA3RuntimeWith is startA3RuntimeFull plus a construction-time hook for
+// runtime config a test must set before source notifiers are bound and process
+// notifiers are discovered.
+func startA3RuntimeWith(t *testing.T, dbPath string, argv []string, classify ports.ClassifyFn, configDir string, mutate func(*app.RuntimeConfig)) (*app.Access, *app.Runtime, *httptest.Server) {
+	t.Helper()
 	access, err := app.NewAccess(app.AccessConfig{
 		ObjectRoot:    t.TempDir(),
 		APIBaseURL:    "http://127.0.0.1",
@@ -39,13 +47,17 @@ func startA3RuntimeFull(t *testing.T, dbPath string, argv []string, classify por
 	if err != nil {
 		t.Fatalf("NewAccess: %v", err)
 	}
-	rt, err := app.NewRuntime(context.Background(), app.RuntimeConfig{
+	cfg := app.RuntimeConfig{
 		DBPath:              dbPath,
 		AgentKey:            "fake",
 		AgentArgv:           argv,
 		SupervisionClassify: classify,
 		ConfigDir:           configDir,
-	})
+	}
+	if mutate != nil {
+		mutate(&cfg)
+	}
+	rt, err := app.NewRuntime(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("NewRuntime: %v", err)
 	}

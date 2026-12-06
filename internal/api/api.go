@@ -93,6 +93,9 @@ type Deps struct {
 	ChannelAdmin ChannelAdmin
 	// PluginAdmin is the plugin host surface (B). The plugin host satisfies it.
 	PluginAdmin PluginAdmin
+	// NotifierAdmin reconciles the process-form notifier set after a plugin
+	// lifecycle change. Nil degrades gracefully.
+	NotifierAdmin NotifierAdmin
 
 	// Audit is the append-only audit log (D3). The runtime satisfies it; nil
 	// disables audit writes and GET /v1/audit degrades closed.

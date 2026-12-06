@@ -131,6 +131,45 @@ func (h *Host) Install(ctx context.Context, spec ports.PluginSpec) (ports.Plugin
 	return ports.PluginID(id), nil
 }
 
+// UpdateNotifier updates the mutable spec (integration, version, entrypoint and
+// capabilities) of an existing kind=notifier row. It is the plugins.json
+// re-apply path: the row identity (workspace/environment/key/kind) never
+// changes, and a non-notifier row still reports plugin_name_conflict so channel
+// and builtin conflict behavior is preserved. The live set is reconciled by the
+// caller's subsequent RefreshNotifiers, which fingerprints version+entrypoint+
+// capabilities and respawns only when they changed.
+func (h *Host) UpdateNotifier(ctx context.Context, spec ports.PluginSpec) (ports.PluginID, error) {
+	if err := h.validate(spec); err != nil {
+		return "", err
+	}
+	var (
+		id   string
+		kind string
+	)
+	err := h.opt.DB.QueryRowContext(ctx,
+		`SELECT id, kind FROM plugin WHERE workspace_id=? AND environment_id=? AND key=?`,
+		h.opt.Env.WorkspaceID, h.opt.Env.EnvironmentID, spec.Key).Scan(&id, &kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", &ports.Error{Code: "plugin_name_conflict", Message: "plugin key is not installed", HTTPStatus: 409}
+	}
+	if err != nil {
+		return "", err
+	}
+	if kind != "notifier" || spec.Kind != "notifier" {
+		return "", &ports.Error{Code: "plugin_name_conflict", Message: "plugin key is not a notifier row", HTTPStatus: 409}
+	}
+	ep, _ := json.Marshal(spec.Entrypoint)
+	caps, _ := json.Marshal(spec.Config)
+	if _, err := h.opt.DB.ExecContext(ctx,
+		`UPDATE plugin SET integration=?, version=?, entrypoint=?, capabilities=?,
+		        generation=generation+1, updated_at=?
+		  WHERE id=?`,
+		spec.Integration, nullable(spec.Version), string(ep), string(caps), nowRFC(h.opt.Now), id); err != nil {
+		return "", err
+	}
+	return ports.PluginID(id), nil
+}
+
 // Start negotiates and starts a plugin. A process plugin is spawned with a
 // filtered environment; a failed negotiation marks it failed and isolates the
 // failure to this plugin.

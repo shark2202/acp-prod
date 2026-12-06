@@ -164,6 +164,7 @@ func TestLeaseAndEventSerial(t *testing.T) {
 // D4: the schema applies to a fresh in-memory DB with zero errors (also covered
 // by every other test's mustApply), and indexes exist.
 func TestIndexesPresent(t *testing.T) {
+	t.Run("escalation_token_hash_migration", testEscalationTokenHashMigration)
 	db := openMemory(t)
 	mustApply(t, db)
 	rows, err := db.Query(`SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%' ORDER BY name`)
@@ -180,7 +181,7 @@ func TestIndexesPresent(t *testing.T) {
 		names = append(names, n)
 	}
 	want := []string{
-		"idx_audit_ws_time", "idx_escalation_open", "idx_event_session_seq", "idx_event_type",
+		"idx_audit_ws_time", "idx_escalation_open", "idx_escalation_token_hash", "idx_event_session_seq", "idx_event_type",
 		"idx_idem_expiry", "idx_mcp_token_hash", "idx_mcp_token_session", "idx_outbox_due", "idx_supervision_episode",
 		"idx_trigger_due", "idx_trigger_lease", "idx_trigger_run_lease", "idx_turn_lease",
 		"idx_turn_queue", "idx_usage_day", "idx_webhook_dedup",
@@ -264,6 +265,40 @@ func TestAuditDetailMigration(t *testing.T) {
 	mustApply(t, db)
 	if !cols(t, db, "audit_log")["detail"] {
 		t.Fatal("audit_log detail column missing after re-apply")
+	}
+}
+
+// The 0009 upgrade stores only the SHA-256 digest of a reply token plus a short
+// digest prefix. Legacy rows keep a NULL hash and their plaintext token, so the
+// migration is safe on a populated database; full rollback/re-apply restores the
+// columns and the lookup index.
+func testEscalationTokenHashMigration(t *testing.T) {
+	db := openMemory(t)
+	ctx := context.Background()
+	mustApply(t, db)
+
+	c := cols(t, db, "escalation")
+	if !c["token_hash"] || !c["token_prefix"] {
+		t.Fatalf("escalation missing token_hash/token_prefix: %v", c)
+	}
+	var n int
+	if err := db.QueryRowContext(ctx,
+		`SELECT count(*) FROM sqlite_master WHERE type='index' AND name='idx_escalation_token_hash'`).Scan(&n); err != nil {
+		t.Fatalf("index query: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("idx_escalation_token_hash missing")
+	}
+
+	if err := Rollback(ctx, db); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if tableSet(t, db)["escalation"] {
+		t.Fatal("escalation survived rollback")
+	}
+	mustApply(t, db)
+	if c := cols(t, db, "escalation"); !c["token_hash"] || !c["token_prefix"] {
+		t.Fatalf("escalation columns missing after re-apply: %v", c)
 	}
 }
 

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"strings"
 
@@ -59,6 +60,14 @@ type PluginAdmin interface {
 	Get(ctx context.Context, id string) (map[string]any, error)
 	List(ctx context.Context, limit int) ([]map[string]any, error)
 	Module(id ports.PluginID) (ports.ChannelModule, bool)
+}
+
+// NotifierAdmin is the runtime's notifier lifecycle surface. A plugin
+// install/start/stop/upgrade mutates the plugin table, so the process-form
+// notifier set must be reconciled before the next Send; nil degrades
+// gracefully (the plugin operation still succeeds, it just does not refresh).
+type NotifierAdmin interface {
+	RefreshNotifiers(ctx context.Context) error
 }
 
 func (s *Server) routesB() {
@@ -709,7 +718,9 @@ func (s *Server) handleInstallPlugin(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"plugin_id": string(id)})
+	out := map[string]any{"plugin_id": string(id)}
+	addNotifierRefresh(out, s.refreshNotifiers(r.Context()))
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (s *Server) handleListPlugins(w http.ResponseWriter, r *http.Request) {
@@ -784,11 +795,15 @@ func (s *Server) handleStartPlugin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Refresh now, before the projection read: the plugin mutation has already
+	// committed, and a failed Get must not leave the notifier set stale.
+	refreshErr := s.refreshNotifiers(r.Context())
 	out, err := s.deps.PluginAdmin.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
 		writeProblem(w, r, err)
 		return
 	}
+	addNotifierRefresh(out, refreshErr)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -820,11 +835,13 @@ func (s *Server) handleStopPlugin(w http.ResponseWriter, r *http.Request) {
 			s.deps.ChannelAdmin.Unregister(key)
 		}
 	}
+	refreshErr := s.refreshNotifiers(r.Context())
 	out, err := s.deps.PluginAdmin.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
 		writeProblem(w, r, err)
 		return
 	}
+	addNotifierRefresh(out, refreshErr)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -845,12 +862,37 @@ func (s *Server) handleUpgradePlugin(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
+	refreshErr := s.refreshNotifiers(r.Context())
 	out, err := s.deps.PluginAdmin.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
 		writeProblem(w, r, err)
 		return
 	}
+	addNotifierRefresh(out, refreshErr)
 	writeJSON(w, http.StatusOK, out)
+}
+
+// refreshNotifiers reconciles the process-form notifier set after a successful
+// plugin mutation. It returns the error text for the response body so an
+// operator can see a stale notifier set without the plugin operation being
+// rolled back: the plugin change already committed.
+func (s *Server) refreshNotifiers(ctx context.Context) string {
+	if s.deps.NotifierAdmin == nil {
+		return ""
+	}
+	if err := s.deps.NotifierAdmin.RefreshNotifiers(ctx); err != nil {
+		log.Printf("api: notifier refresh after plugin admin change: %v", err)
+		return err.Error()
+	}
+	return ""
+}
+
+// addNotifierRefresh attaches the refresh outcome only when it failed, keeping
+// the plugin response shape unchanged on the normal path.
+func addNotifierRefresh(out map[string]any, refreshErr string) {
+	if out != nil && refreshErr != "" {
+		out["notifier_refresh_error"] = refreshErr
+	}
 }
 
 func (s *Server) handlePluginHealth(w http.ResponseWriter, r *http.Request) {

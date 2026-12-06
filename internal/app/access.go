@@ -278,6 +278,10 @@ func (a *Access) depsFor(rt *Runtime) api.Deps {
 		if rt.Plugin != nil {
 			d.PluginAdmin = rt.Plugin
 		}
+		// Admin plugin mutations change the notifier plugin rows; the runtime
+		// reconciles the process-form set so an API install goes live without a
+		// restart. The method is fail-safe and a no-op without a registry.
+		d.NotifierAdmin = rt
 		// TurnQueue is intentionally NOT injected: the api prefers a raw
 		// Enqueue over supervisor.Prompt when it sees one, which would bypass
 		// the worker kick and leave turns unexecuted. The supervisor owns

@@ -30,6 +30,11 @@ type escRow struct {
 	Reason        string
 	Question      string
 	Token         string
+	// TokenHash is the at-rest SHA-256 digest of Token (new rows); TokenPrefix
+	// is a short digest prefix for lookup/observability. Legacy rows have an
+	// empty hash and keep the plaintext Token column (dual-read).
+	TokenHash     string
+	TokenPrefix   string
 	Notifications string
 	Reply         string
 	CreatedAt     time.Time
@@ -98,6 +103,8 @@ func (e *Evaluator) actEscalate(ctx context.Context, c candidate, st stateRow, s
 		UpdatedAt:     now,
 	}
 	esc.Token = e.tokenFor(esc.ID, esc.SessionID)
+	esc.TokenHash = tokenDigest(esc.Token)
+	esc.TokenPrefix = tokenPrefix(esc.TokenHash)
 
 	var events []ports.Event
 	err = e.db.Do(ctx, func(tx *sql.Tx) error {
@@ -240,11 +247,23 @@ func (e *Evaluator) sendChannel(ctx context.Context, esc escRow, channel string)
 func (e *Evaluator) findOpenEscalation(ctx context.Context, sessionID string) (*escRow, error) {
 	return e.queryEscalation(ctx, `
 		SELECT id, session_id, workspace_id, environment_id, kind, status, COALESCE(resolution, ''),
-		       COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''),
+		       COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''), COALESCE(token_hash, ''), COALESCE(token_prefix, ''),
 		       COALESCE(notifications, ''), COALESCE(reply, ''), created_at, updated_at, resolved_at
 		  FROM escalation
 		 WHERE session_id = ? AND status IN ('open','notifying','awaiting_reply','nudged')
 		 ORDER BY created_at DESC LIMIT 1`, sessionID)
+}
+
+// hydrateReplyToken restores the plaintext token for an at-rest-hashed row by
+// re-deriving it from the escalation identity. The derivation is deterministic
+// for a given SupervisionTokenSecret; with the per-process random default an
+// open escalation's token is intentionally unresolvable after a restart
+// (fail-safe 404), matching the documented token-secret contract. Legacy rows
+// keep their plaintext token and need no hydration.
+func (e *Evaluator) hydrateReplyToken(esc *escRow) {
+	if esc.Token == "" && esc.TokenHash != "" {
+		esc.Token = e.tokenFor(esc.ID, esc.SessionID)
+	}
 }
 
 func (e *Evaluator) queryEscalation(ctx context.Context, query string, args ...any) (*escRow, error) {
@@ -255,7 +274,7 @@ func (e *Evaluator) queryEscalation(ctx context.Context, query string, args ...a
 	)
 	err := e.db.QueryRowContext(ctx, query, args...).Scan(
 		&esc.ID, &esc.SessionID, &esc.WorkspaceID, &esc.EnvironmentID, &esc.Kind, &esc.Status,
-		&esc.Resolution, &esc.Reason, &esc.Question, &esc.Token, &esc.Notifications, &esc.Reply,
+		&esc.Resolution, &esc.Reason, &esc.Question, &esc.Token, &esc.TokenHash, &esc.TokenPrefix, &esc.Notifications, &esc.Reply,
 		&created, &updated, &resolved)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -266,6 +285,7 @@ func (e *Evaluator) queryEscalation(ctx context.Context, query string, args ...a
 	esc.CreatedAt = parseRFC(created)
 	esc.UpdatedAt = parseRFC(updated)
 	esc.ResolvedAt = parseTimePtr(resolved)
+	e.hydrateReplyToken(&esc)
 	return &esc, nil
 }
 
@@ -279,11 +299,15 @@ func (e *Evaluator) supersedeOpen(ctx context.Context, ex execer, open *escRow, 
 }
 
 func (e *Evaluator) insertEscalation(ctx context.Context, ex execer, esc escRow) error {
+	// The plaintext token is returned to the notifier in the send envelope, but
+	// at rest only its digest and a short digest prefix are stored. A new row
+	// therefore leaves escalation.token empty; legacy rows keep plaintext and
+	// their NULL hash for the bounded dual-read in escalationByToken.
 	_, err := ex.ExecContext(ctx, `
-		INSERT INTO escalation (id, session_id, workspace_id, environment_id, kind, status, reason, question, token, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		INSERT INTO escalation (id, session_id, workspace_id, environment_id, kind, status, reason, question, token, token_hash, token_prefix, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
 		esc.ID, esc.SessionID, esc.WorkspaceID, esc.EnvironmentID, esc.Kind, esc.Status,
-		nullable(esc.Reason), nullable(esc.Question), nullable(esc.Token),
+		nullable(esc.Reason), nullable(esc.Question), nullable(esc.TokenHash), esc.TokenPrefix,
 		nowRFC(esc.CreatedAt), nowRFC(esc.UpdatedAt))
 	return err
 }
