@@ -1,12 +1,14 @@
 # 目录更新日志
 
-## 2026-12-06（P59–P63：C4 替换审计 / SEN9 响应超时 / 门禁与 secret_ref 安全 / ENV5 prod 守卫 / C3-C5 数据面）
+## 2026-12-06（P59–P65：C4 替换审计 / SEN9 响应超时 / 门禁与 secret_ref 安全 / ENV5 prod 守卫 / C3-C5 数据面 / C8 进程通道 / SEN14 进程通知）
 
 * **FR-C4**：`channel_binding` 同一目标重复绑定改为“旧行删除 + 新行接管”，同会话幂等；提交后退役旧 subscription/worker 并发出 `channel.binding_replaced` 审计事件；`ACC-84` 真实 SSE 覆盖替换与审计，`ACC-29` 同步。
 * **FR-SEN9**：新增 `response_timeout` 策略（默认 120s/900s，≤1800s），supervisor 以首 token/整回合双阈值检测，命中发 `anomaly.detected` 并以 `first_token_timeout`/`turn_timeout` 取消；监督会话 park `waiting/error` 后由 Sentinel 升级 `blocker`。`ACC-85` 真实 server + SSE 覆盖。
 * **FR-ENV5**：生产守卫要求显式 `ACP_PROD_ENV=prod`、强 token、非默认 workspace、双配额 >0；占位 token/默认 workspace/禁用配额/dev seed 均启动失败。prod 会话默认 `permission_policy=deny-all`；`ACC-86` 真实 startup + 429 覆盖。
 * **FR-C3/C5**：新增公共 `POST /v1/channel-bindings/{binding_id}/inbound|outbound`，入站按 `(binding_id, platform_message_id)` 去重并注入 `source=channel` 回合，出站五类有序有界、202 入队；单向通道反向操作 422 `channel_one_way`。内置 `local` 模块仅非生产注册；`ACC-87/88` 真实 server 覆盖。
-* **FR-SEN14 K2**：`NotificationEnvelope` 删除内部 `session_id`，callback body 不再泄露；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`。**未接生产路径**：`internal/app/runtime.go` 仍直接构造 `notifier.New`，Registry/ReplySink 未注入；inbound token→escalation 解析、process 形态与三形态公共面仍为 GAP。
+* **FR-C8/C7 机制**：process 插件的 `hosted` 模块在 `/v1/plugins/{id}/start` 后注册进 ChannelHost；`Managed()` 模块只做健康检查不二次 start；插件 stop 反注册、热升级原地换 inner 并可回滚、崩溃隔离；C7 凭据走 `env_allow`、不进 argv，install/start 仅 admin。**FR-C8 仍 GAP**：source 自动注册、三形态同时热替换未完成；C7 仍缺独立黑盒验收。
+* **FR-SEN14 机制**：新增 `ProcessNotifier`（NDJSON JSON-RPC send/health/stop + inbound reply）、runtime `NewRegistryWithBuiltin` 发现 process notifier、`ReplySink` + `Evaluator.ReplyByToken` 接通回复；builtin/source/process 三形态在同一 escalation 上均 delivered。**FR-SEN14 仍 GAP**：admin plugin API 未 refresh、plugins.json 不能更新已有 notifier、source 生产发现仅注入式、token 明文 HMAC、无 hello/能力协商、无黑盒验收。
+* **FR-SEN14 K2**：`NotificationEnvelope` 删除内部 `session_id`，callback body 不再泄露；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`。P65 已把 registry/ReplySink/ReplyByToken 接入 runtime；剩余缺口见上条。
 * **门禁**：`acceptance/requirements.py` 按未转义 `|` 切分并 fail-closed 校验 priority（真值 P0 110/P1 6）；`release_gate` 第 10 步改用生产 Go 代码树哈希，空树 fail closed。修复 `git ls-tree '*.go'` 恒空导致的新假绿。
 * **安全 H-09**：新增 `internal/platform/secretref`，统一 event subscription / agent auth_ref / webhook endpoint / sender `secret_ref` 四条写入路径；裸值、未知 scheme、env 未设置或空串、file 不可读或空文件一律 422 `secret_unresolved`，resolver 删除裸串回退，显式空 `secret_ref` 也拒绝。残余：`senders:write` 仍可用 `env:`/`file:` 形成 MAC/存在性 oracle，需租户 allowlist 或 admin-only 写面。
 * **验收**：全量 **85/85 PASS**，FR **111/116**、5 GAP；`make a0` PASS；`release_gate` 第 10 步因剩余 4 条 P0 GAP 红（真实状态，不再假绿）。
