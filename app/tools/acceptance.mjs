@@ -160,7 +160,6 @@ async function main() {
     ACP_PROD_OBJECT_ROOT: path.join(tmp, "objects"),
     ACP_PROD_AGENT_KEY: "fake",
     ACP_PROD_AGENT_CMD: path.join(tmp, "fake-agent"),
-    ACP_PROD_MCP_COMMAND: "",
     ACP_PROD_WORKSPACE: "ws_app",
     ACP_PROD_ENV: "env_app",
   };
@@ -172,7 +171,7 @@ async function main() {
   await rm(path.join(tmp, "app.db-wal"), { force: true });
   await rm(path.join(tmp, "app.db-shm"), { force: true });
   await rm(path.join(tmp, "objects"), { recursive: true, force: true });
-  const server = spawn(binary, ["serve"], { env, cwd: repo, stdio: ["ignore", "pipe", "pipe"] });
+  const server = spawn(binary, ["serve", "--mcp-command="], { env, cwd: repo, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   server.stdout.on("data", (chunk) => (log += chunk.toString()));
   server.stderr.on("data", (chunk) => (log += chunk.toString()));

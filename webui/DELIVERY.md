@@ -64,8 +64,7 @@ ACP_PROD_LISTEN=127.0.0.1:19090 \
 ACP_PROD_DB=/tmp/acp-webui-smoke/acp.db \
 ACP_PROD_AGENT_KEY=fake \
 ACP_PROD_AGENT_CMD=/tmp/acp-webui-smoke/fake-agent \
-ACP_PROD_MCP_COMMAND= \
-go run ./cmd/server
+go run ./cmd/server --mcp-command=
 
 # 终端 2：验收 + 真实运行时冒烟
 ACP_PROD_BASE_URL=http://127.0.0.1:19090 \
