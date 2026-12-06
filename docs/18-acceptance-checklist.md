@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 59 / 80 |
 | OpenAPI 已路由 | 80 / 80（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 547（internal）/ 548（internal+cmd） |
+| 测试函数 | 549（internal）/ 550（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -561,7 +561,7 @@ FR 域计数（供 §1 行校验）：
 - [x] 插件 stop 后按 plugin key `Unregister`，通道 start/send 得到 503/`channel_module_missing`，不拖垮 server；process 崩溃只置该插件 failed，其他 builtin 通道不受影响。
 - [x] 热升级走 `PluginHost.Upgrade` 的 `hosted` inner 原地替换：下一次出站到新进程/新版本，旧进程收 `stop`；升级失败回滚旧进程。
 - [x] C7 机制：process 插件凭据走 `env_allow` 环境变量，子进程 argv 不含凭据；install/start 仅 admin token（403 已测）；`procClient.call` 修复了未 spawn 时 nil stdin panic。
-- [ ] **FR-C8 仍 GAP**：source 形态尚未自动注册（只有 builtin 装配期 + process 运行期）；三形态同时热替换未黑盒验证。
+- [ ] **FR-C8 仍 GAP**：P66 已自动注册 source；仍缺黑盒验收、真实平台 connector 与三形态同时热替换的黑盒证据。
 - [ ] **FR-C7 仍 GAP**：上述是 Go 层测试，尚无独立黑盒验收用例；真实平台 connector 未配置。
 
 ### P65 process notifier + ReplySink（SEN14 机制）— **已交付；FR-SEN14 仍 GAP**
@@ -570,8 +570,24 @@ FR 域计数（供 §1 行校验）：
 - [x] runtime 用 `NewRegistryWithBuiltin` 组合 inbox/callback + 从 `plugin kind=notifier integration=process` 发现 process notifier；插件行发现、refresh、Close reap，单个崩掉不影响 builtin。
 - [x] `ReplySink` 接入 runtime；新增 `Evaluator.ReplyByToken`（scoped + constant-time 复核），process `reply` → sink → token 解析 → escalation resolved + `source=supervision_reply` 回合；无效 404、重复/歧义 412。
 - [x] builtin/source/process 三形态在同一 escalation 上均 delivered 并到 `awaiting_reply`；K2 子进程只见 escalation id + opaque token，无 `session_id`。
-- [ ] **FR-SEN14 仍 GAP**：admin plugin API 尚未调用 `RefreshNotifiers`（API 安装的 notifier 行需重启/plugins.json apply 才生效）；plugins.json 不能更新已有 notifier；source 生产发现仅注入式；token 明文 HMAC 存储、无 hello/能力协商、无 thread_anchor fallback；无黑盒验收。
-- [ ] 残余：process notifier 协议未做 `acp-sentinel-notifier/1` 握手与资源上限。
+- [ ] **FR-SEN14 仍 GAP**：P67 已接 admin refresh、plugins.json 更新、source factory、token hash 与 hello；仍缺黑盒验收、token 回填、notifier 专用 API 生命周期与真实外部互操作。
+- [ ] 残余：process notifier 已有 `acp-sentinel-notifier/1` hello；仍无资源上限/真实外部互操作。
+
+### P66 source 通道自动注册（C8 机制收口）— **已交付；FR-C8 仍 GAP**
+
+- [x] `ChannelModules` 工厂全部注册到 PluginHost；只有 `manifest.integration=builtin` 在装配期预注册到 ChannelHost，source/process 在 plugin start 后注册、stop 时按 key 反注册。
+- [x] `TestC8_SourcePluginChannelLifecycle`：source 插件 start 前 `channel_module_missing`，start 后可 outbound + inbound，stop 后再次不可路由。
+- [x] `TestC8_ThreeFormsAndSourceHotUpgrade`：builtin `local`、source `src-echo`、process helper 同 runtime 均可出站；source `Upgrade` 后下一次 send 到 v2；Hello 拒绝的升级回滚且 v2 继续服务。
+- [ ] **FR-C8 仍 GAP**：上述是 Go/app 测试，尚无黑盒验收用例与真实平台 connector；`acp-channel/1` 能力协商只在进程协议层覆盖。
+
+### P67 notifier 生产化加固（SEN14 机制收口）— **已交付；FR-SEN14 仍 GAP**
+
+- [x] admin plugin install/start/stop/upgrade 后调用 `NotifierAdmin.RefreshNotifiers`；refresh 失败不回滚已成功的插件操作，响应带 `notifier_refresh_error`；stop 的行被排除，不会复活子进程。
+- [x] `plugins.json` re-apply 对已有 `kind=notifier` 行执行 `UpdateNotifier`（integration/version/entrypoint/capabilities + generation），非 notifier 行仍按 `plugin_name_conflict` 拒绝。
+- [x] `RuntimeConfig.SourceNotifiers` 在构造期注册 source notifier；重复 key 保留 source 绑定并拒绝 process 行。
+- [x] 迁移 `0009_escalation_token_hash`：新 escalation 只存 `sha256(token)` + digest prefix，`ReplyByToken` hash 后 constant-time 比较；旧明文行双读，未回填。
+- [x] process notifier 新增强制 `hello`（`acp-sentinel-notifier/1` + inbound/outbound 能力），静默/错协议子进程 Start 失败并被 kill。
+- [ ] **FR-SEN14 仍 GAP**：无黑盒验收；token 旧行未回填；API 安装 `kind=notifier` 仍走 plugin-host 的 channel 协议协商，不是 notifier 专用生命周期；无真实外部 notifier 互操作。
 
 ### P6 独立 D 验收 — 待外部
 
