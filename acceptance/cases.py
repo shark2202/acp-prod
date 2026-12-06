@@ -18,6 +18,7 @@ import sqlite3
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from datetime import datetime, timezone
@@ -9370,6 +9371,110 @@ def case_channel_one_way(ctx: CaseContext) -> list[str]:
     ]
 
 
+def case_process_channel_form(ctx: CaseContext) -> list[str]:
+    """FR-C8: a real process-form channel plugin serves inbound and outbound.
+
+    The process is a real child (acceptance/fixtures/proc_channel.py) installed
+    over the admin plugin API, not an in-process fake. It records argv+env (for
+    the C7 secret check) and emits one inbound notification after a send, which
+    must become a source=channel turn. Builtin form is covered by ACC-87; the
+    source factory path is covered by the Go-level C8 tests because source
+    modules are compiled, not installable over HTTP.
+    """
+    fixture = ServerFixture(ctx.server.repo_root)
+    probe = fixture.data_dir / "proc-probe.json"
+    secret = "acceptance-c7-secret-4f1d8c2e"
+    fixture.start(env_overrides={"ACC_C7_SECRET": secret, "ACC_PROC_PROBE": str(probe)})
+    api = HTTP(fixture.base_url)
+    local = CaseContext(ctx.repo_root, fixture, api)
+    try:
+        sid, _ = _create_session(local, "acceptance-c8-proc")
+        plugin = _json(
+            api.post(
+                "/v1/plugins",
+                {
+                    "key": "acc-c8-proc",
+                    "kind": "channel",
+                    "integration": "process",
+                    "version": "1.0.0",
+                    "entrypoint": [sys.executable, str(ctx.repo_root / "acceptance/fixtures/proc_channel.py")],
+                    "config": {
+                        "env_allow": ["PATH", "HOME", "TMPDIR", "ACC_C7_SECRET", "ACC_PROC_PROBE"],
+                    },
+                },
+            ),
+            201,
+            "install process plugin",
+        )
+        plugin_id = plugin.get("plugin_id")
+        require(bool(plugin_id), f"install process plugin={plugin}")
+        started = api.post(f"/v1/plugins/{plugin_id}/start", {})
+        require(started.status == 200, f"start process plugin status={started.status} body={started.text[:400]}")
+
+        channel = _json(
+            api.post(
+                "/v1/channels",
+                {
+                    "key": "acc-c8-proc-channel",
+                    "kind": "chat",
+                    "name": "C8 process channel",
+                    "plugin": "acc-c8-proc",
+                    "direction": "bidirectional",
+                },
+            ),
+            201,
+            "create process channel",
+        )
+        channel_id = channel.get("id")
+        require(bool(channel_id), f"process channel={channel}")
+        started = api.post(f"/v1/channels/{channel_id}/start", {})
+        require(started.status == 200, f"start process channel status={started.status} body={started.text[:400]}")
+        binding = _json(
+            api.post(
+                "/v1/channel-bindings",
+                {"channel": channel_id, "session": sid, "target": {"chat": "proc-room"}},
+            ),
+            201,
+            "bind process channel",
+        )
+        binding_id = binding.get("id")
+        require(bool(binding_id), f"process binding={binding}")
+
+        sent = api.post(
+            f"/v1/channel-bindings/{binding_id}/outbound",
+            {"kind": "message", "text": "to process channel"},
+        )
+        require(sent.status == 202, f"process outbound status={sent.status} body={sent.text[:400]}")
+        require(
+            wait_until(lambda: probe.exists() and probe.stat().st_size > 0, timeout=15),
+            "process channel did not record the outbound",
+        )
+        rec = json.loads(probe.read_text(encoding="utf-8"))
+        require((rec.get("outbound") or {}).get("Kind") == "message", f"process outbound record={rec}")
+        argv = " ".join(str(x) for x in (rec.get("argv") or []))
+        require(secret not in argv, f"credential leaked into process argv: {argv}")
+        require((rec.get("env") or {}).get("ACC_C7_SECRET") == secret, "credential missing from process env")
+
+        turns = _wait_session_turns(local, sid, 1)
+        channel_turns = [t for t in turns if t.get("source") == "channel"]
+        require(len(channel_turns) == 1, f"process inbound turns={[(t.get('source'), _turn_text(t)) for t in turns]}")
+        require("from process channel" in _turn_text(channel_turns[0]), f"process turn text={_turn_text(channel_turns[0])}")
+
+        stopped = api.post(f"/v1/plugins/{plugin_id}/stop", {"reason": "acceptance"})
+        require(stopped.status == 200, f"stop process plugin status={stopped.status} body={stopped.text[:400]}")
+        after = api.post(f"/v1/channels/{channel_id}/start", {})
+        require(after.status == 503, f"channel start after plugin stop status={after.status} body={after.text[:400]}")
+        require(after.json().get("code") == "channel_module_missing", f"after stop problem={after.text[:400]}")
+        return [
+            f"process plugin={plugin_id} -> channel={channel_id} start/bind/outbound=202",
+            "child argv contains no credential; env_allow delivered ACC_C7_SECRET",
+            f"child inbound notification -> source=channel turn seq={channel_turns[0].get('seq')}",
+            "plugin stop -> channel start 503 channel_module_missing",
+        ]
+    finally:
+        fixture.cleanup()
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -10236,6 +10341,20 @@ CASES: list[Case] = [
             "at the public data plane, not only inside the host."
         ),
         fn=case_channel_one_way,
+    ),
+    Case(
+        id="ACC-89",
+        title="Process channel: install, inbound/outbound, env-not-argv, unregister on stop",
+        requirements=("FR-C8",),
+        description=(
+            "A real process-form channel plugin is installed over the admin API and speaks "
+            "acp-channel/1 NDJSON. Outbound reaches the child; the child's inbound notification "
+            "becomes a source=channel turn; argv carries no credential while env_allow delivers it; "
+            "plugin stop unregisters the module and channel start returns 503 channel_module_missing. "
+            "Builtin form is ACC-87; source-factory form is covered by the C8 Go tests because source "
+            "modules are compiled, not installable over HTTP."
+        ),
+        fn=case_process_channel_form,
     ),
     Case(
         id="ACC-47",

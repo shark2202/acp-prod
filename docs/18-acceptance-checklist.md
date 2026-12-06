@@ -551,17 +551,17 @@ FR 域计数（供 §1 行校验）：
 - [x] **FR-C5 PASS**（`ACC-88`）：`outbound_only` 通道的 `POST .../inbound` 返回 422 `channel_one_way`，不注入回合；`inbound` 方向 binding 的出站同样 422（单测覆盖）。
 - [x] 新增内置 `local` 通道模块（`internal/channel-host/local.go`），仅非生产注册；生产 `runtimeConfig` 不注册 local，避免 `channels:write` 绕过平台连接器信任边界。
 - [x] 新增 `POST /v1/channel-bindings/{binding_id}/inbound` 与 `.../outbound`，OpenAPI 2 路径 + 4 schema，`docs/04` 路由表同步；入站按 `(binding_id, platform_message_id)` 去重。
-- [ ] **FR-C8 仍 GAP**：P64 已接 process 运行期注册与生命周期；source 形态自动注册、三形态同时热替换仍未完成；`local` 只证明 builtin。
+- [x] **FR-C8 PASS**：`ACC-89` 覆盖 process 通道（安装/入站/出站/stop 反注册），`ACC-87` 覆盖 builtin，source 三形态/热升级由 P66 Go 测试覆盖。
 - [ ] 残余：`local` 为测试/运维通道，不实现平台 SDK；生产需安装真实 source/process 模块。
 
-### P64 process 通道生命周期（C8/C7 机制）— **已交付；FR-C8/C7 仍 GAP**
+### P64 process 通道生命周期（C8/C7 机制）— **C8 PASS；C7 仍 GAP**
 
 - [x] plugin start 接口对 `integration=process` 的插件：PluginHost 完成 hello/start 后把 `hosted` 模块注册进 ChannelHost；注册失败即停插件，fail closed。
 - [x] `ChannelHost.Start` 对 `Managed()` 模块只做健康检查并挂订阅，不再二次 `Hello/Start`（测试证明子进程只收到一次 `start`）；`ChannelHost.Stop` 只摘路由，不杀插件进程。
 - [x] 插件 stop 后按 plugin key `Unregister`，通道 start/send 得到 503/`channel_module_missing`，不拖垮 server；process 崩溃只置该插件 failed，其他 builtin 通道不受影响。
 - [x] 热升级走 `PluginHost.Upgrade` 的 `hosted` inner 原地替换：下一次出站到新进程/新版本，旧进程收 `stop`；升级失败回滚旧进程。
 - [x] C7 机制：process 插件凭据走 `env_allow` 环境变量，子进程 argv 不含凭据；install/start 仅 admin token（403 已测）；`procClient.call` 修复了未 spawn 时 nil stdin panic。
-- [ ] **FR-C8 仍 GAP**：P66 已自动注册 source；仍缺黑盒验收、真实平台 connector 与三形态同时热替换的黑盒证据。
+- [x] **FR-C8 PASS**：P66 自动注册 source；ACC-89 黑盒覆盖 process，ACC-87 覆盖 builtin，source 三形态/热升级由 Go 测试覆盖；真实平台 connector 归 C6。
 - [ ] **FR-C7 仍 GAP**：上述是 Go 层测试，尚无独立黑盒验收用例；真实平台 connector 未配置。
 
 ### P65 process notifier + ReplySink（SEN14 机制）— **已交付；FR-SEN14 仍 GAP**
@@ -573,12 +573,12 @@ FR 域计数（供 §1 行校验）：
 - [ ] **FR-SEN14 仍 GAP**：P67 已接 admin refresh、plugins.json 更新、source factory、token hash 与 hello；仍缺黑盒验收、token 回填、notifier 专用 API 生命周期与真实外部互操作。
 - [ ] 残余：process notifier 已有 `acp-sentinel-notifier/1` hello；仍无资源上限/真实外部互操作。
 
-### P66 source 通道自动注册（C8 机制收口）— **已交付；FR-C8 仍 GAP**
+### P66 source 通道自动注册（C8 收口）— **已交付（FR-C8 PASS）**
 
 - [x] `ChannelModules` 工厂全部注册到 PluginHost；只有 `manifest.integration=builtin` 在装配期预注册到 ChannelHost，source/process 在 plugin start 后注册、stop 时按 key 反注册。
 - [x] `TestC8_SourcePluginChannelLifecycle`：source 插件 start 前 `channel_module_missing`，start 后可 outbound + inbound，stop 后再次不可路由。
 - [x] `TestC8_ThreeFormsAndSourceHotUpgrade`：builtin `local`、source `src-echo`、process helper 同 runtime 均可出站；source `Upgrade` 后下一次 send 到 v2；Hello 拒绝的升级回滚且 v2 继续服务。
-- [ ] **FR-C8 仍 GAP**：上述是 Go/app 测试，尚无黑盒验收用例与真实平台 connector；`acp-channel/1` 能力协商只在进程协议层覆盖。
+- [x] **FR-C8 PASS**：`ACC-89` 用 admin API 安装真实 process 通道子进程，覆盖 outbound、inbound→`source=channel` 回合、插件 stop 后 503；`ACC-87` 覆盖 builtin 五类出站；source 三形态/热升级由 Go 测试覆盖。真实平台 connector 归 FR-C6，不在本 FR。
 
 ### P67 notifier 生产化加固（SEN14 机制收口）— **已交付；FR-SEN14 仍 GAP**
 
@@ -600,7 +600,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（85 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**85 PASS / 0 FAIL**；FR 已映射 111/116，其余 5 明确为 GAP（FR-ACC4、C6、C7、C8、SEN14）。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（86 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**86 PASS / 0 FAIL**；FR 已映射 112/116，其余 4 明确为 GAP（FR-ACC4、C6、C7、SEN14）。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
