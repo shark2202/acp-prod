@@ -2242,8 +2242,11 @@ components:
           type: object
           additionalProperties: true
         output:
-          type: object
-          additionalProperties: true
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+          description: Assistant output text (string) or a structured output object.
         error:
           type: object
           additionalProperties: true
