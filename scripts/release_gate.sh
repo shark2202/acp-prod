@@ -76,10 +76,10 @@ step "10/10 acceptance coverage + report fingerprint (open P0 = 0)"
 # by the substitution subshell and fires before the message can be captured.
 _accept_out=$(mktemp)
 if python3 - >"$_accept_out" 2>&1 <<'STEPS'
-import json, os, subprocess, sys
+import json, os, subprocess, sys, hashlib
 
 REPORT = "acceptance/reports/latest.json"
-KNOWN = {"P0", "P1", "P2"}
+KNOWN = {"P0", "P1", "P2", "P3"}
 
 def die(msg):
     print(f"REASON: {msg}")
@@ -87,6 +87,23 @@ def die(msg):
 
 def detail(msg):
     print(f"  {msg}")
+
+def prod_tree_hash(ref):
+    # git ls-tree does not expand a bare '*.go' pathspec; list and filter.
+    # An empty list hashes to the SHA-256 of "", so fail closed instead.
+    tree = subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", ref], text=True
+    ).splitlines()
+    files = [name for name in tree if name.endswith(".go")]
+    if not files:
+        die("production tree hash: no Go files found; refusing to judge a report against an empty tree")
+    h = hashlib.sha256()
+    for name in sorted(files):
+        blob = subprocess.check_output(
+            ["git", "rev-parse", f"{ref}:{name}"], text=True
+        ).strip()
+        h.update(blob.encode("ascii"))
+    return h.hexdigest()[:16]
 
 try:
     head = subprocess.check_output(
@@ -103,11 +120,20 @@ try:
 except Exception as e:
     die(f"{REPORT} is not valid JSON: {e}")
 
-rep = str(r.get("git_head") or "").strip()
-if not rep:
-    die(f"{REPORT} has no git_head; it cannot be bound to a commit")
-if not (head.startswith(rep) or rep.startswith(head)):
-    die(f"report is stale: report={rep} HEAD={head}; regenerate {REPORT} on this commit")
+# Bind the report to the production Go tree, not to a commit hash: docs-only
+# commits must not invalidate it, and any code change must. Older reports
+# without prod_tree_hash fall back to the commit-ancestor check.
+rep_hash = str(r.get("prod_tree_hash") or "").strip()
+if rep_hash:
+    cur_hash = prod_tree_hash("HEAD")
+    if rep_hash != cur_hash:
+        die(f"report is stale: prod_tree_hash={rep_hash} HEAD={cur_hash}; regenerate {REPORT} on this code")
+else:
+    rep = str(r.get("git_head") or "").strip()
+    if not rep:
+        die(f"{REPORT} has no git_head or prod_tree_hash; it cannot be bound to a commit")
+    if not (head.startswith(rep) or rep.startswith(head)):
+        die(f"report is stale: report={rep} HEAD={head}; regenerate {REPORT} on this commit")
 
 reqs = r.get("requirements") or []
 if not reqs:

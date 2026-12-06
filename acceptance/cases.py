@@ -1950,17 +1950,27 @@ def case_channel_binding_lifecycle(ctx: CaseContext) -> list[str]:
     require((binding.get("target") or {}).get("chat") == "room-1", f"binding target={binding}")
     require(binding.get("status") == "active", f"binding status={binding}")
 
-    # C4 core: one platform target cannot be bound to a second session. The
-    # product rejects the duplicate with 409; replacement/audit is not claimed.
-    duplicate_binding = ctx.http.post(
-        "/v1/channel-bindings",
-        {"channel": channel_id, "session": sid_b, "target": {"chat": "room-1"}},
+    # FR-C4: one platform target has exactly one live binding. A second bind to
+    # the same target replaces the old binding; it must not create a duplicate
+    # row or leave the old session attached.
+    replacement = _json(
+        ctx.http.post(
+            "/v1/channel-bindings",
+            {"channel": channel_id, "session": sid_b, "target": {"chat": "room-1"}},
+        ),
+        201,
+        "replace binding",
     )
-    require(duplicate_binding.status == 409, f"duplicate binding status={duplicate_binding.status}")
-    require(
-        duplicate_binding.json().get("code") == "binding_conflict",
-        f"duplicate binding={duplicate_binding.text[:300]}",
-    )
+    replacement_id = replacement.get("id")
+    require(bool(replacement_id) and replacement_id != binding_id, f"replacement binding={replacement}")
+    require(replacement.get("session_id") == sid_b, f"replacement session={replacement}")
+    after = _items(_json(ctx.http.get("/v1/bindings?limit=100"), 200, "list bindings after replacement"))
+    require(binding_id not in [b.get("id") for b in after], "replaced binding is still listed")
+    active = [
+        b for b in after
+        if b.get("status") == "active" and (b.get("target") or {}).get("chat") == "room-1"
+    ]
+    require(len(active) == 1 and active[0].get("id") == replacement_id, f"active bindings for room-1={active}")
     second = _json(
         ctx.http.post(
             "/v1/channel-bindings",
@@ -1969,10 +1979,10 @@ def case_channel_binding_lifecycle(ctx: CaseContext) -> list[str]:
         201,
         "create second binding",
     )
-    require(second.get("id") != binding_id, f"second binding={second}")
+    require(second.get("id") != replacement_id, f"second binding={second}")
     bindings = _json(ctx.http.get("/v1/bindings?limit=100"), 200, "list bindings")
     ids = [b.get("id") for b in _items(bindings)]
-    require(binding_id in ids and second.get("id") in ids, f"bindings list={ids}")
+    require(replacement_id in ids and second.get("id") in ids, f"bindings list={ids}")
     missing = ctx.http.post(
         "/v1/channel-bindings",
         {"channel": channel_id, "session": "sess_missing", "target": {"chat": "room-3"}},
@@ -1980,8 +1990,8 @@ def case_channel_binding_lifecycle(ctx: CaseContext) -> list[str]:
     require(missing.status == 404, f"binding missing session status={missing.status}")
     require(missing.json().get("code") == "session_not_found", f"missing session problem={missing.text[:300]}")
 
-    require(ctx.http.delete(f"/v1/bindings/{binding_id}").status == 204, "delete binding failed")
-    require(ctx.http.delete(f"/v1/bindings/{binding_id}").status == 404, "deleted binding still readable")
+    require(ctx.http.delete(f"/v1/bindings/{replacement_id}").status == 204, "delete binding failed")
+    require(ctx.http.delete(f"/v1/bindings/{replacement_id}").status == 404, "deleted binding still readable")
     require(ctx.http.delete(f"/v1/channels/{channel_id}").status == 204, "delete channel failed")
     require(ctx.http.get(f"/v1/channels/{channel_id}").status == 404, "deleted channel still readable")
     remaining = _json(ctx.http.get("/v1/bindings?limit=100"), 200, "bindings after channel delete")
@@ -1991,7 +2001,7 @@ def case_channel_binding_lifecycle(ctx: CaseContext) -> list[str]:
     )
     return [
         f"channel={channel_id} status=stopped direction=outbound_only duplicate=409",
-        f"binding={binding_id} active, duplicate target=409 binding_conflict, second target=201",
+        f"binding={binding_id} -> replaced by {replacement_id} (sess_b); old binding no longer listed, one active target",
         "missing session=404 session_not_found; binding delete=204/404",
         "channel delete=204, get=404, bindings cascade removed",
     ]
@@ -8009,15 +8019,23 @@ def case_environment_session_pinning(ctx: CaseContext) -> list[str]:
     object root and config root. A session is created and run on A; B is then
     probed for any ability to read, continue, migrate to or adopt that session,
     both while A is up and after A is stopped. Event and audit scopes are also
-    checked for cross-environment leakage. Independent credentials/ingress are
-    not exercised here (both nodes use the default bearer); ACC-77 covers
-    FR-ENV2's per-deployment API key/ingress/DB/storage/config surfaces.
+    checked for cross-environment leakage. Both nodes use distinct strong
+    bearers and the prod node satisfies the FR-ENV5 guard (explicit workspace
+    and quotas); ACC-77 covers FR-ENV2's per-deployment API
+    key/ingress/DB/storage/config surfaces.
     """
-    node_a = ServerFixture(ctx.server.repo_root)
-    node_b = ServerFixture(ctx.server.repo_root)
+    node_a = ServerFixture(ctx.server.repo_root, token="acceptance-env3-dev-token-not-a-secret")
+    node_b = ServerFixture(ctx.server.repo_root, token="acceptance-env3-prod-token-not-a-secret")
     try:
-        node_a.start(env_overrides={"ACP_PROD_ENV": "dev"})
-        node_b.start(env_overrides={"ACP_PROD_ENV": "prod"})
+        node_a.start(env_overrides={"ACP_PROD_ENV": "dev", "ACP_PROD_WORKSPACE": "acceptance-env3"})
+        node_b.start(
+            env_overrides={
+                "ACP_PROD_ENV": "prod",
+                "ACP_PROD_WORKSPACE": "acceptance-env3",
+                "ACP_PROD_WORKSPACE_MAX_SESSIONS": "100",
+                "ACP_PROD_WORKSPACE_DAILY_TURNS": "1000",
+            }
+        )
         api_a = HTTP(node_a.base_url, token=node_a.token)
         api_b = HTTP(node_b.base_url, token=node_b.token)
 
@@ -8216,7 +8234,14 @@ def case_environment_deployment_isolation(ctx: CaseContext) -> list[str]:
     node_b = ServerFixture(ctx.server.repo_root, token=token_b)
     try:
         node_a.start(env_overrides={"ACP_PROD_ENV": "dev"})
-        node_b.start(env_overrides={"ACP_PROD_ENV": "prod"})
+        node_b.start(
+            env_overrides={
+                "ACP_PROD_ENV": "prod",
+                "ACP_PROD_WORKSPACE": "acceptance-env2-prod",
+                "ACP_PROD_WORKSPACE_MAX_SESSIONS": "100",
+                "ACP_PROD_WORKSPACE_DAILY_TURNS": "1000",
+            }
+        )
         api_a = HTTP(node_a.base_url, token=node_a.token)
         api_b = HTTP(node_b.base_url, token=node_b.token)
         foreign_on_a = HTTP(node_a.base_url, token=token_b)
@@ -8619,7 +8644,14 @@ def case_config_promotion_audit(ctx: CaseContext) -> list[str]:
     prod = ServerFixture(ctx.server.repo_root, token=token_prod)
     try:
         dev.start(env_overrides={"ACP_PROD_ENV": "dev"})
-        prod.start(env_overrides={"ACP_PROD_ENV": "prod"})
+        prod.start(
+            env_overrides={
+                "ACP_PROD_ENV": "prod",
+                "ACP_PROD_WORKSPACE": "acceptance-env4-prod",
+                "ACP_PROD_WORKSPACE_MAX_SESSIONS": "100",
+                "ACP_PROD_WORKSPACE_DAILY_TURNS": "1000",
+            }
+        )
         api_dev = HTTP(dev.base_url, token=dev.token)
         api_prod = HTTP(prod.base_url, token=prod.token)
 
@@ -8949,6 +8981,272 @@ def case_event_subscriber_lag(ctx: CaseContext) -> list[str]:
         fixture.cleanup()
 
 
+def case_channel_binding_replace_audit(ctx: CaseContext) -> list[str]:
+    """FR-C4: duplicate target replaces the old binding and is audited.
+
+    The audit is observed on the real SSE event stream (channel events carry no
+    session_id, so the type filter is the only selector). API state proves the
+    replacement; the event proves the audit half of the requirement.
+    """
+    conn, resp = _sse_open_query(ctx, "/v1/events?types=channel.binding_replaced")
+    try:
+        sid_a, _ = _create_session(ctx, "acceptance-c4-a")
+        sid_b, _ = _create_session(ctx, "acceptance-c4-b")
+        channel = _json(
+            ctx.http.post(
+                "/v1/channels",
+                {
+                    "key": "acceptance-c4-room",
+                    "kind": "chat",
+                    "name": "C4 room",
+                    "plugin": "acceptance-c4-local",
+                    "direction": "outbound_only",
+                },
+            ),
+            201,
+            "create C4 channel",
+        )
+        channel_id = channel.get("id")
+        require(bool(channel_id), f"channel={channel}")
+
+        first = _json(
+            ctx.http.post(
+                "/v1/channel-bindings",
+                {"channel": channel_id, "session": sid_a, "target": {"room": "c4-room-1"}},
+            ),
+            201,
+            "create first binding",
+        )
+        first_id = first.get("id")
+        require(bool(first_id), f"first binding={first}")
+
+        second = _json(
+            ctx.http.post(
+                "/v1/channel-bindings",
+                {"channel": channel_id, "session": sid_b, "target": {"room": "c4-room-1"}},
+            ),
+            201,
+            "replace binding",
+        )
+        second_id = second.get("id")
+        require(bool(second_id) and second_id != first_id, f"replacement={second}")
+        require(second.get("session_id") == sid_b, f"replacement session={second}")
+        rows = _items(_json(ctx.http.get("/v1/bindings?limit=100"), 200, "list bindings"))
+        require(first_id not in [b.get("id") for b in rows], "old binding remained listed after replacement")
+        active = [
+            b
+            for b in rows
+            if b.get("status") == "active" and (b.get("target") or {}).get("room") == "c4-room-1"
+        ]
+        require(
+            len(active) == 1 and active[0].get("id") == second_id,
+            f"active bindings for target={active}",
+        )
+
+        view = _sse_read_until_view(
+            resp,
+            lambda v: v.get("type") == "channel.binding_replaced"
+            and isinstance(v.get("data"), dict)
+            and v["data"].get("old_binding_id") == first_id,
+            timeout=15.0,
+        )
+        if view is None:
+            raise AcceptanceFailure("channel.binding_replaced event was not observed on SSE")
+        data = view.get("data") or {}
+        for key, want in (
+            ("channel_id", channel_id),
+            ("old_binding_id", first_id),
+            ("new_binding_id", second_id),
+            ("old_session_id", sid_a),
+            ("new_session_id", sid_b),
+        ):
+            require(data.get(key) == want, f"channel.binding_replaced[{key}]={data.get(key)!r} want {want!r}")
+        require((data.get("target") or {}).get("room") == "c4-room-1", f"event target={data.get('target')}")
+
+        return [
+            f"channel={channel_id}; target c4-room-1 first={first_id} (sess_a) replaced by {second_id} (sess_b)",
+            "old binding absent from the binding list, exactly one active binding for the target",
+            f"SSE channel.binding_replaced seq={view.get('seq')} carries both bindings/sessions and the target",
+        ]
+    finally:
+        try:
+            conn.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def case_response_timeout_first_token(ctx: CaseContext) -> list[str]:
+    """FR-SEN9: first-token timeout is a real detection + cancel + escalation.
+
+    A dedicated real server runs the fake agent with a 2s first-token delay and
+    a supervised session whose policy sets first_token_seconds=1 and
+    turn_timeout_seconds=10. The turn fails with the typed first_token_timeout,
+    a real SSE reader observes anomaly.detected(kind=response_timeout,
+    dimension=first_token, threshold_ms=1000), the session parks as
+    waiting/error, and the ordinary Sentinel tick escalates a blocker.
+    """
+    fixture = ServerFixture(ctx.server.repo_root)
+    fixture.start(agent_args=["--first-token-delay=2s"])
+    api = HTTP(fixture.base_url)
+    local = CaseContext(ctx.repo_root, fixture, api)
+    conn = None
+    try:
+        created = _json(
+            api.post(
+                "/v1/sessions",
+                {"agent": "fake", "name": "acceptance-sen9-first-token", "supervision_enabled": True},
+            ),
+            201,
+            "create supervised session",
+        )
+        sid = str(created.get("session_id") or "")
+        require(bool(sid), f"session create={created}")
+        _set_supervision_policy(
+            local,
+            sid,
+            response_timeout={
+                "enabled": True,
+                "first_token_seconds": 1,
+                "turn_timeout_seconds": 10,
+            },
+        )
+        conn, resp = _sse_open_query(local, f"/v1/events?session_id={sid}&types=anomaly.detected")
+        tid, final = _run_prompt(api, sid, "slow first token")
+        require(final.get("status") == "failed", f"turn={final}")
+        require(final.get("error") == "first_token_timeout", f"turn error={final.get('error')} want first_token_timeout")
+
+        view = _sse_read_until_view(
+            resp,
+            lambda v: v.get("type") == "anomaly.detected"
+            and isinstance(v.get("data"), dict)
+            and v["data"].get("kind") == "response_timeout"
+            and v["data"].get("dimension") == "first_token",
+            timeout=10.0,
+        )
+        if view is None:
+            raise AcceptanceFailure("response_timeout first_token anomaly was not observed on SSE")
+        data = view.get("data") or {}
+        require(data.get("threshold_ms") == 1000, f"threshold_ms={data.get('threshold_ms')} want 1000")
+        require(int(data.get("elapsed_ms", 0)) >= 1000, f"elapsed_ms={data.get('elapsed_ms')} want >=1000")
+        require(data.get("session_id") == sid and data.get("turn_id") == tid, f"anomaly ids={data}")
+
+        esc = _wait_escalation_kind(local, sid, "blocker", timeout=20.0)
+        require(esc.get("session_id") == sid, f"escalation={esc}")
+        return [
+            f"session={sid} turn={tid} status=failed error=first_token_timeout",
+            f"SSE anomaly.detected kind=response_timeout dimension=first_token threshold_ms={data.get('threshold_ms')} elapsed_ms={data.get('elapsed_ms')}",
+            f"session parked waiting/error and escalated blocker esc={esc.get('id')}",
+        ]
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:  # noqa: BLE001
+                pass
+        fixture.cleanup()
+
+
+def case_production_guard(ctx: CaseContext) -> list[str]:
+    """FR-ENV5: production is opt-in and every weak default fails startup.
+
+    Three negative startups (placeholder token, missing quotas, dev seed) must
+    exit non-zero with the field named, before any listener exists. A valid
+    production server then proves the stricter defaults over the real API:
+    sessions without permission_policy inherit deny-all, and both workspace
+    quotas answer 429.
+    """
+    strong = "acceptance-env5-prod-token-not-a-secret-0123456789"
+    workspace = "acceptance-env5-prod"
+
+    def startup_env(extra: dict[str, str]) -> dict[str, str]:
+        env = dict(os.environ)
+        env.update(
+            {
+                "ACP_PROD_ENV": "prod",
+                "ACP_PROD_TOKEN": strong,
+                "ACP_PROD_WORKSPACE": workspace,
+                "ACP_PROD_WORKSPACE_MAX_SESSIONS": "10",
+                "ACP_PROD_WORKSPACE_DAILY_TURNS": "1",
+                "ACP_PROD_RATE_LIMIT": "600",
+            }
+        )
+        env.update(extra)
+        return env
+
+    def run_startup(label: str, extra: dict[str, str]) -> str:
+        fixture = ServerFixture(ctx.server.repo_root)
+        try:
+            fixture.build()
+            proc = subprocess.run(
+                [
+                    str(fixture.bin_dir / "acp-prod"),
+                    "--listen", f"127.0.0.1:{free_port()}",
+                    "--db", str(fixture.data_dir / "acp.db"),
+                    "--object-root", str(fixture.data_dir / "objects"),
+                    "--config-root", str(fixture.config_dir),
+                    "--agent-key", "fake",
+                    "--agent-cmd", str(fixture.bin_dir / "fake-agent"),
+                ],
+                cwd=ctx.repo_root,
+                env=startup_env(extra),
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=20,
+            )
+            require(proc.returncode != 0, f"{label}: server started, want startup failure")
+            return proc.stdout or ""
+        finally:
+            fixture.cleanup()
+
+    weak = run_startup("placeholder token", {"ACP_PROD_TOKEN": "dev"})
+    require("ACP_PROD_TOKEN" in weak, f"placeholder token failure does not name ACP_PROD_TOKEN: {weak[-400:]}")
+    no_quota = run_startup(
+        "missing quotas",
+        {"ACP_PROD_WORKSPACE_MAX_SESSIONS": "0", "ACP_PROD_WORKSPACE_DAILY_TURNS": "0"},
+    )
+    require(
+        "ACP_PROD_WORKSPACE_MAX_SESSIONS" in no_quota,
+        f"quota failure does not name the field: {no_quota[-400:]}",
+    )
+    seed = run_startup("dev seed", {"ACP_PROD_SEED_DEV": "1"})
+    require("ACP_PROD_SEED_DEV" in seed, f"seed failure does not name ACP_PROD_SEED_DEV: {seed[-400:]}")
+
+    fixture = ServerFixture(ctx.server.repo_root, token=strong)
+    try:
+        fixture.start(
+            env_overrides={
+                "ACP_PROD_ENV": "prod",
+                "ACP_PROD_WORKSPACE": workspace,
+                "ACP_PROD_WORKSPACE_MAX_SESSIONS": "10",
+                "ACP_PROD_WORKSPACE_DAILY_TURNS": "1",
+            }
+        )
+        api = HTTP(fixture.base_url, token=strong)
+        who = _json(api.get("/v1/whoami"), 200, "prod whoami")
+        require(who.get("environment_id") == "prod", f"prod whoami={who}")
+        require(who.get("workspace_id") == workspace, f"prod workspace={who.get('workspace_id')!r} want {workspace!r}")
+
+        sid, _ = _create_session_http(api, "env5-prod-session")
+        detail = _json(api.get(f"/v1/sessions/{sid}"), 200, "prod session")
+        require(
+            detail.get("permission_policy") == "deny-all",
+            f"prod default permission_policy={detail.get('permission_policy')!r} want deny-all",
+        )
+        _run_prompt(api, sid, "prod daily turn one")
+        over = api.post(f"/v1/sessions/{sid}/turns", {"text": "prod daily turn two"})
+        require(over.status == 429, f"daily quota second turn status={over.status} body={over.text[:300]}")
+        require(over.json().get("code") == "quota_exceeded", f"daily quota problem={over.text[:300]}")
+
+        return [
+            f"startup guards: placeholder token, missing quotas and dev seed all exit non-zero with the field named",
+            f"prod whoami env=prod workspace={workspace}; session default permission_policy=deny-all",
+            "workspace daily_turns=1: second turn 429 quota_exceeded",
+        ]
+    finally:
+        fixture.cleanup()
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -9150,7 +9448,7 @@ CASES: list[Case] = [
         id="ACC-29",
         title="Channel and binding lifecycle on the real HTTP surface",
         requirements=(),
-        description="Create/get/list/delete a channel and bindings, reject duplicate key/target and a missing session, and cascade bindings on channel delete. No FR is claimed: replacement-on-duplicate and the module/reply paths are not implemented/exercised.",
+        description="Create/get/list/delete a channel and bindings, replace a duplicate target binding (the old binding becomes unreadable and exactly one active binding remains), reject a missing session, and cascade bindings on channel delete. No FR is claimed here: ACC-84 owns the FR-C4 replacement+audit mapping; module start/send/reply paths remain unexercised.",
         fn=case_channel_binding_lifecycle,
     ),
     Case(
@@ -9748,6 +10046,50 @@ CASES: list[Case] = [
             "lag/resync marker, and writer non-blocking as one black-box scenario."
         ),
         fn=case_event_subscriber_lag,
+    ),
+    Case(
+        id="ACC-84",
+        title="Duplicate channel target replaces the old binding and emits a replacement audit event",
+        requirements=("FR-C4",),
+        description=(
+            "A real server and two managed sessions: a channel target is bound to session A, then the "
+            "same (channel, target) is bound to session B. The second bind succeeds with a new binding id "
+            "and session B; the old binding id becomes a 404 and exactly one active binding remains for "
+            "that target. A real SSE reader on /v1/events?types=channel.binding_replaced observes the "
+            "audit event with channel_id, old/new binding ids, old/new sessions and the target. This is "
+            "the replace+audit half of FR-C4; the one-target-one-session invariant is also asserted by "
+            "the single active row."
+        ),
+        fn=case_channel_binding_replace_audit,
+    ),
+    Case(
+        id="ACC-85",
+        title="response_timeout first-token threshold cancels a supervised turn and escalates",
+        requirements=("FR-SEN9",),
+        description=(
+            "A dedicated real server runs the fake agent with a 2s first-token delay. A supervised "
+            "session's policy sets response_timeout.first_token_seconds=1 and turn_timeout_seconds=10. "
+            "The real turn fails with the typed first_token_timeout; a real SSE reader observes "
+            "anomaly.detected with kind=response_timeout, dimension=first_token, threshold_ms=1000 and "
+            "elapsed_ms>=1000; the session parks as waiting/error and the ordinary Sentinel tick opens "
+            "a blocker escalation. This maps FR-SEN9's first-token dimension; the whole-turn dimension "
+            "is exercised by the supervisor unit tests."
+        ),
+        fn=case_response_timeout_first_token,
+    ),
+    Case(
+        id="ACC-86",
+        title="Production guard: weak defaults fail startup, strong prod serves deny-all and quotas",
+        requirements=("FR-ENV5",),
+        description=(
+            "Three real startup attempts with ACP_PROD_ENV=prod fail non-zero and name the offending field: "
+            "a placeholder token, disabled workspace quotas, and ACP_PROD_SEED_DEV=1. A fourth, fully "
+            "specified production server becomes ready; whoami reports env=prod and the explicit workspace; "
+            "a session created without permission_policy inherits deny-all; with daily_turns=1 the second "
+            "turn is a 429 quota_exceeded. This maps the stricter defaults, independent credentials and "
+            "no-dev-seed clauses of FR-ENV5."
+        ),
+        fn=case_production_guard,
     ),
     Case(
         id="ACC-47",

@@ -17,10 +17,10 @@ status: living
 |---|---|
 | FR 总数 | 116 |
 | `/v1` 路由 | 106 |
-| OpenAPI path / op | 55 / 74 |
-| OpenAPI 已路由 | 74 / 74（缺 0） |
+| OpenAPI path / op | 57 / 78 |
+| OpenAPI 已路由 | 78 / 78（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 475（internal）/ 476（internal+cmd） |
+| 测试函数 | 520（internal）/ 521（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -516,6 +516,35 @@ FR 域计数（供 §1 行校验）：
 - [x] 全量 **80/80 PASS**，FR **106/116**、10 GAP；测试 **475 internal / 476 internal+cmd**。
 - [ ] 边界：lag 计数按匹配事件计算；WS/SSE 共用该 resync，未单独压测每连接帧队列上限。
 
+### P59 FR-C4 重复目标绑定替换与审计 — **已交付（本轮）**
+
+- [x] **FR-C4 PASS**（`ACC-84`）：同一 `(channel, target)` 第二次绑定到新会话时，旧绑定行在同一事务内删除、新绑定接管；同会话重复绑定幂等；提交后停止旧 subscription/worker 并发出 `channel.binding_replaced` 审计事件（含旧/新 binding 与会话、target、direction）。
+- [x] 单测 `TestC4_DuplicateTargetReplacesAndAudits`、`TestC4_ReplacementStopsOldBindingRuntime` 覆盖替换、幂等、旧 worker 退役、旧 id `Deliver` 404；`-race` 通过。
+- [x] `ACC-29` 同步为替换语义；全量 **82/82 PASS**，FR **108/116**、8 GAP。
+- [ ] 边界：旧绑定行被删除，历史只保留在 `channel.binding_replaced` 事件中；worker 关闭为 best-effort，在途批次完成队列后退出。
+
+### P60 FR-SEN9 response_timeout 首 token/整回合阈值 — **已交付（本轮）**
+
+- [x] **FR-SEN9 PASS**（`ACC-85`）：监督会话的 `response_timeout` 策略默认 `enabled=true`、`first_token_seconds=120`、`turn_timeout_seconds=900`（均 ≤1800s）；首 token 超时发出 `anomaly.detected(kind=response_timeout, dimension=first_token, threshold_ms, elapsed_ms)`，回合以 `first_token_timeout` 失败，监督会话 park 为 `waiting/error`，Sentinel 下一 tick 升级 `blocker`；整回合超时走同一 detector 的 `turn` 维度与 `turn_timeout`。
+- [x] 显式 `response_timeout:{enabled:false}` 真正关闭两个维度（`configured` 位区分“未配置”与“显式关闭”）；未配置仍回落 120/900；非监督会话保持 A1 超时行为且不发 anomaly。
+- [x] fake agent 新增 `--first-token-delay`，supervisor/sentinel/app 定向测试与 `-race` 通过；全量验收 **82/82 PASS**。
+- [ ] 边界：检测器由 supervisor 执行、Sentinel 负责升级；首 token 定义为首个非空 `agent_message_chunk` 或具名 `tool_call`，纯心跳/协议噪声不计。
+
+### P61 门禁假绿修复与 secret_ref 策略统一 — **已交付（本轮，无 FR 声明）**
+
+- [x] `acceptance/requirements.py` 的 markdown 单元格切分改为只按未转义 `|` 切分；priority 非 `P0–P3` 时 fail closed（负向对照 `P0x` 实测报错）。解析真值 **P0 110 / P1 6**。
+- [x] `scripts/release_gate.sh` 第 10 步改用**生产 Go 代码树哈希**指纹（文档改动不失效、代码改动立即失效）；空树 fail closed。此前 `git ls-tree ... '*.go'` 不展开路径模式，哈希恒为空串，是新的假绿通道，已修。
+- [x] 新增 `internal/platform/secretref` 统一四条写入路径：只接受 `env:`/`file:`/`inline:`/`literal:`，裸值/未知 scheme/env 未设置或空串/file 不可读或空文件一律 422 `secret_unresolved`；resolver 删除裸串回退；webhook endpoint、sender `spec.secret_ref`、event subscription、agent `auth_ref` 共用同一策略。显式空 `secret_ref` 也拒绝。
+- [ ] 残余（P0 未清）：持有 `senders:write` 的调用方仍可用 `env:`/`file:` 选择服务端环境变量或文件作为 HMAC 密钥，形成 MAC/存在性 oracle；彻底关闭需要 sender secret 的租户级 allowlist 或 admin-only 写面，尚未实现。
+
+### P62 FR-ENV5 prod 守卫 + FR-SEN14 K2 边界 — **已交付（ENV5 PASS；SEN14 仍 GAP）**
+
+- [x] **FR-ENV5 PASS**（`ACC-86`）：生产必须显式 `ACP_PROD_ENV=prod`（或 `ACP_PROD_IS_PRODUCTION=1` 且 env 显式 prod）；占位/短 token、默认 workspace、未启用配额、`ACP_PROD_SEED_DEV=1` 均启动失败并点名字段；有效 prod 会话默认 `permission_policy=deny-all`，workspace 日回合配额耗尽返回 429 `quota_exceeded`。
+- [x] supervisor 新增 `DefaultPermissionPolicy`（非 prod 默认 `approve-reads`，prod 默认 `deny-all`），显式 per-session 值优先。
+- [x] **FR-SEN14 K2 边界**：`NotificationEnvelope` 移除内部 `session_id`（含 `Meta`），改为 `notification_id/escalation_id/channel/text/target/reply_token/thread_anchor/created_at`；callback body 不再包含 `session_id`；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`，K5 换 notifier 不改变升级结果。
+- [ ] **FR-SEN14 仍 GAP**：process 形态 notifier、三形态互换的公共面、独立黑盒验收尚未实现；不得据 K2 硬化宣称 FR-SEN14 PASS。
+- [ ] 残余：`ACP_PROD_IS_PRODUCTION=1` 单独使用会要求 `ACP_PROD_ENV=prod` 显式设置；prod 守卫不做凭据轮换（部署层职责）。
+
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -527,7 +556,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（80 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**80 PASS / 0 FAIL**；FR 已映射 106/116，其余 10 明确为 GAP。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（83 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**83 PASS / 0 FAIL**；FR 已映射 109/116，其余 7 明确为 GAP（FR-ACC4、C3、C5、C6、C7、C8、SEN14）。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

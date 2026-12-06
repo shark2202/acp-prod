@@ -1,5 +1,21 @@
 # 目录更新日志
 
+## 2026-12-06（P59–P61：C4 替换审计 / SEN9 响应超时 / 门禁与 secret_ref 安全）
+
+* **FR-C4**：`channel_binding` 同一目标重复绑定改为“旧行删除 + 新行接管”，同会话幂等；提交后退役旧 subscription/worker 并发出 `channel.binding_replaced` 审计事件；`ACC-84` 真实 SSE 覆盖替换与审计，`ACC-29` 同步。
+* **FR-SEN9**：新增 `response_timeout` 策略（默认 120s/900s，≤1800s），supervisor 以首 token/整回合双阈值检测，命中发 `anomaly.detected` 并以 `first_token_timeout`/`turn_timeout` 取消；监督会话 park `waiting/error` 后由 Sentinel 升级 `blocker`。`ACC-85` 真实 server + SSE 覆盖。
+* **门禁**：`acceptance/requirements.py` 按未转义 `|` 切分并 fail-closed 校验 priority（真值 P0 110/P1 6）；`release_gate` 第 10 步改用生产 Go 代码树哈希，空树 fail closed。修复 `git ls-tree '*.go'` 恒空导致的新假绿。
+* **安全 H-09**：新增 `internal/platform/secretref`，统一 event subscription / agent auth_ref / webhook endpoint / sender `secret_ref` 四条写入路径；裸值、未知 scheme、env 未设置或空串、file 不可读或空文件一律 422 `secret_unresolved`，resolver 删除裸串回退，显式空 `secret_ref` 也拒绝。残余：`senders:write` 仍可用 `env:`/`file:` 形成 MAC/存在性 oracle，需租户 allowlist 或 admin-only 写面。
+* **验收**：全量 **82/82 PASS**，FR **108/116**、8 GAP；`make a0` PASS；`release_gate` 第 10 步因剩余 P0 GAP 红（真实状态）。
+
+## 2026-12-05（Agent Groups 需求-设计链）
+
+* 新增 `features/agent-groups/`：默认独立、按组启用的 Agent Groups 设计链。
+* 37 FR + 9 NFR；REST/MCP/事件契约增量；14 个能力缺口；M0–M3 路线图；10 条 ADR。
+* 核心边界：星型看板不 P2P；Coordinator 是已有会话角色；MCP 拉取 + Monitor 兜底；
+  工作树隔离外部化；组默认关闭。
+* 设计链检查 `features/agent-groups/tools/check_design.py` 12/12 PASS。
+
 ## 2026-12-05（ACP v1/v2 协商）
 
 * **S7**：P42 增加 `ACP_PROD_ACP_PROTOCOL_VERSION`/`--acp-protocol-version`，initialize 请求版本可配；agent 回复必须一致，非法值启动拒绝。

@@ -131,6 +131,7 @@ status: stable
 | `channel.inbound` | 入站消息 | `binding_id`, `sender`, `platform_message_id`, `text_preview` |
 | `channel.outbound` | 出站投递 | `binding_id`, `kind`, `seq` |
 | `channel.rejected` | allowlist/绑定失败 | `binding_id`, `code` |
+| `channel.binding_replaced` | 同一目标重复绑定被替换（FR-C4） | `channel_id`, `old_binding_id`, `new_binding_id`, `old_session_id`, `new_session_id`, `target`, `direction` |
 | `channel.dropped` | 队列溢出/丢帧 | `binding_id`, `gap_from`, `gap_to` |
 | `channel.error` | 插件错误 | `channel_id`, `code` |
 

@@ -4,15 +4,17 @@
 - 范围：按 `architecture/implementation-plan.md` 交付 ACP Prod，逐门推进 A0 → A1 → A2 → A3 → B/C → D；每门由独立验证者（默认 FAIL）复验通过才关闭。
 - 本文件为运行状态快照，非 OKF concept（无 frontmatter，校验脚本按规则跳过）。每次快照在「变更记录」追加一条，保持可追溯。
 
-## 0. 当前快照（2026-12-04）
+## 0. 当前快照（2026-12-06）
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `6825a6b` |
-| 独立验收 | **80/80 PASS**，FR **106/116**，10 GAP |
-| 测试函数 | **475 internal / 476 internal+cmd** |
-| `/v1` 路由 / OpenAPI | **104 / 53 paths · 72 ops（72/72）** |
-| 门禁 | `make a0` PASS；`release_gate` 待重跑（P58 产品修改；宿主高负载下 W4 曾超阈值）；claims/closure **37/37**/consistency **35/35** PASS |
+| 代码/证据 HEAD | `0f9cef1`（四个 lane 已合并；文档/验收改动待提交） |
+| 独立验收 | **83/83 PASS**，FR **109/116**，7 GAP |
+| 测试函数 | **520 internal / 521 internal+cmd** |
+| `/v1` 路由 / OpenAPI | 见 `BEGIN:auto` 块；closure/consistency 在 `make a0` 中通过 |
+| 门禁 | `make a0` **PASS**；`release_gate` 9/10 步骤通过，第 10 步因剩余 P0 GAP **红**（这是真实状态，不再假绿） |
+
+P59–P61 已交付：**FR-C4** 重复目标绑定替换 + 审计（`channel.binding_replaced`）；**FR-SEN9** `response_timeout` 首 token/整回合阈值（`anomaly.detected` + `first_token_timeout`/`turn_timeout` + 监督 park/升级）；**门禁假绿修复**（转义竖线解析、priority fail-closed、生产代码树哈希指纹）与 **secret_ref 策略统一**（裸值/空值/未知 scheme 全部 422，四条写入路径共用 `platform/secretref`）。剩余 8 GAP：FR-ACC4、C3、C5、C6、C7、C8、ENV5、SEN14；其中 C6 需要真实 Telegram/Slack 凭据，C3/C5/C8 需要公共 channel 传输面，SEN14 需要 notifier 三形态接线，ACC4 的单写者属架构约束。
 
 P25–P42 已交付：MCP high-risk supervision approval、file hot reload/file_missing、CLI 备份与 DB 完整性验收、真实 ACP 兼容性（workdir/provider_error/real smoke）；MCP self trigger 预算、`trigger.paused_budget`、webhook sender SSRF/HTTPS、每会话速率限制也已在 P22–P24 落地。config resolve 与 workspace quota 已由 P30/P31 落地；turn cancel/timeout 由 P32 落地；SEN12/SEN16 写入校验由 P34 落地（SEN16 已由 P45/ACC-70 补齐）；SEN4 分类器由 P35 接入（全局模型，per-session `classifier_model` 未接）；hot_reload 文件字段由 P36 接入（省略子字段回落 watcher 500ms，非 schema 30s 兜底）；S8 config option 由 P37 接入；S2/S9 wire 黑盒由 P38 通过（修 stderr drain 阻塞）；CFG7 条件写由 P39 通过；S7 v1/v2 协商由 P42 交付；nudge_append 渲染/MCP 字段拒绝由 P40 部分交付（FR-SEN16 仍因 plan/last_assistant 无真实来源保持 GAP）；response_duplicate 由 P41 交付；ACP v1/v2 协商由 P42 交付（v2 仅 initialize+共用 session/prompt）；P6/P7 仍为 GAP。
 

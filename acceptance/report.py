@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import platform
@@ -38,6 +39,40 @@ def _git_head(repo_root: Path) -> str:
             timeout=5,
         )
         return p.stdout.strip() or "unknown"
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
+def prod_tree_hash(repo_root: Path) -> str:
+    """Hash the tracked production Go tree at HEAD.
+
+    A commit hash changes for docs-only edits, which wrongly invalidates an
+    otherwise current acceptance report. The production tree hash changes only
+    when code changes, which is the actual question the release gate asks.
+    """
+    try:
+        # git ls-tree does not expand a bare '*.go' pathspec; list the tree and
+        # filter in Python. An empty file list would hash to the SHA-256 of ""
+        # and silently make every report look current, so require non-empty.
+        tree = subprocess.check_output(
+            ["git", "ls-tree", "-r", "--name-only", "HEAD"],
+            cwd=repo_root,
+            text=True,
+            timeout=10,
+        ).splitlines()
+        files = [name for name in tree if name.endswith(".go")]
+        if not files:
+            return "unknown"
+        h = hashlib.sha256()
+        for name in sorted(files):
+            blob = subprocess.check_output(
+                ["git", "rev-parse", f"HEAD:{name}"],
+                cwd=repo_root,
+                text=True,
+                timeout=10,
+            ).strip()
+            h.update(blob.encode("ascii"))
+        return h.hexdigest()[:16]
     except Exception:  # noqa: BLE001
         return "unknown"
 
@@ -241,6 +276,7 @@ footer{{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid v
         "duration_ms": duration_ms,
         "target": target,
         "git_head": _git_head(repo_root),
+        "prod_tree_hash": prod_tree_hash(repo_root),
         "total": total,
         "passed": passed,
         "failed": failed,

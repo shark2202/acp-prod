@@ -39,7 +39,21 @@ class Requirement:
 
 
 def _cells(line: str) -> list[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    """Split one markdown table row, honouring escaped pipes.
+
+    Requirement statements legitimately contain ``\\|`` (for example
+    ``json\\|table\\|yaml``). A bare ``split("|")`` shifts every later column,
+    which once turned ``priority`` into ``table\\`` and silently hid P0 gaps
+    from the release gate. Split only on unescaped pipes, then unescape the
+    cell text.
+    """
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith("\\|"):
+        s = s[:-1]
+    parts = re.split(r"(?<!\\)\|", s)
+    return [c.replace("\\|", "|").strip() for c in parts]
 
 
 def _id_sort_key(fr_id: str) -> tuple:
@@ -106,10 +120,13 @@ def load_requirements(root: Path) -> list[Requirement]:
             f"missing from PRD={missing_prd[:8]} missing from traceability={missing_trace[:8]}"
         )
     out: list[Requirement] = []
+    bad_priority: dict[str, str] = {}
     for fr in ids:
         m = FR_ID.match(fr)
         assert m is not None
         p, t = prd[fr], trace[fr]
+        if p["priority"] not in ("P0", "P1", "P2", "P3"):
+            bad_priority[fr] = p["priority"]
         out.append(
             Requirement(
                 id=fr,
@@ -124,6 +141,10 @@ def load_requirements(root: Path) -> list[Requirement]:
                 contract=t["contract"],
             )
         )
+    if bad_priority:
+        # Unknown is not a pass: a malformed priority column previously let a
+        # P0 requirement escape the release gate silently.
+        raise ValueError(f"unparseable priority column(s): {bad_priority}")
     return out
 
 
