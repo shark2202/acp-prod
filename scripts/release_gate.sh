@@ -135,7 +135,7 @@ if rep_hash:
 else:
     rep = str(r.get("git_head") or "").strip()
     if not rep:
-        die(f"{REPORT} has no git_head or prod_tree_hash; it cannot be bound to a commit")
+        die(f"{REPORT} has no git_head or prod_tree_hash; it cannot be bound to a working tree")
     if not (head.startswith(rep) or rep.startswith(head)):
         die(f"report is stale: report={rep} HEAD={head}; regenerate {REPORT} on this commit")
 

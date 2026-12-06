@@ -492,6 +492,7 @@ apply 时做**引用完整性校验**：悬空引用整份拒绝（进 `.rejecte
 | --- | --- | --- |
 | `ACP_PROD_BOOTSTRAP_ADMIN_TOKEN` | 无 | 首次启动创建 owner 的一次性引导 token；启动后应清除 |
 | `ACP_PROD_TOKEN_SIGNING_KEY` | 无 | 短期 token / ticket 签名（`secret_ref: env:`） |
+| `ACP_PROD_API_SCOPES` | `admin:*` | 服务端主 token 的 scopes（逗号分隔）；自定义插件安装/启动仍要求 admin |
 | `ACP_PROD_SECRET_BACKEND` | `auto` | 系统自管凭据存放后端（`env`/`file`/`cred`/`auto`；已有引用按 scheme 解析、不受影响，见 §11.2） |
 | `ACP_PROD_KMS_KEY_ID` | 无 | 凭据库 KEK 的 KMS 密钥（规模化/托管；见 §11.3；单机用本地主密钥文件） |
 
