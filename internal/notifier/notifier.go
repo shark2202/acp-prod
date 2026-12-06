@@ -149,20 +149,7 @@ func (n *Notifier) callback(ctx context.Context, env ports.NotificationEnvelope)
 	if err := netpolicy.CheckURL(cctx, n.opt.CallbackURL, n.opt.AllowPrivate); err != nil {
 		return ports.DeliveryReceipt{}, &ports.Error{Code: "callback_url_blocked", Message: err.Error(), HTTPStatus: http.StatusUnprocessableEntity}
 	}
-	target := env.Target
-	if target == nil {
-		target = map[string]any{}
-	}
-	body, err := json.Marshal(callbackPayload{
-		NotificationID: env.NotificationID,
-		EscalationID:   env.EscalationID,
-		Channel:        env.Channel,
-		Text:           env.Text,
-		Target:         target,
-		ReplyToken:     env.ReplyToken,
-		ThreadAnchor:   env.ThreadAnchor,
-		CreatedAt:      env.CreatedAt,
-	})
+	body, err := json.Marshal(outboundEnvelope(env))
 	if err != nil {
 		return ports.DeliveryReceipt{}, err
 	}

@@ -652,11 +652,19 @@ type NotificationEnvelope struct {
 }
 
 // Reply is a human reply routed back to a session.
+//
+// A notifier-supplied reply carries only the opaque Token it received in the
+// envelope plus the recipient text; it never carries a session id (K2). The
+// Kernel resolves Token to exactly one escalation. EscalationID/SessionID remain
+// for in-process callers that already hold the Kernel-side identity.
 type Reply struct {
 	EscalationID string
 	SessionID    string
+	Token        string
 	Text         string
 	By           string
+	// ReceivedAt is when the notifier observed the inbound reply. Optional.
+	ReceivedAt time.Time
 }
 
 // ToolSpec is an OpenAPI/MCP source for tool generation.

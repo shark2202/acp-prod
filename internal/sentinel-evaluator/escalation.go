@@ -185,8 +185,12 @@ func (e *Evaluator) notifyEscalation(ctx context.Context, c candidate, esc escRo
 	raw, _ := json.Marshal(records)
 	now := nowRFC(e.opt.Now())
 	if err := e.db.Do(ctx, func(tx *sql.Tx) error {
+		// A reply can arrive while the fan-out is still running (a process
+		// notifier may push it before Send returns). Only an open-like escalation
+		// may transition; a concurrent Reply already resolved must not be
+		// overwritten back to awaiting_reply.
 		if _, uerr := tx.ExecContext(ctx,
-			`UPDATE escalation SET status = ?, notifications = ?, updated_at = ? WHERE id = ?`,
+			`UPDATE escalation SET status = ?, notifications = ?, updated_at = ? WHERE id = ? AND status IN ('open','notifying')`,
 			status, string(raw), now, esc.ID); uerr != nil {
 			return uerr
 		}
