@@ -172,7 +172,7 @@ erDiagram
 | `status` | enum | `queued / running / succeeded / failed / cancelled` |
 | `source` | enum | `api / web / trigger / webhook / channel / email / supervision / supervision_reply / approval_reply` |
 | `input` | object | `text` + 可选 `resources`（文件/图片引用） |
-| `output` | object? | 最终文本摘要、stop_reason、usage |
+| `output` | string \| object | 最终 assistant 文本；历史/结构化输出可为 object（含 stop_reason、usage 等摘要） |
 | `error` | object? | 类型化错误 |
 | `idempotency_key` | string? | 唯一约束 `(session_id, idempotency_key)` |
 | `queued_at / started_at / ended_at` | timestamp | |

@@ -98,7 +98,7 @@ make app-acceptance  # 构建 + HTTP/CLI/SSE + Chrome 冒烟
 ## 7. 已知限制
 
 - WebUI v1.0 的运行时缺口继承 `webui/contracts/capability-gaps.md`：
-  - G-01 流式事件未发布、G-02 transcript/输出未持久化 → 聊天为生命周期 + 明确降级；
+  - G-01 流式事件未发布；G-02 transcript 端点缺失（`turn.output` 已持久化并在回合结束后读取显示）→ 聊天为生命周期 + 回合结束后的真实完整回复；
   - P1 管理页（Trigger/Webhook/Config 等）未交付；
   - 仅 Chrome 验证；en-US/axe/多浏览器为已知 NFR 例外。
 - `app` 是整体交付形态；若 UI 需要独立 CDN/发版节奏，使用 `webui` 静态部署形态。

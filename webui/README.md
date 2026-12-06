@@ -115,7 +115,7 @@ uv run --no-project webui/tools/check_design.py
 
 1. **实时走 fetch-SSE，不走浏览器 WebSocket。** 运行时的 `/v1/ws` 只接受 `Authorization` 头，浏览器 WebSocket 无法设置；且无 ticket 端点。v1 用带 `Authorization` 的 `fetch` 流读取 `/v1/events` SSE，REST 承担全部写操作。WS 适配器保留为能力门控的可选项。见 [ADR-UI-03](docs/10-risks-decisions.md#adr-ui-03)。
 2. **同源反代是 v1 的默认部署。** 运行时没有 CORS 处理；浏览器直连跨源 `/v1` 会被预检挡住。WebUI 静态资源与 `/v1` 必须同源（反代只转发，不代持 token）。见 [ADR-UI-04](docs/10-risks-decisions.md#adr-ui-04)。
-3. **不伪造流式对话。** 当前运行时尚未发布 `turn.output.delta` / `turn.tool.*`，也未持久化完整 turn 输出。UI 在缺口期只展示真实的生命周期与可用摘要，并明确标注降级；不生成占位内容。见 [G-01](contracts/capability-gaps.md#g-01) / [G-02](contracts/capability-gaps.md#g-02)。
+3. **不伪造流式对话。** 当前运行时尚未发布 `turn.output.delta` / `turn.tool.*`，但 `turn.output` 已持久化，回合结束后可在刷新/重进时显示真实完整回复。缺口期 UI 不生成 token 级占位内容；只显示真实的生命周期和可读取的回合输出。见 [G-01](contracts/capability-gaps.md#g-01) / [G-02](contracts/capability-gaps.md#g-02)。
 
 ## 下一步
 

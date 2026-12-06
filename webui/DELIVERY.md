@@ -129,8 +129,8 @@ https://webui.example.com/v1/*    → ACP Prod /v1（反代）
 
 | 缺口 | 现象 | UI 处理 |
 | --- | --- | --- |
-| G-01 | 无 `turn.output.delta` / 工具事件 | 只显示生命周期与可用摘要；明确提示「未提供流式内容」 |
-| G-02 | 无 transcript/历史；turn 输出未持久化 | 不声称完整历史；刷新后只显示可查询内容 |
+| G-01 | 无 `turn.output.delta` / 工具事件 | 显示生命周期 + 回合结束后可读取的真实 `turn.output`；提示「未提供流式增量」 |
+| G-02 | 无 transcript/历史端点；`turn.output` 已持久化并可读 | 刷新后显示已查询到的回合/输出；不声称完整历史 |
 | G-03 | 浏览器 WS 无法带 Authorization；无 ticket | v1 用 fetch-SSE；WS 未启用 |
 | G-04 | snapshot 字段不全 | 客户端组合 session/turns/approvals |
 | G-05 | 会话 config catalog 未暴露 | 隐藏配置项 UI |

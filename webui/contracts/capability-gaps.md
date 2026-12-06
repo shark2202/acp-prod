@@ -40,7 +40,7 @@ sources:
     `turn.tool.started` / `turn.tool.completed` / `turn.plan.updated` / `turn.usage`。
   - 根事件目录 [§3.2](../../contracts/event-catalog.md) 已定义这些类型。
 - **影响 FR**：TURN2、TURN5、TURN8（以及 W-03 的流式/工具 UI）。
-- **决策**：运行时补齐事件发布（P0，W3 门）；补齐前 UI 走 TURN9 降级，只显示生命周期与可用摘要。
+- **决策**：运行时补齐事件发布（P0，W3 门）；补齐前 UI 走 TURN9 降级，显示真实的回合生命周期与回合结束后 `turn.output` 的完整回复，不伪造 token 级增量。
 - **责任**：运行时 Supervisor/事件总线负责人。
 - **关闭门**：真实运行时产生按序 delta/tool/plan/usage 事件；ACC 用例覆盖；E2E-05 可验证流式。
 - **备注**：事件必须有界、可背压；不得因 UI 慢而阻塞 agent 读取。
@@ -54,15 +54,12 @@ sources:
 - **证据**：
   - `docs/04-api-contract.md` 列出 `GET /v1/sessions/{session_id}/transcript` 与
     `GET /v1/sessions/{session_id}/events/history`，但 `internal/api/api.go:195-282` 的路由表没有它们。
-  - `TurnResult.OutputSummary` 在 `internal/supervisor/supervisor.go:803` 被收集；
-    `turn-queue` 的 `Ack` 只保存在内存（`internal/turn-queue/queue.go:249-277`）；
-    事件投影只更新 `turn` 表的 `status/started_at/ended_at/error`（`internal/app/d_audit_usage.go:360-455`）。
-  - `GET /v1/turns/{id}` 读取 `turn.output` 列（`internal/app/d_read_surfaces.go:71-88`），但没有写入路径。
+  - `TurnResult.OutputSummary` 在 `internal/supervisor/supervisor.go:803` 被收集；`turn.output` 已由 `internal/app/runtime.go` 的 `saveTurnOutput` 持久化（SEN16），`GET /v1/turns/{id}` 会读取该列；缺少的是 transcript/history 端点与跨事件窗口的完整历史，不是输出持久化。
+  - `turn-queue` 的 `Ack` 只保存在内存（`internal/turn-queue/queue.go:249-277`）；事件投影只更新 `turn` 表的 `status/started_at/ended_at/error`（`internal/app/d_audit_usage.go:360-455`）。
 - **影响 FR**：TURN2、TURN6；W-03 刷新/重进后的上下文。
-- **决策**：运行时补齐 transcript/history + 输出持久化（P0）；未补齐前 UI 只显示事件窗口内可重建的内容，
-  并在详情标注「历史不完整」。
+- **决策**：运行时补齐 transcript/history（P0）；`turn.output` 的持久化与读取已完成，UI 刷新后可显示已有回合的完整 assistant 文本，但尚无跨事件窗口的完整 transcript。
 - **责任**：运行时 Turn/存储负责人。
-- **关闭门**：`GET transcript` 或完整事件历史可用；`turn.output` 有写入与读取证据；E2E-04 通过。
+- **关闭门**：`GET transcript` 或完整事件历史可用；`turn.output` 的写入与读取已有证据（API 回归 + UI 刷新）；E2E-04 通过。
 
 ## G-03
 
