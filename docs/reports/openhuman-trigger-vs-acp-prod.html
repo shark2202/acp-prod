@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<!--
+  Report: OpenHuman Triggers vs ACP Prod Trigger
+  Date: 2026-12-06
+  Scope: comparison / architecture analysis; not a product contract.
+  Sources:
+    - https://tinyhumans.gitbook.io/openhuman/features/integrations/triggers
+    - https://tinyhumans.gitbook.io/openhuman/features/integrations
+    - acp_prod docs/00, docs/03, docs/05, docs/11, docs/15, contracts/*, internal/scheduler/*
+  Verification: Chrome CDP at 1440x900 and 390x844; 8 sections, 3 tables,
+                13 mapping rows; nav anchors and table scroll exercised;
+                no page-level horizontal overflow; no external scripts.
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenHuman Triggers 与 ACP Prod Trigger 对照 · 2026-12-06</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#161d26; --panel-2:#1c2733; --ink:#e8eef5; --muted:#9fb0c3;
+    --line:#2a3a4d; --accent:#4cc2ff; --accent-2:#7ee0a8; --warn:#ffb454; --danger:#ff6b6b;
+    --ok:#57d38c; --code:#0b1016; --violet:#b8a1ff;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  body{margin:0;background:linear-gradient(180deg,#0b0f14,#0f1419 30%,#0f1419);color:var(--ink);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  a{color:var(--accent)}
+  .wrap{max-width:1120px;margin:0 auto}
+  header.hero{padding:54px 28px 36px;border-bottom:1px solid var(--line);
+    background:radial-gradient(1200px 420px at 18% -10%,rgba(76,194,255,.18),transparent 60%),
+               radial-gradient(900px 360px at 92% 0%,rgba(184,161,255,.12),transparent 55%);}
+  .kicker{letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-size:12px;font-weight:700}
+  h1{font-size:30px;line-height:1.3;margin:10px 0 10px;letter-spacing:-.01em}
+  .sub{color:var(--muted);max-width:900px;margin:0;font-size:15px}
+  .meta{margin-top:18px;color:var(--muted);font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:var(--panel)}
+  .pill b{color:var(--ink);font-weight:600}
+  nav.toc{position:sticky;top:0;z-index:10;background:rgba(15,20,25,.94);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);padding:9px 20px;display:flex;flex-wrap:wrap;gap:3px 16px;
+    white-space:normal;overflow:visible}
+  nav.toc a{color:var(--muted);text-decoration:none;font-size:12.5px;margin-right:0}
+  nav.toc a:hover{color:var(--accent)}
+  main{padding:34px 28px 80px}
+  section{margin:0 0 42px;scroll-margin-top:112px}
+  h2{font-size:21px;margin:0 0 8px;display:flex;align-items:center;gap:10px}
+  h2 .num{color:var(--accent);font-variant-numeric:tabular-nums;font-size:14px;
+    border:1px solid var(--line);border-radius:8px;padding:1px 8px;background:var(--panel)}
+  h3{font-size:16px;margin:22px 0 8px;color:#cfe3f5}
+  h4{font-size:14px;margin:0 0 6px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .lead{font-size:16px;color:#d6e3f0}
+  .callout{border:1px solid rgba(76,194,255,.35);background:rgba(76,194,255,.07);border-radius:14px;padding:16px 18px;margin:14px 0}
+  .callout.warn{border-color:rgba(255,180,84,.35);background:rgba(255,180,84,.06)}
+  .callout.ok{border-color:rgba(87,211,140,.35);background:rgba(87,211,140,.06)}
+  .callout .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:4px}
+  .callout.warn .label{color:var(--warn)}
+  .callout.ok .label{color:var(--ok)}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media(max-width:860px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card p{color:var(--muted);margin:6px 0}
+  .card .tagline{color:var(--ink)}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+  .flow .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}
+  .flow .step b{color:var(--accent)}
+  .flow .arrow{color:var(--accent);font-weight:700}
+  .flow .step.missing{border-color:rgba(255,107,107,.5);background:rgba(255,107,107,.06)}
+  .flow .step.missing b{color:var(--danger)}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  .table-scroll{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:14px 0;border-radius:10px}
+  .table-scroll table{margin:0}
+  .scroll-hint{display:none}
+  th,td{border:1px solid var(--line);padding:9px 11px;vertical-align:top;text-align:left}
+  th{background:var(--panel-2);color:#cfe3f5;font-weight:600}
+  tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+  code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 6px;
+    font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#bfe3ff;
+    overflow-wrap:break-word;word-break:normal}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow:auto;margin:12px 0}
+  pre code{background:none;border:0;padding:0;color:#c9e6ff;font-size:12.5px}
+  .tag{display:inline-block;font-size:11.5px;border-radius:999px;padding:1px 9px;border:1px solid var(--line);white-space:nowrap}
+  .t-ok{color:var(--accent-2);border-color:rgba(126,224,168,.4);background:rgba(126,224,168,.08)}
+  .t-part{color:var(--warn);border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.08)}
+  .t-miss{color:var(--danger);border-color:rgba(255,107,107,.4);background:rgba(255,107,107,.08)}
+  .t-diff{color:var(--violet);border-color:rgba(184,161,255,.4);background:rgba(184,161,255,.08)}
+  ul{margin:8px 0 8px 20px;padding:0}
+  li{margin:5px 0}
+  .small{font-size:12.5px;color:var(--muted)}
+  .src{border-left:3px solid var(--line);padding:2px 0 2px 14px;margin:14px 0;color:var(--muted);font-size:13.5px}
+  .src b{color:var(--ink)}
+  .src a{overflow-wrap:anywhere;word-break:break-all}
+  footer{border-top:1px solid var(--line);padding:22px 28px;color:var(--muted);font-size:13px}
+  .anchor{color:inherit;text-decoration:none}
+  .anchor:hover{color:var(--accent)}
+  @media(max-width:860px){.kicker{font-size:11px;letter-spacing:.13em}nav.toc{padding:8px 16px;gap:2px 14px}.scroll-hint{display:block;font-size:11px;color:var(--muted);margin:10px 0 -2px}}
+
+  @media print{
+    nav.toc{display:none} body{background:#fff;color:#111}
+    header.hero{background:#f5f7fa;border-color:#ccc}
+    .card,.callout,table,th,td,pre{border-color:#ccc}
+    th{background:#eee;color:#111}
+    .muted,.sub,.card p,.src,footer{color:#444}
+    code,pre{background:#f3f3f3;color:#003}
+    .t-miss{color:#b00}.t-part{color:#8a5a00}.t-ok{color:#08733d}.t-diff{color:#5b3fa8}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">Integration Event × Runtime Injection</div>
+    <h1>OpenHuman Triggers 与 ACP Prod Trigger 对照</h1>
+    <p class="sub">
+      同名不同层：OpenHuman 的 trigger 是「已连接集成的实时事件订阅 + LLM triage 决策」；
+      acp_prod 的 Trigger 是「<code>schedule</code> · <code>webhook</code> · <code>manual</code> 的声明式注入规则」。
+      二者在「事件 → agent 动作」这一层同构，但 acp_prod 只覆盖下游执行段。
+    </p>
+    <div class="meta">
+      <span class="pill">日期 <b>2026-12-06</b></span>
+      <span class="pill">OpenHuman 页面最后更新 <b>2026-10-09</b></span>
+      <span class="pill">结论 <b>有骨架对应，无产品级等价</b></span>
+      <span class="pill">证据 <b>官方文档 + 当前仓库契约/代码</b></span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#summary">00 · 摘要</a>
+  <a href="#openhuman">01 · OpenHuman trigger</a>
+  <a href="#acp">02 · acp_prod Trigger</a>
+  <a href="#mapping">03 · 对应关系</a>
+  <a href="#why">04 · 为什么不同</a>
+  <a href="#replicate">05 · 复刻路径</a>
+  <a href="#conclusion">06 · 结论</a>
+  <a href="#sources">07 · 证据与口径</a>
+</nav>
+
+<main>
+  <div class="wrap">
+
+    <section id="summary">
+      <h2><span class="num">00</span>摘要</h2>
+      <div class="callout">
+        <div class="label">One-sentence judgment</div>
+        <p class="lead">
+          OpenHuman 的 trigger 是「<b>集成事件 + triage 决策</b>」；acp_prod 的 Trigger 是「<b>声明式注入规则</b>」。
+          acp_prod 已经提供可靠的下游骨架（入口验签、去重、匹配、注入、审计、预算），
+          但没有 OpenHuman 的上游连接器和中间 triage。这不是遗漏，而是「运行时 vs 集成产品」的边界选择。
+        </p>
+      </div>
+
+      <div class="grid g3">
+        <div class="card">
+          <h4>OpenHuman 的层</h4>
+          <p class="tagline">集成平台 + 个人 agent</p>
+          <p>Composio 连接层、OAuth token、provider webhook、memory、model routing、orchestrator 都属于产品自身。</p>
+        </div>
+        <div class="card">
+          <h4>acp_prod 的层</h4>
+          <p class="tagline">Headless ACP 运行时</p>
+          <p>只负责让外部 agent 常驻、被唤醒、被监督；不实现 agent 引擎、不接第三方 OAuth、不做 workflow。</p>
+        </div>
+        <div class="card">
+          <h4>重叠的层</h4>
+          <p class="tagline">事件 → 回合注入</p>
+          <p>两者都有「外部事件触发 → 给 agent 一条任务 → 在用户机器上执行」的主链路；这是可对应的部分。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="openhuman">
+      <h2><span class="num">01</span>OpenHuman 的 trigger 是什么</h2>
+      <p>
+        按 OpenHuman 官方文档，trigger 不是定时器，而是<b>外部集成事件</b>：Gmail 新邮件、Slack 消息、
+        Notion 页面更新、GitHub issue/PR、Stripe 扣款、Calendar 新事件等。事件来自
+        <a href="https://composio.dev" target="_blank" rel="noreferrer">Composio</a> 连接层；
+        连接激活后，对应的 trigger subscription 自动建立。官方原话是：
+        “A trigger is an external event published by an integration you have connected.”
+      </p>
+
+      <div class="callout">
+        <div class="label">WHAT IS COMPOSIO</div>
+        <p>
+          Composio 是 AI agent 的「工具 / 集成层」：把 Gmail、Slack、Notion、GitHub、Stripe 等 SaaS
+          封装成 tools / toolkits，替 agent 处理 OAuth 与凭据、per-user session、tool search、triggers
+          与 sandbox 执行。SDK 支持 TypeScript / Python，也可经 MCP 接入现有 agent。
+        </p>
+        <p class="small">
+          开源口径：<a href="https://github.com/ComposioHQ/composio" target="_blank" rel="noreferrer">ComposioHQ/composio</a>
+          是 MIT，但它是 <b>SDK monorepo</b>（SDK / CLI / provider adapters）；托管平台（toolkits、token store、
+          trigger webhooks、sandbox）是商业服务，BYOC / 私有 VPC / 自托管只在 Enterprise。
+          因此不是「clone 下来就能完整自托管」的开源项目。
+        </p>
+      </div>
+
+      <h3>事件到达路径</h3>
+      <div class="flow">
+        <span class="step">第三方 webhook</span><span class="arrow">→</span>
+        <span class="step"><b>OpenHuman backend</b><br><span class="small">持 OAuth token / 验 HMAC / 清洗 payload</span></span>
+        <span class="arrow">→</span>
+        <span class="step">authenticated socket</span><span class="arrow">→</span>
+        <span class="step">本地 core</span><span class="arrow">→</span>
+        <span class="step"><b>trigger_triage</b><br><span class="small">fast model / memory context</span></span>
+        <span class="arrow">→</span>
+        <span class="step">drop · acknowledge · react · escalate</span>
+      </div>
+      <p class="small">
+        官方文档强调：raw webhook 不会到达用户机器；backend 持有 OAuth token，验完第三方 HMAC 后才经已认证 socket 下发。
+        在 direct mode 下，用户需要自己搭建 webhook 基础设施才能获得实时 trigger。
+      </p>
+
+      <h3>四个 triage 动作</h3>
+      <div class="table-scroll"><table>
+        <thead>
+          <tr><th style="width:15%">动作</th><th style="width:40%">发生什么</th><th>何时使用</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>drop</code></td><td>只记录 trigger，然后丢弃；不跑 agent。</td><td>噪声、重复、不关心的默认路径。</td></tr>
+          <tr><td><code>acknowledge</code></td><td>写一条 memory note；不跑 agent。</td><td>值得记住但不值得行动的被动通知。</td></tr>
+          <tr><td><code>react</code></td><td><code>trigger_reactor</code> agent 跑 1–2 个工具调用。</td><td>一步小动作：存记忆、发确认、标记已读。</td></tr>
+          <tr><td><code>escalate</code></td><td>完整 orchestrator 接管，规划并执行多步任务。</td><td>需要推理或多步操作：起草回复、更新多个系统。</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>关键属性</h3>
+      <ul>
+        <li><b>来源是连接目录：</b>Composio 连接层，官方集成页称 119 个 toolkits；Gmail / Slack / Notion / GitHub / Stripe / Calendar 只是示例。</li>
+        <li><b>默认开启：</b>集成连接后 trigger 自动进入 pipeline；设置 <code>OPENHUMAN_TRIGGER_TRIAGE_DISABLED=1|true|yes</code> 可全局关闭自动动作。</li>
+        <li><b>per-trigger 设置：</b><code>get_composio_trigger_settings</code> / <code>update_composio_trigger_settings</code> 选择哪些集成和事件类型参与评估。</li>
+        <li><b>可审计：</b>每次决策写 trigger history；并发 <code>TriggerEvaluated</code> / <code>TriggerEscalated</code> 事件。</li>
+        <li><b>triage 用快模型：</b>官方称 fast model、通常 &lt;1s；triage agent 拥有与主 agent 相同的 memory / workspace context。</li>
+      </ul>
+
+      <div class="callout warn">
+        <div class="label">Why triage exists</div>
+        <p>
+          官方给的理由很直接：一个连接后的 Gmail 一小时能产生几十个 trigger，绝大多数是噪声；
+          如果每个都直接进 orchestrator，会烧预算并制造持续后台活动。triage 把便宜路径保持便宜，
+          把 orchestrator 留给真正值得的事件。
+        </p>
+      </div>
+    </section>
+
+    <section id="acp">
+      <h2><span class="num">02</span>acp_prod 的 Trigger 是什么</h2>
+      <p>
+        acp_prod 的定义在 <a href="../05-mechanisms.md">docs/05-mechanisms.md §1.1</a>：
+        “Trigger 不是定时执行一段脚本，而是按计划给会话注入一条任务消息，让 agent 跑一个完整回合。”
+        它只有三种类型，参数由 <code>TriggerSpec</code> 约束：
+      </p>
+
+      <div class="table-scroll"><table>
+        <thead><tr><th style="width:22%">字段</th><th>取值 / 语义</th></tr></thead>
+        <tbody>
+          <tr><td><code>type</code></td><td><code>schedule</code> · <code>webhook</code> · <code>manual</code></td></tr>
+          <tr><td><code>target.kind</code></td><td><code>session</code>（复用既有常驻会话）或 <code>ephemeral</code>（每次触发新建一次性会话）</td></tr>
+          <tr><td><code>schedule</code></td><td><code>cron</code> / <code>interval_seconds</code> / <code>at</code> / <code>delay</code> 四选一；含 one_shot、concurrency、misfire_policy、timezone（仅展示）</td></tr>
+          <tr><td><code>webhook_filter</code></td><td><code>endpoint</code> + <code>method</code> + JSONPath <code>conditions[]</code>；没有命名 event type</td></tr>
+          <tr><td><code>prompt_template</code></td><td>注入的任务指令；只做字符串替换，不执行表达式或代码</td></tr>
+          <tr><td><code>payload_mode</code></td><td><code>json_block</code> · <code>template_only</code> · <code>raw</code></td></tr>
+          <tr><td><code>limits</code></td><td><code>max_runs</code>、<code>expires_at</code>；MCP 自建 trigger 由服务端填充默认预算</td></tr>
+          <tr><td><code>enabled</code></td><td>显式启停；没有「连接即自动订阅」</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>执行路径</h3>
+      <div class="flow">
+        <span class="step">外部系统</span><span class="arrow">→</span>
+        <span class="step"><code>/hooks/{key}</code><br><span class="small">HMAC / 时间戳 / 限流 / 去重</span></span>
+        <span class="arrow">→</span>
+        <span class="step">WebhookDelivery<br><span class="small">持久化 + 匹配</span></span>
+        <span class="arrow">→</span>
+        <span class="step">Trigger(webhook_filter)</span><span class="arrow">→</span>
+        <span class="step">Turn<br><span class="small">source=webhook | trigger</span></span>
+        <span class="arrow">→</span>
+        <span class="step">Agent 执行</span>
+      </div>
+      <p class="small">
+        证据：<a href="../../internal/scheduler/runner.go"><code>internal/scheduler/runner.go</code></a> 的 <code>drive()</code>
+        在匹配后直接 <code>Prompt(... Source="trigger")</code>；Webhook ingress 在
+        <a href="../05-mechanisms.md">docs/05-mechanisms.md §2.3</a> 明确“在 ingress 里绝不调用 agent”，只做校验、持久化、匹配、入队。
+      </p>
+
+      <h3>acp_prod 明确没有的部分</h3>
+      <ul>
+        <li><b>没有 connector / OAuth 层：</b>没有 Composio 式第三方连接目录、token 刷新、provider webhook 归一化；只有 per-endpoint HMAC secret 与 <code>secret_ref</code>。</li>
+        <li><b>没有命名 event type：</b>不区分 <code>GMAIL_NEW_GMAIL_MESSAGE</code> 或 <code>STRIPE_CHARGE_SUCCEEDED</code>；用 endpoint + method + JSONPath 条件表达。</li>
+        <li><b>没有 trigger 级 triage：</b>匹配即注入 turn；<code>skip</code> 只是会话忙时的并发策略，不是语义分类。</li>
+        <li><b>没有 drop / acknowledge / react / escalate 动作阶梯：</b>执行原语只有「注入回合」。</li>
+        <li><b>没有 memory note 原语：</b>acp_prod 不拥有 agent 侧对话与记忆；memory 由 agent 自己持有。</li>
+        <li><b>没有 trigger.evaluated 事件：</b>事件目录只有 <code>trigger.fired / skipped / misfired / completed / run_failed / paused_budget</code> 与 <code>webhook.*</code>；唯一的分类器是 Sentinel 对 <code>status=waiting</code> 会话的评估。</li>
+      </ul>
+    </section>
+
+    <section id="mapping">
+      <h2><span class="num">03</span>对应关系</h2>
+      <p>
+        结论先说：<b>有骨架对应，没有产品级等价。</b>
+        acp_prod 的 <code>WebhookEndpoint</code> 对应 OpenHuman 的<b>后端 ingress</b>；
+        <code>Trigger(type=webhook)</code> 对应 triage <b>之后的 dispatch 规则</b>；
+        <code>Turn</code> 对应 <code>react / escalate</code> 的<b>执行</b>；
+        缺的是 OpenHuman 的 <code>trigger_triage</code> 与 Composio/OAuth 连接层。
+      </p>
+
+      <p class="scroll-hint">横向滑动查看完整对照表 →</p>
+      <div class="table-scroll"><table>
+        <thead>
+          <tr><th style="width:30%">OpenHuman</th><th style="width:42%">acp_prod</th><th>判定</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>集成事件源：Gmail / Slack / Notion / GitHub / Stripe / Calendar，Composio 119 toolkits</td>
+            <td>无内置连接器；只有 <code>WebhookEndpoint</code> 接收任意已签名 HTTP</td>
+            <td><span class="tag t-miss">缺上游</span></td>
+          </tr>
+          <tr>
+            <td>第三方 webhook → backend 验 HMAC、持 OAuth token、清洗后经 authenticated socket 下发</td>
+            <td><code>/hooks/{key}</code> 自己验 HMAC、限流、去重、持久化；无 cloud relay / OAuth vault</td>
+            <td><span class="tag t-part">形似，边界不同</span></td>
+          </tr>
+          <tr>
+            <td>命名事件类型订阅（<code>GMAIL_NEW_GMAIL_MESSAGE</code> 等）</td>
+            <td><code>Trigger(type=webhook)</code> + <code>webhook_filter{endpoint,method,conditions[]}</code>；无命名 event type</td>
+            <td><span class="tag t-part">JSONPath 近似</span></td>
+          </tr>
+          <tr>
+            <td><code>trigger_triage</code> → drop / acknowledge / react / escalate</td>
+            <td>无 trigger 级 triage；匹配即注入 turn</td>
+            <td><span class="tag t-miss">缺决策层</span></td>
+          </tr>
+          <tr>
+            <td><code>drop</code></td>
+            <td><code>webhook.no_match</code> / 过滤不匹配 / trigger disabled</td>
+            <td><span class="tag t-part">近似</span></td>
+          </tr>
+          <tr>
+            <td><code>acknowledge</code>（写 memory note）</td>
+            <td>无 memory 原语；只能由 agent 自己的记忆工具完成</td>
+            <td><span class="tag t-miss">缺</span></td>
+          </tr>
+          <tr>
+            <td><code>react</code>（reactor 1–2 tool calls）</td>
+            <td><code>target=ephemeral</code> + 小 prompt + <code>deny-all</code></td>
+            <td><span class="tag t-part">近似，无硬预算</span></td>
+          </tr>
+          <tr>
+            <td><code>escalate</code>（orchestrator）</td>
+            <td><code>target=session</code> 指向常驻会话 + <code>prompt_template</code></td>
+            <td><span class="tag t-part">近似</span></td>
+          </tr>
+          <tr>
+            <td><code>TriggerEvaluated</code> / <code>TriggerEscalated</code> 事件</td>
+            <td><code>webhook.matched</code> / <code>trigger.fired</code> / <code>trigger.skipped</code> 等；无决策事件</td>
+            <td><span class="tag t-part">部分</span></td>
+          </tr>
+          <tr>
+            <td>trigger history / audit log</td>
+            <td><code>WebhookDelivery</code> + <code>TriggerRun</code> + <code>AuditLog</code> + events</td>
+            <td><span class="tag t-ok">对应</span></td>
+          </tr>
+          <tr>
+            <td>per-trigger settings RPC</td>
+            <td>Trigger 资源 + <code>enabled</code> + filter + MCP <code>acp_trigger_*</code></td>
+            <td><span class="tag t-part">部分</span></td>
+          </tr>
+          <tr>
+            <td>连接后默认开启 / 环境变量 opt-out</td>
+            <td>显式配置；无自动订阅、无全局开关</td>
+            <td><span class="tag t-diff">不同</span></td>
+          </tr>
+          <tr>
+            <td>model routing / triage budget</td>
+            <td>acp_prod 不拥有模型路由；只有 MCP 自建 trigger 的 <code>max_runs</code> / <code>expires_at</code> / <code>paused_budget</code></td>
+            <td><span class="tag t-diff">不同</span></td>
+          </tr>
+        </tbody>
+      </table></div>
+
+      <p class="small">
+        <b>Channel 不是替代品：</b>Slack/Telegram 入站消息可以经 <code>ChannelBinding</code> 唤醒会话，
+        但那是消息通道，不是集成事件目录；Gmail/Stripe/Notion 没有对应物。
+      </p>
+      <p class="small">
+        图例：<span class="tag t-ok">对应</span> 语义与职责基本一致 ·
+        <span class="tag t-part">部分 / 近似</span> 可用现有原语拼接但缺少原生保证 ·
+        <span class="tag t-miss">缺</span> 当前没有该层 ·
+        <span class="tag t-diff">不同</span> 概念位置或默认行为不同。
+      </p>
+    </section>
+
+    <section id="why">
+      <h2><span class="num">04</span>为什么 acp_prod 不做成 OpenHuman 那样</h2>
+
+      <div class="grid g2">
+        <div class="card">
+          <h4>1 · 产品层不同</h4>
+          <p>
+            OpenHuman 是 integration-first 的个人 agent：连接器、OAuth、记忆、模型路由、orchestrator 都是它自己的。
+            acp_prod 是 headless runtime / harness as a service：<a href="../00-product-brief.md">docs/00 §9</a>
+            明确「不做 LLM 调用与工具实现」「不做 workflow/DAG 编排」，Trigger 只做「定时/事件 → 注入一条任务」。
+            triage 是 LLM 策略层，属于 agent / 集成产品，不属于 harness 内核。
+          </p>
+        </div>
+        <div class="card">
+          <h4>2 · 信任边界不同</h4>
+          <p>
+            OpenHuman 的 backend 替用户持有 OAuth token、接收第三方 webhook、验 provider 签名；
+            acp_prod 只有 per-endpoint HMAC secret 和 <code>secret_ref</code>，没有云端 OAuth vault，
+            也没有 provider webhook 的归一化层。把 Gmail/Stripe 的原生 webhook 直接指到 <code>/hooks/{key}</code>
+            不会通过 acp_prod 的 HMAC 校验——中间必须有一个 adapter/relay 重新签名。
+          </p>
+        </div>
+        <div class="card">
+          <h4>3 · 噪声与确定性的取舍不同</h4>
+          <p>
+            OpenHuman 需要 triage，因为集成事件量大且大量是噪声；acp_prod 的 trigger 是显式、少量、声明式的，
+            噪声靠 <code>webhook_filter</code>、<code>misfire_policy</code>、<code>max_runs</code>、<code>expires_at</code>
+            和 <code>skip / queue / replace</code> 处理，而不是每次事件调一次 LLM。
+            acp_prod 的控制面强调确定性；唯一的 LLM 分类器是 Sentinel 对 <code>status=waiting</code> 会话的评估
+            （<a href="../15-pause-vs-done.md">docs/15</a>），它判的是「暂停还是继续」，不是「外部事件要不要处理」。
+          </p>
+        </div>
+        <div class="card">
+          <h4>4 · memory 与模型归属不同</h4>
+          <p>
+            OpenHuman 的 <code>acknowledge</code> 写 memory note，triage 还能读 workspace/memory 上下文；
+            acp_prod 明确不拥有 agent 侧对话与记忆（<a href="../03-domain-model.md">docs/03</a>：底层 ACP 会话由 agent 持有）。
+            因此即使加一个分类器，也凑不齐 <code>acknowledge / react / escalate</code> 的完整动作语义。
+          </p>
+        </div>
+      </div>
+
+      <div class="callout">
+        <div class="label">边界判断</div>
+        <p>
+          这不是「acp_prod 少做了一个功能」，而是两个产品站在不同层：
+          OpenHuman 负责「哪些外部事件值得 agent 注意」，acp_prod 负责「agent 被唤醒后如何可靠地跑、被监督、可审计」。
+          把 triage 塞进 acp_prod 内核，会同时引入连接器、OAuth、memory、模型路由与成本策略，产品边界会被拉成 OpenHuman。
+        </p>
+      </div>
+    </section>
+
+    <section id="replicate">
+      <h2><span class="num">05</span>如果要在 acp_prod 上复刻</h2>
+
+      <h3>方案 A · 外接集成网关（最符合当前定位）</h3>
+      <div class="flow">
+        <span class="step">Composio / 自建 connector gateway</span><span class="arrow">→</span>
+        <span class="step">验 provider 签名、归一化事件</span><span class="arrow">→</span>
+        <span class="step">用 acp_prod endpoint secret 重新 HMAC</span><span class="arrow">→</span>
+        <span class="step"><code>POST /hooks/{key}</code></span><span class="arrow">→</span>
+        <span class="step">Trigger(webhook_filter, target=session|ephemeral)</span><span class="arrow">→</span>
+        <span class="step">Turn</span>
+      </div>
+      <p class="small">
+        这样能拿到 OpenHuman 的「事件 → agent 动作」主链路；triage 由网关或目标 agent 自己做。
+        不需要改 acp_prod 内核，也不会把 OAuth token 带进运行时。
+      </p>
+
+      <h3>开源连接层候选（2026-12）</h3>
+      <p class="small">
+        如果不想用 Composio 的商业托管，下面几个项目都在做「agent 连接层」；但「开源」和「现在能自托管」是两件事，需要分开看。
+      </p>
+      <p class="scroll-hint">横向滑动查看完整对比表 →</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>项目</th><th>许可证</th><th>触发器</th><th>现在可用性</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="https://github.com/oomol-lab/open-connector" target="_blank" rel="noreferrer">OOMOL OpenConnector</a></td>
+              <td>修改版 Apache-2.0；v1.9.4 及以前为纯 Apache-2.0。内部自托管免费；把它的核心作为托管 connector 服务转售给第三方才需要商业许可。</td>
+              <td>有 Provider Triggers（push / poll）；README 主推 Actions 与 auth gateway，具体 provider 覆盖需逐项验证。</td>
+              <td>6.3k stars，2026-12 仍活跃；Docker / Node / Kubernetes 可自托管。</td>
+            </tr>
+            <tr>
+              <td><a href="https://openconnector.dev/" target="_blank" rel="noreferrer">Open Connector</a>（openconnector.dev）</td>
+              <td>声称 AGPL-3.0 core；EE add-ons 商业许可。</td>
+              <td>声称有：GitHub issues.opened、Slack message.posted、Gmail message.received 等。</td>
+              <td><b>源码未发布</b>：GitHub 仓库只有 4 个 commit，README 明确写 “Source code is coming soon”；Cloud 仍在 waitlist。现在不能用于生产。</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/GooeyAI/goosio" target="_blank" rel="noreferrer">Goosio</a></td>
+              <td>Apache-2.0，宣称 Composio drop-in。</td>
+              <td>有 triggers v1（Gmail / Slack / GitHub / Linear）。</td>
+              <td>6 stars，最后提交 2026-05；功能方向对，但项目太年轻，不建议生产依赖。</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/aipotheosis-labs/aci" target="_blank" rel="noreferrer">ACI.dev</a></td>
+              <td>Apache-2.0。</td>
+              <td>以工具调用 / MCP 为主，不是事件 trigger 网关；触发器要另配。</td>
+              <td>4.9k stars；600+ integrations，可自托管。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">
+        结论：要「今天就能自托管、又有 tools + OAuth + triggers」，最接近的是 <b>OOMOL OpenConnector</b>；
+        要严格 OSI 开源且只缺工具层，可看 <b>ACI.dev</b>；要 MIT 的 trigger / 自动化层，可看
+        <a href="https://github.com/activepieces/activepieces" target="_blank" rel="noreferrer">Activepieces</a> 的 Community Edition。
+        <b>openconnector.dev</b> 的宣传最像 Composio 替代，但源码尚未放出，先放观察名单。
+      </p>
+
+      <h3>方案 B · 用独立 triage 会话</h3>
+      <p>
+        建一个常驻 <code>triage</code> 会话，所有事件先注入它；它分类后调用 <code>acp_trigger_run</code>
+        触发下游 trigger。限制是：<code>mcp:self</code> 只能操作 target 为本会话的 trigger，跨会话调度需要
+        <code>mcp:operator</code>；没有 memory note 原语；没有 <code>TriggerEvaluated</code> 事件；
+        没有硬性 1–2 次工具预算。只能算「用 agent 模拟 triage」。
+      </p>
+
+      <h3>方案 C · 产品级新增 trigger triage 模块</h3>
+      <p>
+        在 <code>WebhookIngress</code> 与 <code>TurnQueue</code> 之间加 policy / classifier / action 三件套，
+        补 <code>trigger.evaluated</code> 事件和 <code>drop / acknowledge / react / escalate</code> 动作枚举。
+        这会显著扩大 acp_prod 的产品边界，且需要先有连接器/OAuth 层；不建议在 v1 内做。
+      </p>
+
+      <div class="callout warn">
+        <div class="label">建议</div>
+        <p>
+          如果目标是「可靠运行时」，保持 acp_prod 薄，把 OpenHuman 式 trigger 放在上游网关；
+          如果目标是「OpenHuman 式开箱即用体验」，那是在做集成产品，不是给 acp_prod 加一个字段。
+        </p>
+      </div>
+    </section>
+
+    <section id="conclusion">
+      <h2><span class="num">06</span>结论</h2>
+      <div class="callout ok">
+        <div class="label">Verdict</div>
+        <p class="lead">
+          <b>有骨架对应，没有产品级等价。</b>
+          acp_prod 的 <code>WebhookEndpoint</code> = OpenHuman 的后端 ingress；
+          <code>Trigger(type=webhook)</code> = triage 之后的 dispatch；
+          <code>Turn</code> = <code>react / escalate</code> 的执行；
+          缺的是 <b>Composio 连接层 + trigger_triage</b>。
+        </p>
+      </div>
+      <p>
+        一句话：OpenHuman 的 trigger 回答「<b>哪些外部事件值得 agent 注意</b>」；
+        acp_prod 的 Trigger 回答「<b>什么时候给哪个会话注入哪条任务</b>」。
+        两者可以拼接，但不是同一个东西。
+      </p>
+    </section>
+
+    <section id="sources">
+      <h2><span class="num">07</span>证据与口径</h2>
+
+      <div class="src">
+        <b>OpenHuman 官方文档</b><br>
+        Triggers：<a href="https://tinyhumans.gitbook.io/openhuman/features/integrations/triggers" target="_blank" rel="noreferrer">tinyhumans.gitbook.io/openhuman/features/integrations/triggers</a><br>
+        Integrations：<a href="https://tinyhumans.gitbook.io/openhuman/features/integrations" target="_blank" rel="noreferrer">tinyhumans.gitbook.io/openhuman/features/integrations</a><br>
+        <span class="small">页面最后更新 2026-10-09；对照基于 2026-12-06 可访问内容。</span>
+      </div>
+
+      <div class="src">
+        <b>acp_prod 文档</b><br>
+        <a href="../03-domain-model.md">docs/03-domain-model.md §4 Trigger</a> ·
+        <a href="../05-mechanisms.md">docs/05-mechanisms.md §1 Trigger / §2 Webhook</a> ·
+        <a href="../11-prd.md">docs/11-prd.md FR-TR1–TR7</a> ·
+        <a href="../00-product-brief.md">docs/00-product-brief.md §9 非目标</a> ·
+        <a href="../15-pause-vs-done.md">docs/15-pause-vs-done.md</a>
+      </div>
+
+      <div class="src">
+        <b>acp_prod 契约与代码</b><br>
+        <a href="../../contracts/config-bundle.schema.json"><code>contracts/config-bundle.schema.json</code></a>（<code>TriggerSpec</code> / <code>TriggerCondition</code>）·
+        <a href="../../contracts/mcp-tool-catalog.md"><code>contracts/mcp-tool-catalog.md</code></a>（<code>acp_trigger_*</code>）·
+        <a href="../../contracts/event-catalog.md"><code>contracts/event-catalog.md</code></a>（trigger / webhook 事件）·
+        <a href="../../internal/scheduler/runner.go"><code>internal/scheduler/runner.go</code></a>（<code>drive()</code>）·
+        <a href="../../internal/ports/types.go"><code>internal/ports/types.go</code></a>（<code>TriggerSchedule</code> / <code>TriggerRun</code>）
+      </div>
+
+      <div class="src">
+        <b>口径说明</b><br>
+        本文把「对应」分为四档：<span class="tag t-ok">对应</span> 语义与职责基本一致；
+        <span class="tag t-part">部分 / 近似</span> 可用现有原语拼接但缺少原生保证；
+        <span class="tag t-miss">缺</span> 当前 acp_prod 没有该层；
+        <span class="tag t-diff">不同</span> 概念位置或默认行为不同，不应直接类比。
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    OpenHuman Triggers × ACP Prod Trigger · 对照分析 · 2026-12-06 ·
+    单文件、无外部脚本依赖；所有结论以来源文档与当前仓库代码为准。
+  </div>
+</footer>
+
+</body>
+</html>

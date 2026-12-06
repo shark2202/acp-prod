@@ -2,8 +2,8 @@
 
 **出具人**：产品经理（queen_product_manager）
 **时间**：2026-12-06 00:2x CST
-**基线**：acp_prod HEAD `63e9fb0`
-**范围依据**：`docs/SCOPE-DECLARATION.md`
+**基线**：代码面 `43b253e`（出具时刻 HEAD `63e9fb0`）
+**范围依据**：`docs/reports/SCOPE-DECLARATION.md`
 **配套裁定**：`/Users/mac/software_team/handoff/PM-RULING-A24-20261206.md`
 
 ---

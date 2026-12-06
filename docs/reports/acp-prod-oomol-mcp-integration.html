@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<!--
+  Report: acp_prod × OOMOL OpenConnector — MCP integration and permission architecture
+  Date: 2026-12-06
+  Scope: architecture analysis; not a product contract.
+  Sources: acp_prod docs/02, docs/04, docs/09, docs/10, docs/18, contracts/mcp-tool-catalog.md;
+           OOMOL open-connector README, docs/runtime-api.md, docs/headless.md, docs/scopes.md, docs/credentials.md.
+  Verification: Chrome CDP at 1440x900 and 390x844; 9 sections, 6 tables, 9 nav links;
+                mobile docScrollW=390 (no page-level horizontal overflow), 5/6 tables
+                scroll inside .table-scroll; desktop 1440 no overflow; 0 scripts,
+                0 console errors; #gateway anchor top=112 > nav height.
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acp_prod × OOMOL OpenConnector：MCP 集成与权限架构 · 2026-12-06</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#161d26; --panel-2:#1c2733; --ink:#e8eef5; --muted:#9fb0c3;
+    --line:#2a3a4d; --accent:#4cc2ff; --accent-2:#7ee0a8; --warn:#ffb454; --danger:#ff6b6b;
+    --ok:#57d38c; --code:#0b1016; --violet:#b8a1ff;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  body{margin:0;background:linear-gradient(180deg,#0b0f14,#0f1419 30%,#0f1419);color:var(--ink);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  a{color:var(--accent)}
+  .wrap{max-width:1120px;margin:0 auto}
+  header.hero{padding:54px 28px 36px;border-bottom:1px solid var(--line);
+    background:radial-gradient(1200px 420px at 18% -10%,rgba(76,194,255,.18),transparent 60%),
+               radial-gradient(900px 360px at 92% 0%,rgba(184,161,255,.12),transparent 55%);}
+  .kicker{letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-size:12px;font-weight:700}
+  h1{font-size:30px;line-height:1.3;margin:10px 0 10px;letter-spacing:-.01em}
+  .sub{color:var(--muted);max-width:900px;margin:0;font-size:15px}
+  .meta{margin-top:18px;color:var(--muted);font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:var(--panel)}
+  .pill b{color:var(--ink);font-weight:600}
+  nav.toc{position:sticky;top:0;z-index:10;background:rgba(15,20,25,.94);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);padding:9px 20px;display:flex;flex-wrap:wrap;gap:3px 16px;
+    white-space:normal;overflow:visible}
+  nav.toc a{color:var(--muted);text-decoration:none;font-size:12.5px;margin-right:0}
+  nav.toc a:hover{color:var(--accent)}
+  main{padding:34px 28px 80px}
+  section{margin:0 0 42px;scroll-margin-top:112px}
+  h2{font-size:21px;margin:0 0 8px;display:flex;align-items:center;gap:10px}
+  h2 .num{color:var(--accent);font-variant-numeric:tabular-nums;font-size:14px;
+    border:1px solid var(--line);border-radius:8px;padding:1px 8px;background:var(--panel)}
+  h3{font-size:16px;margin:22px 0 8px;color:#cfe3f5}
+  h4{font-size:14px;margin:0 0 6px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .lead{font-size:16px;color:#d6e3f0}
+  .callout{border:1px solid rgba(76,194,255,.35);background:rgba(76,194,255,.07);border-radius:14px;padding:16px 18px;margin:14px 0}
+  .callout.warn{border-color:rgba(255,180,84,.35);background:rgba(255,180,84,.06)}
+  .callout.ok{border-color:rgba(87,211,140,.35);background:rgba(87,211,140,.06)}
+  .callout .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:4px}
+  .callout.warn .label{color:var(--warn)}
+  .callout.ok .label{color:var(--ok)}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media(max-width:860px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card p{color:var(--muted);margin:6px 0}
+  .card .tagline{color:var(--ink)}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+  .flow .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}
+  .flow .step b{color:var(--accent)}
+  .flow .arrow{color:var(--accent);font-weight:700}
+  .flow .step.missing{border-color:rgba(255,107,107,.5);background:rgba(255,107,107,.06)}
+  .flow .step.missing b{color:var(--danger)}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  .table-scroll{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:14px 0;border-radius:10px}
+  .table-scroll table{margin:0}
+  .scroll-hint{display:none}
+  th,td{border:1px solid var(--line);padding:9px 11px;vertical-align:top;text-align:left}
+  th{background:var(--panel-2);color:#cfe3f5;font-weight:600}
+  tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+  code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 6px;
+    font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#bfe3ff;
+    overflow-wrap:break-word;word-break:normal}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow:auto;margin:12px 0}
+  pre code{background:none;border:0;padding:0;color:#c9e6ff;font-size:12.5px}
+  .tag{display:inline-block;font-size:11.5px;border-radius:999px;padding:1px 9px;border:1px solid var(--line);white-space:nowrap}
+  .t-ok{color:var(--accent-2);border-color:rgba(126,224,168,.4);background:rgba(126,224,168,.08)}
+  .t-part{color:var(--warn);border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.08)}
+  .t-miss{color:var(--danger);border-color:rgba(255,107,107,.4);background:rgba(255,107,107,.08)}
+  .t-diff{color:var(--violet);border-color:rgba(184,161,255,.4);background:rgba(184,161,255,.08)}
+  ul{margin:8px 0 8px 20px;padding:0}
+  li{margin:5px 0}
+  .small{font-size:12.5px;color:var(--muted)}
+  .src{border-left:3px solid var(--line);padding:2px 0 2px 14px;margin:14px 0;color:var(--muted);font-size:13.5px}
+  .src b{color:var(--ink)}
+  .src a{overflow-wrap:anywhere;word-break:break-all}
+  footer{border-top:1px solid var(--line);padding:22px 28px;color:var(--muted);font-size:13px}
+  .anchor{color:inherit;text-decoration:none}
+  .anchor:hover{color:var(--accent)}
+  @media(max-width:860px){.kicker{font-size:11px;letter-spacing:.13em}nav.toc{padding:8px 16px;gap:2px 14px}.scroll-hint{display:block;font-size:11px;color:var(--muted);margin:10px 0 -2px}.table-scroll th:first-child,.table-scroll td:first-child{min-width:92px}}
+
+  @media print{
+    nav.toc{display:none} body{background:#fff;color:#111}
+    header.hero{background:#f5f7fa;border-color:#ccc}
+    .card,.callout,table,th,td,pre{border-color:#ccc}
+    th{background:#eee;color:#111}
+    .muted,.sub,.card p,.src,footer{color:#444}
+    code,pre{background:#f3f3f3;color:#003}
+    .t-miss{color:#b00}.t-part{color:#8a5a00}.t-ok{color:#08733d}.t-diff{color:#5b3fa8}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">MCP Integration × Permission Architecture</div>
+    <h1>acp_prod × OOMOL OpenConnector：MCP 集成与权限架构</h1>
+    <p class="sub">控制面 MCP、工具面 MCP、事件面 HTTP；MCP 网关的边界与四种落地方式。</p>
+    <div class="meta">
+      <span class="pill">日期 <b>2026-12-06</b></span>
+      <span class="pill">acp_prod <b>docs 基线</b></span>
+      <span class="pill">OOMOL <b>OpenConnector</b></span>
+      <span class="pill">MCP <b>Streamable HTTP</b></span>
+      <span class="pill">事件面 <b>Webhook / HMAC</b></span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#summary">00 结论</a>
+  <a href="#planes">01 三个面</a>
+  <a href="#acp">02 acp_prod MCP</a>
+  <a href="#oomol">03 OOMOL MCP</a>
+  <a href="#topology">04 推荐拓扑</a>
+  <a href="#gateway">05 MCP 网关边界</a>
+  <a href="#options">06 落地方式</a>
+  <a href="#security">07 安全清单</a>
+  <a href="#sources">08 证据</a>
+</nav>
+
+<main>
+  <div class="wrap">
+
+    <section id="summary">
+      <h2><span class="num">00</span>结论</h2>
+      <div class="callout ok">
+        <div class="label">Verdict</div>
+        <p class="lead">
+          <b>工具面是 MCP，控制面也是 MCP，事件面不是 MCP。</b>
+          acp_prod 只注入自己的控制面 MCP；OOMOL 是独立的工具面 MCP；OOMOL 的 trigger 事件通过 HTTP webhook 进入 acp_prod。
+        </p>
+      </div>
+
+      <div class="grid g3">
+        <div class="card">
+          <h4>控制面 MCP</h4>
+          <p><code>acp_prod</code> MCP server，会话级 token，默认 <code>mcp:self</code>。agent 用它管理自己的 trigger、声明完成、读取自身状态。</p>
+          <p><span class="tag t-ok">由 acp_prod 注入</span></p>
+        </div>
+        <div class="card">
+          <h4>工具面 MCP</h4>
+          <p>OOMOL <code>/mcp</code>，用 runtime token 调 CRM/ERP 等 actions；也可以在前面加 MCP gateway。</p>
+          <p><span class="tag t-part">独立 token / scope</span></p>
+        </div>
+        <div class="card">
+          <h4>事件面 HTTP</h4>
+          <p>OOMOL <code>trigger.message</code> → adapter 验签/归一化 → acp_prod <code>/hooks/{key}</code> → Trigger → Turn。</p>
+          <p><span class="tag t-diff">不是 MCP</span></p>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <div class="label">一句话</div>
+        <p>
+          不要把 OOMOL 塞进 acp_prod 的 MCP server，也不要把 acp_prod 做成 MCP 聚合器。
+          <b>控制面直连，工具面可直连或经 MCP gateway，事件面走 HMAC webhook。</b>
+        </p>
+      </div>
+    </section>
+
+    <section id="planes">
+      <h2><span class="num">01</span>三个面：控制、工具、事件</h2>
+      <p>把“集成”拆成三个面，很多歧义就消失了。</p>
+
+      <p class="scroll-hint">横向滑动查看完整表格 →</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>面</th><th>协议 / 入口</th><th>谁调用</th><th>谁授权</th><th>典型动作</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>控制面</b></td>
+              <td>MCP：<code>acp_prod</code> server（stdio；HTTP <code>/mcp</code>）</td>
+              <td>agent → acp_prod</td>
+              <td><code>mcp:self / operator / admin</code>；workspace + env + session 绑定</td>
+              <td>管理自己的 trigger、声明完成、读状态</td>
+            </tr>
+            <tr>
+              <td><b>工具面</b></td>
+              <td>MCP：OOMOL <code>/mcp</code>（Streamable HTTP，stateless POST JSON-RPC）</td>
+              <td>agent → OOMOL / MCP gateway</td>
+              <td>OOMOL runtime token + scope + <code>allowedActions / Connections / Triggers / Proxies</code></td>
+              <td>搜 action、读 schema、执行 CRM/ERP 操作</td>
+            </tr>
+            <tr>
+              <td><b>事件面</b></td>
+              <td>HTTP：<code>POST /hooks/{key}</code> + HMAC</td>
+              <td>OOMOL / adapter → acp_prod</td>
+              <td>WebhookEndpoint secret、去重、限流、来源校验</td>
+              <td>外部事件进入 Trigger，再注入 Turn</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="label">命名陷阱</div>
+        <p>
+          <code>acp-prod gateway</code> 是 <b>ACP 网关</b>，不是 MCP 网关。它负责 ACP 连接、租户映射、把外部 client 的
+          <code>mcpServers</code> 与 <code>acp_prod</code> 合并；它<b>不</b>负责 OOMOL 工具鉴权。
+        </p>
+      </div>
+    </section>
+
+    <section id="acp">
+      <h2><span class="num">02</span>acp_prod 的 MCP 事实</h2>
+
+      <h3>注入什么</h3>
+      <ul>
+        <li><code>session/new</code> 的 <code>mcpServers</code> 注入保留名 <code>acp_prod</code>；stdio 为基线，v2 协议支持 stdio / http。</li>
+        <li>token 绑定 <code>workspace + environment + session + scopes</code>；默认 <code>mcp:self</code>；短过期、可撤销、明文只返回一次、库中只存 hash。</li>
+        <li>工具命名统一 <code>acp_*</code>；当前 25 个工具；不提供 raw HTTP、文件读写、shell。</li>
+        <li>HTTP <code>/mcp</code>：Bearer + <code>Mcp-Session-Id</code>；<code>tools/list</code> 按 scope 过滤；隐藏工具返回 <code>-32601</code>。</li>
+        <li>每次调用审计 <code>surface=mcp</code>，带 <code>session_id</code>、<code>tool</code>、<code>decision</code>、<code>latency</code>、<code>result</code>。</li>
+      </ul>
+
+      <h3>mcp:self 的边界</h3>
+      <div class="grid g2">
+        <div class="card">
+          <h4>可以做</h4>
+          <ul>
+            <li>管理 <code>target.session</code> 等于绑定会话的 trigger。</li>
+            <li>读取自己的会话状态 / 升级。</li>
+            <li><code>acp_session_complete</code> 声明本会话完成。</li>
+            <li><code>acp_trigger_run</code>，但有每会话 30 次/分钟限流。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>不能做</h4>
+          <ul>
+            <li>Webhook endpoint / delivery：self 全部 403（环境级资源无会话所有者）。</li>
+            <li>回复 escalation：工具不存在，返回 <code>-32601</code>。</li>
+            <li>修改 supervision policy：403。</li>
+            <li>创建 sender / channel、发送 email/webhook：需要 <code>mcp:operator</code>，高风险进 Approval。</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>当前限制（按验收基线）</h3>
+      <p class="scroll-hint">横向滑动查看完整表格 →</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>事实</th><th>证据</th><th>对集成的影响</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>managed / API v1 <b>不支持</b>额外 MCP server</td>
+              <td><code>docs/09 §5.2.1</code></td>
+              <td><span class="tag t-miss">OOMOL 不能自动进 managed 会话</span></td>
+            </tr>
+            <tr>
+              <td>只有 gateway 路径允许外部 client 提供 <code>mcpServers</code></td>
+              <td><code>docs/09 §5.2.1</code></td>
+              <td>要走 <code>access_mode=gateway|both</code> + 外部 ACP client</td>
+            </tr>
+            <tr>
+              <td>v1 以 stdio 为基线；v2 才支持 http</td>
+              <td><code>docs/10 §8</code></td>
+              <td>OOMOL 是 HTTP MCP；v1 需要本地 stdio bridge</td>
+            </tr>
+            <tr>
+              <td>v2 目前只覆盖 initialize + 共用 <code>session/new</code> / <code>session/prompt</code></td>
+              <td><code>docs/18 P42</code></td>
+              <td><span class="tag t-part">不要按 v2 全量支持假设</span></td>
+            </tr>
+            <tr>
+              <td><code>resume</code> 的第三方 gateway MCP server 合并未做</td>
+              <td><code>docs/18 P12</code></td>
+              <td><span class="tag t-part">OOMOL 在 resume 后是否还在，必须实测</span></td>
+            </tr>
+            <tr>
+              <td>控制面 25 个 <code>acp_*</code> 工具，不含 CRM/ERP 工具</td>
+              <td><code>docs/09 §5.3</code></td>
+              <td>acp_prod 不是工具网关，不能替代 OOMOL</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <div class="label">结论</div>
+        <p>
+          acp_prod 的 MCP 是<b>控制面</b>：会话、trigger、完成声明。它既不是 MCP 聚合器，也不是 OOMOL 的代理。
+          <code>mcp:self</code> 的所有权语义依赖 session-bound token；不要用共享 token 调它。
+        </p>
+      </div>
+    </section>
+
+    <section id="oomol">
+      <h2><span class="num">03</span>OOMOL 的 MCP 面</h2>
+      <p>
+        OOMOL OpenConnector 的 <code>/mcp</code> 是<b>工具面网关</b>：agent 不直接拿 provider token，
+        而是调用 OOMOL 暴露的 5 个 meta-tools，由 OOMOL 在服务端注入凭据、执行 action、写 run log。
+      </p>
+
+      <h3>5 个 meta-tools</h3>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>工具</th><th>用途</th><th>安全含义</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>list_apps</code></td><td>浏览 provider</td><td>只返回策略允许的 provider；不返回凭据</td></tr>
+            <tr><td><code>list_connections</code></td><td>查看某个 service 的连接账号</td><td>只返回安全账号标签；不返回 token</td></tr>
+            <tr><td><code>search_actions</code></td><td>按意图搜索 action</td><td>策略拒绝的 action 在搜索前被过滤</td></tr>
+            <tr><td><code>get_action_guide</code></td><td>读取 schema / scopes / 使用说明</td><td>帮助 agent 在调用前看清能力与风险</td></tr>
+            <tr><td><code>execute_action</code></td><td>执行具体 action</td><td>服务端选连接、注入凭据、执行策略、写审计</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>权限模型</h3>
+      <p class="scroll-hint">横向滑动查看完整表格 →</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>对象</th><th>控制</th><th>关键点</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Runtime token</b></td>
+              <td><code>scope</code> + <code>allowedActions</code> + <code>allowedProxies</code> + <code>allowedTriggers</code> + <code>allowedConnections</code></td>
+              <td>默认 proxy / trigger 为空授权；block 规则优先；scope 不可变</td>
+            </tr>
+            <tr>
+              <td><b>Connection</b></td>
+              <td>provider + authType + alias + scope</td>
+              <td>按 scope 隔离；不会静默回退到另一个账号</td>
+            </tr>
+            <tr>
+              <td><b>Trigger</b></td>
+              <td>provider trigger + connection + config + checkpoint / callback</td>
+              <td>当前只支持 native local connection；SaaS / Marketplace 连接返回 <code>trigger_source_not_supported</code></td>
+            </tr>
+            <tr>
+              <td><b>Credential</b></td>
+              <td>服务端加密存储；agent 永远不见原始 token</td>
+              <td>调用时注入；run log 脱敏</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="label">OOMOL 是工具网关，不是事件总线</div>
+        <p>
+          Trigger 是“provider event → project webhook / runtime API”，不是通用 Kafka/CDC。self-host 时 public ingress、
+          调度、去重通常由你负责；在 OOMOL 的 Open Flow 组合里，这些由 Open Flow 承担。
+          事件进入 acp_prod 仍然要走 HTTP <code>/hooks/{key}</code>，不是 MCP。
+        </p>
+      </div>
+    </section>
+
+    <section id="topology">
+      <h2><span class="num">04</span>推荐拓扑：两个 MCP server + 一条事件链路</h2>
+
+<pre><code>Agent（MCP host）
+  ├─ acp_prod MCP（stdio，mcp:self）              ← 控制面，acp_prod 注入
+  └─ tool MCP（HTTP）
+        └─ [MCP Gateway?] → OOMOL /mcp            ← 工具面
+              └─ CRM / ERP / MES / PLM APIs
+
+OOMOL trigger.message
+  → adapter 验签、归一化
+  → 用 acp_prod endpoint secret 重新 HMAC
+  → POST /hooks/{key}
+  → acp_prod Trigger → Turn                       ← 事件面，HTTP
+</code></pre>
+
+      <div class="grid g2">
+        <div class="card">
+          <h4>必须保持</h4>
+          <ul>
+            <li>acp_prod 控制面 MCP 直连，保留 session-scoped token。</li>
+            <li>OOMOL 工具面使用独立 runtime token；不共用 acp_prod token。</li>
+            <li>事件面用 HMAC webhook；不把 MCP 当事件入口。</li>
+            <li>工具名不冲突：<code>acp_*</code> vs OOMOL 的 5 个 meta-tools。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>不要做</h4>
+          <ul>
+            <li>不要把 OOMOL 塞进 acp_prod 的 MCP server。</li>
+            <li>不要把 acp_prod 做成 MCP 聚合器 / 代理。</li>
+            <li>不要用共享 admin token 调 acp_prod 或 OOMOL。</li>
+            <li>不要把 MCP gateway 当成唯一的权限层。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="gateway">
+      <h2><span class="num">05</span>MCP 网关的边界</h2>
+      <p>
+        MCP 协议本身不带企业 RBAC。安全要分层：<b>MCP gateway 做统一入口与粗粒度治理，server 做细粒度授权。</b>
+      </p>
+
+      <p class="scroll-hint">横向滑动查看完整表格 →</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>控制点</th><th>MCP Gateway</th><th>acp_prod</th><th>OOMOL</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>身份认证</td>
+              <td>OIDC / mTLS；映射 agent / user / tenant</td>
+              <td>Bearer + session token</td>
+              <td>runtime token / OAuth 2.1</td>
+            </tr>
+            <tr>
+              <td>工具白名单</td>
+              <td>按 agent / role 粗粒度 allowlist</td>
+              <td><code>mcp:self / operator / admin</code> + tools/list 过滤</td>
+              <td><code>allowedActions</code> + <code>allowedConnections</code></td>
+            </tr>
+            <tr>
+              <td>凭据隔离</td>
+              <td>token exchange / vault；agent 只见 gateway token</td>
+              <td>token 只经 env；不进日志 / 事件</td>
+              <td>服务端注入；agent 不见 provider token</td>
+            </tr>
+            <tr>
+              <td>审计</td>
+              <td>tool call、参数摘要、下游 executionId</td>
+              <td><code>surface=mcp</code> 审计</td>
+              <td>run log / executionId</td>
+            </tr>
+            <tr>
+              <td>限流</td>
+              <td>全局 / 按工具 / 按租户</td>
+              <td><code>mcp:self</code> trigger 30 次/分钟</td>
+              <td>执行侧 rate limit</td>
+            </tr>
+            <tr>
+              <td>审批</td>
+              <td>可加一层人工确认</td>
+              <td>高风险动作 Approval</td>
+              <td>destructive action policy</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid g2">
+        <div class="card">
+          <h4>网关能做</h4>
+          <ul>
+            <li>OIDC / mTLS 统一认证，按 agent 或用户签发 token。</li>
+            <li>工具级 allowlist、限流、审计、DLP、响应过滤。</li>
+            <li>token exchange：下游 token 不进 agent。</li>
+            <li>session affinity：保留 <code>Mcp-Session-Id</code>，不跨租户复用。</li>
+            <li>fail-closed：授权失败直接拒绝，不静默回退。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>网关不能做</h4>
+          <ul>
+            <li>不能替代 acp_prod 的 <code>mcp:self</code> 会话所有权。</li>
+            <li>不能替代 OOMOL 的 action / connection / trigger 策略。</li>
+            <li>不能修复 managed/API v1 不注入额外 MCP server 的限制。</li>
+            <li>不能替代 webhook 的 HMAC、去重、限流。</li>
+            <li>不能防 prompt injection；仍需工具白名单和人工审批。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <div class="label">meta-tool 的 action allowlist 陷阱</div>
+        <p>
+          OOMOL <code>/mcp</code> 暴露的是 <code>search_actions</code> / <code>execute_action</code> 等 5 个 meta-tools，
+          不是 23k 个独立工具。网关很难按工具名 allowlist 单个 action；真正的 action 级授权要用 OOMOL 的
+          <code>allowedActions</code>。网关可以检查 <code>execute_action</code> 的 <code>actionId</code> 参数，但这是脆弱的第二道防线。
+        </p>
+      </div>
+
+      <div class="callout warn">
+        <div class="label">共享 token 会破坏身份</div>
+        <p>
+          acp_prod 的 <code>mcp:self</code> 靠 token 绑定的 session 判断 trigger 所有权；OOMOL 的 runtime token 带有不可变
+          <code>scope</code>。如果网关用一个共享 token 调两端，per-session / per-tenant 语义会失效，甚至越权。
+          网关必须做 token exchange 或按会话/租户签不同 token。
+        </p>
+      </div>
+    </section>
+
+    <section id="options">
+      <h2><span class="num">06</span>四种落地方式</h2>
+
+      <p class="scroll-hint">横向滑动查看完整表格 →</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>方式</th><th>工具面</th><th>事件面</th><th>适用</th><th>代价</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>A. managed/API + agent 配置</b></td>
+              <td>agent 自己连 OOMOL</td>
+              <td><code>/hooks/{key}</code></td>
+              <td>不想改 acp_prod；事件驱动优先</td>
+              <td>acp_prod 看不到 OOMOL MCP 生命周期 / 失败</td>
+            </tr>
+            <tr>
+              <td><b>B. gateway 模式注入</b></td>
+              <td>外部 ACP client 在 <code>mcpServers</code> 里传 OOMOL</td>
+              <td><code>/hooks/{key}</code></td>
+              <td>希望 acp_prod 托管 server 列表</td>
+              <td>v1 需 stdio bridge；v2 覆盖有限；resume 合并未做</td>
+            </tr>
+            <tr>
+              <td><b>C. MCP gateway 代理工具面</b></td>
+              <td>agent → MCP gateway → OOMOL</td>
+              <td><code>/hooks/{key}</code></td>
+              <td>多 agent / 多工具 / 企业统一治理</td>
+              <td>多一层 HA / 运维；下游 scope 仍要保留</td>
+            </tr>
+            <tr>
+              <td><b>D. 只接事件面</b></td>
+              <td>不接</td>
+              <td>OOMOL → adapter → <code>/hooks/{key}</code></td>
+              <td>只要“事件触发任务”</td>
+              <td>agent 不能直接调 OOMOL actions</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>方式 B：gateway 模式注入 OOMOL</h3>
+      <p>外部 ACP client 在 <code>session/new</code> 传一个不同名的 server，例如 <code>oomol</code>：</p>
+<pre><code>{
+  "mcpServers": [
+    {
+      "name": "oomol",
+      "type": "http",
+      "url": "https://openconnector.internal/mcp",
+      "headers": [
+        { "name": "Authorization", "value": "Bearer &lt;runtime-token&gt;" }
+      ]
+    }
+  ]
+}
+</code></pre>
+      <ul>
+        <li>acp_prod 会合并 <code>acp_prod</code> + <code>oomol</code>；重名返回 <code>422 mcp_server_name_conflict</code>。</li>
+        <li>v1 基线是 stdio；OOMOL 是 HTTP，需要本地 stdio bridge，或等 v2 http 覆盖。</li>
+        <li>v2 目前只覆盖 initialize + 共用 <code>session/new</code> / <code>session/prompt</code>；HTTP MCP 注入要实测。</li>
+        <li><code>resume</code> 的第三方 gateway server 合并未做；必须验证 OOMOL 在 resume 后仍在。</li>
+      </ul>
+
+      <h3>方式 C：MCP gateway 只代理工具面</h3>
+<pre><code>Agent
+  ├─ acp_prod MCP（直连，stdio，mcp:self）
+  └─ MCP Gateway（HTTP）
+        ├─ OOMOL
+        └─ 其他企业 tool MCP
+</code></pre>
+      <p>
+        gateway 做 OIDC、工具白名单、限流、审计、DLP、token exchange；acp_prod 和 OOMOL 仍然各自执行自己的 scope。
+        这样 agent 只看到一个工具面入口，但控制面保持直连。
+      </p>
+    </section>
+
+    <section id="security">
+      <h2><span class="num">07</span>安全清单</h2>
+
+      <div class="grid g2">
+        <div class="card">
+          <h4>Token 与凭据</h4>
+          <ul>
+            <li>acp_prod：session-scoped <code>mcp:self</code>；明文只回一次；撤销/过期立即 401。</li>
+            <li>OOMOL：runtime token + 最小 <code>allowedActions</code> / <code>allowedConnections</code>；不要用 admin token 给 agent。</li>
+            <li>MCP gateway：token exchange / vault；agent 只见 gateway token。</li>
+            <li>任何 token 不进日志、事件、argv、HTML；凭据只经 env / secret_ref。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>授权与审批</h4>
+          <ul>
+            <li>acp_prod：<code>mcp:self</code> 不能回复 escalation、不能改 supervision、不能发消息。</li>
+            <li>OOMOL：action / proxy / trigger / connection 策略独立；block 优先。</li>
+            <li>destructive action 加审批；不要让 agent 自主删除/批量写。</li>
+            <li>网关 allowlist 是外层；server scope 是最终授权点。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>审计与可观测</h4>
+          <ul>
+            <li>acp_prod：<code>surface=mcp</code>，记录 tool / decision / latency / result。</li>
+            <li>OOMOL：run log + <code>executionId</code>；凭据脱敏。</li>
+            <li>gateway：记录 tool call、参数摘要、下游 executionId；用 trace 关联。</li>
+            <li>不要把原始参数和 token 写进审计。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>网络与可靠性</h4>
+          <ul>
+            <li>OOMOL 自托管在 VPC；agent 只连 gateway / 内网 MCP。</li>
+            <li><code>ALLOW_PRIVATE_NETWORK</code> 只建议单租户开启；loopback / metadata 仍 blocked。</li>
+            <li>gateway 要 HA、健康检查、fail-closed；不要成为单点。</li>
+            <li>事件面：HMAC、去重、限流、payload 最小化。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <div class="label">生产前必须实测</div>
+        <ul>
+          <li>managed/API v1 是否仍拒绝额外 MCP server。</li>
+          <li>gateway 模式下 v1 stdio bridge / v2 http 的实际可用性。</li>
+          <li>OOMOL 在 <code>resume</code> 后是否仍被注入（第三方 server 合并未做）。</li>
+          <li>OOMOL trigger 是否只走 native local connection；SaaS/Marketplace 是否返回 <code>trigger_source_not_supported</code>。</li>
+          <li>per-user / per-tenant token 是否真的隔离；不要用共享 token 做验收。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="sources">
+      <h2><span class="num">08</span>证据与口径</h2>
+
+      <div class="src">
+        <p><b>acp_prod</b></p>
+        <ul>
+          <li><code>docs/09-config-and-mcp.md</code> §5.1 形态、§5.2 注入、§5.2.1 注入清单、§5.3 工具目录、§5.4 scope 预设。</li>
+          <li><code>docs/10-acp-capabilities.md</code> §8 MCP：v1 stdio 基线、v2 stdio / http、<code>mcpServers</code> 完整集合语义。</li>
+          <li><code>docs/02-architecture.md</code> §3.7 managed / gateway；MCP 注入三条路径一致。</li>
+          <li><code>docs/18-acceptance-checklist.md</code> P12 resume MCP 注入；P42 ACP v1/v2 协商；未做：resume 第三方 gateway server 合并。</li>
+          <li><code>docs/04-api-contract.md</code> <code>/hooks/{key}</code>、<code>/v1/mcp-tokens</code>；<code>contracts/mcp-tool-catalog.md</code> 工具与 scope。</li>
+        </ul>
+      </div>
+
+      <div class="src">
+        <p><b>OOMOL OpenConnector</b></p>
+        <ul>
+          <li><a href="https://github.com/oomol-lab/open-connector" target="_blank" rel="noreferrer">oomol-lab/open-connector</a>：README（runtime / gateway / self-host / license）。</li>
+          <li><code>docs/runtime-api.md</code>：Access Surfaces、MCP、Provider Triggers、runtime token / allowedTriggers。</li>
+          <li><code>docs/headless.md</code>：<code>createConnectorRuntime</code>、<code>customProviders</code>、Provider Triggers。</li>
+          <li><code>docs/scopes.md</code>：runtime token 不可变 scope、connection scope 隔离。</li>
+          <li><code>docs/credentials.md</code>：OAuth / API key / custom credential、action policy；MQTT 限制。</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <div class="label">口径</div>
+        <p>
+          本页是集成架构分析，不是产品契约。acp_prod 的 MCP 注入、scope、resume 行为以仓库文档与验收清单为准；
+          OOMOL 的 MCP / trigger 行为以对应版本文档为准。两者都在演进，落地前按当前版本做真实 POC。
+        </p>
+      </div>
+
+      <div class="src">
+        <p><b>验证</b></p>
+        <p>Chrome CDP：桌面 1440×900、移动 390×844；9 sections、6 tables、9 nav links；移动端 <code>docScrollW=390</code> 无页面级横向溢出，5/6 表格在 <code>.table-scroll</code> 内滚动；桌面 1440 无溢出；0 scripts / 0 console errors；<code>#gateway</code> 锚点 top=112，高于移动导航 86.6 / 桌面导航 40.9。</p>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    acp_prod × OOMOL OpenConnector · MCP 集成与权限架构 · 2026-12-06 ·
+    单文件静态 HTML，无外部脚本 / 运行时 JS ·
+    验证：9 sections / 6 tables / 9 nav links；390 与 1440 均无页面级横向溢出；0 console errors。
+  </div>
+</footer>
+
+</body>
+</html>
