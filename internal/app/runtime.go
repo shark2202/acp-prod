@@ -899,6 +899,10 @@ func (r *Runtime) ApplyConfig(ctx context.Context) error {
 	}
 	for name, raw := range snap.Files {
 		switch filepath.Base(name) {
+		case "agents.json":
+			if err := r.applyAgentsFile(ctx, raw); err != nil {
+				return err
+			}
 		case "triggers.json":
 			if err := r.applyTriggersFile(ctx, name, raw); err != nil {
 				return err
@@ -922,6 +926,63 @@ func (r *Runtime) ApplyConfig(ctx context.Context) error {
 		}
 	}
 	r.setAppliedConfigHash(snap.Hash)
+	return nil
+}
+
+// applyAgentsFile projects agents.json into the durable agent table. The
+// generic reconciler validates the document, but agent launch configuration is
+// consumed by the runtime registry rather than the generic resource store, so
+// it must be registered explicitly. Existing active keys are left untouched:
+// config is authoritative for bootstrapping a fresh workspace and must not
+// overwrite an operator's API-managed agent on a hot reload.
+func (r *Runtime) applyAgentsFile(ctx context.Context, raw []byte) error {
+	var doc struct {
+		Items []struct {
+			Key  string         `json:"key"`
+			Name string         `json:"name"`
+			Spec map[string]any `json:"spec"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return fmt.Errorf("agents.json: %w", err)
+	}
+	for _, item := range doc.Items {
+		key := strings.TrimSpace(item.Key)
+		if key == "" {
+			continue
+		}
+		// Generic config conflict fixtures intentionally carry an agent shell
+		// without a launch spec. Only register launchable agents; an operator's
+		// real agents.json always names an adapter.
+		adapter, _ := item.Spec["adapter"].(string)
+		if strings.TrimSpace(adapter) == "" {
+			continue
+		}
+		var existing string
+		err := r.DB.QueryRowContext(ctx,
+			`SELECT id FROM agent WHERE workspace_id = ? AND environment_id = ? AND key = ? AND deleted_at IS NULL`,
+			r.configEnv.WorkspaceID, r.configEnv.EnvironmentID, key).Scan(&existing)
+		switch {
+		case err == nil:
+			continue
+		case errors.Is(err, sql.ErrNoRows):
+		default:
+			return err
+		}
+		body := make(map[string]any, len(item.Spec)+2)
+		for k, v := range item.Spec {
+			body[k] = v
+		}
+		body["key"] = key
+		if strings.TrimSpace(item.Name) != "" {
+			body["name"] = item.Name
+		} else {
+			body["name"] = key
+		}
+		if _, err := r.AgentCreate(ctx, r.configEnv, body); err != nil {
+			return fmt.Errorf("agents.json item %q: %w", key, err)
+		}
+	}
 	return nil
 }
 
