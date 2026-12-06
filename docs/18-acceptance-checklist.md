@@ -589,13 +589,13 @@ FR 域计数（供 §1 行校验）：
 - [x] process notifier 新增强制 `hello`（`acp-sentinel-notifier/1` + inbound/outbound 能力），静默/错协议子进程 Start 失败并被 kill。
 - [x] **FR-SEN14 PASS**：`ACC-90` 用真实 process notifier 黑盒覆盖 plugins.json 发现、awaiting_reply、K2 信封、token reply→resolved+`supervision_reply` 回合、child reap；残余 token 旧行回填、API notifier 仍走 channel 协商、无真实 vendor 互操作均已登记，不改变 FR 判定。
 
-### P68 Telegram connector 代码 + 假 vendor（C6 机制）— **FR-C6 仍 GAP**
+### P68 Telegram connector 代码 + 假 vendor（C6 机制）— **FR-C6 GAP（已书面豁免：不做外部平台集成）**
 
 - [x] 新增 `cmd/telegram-channel` + `internal/channel-telegram`：process-form NDJSON JSON-RPC（hello/start/send/health/stop + inbound 通知），Telegram Bot API `getUpdates` 长轮询与 `sendMessage`；token 只从 `TELEGRAM_BOT_TOKEN` 读取，绝不进 argv/stderr，错误信息按 token 脱敏。
 - [x] `Start` 不要求 `BindingID`（plugin-host 只传 `ChannelID`/`Config`）；首个 `send` 的 `Outbound.BindingRef` 学习 chat→binding 映射，inbound 用该映射寻址 host subscription，避免入站丢消息。
 - [x] 测试：httptest 假 Telegram 覆盖完整协议、真实入站通知、offset 前进、429 重试、4xx 不杀进程、stop 取消长轮询、缺 token fail-closed、零/短 poll timeout 不热循环；`go test -race -count=3` 通过。
-- [x] `ACC-91` 黑盒：产品把 `telegram-channel` 作为 process 插件启动，真实 HTTP `getUpdates/sendMessage` 打到本地假 Telegram；outbound 的 chat_id/text 正确，假 vendor 的 inbound 变成 `source=channel` turn，插件 stop 后模块反注册。**FR-C6 仍 GAP**：这不是 `api.telegram.org` 真实 vendor E2E。
-- [ ] **FR-C6 仍 GAP**：本地假 vendor 只证明 connector 机制，不是 Telegram 真实双向 E2E；真实 `api.telegram.org` + 测试 chat 需要用户凭据，当前环境没有。
+- [x] `ACC-91` 黑盒：产品把 `telegram-channel` 作为 process 插件启动，真实 HTTP `getUpdates/sendMessage` 打到本地假 Telegram；outbound 的 chat_id/text 正确，假 vendor 的 inbound 变成 `source=channel` turn，插件 stop 后模块反注册。
+- [x] **FR-C6 书面豁免**（`acceptance/waivers/FR-C6.json`，用户批准 2026-12-06）：产品决定不集成 Telegram/Slack；connector 仅作为未默认启用的 process 形态参考，真实 `api.telegram.org`/Slack 双向 E2E 不做。FR-C6 保持 GAP，gate 记 **WAIVED**，不冒充 PASS。
 
 ### P6 独立 D 验收 — 待外部
 
@@ -608,7 +608,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（88 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**88 PASS / 0 FAIL**；FR 已映射 114/116，其余 2 明确为 GAP（FR-ACC4 已书面豁免、C6 待真实凭据）。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（88 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**88 PASS / 0 FAIL**；FR 已映射 114/116，其余 2 条为 GAP（FR-ACC4、FR-C6，均已有书面豁免）。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。
