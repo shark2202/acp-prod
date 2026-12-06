@@ -30,3 +30,21 @@ __pycache__/
 # Acceptance reports: keep latest.html/latest.json; timestamped runs stay local
 acceptance/reports/acceptance-*.html
 acceptance/reports/acceptance-*.json
+
+# Integrated app generated artifacts
+app/dist/
+app/webui/dist/
+app/acceptance/tmp/
+app/acceptance/reports/
+app/acceptance/browser-smoke.json
+app/delivery/
+
+# 密钥与环境文件：永不入库（2026-12-05 架构裁定）
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local browser profiles from report runs (contain cookies/credentials)
+.chrome-report-*/

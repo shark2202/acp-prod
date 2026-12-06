@@ -12,3 +12,8 @@ acceptance/playwright.json
 acceptance/runtime-smoke.json
 acceptance/logs/
 delivery/
+
+# 密钥与环境文件：永不入库（2026-12-05 架构裁定）
+.env
+.env.*
+!.env.example

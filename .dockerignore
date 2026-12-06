@@ -1,0 +1,14 @@
+.git
+.opcteam
+.acp-prod
+.claude
+node_modules
+**/node_modules
+webui/dist
+app/dist
+app/webui/dist
+app/acceptance
+test-results
+playwright-report
+acceptance/reports
+dist
