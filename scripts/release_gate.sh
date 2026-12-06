@@ -71,7 +71,7 @@ for path in ("contracts/openapi.yaml", "alerts.yml"):
 print("openapi.yaml + alerts.yml parse OK")
 PY
 
-step "10/10 acceptance coverage + report fingerprint (open P0 = 0)"
+step "10/10 acceptance coverage + report fingerprint (blocking P0 = 0)"
 # Deliberately not a command substitution: with set -E the ERR trap is inherited
 # by the substitution subshell and fires before the message can be captured.
 _accept_out=$(mktemp)
