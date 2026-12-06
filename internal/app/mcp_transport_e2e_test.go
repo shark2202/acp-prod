@@ -21,6 +21,7 @@ import (
 // API, and asserts the resource response. It is the end-to-end proof that the
 // transport is wired, not just the adapter.
 func TestMCPStdioTransportRealWire(t *testing.T) {
+	t.Setenv("ACP_TEST_WEBHOOK", "mcp-test-secret")
 	_, _, srv := startA3Runtime(t, filepath.Join(t.TempDir(), "mcp.db"), helperArgv("resume=1"), nil)
 	sid := createSession(t, srv)
 	who := callJSON(t, authReq(t, "GET", srv.URL+"/v1/whoami", nil), http.StatusOK)

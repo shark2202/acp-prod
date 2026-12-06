@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"acpprod/internal/platform/db"
+	"acpprod/internal/platform/secretref"
 	"acpprod/internal/ports"
 )
 
@@ -250,6 +251,9 @@ func (ing *Ingress) CreateEndpoint(ctx context.Context, env ports.EnvScope, body
 	if err != nil {
 		return nil, err
 	}
+	if secretRef == "" {
+		return nil, &ports.Error{Code: "validation_failed", Message: "secret_ref is required", HTTPStatus: 422, Pointers: []string{"/secret_ref"}}
+	}
 	methods := allowedMethods(body["allowed_methods"])
 	maxBody := int64(ing.opt.MaxBodyBytes)
 	if v, ok := num(body["max_body_bytes"]); ok && v > 0 {
@@ -323,7 +327,13 @@ func (ing *Ingress) ListEndpoints(ctx context.Context, env ports.EnvScope, limit
 
 func (ing *Ingress) UpdateEndpoint(ctx context.Context, env ports.EnvScope, id string, body map[string]any) (map[string]any, error) {
 	now := ing.opt.Now().UTC()
-	err := ing.immediate(ctx, func(conn *sql.Conn) error {
+	// Validate a rotation before opening the transaction. An empty result means
+	// the body carried no secret/secret_ref field (ordinary partial update).
+	rotate, err := secretRefFrom(body)
+	if err != nil {
+		return nil, err
+	}
+	err = ing.immediate(ctx, func(conn *sql.Conn) error {
 		row := conn.QueryRowContext(ctx, `SELECT `+endpointColumns+` FROM webhook_endpoint WHERE id = ?`, id)
 		e, err := scanEndpoint(row)
 		if err == sql.ErrNoRows {
@@ -357,11 +367,8 @@ func (ing *Ingress) UpdateEndpoint(ctx context.Context, env ports.EnvScope, id s
 		// W8: rotating the secret keeps the outgoing value readable for a grace
 		// window so signed senders can switch without a hard 401.
 		nextSecret := e.SecretRef
-		if v, ok := body["secret"]; ok && str(v) != "" {
-			nextSecret = "literal:" + str(v)
-		}
-		if v := str(body["secret_ref"]); v != "" {
-			nextSecret = v
+		if rotate != "" {
+			nextSecret = rotate
 		}
 		if nextSecret != e.SecretRef {
 			e.SecretPrevRef = e.SecretRef
@@ -1088,14 +1095,39 @@ func allowedMethods(v any) []string {
 	return []string{"POST"}
 }
 
+// secretRefFrom validates and normalizes the secret fields of a webhook
+// endpoint create/update body. secret_ref wins over secret; a secret value is
+// stored as a literal: reference. It returns "" with no error when neither
+// field is present, so updates can use it for optional rotation. An explicit
+// but empty/invalid value is always a validation failure, never a silent
+// fallback.
 func secretRefFrom(body map[string]any) (string, error) {
-	if ref := str(body["secret_ref"]); ref != "" {
+	if _, ok := body["secret_ref"]; ok {
+		ref := str(body["secret_ref"])
+		if err := secretref.Validate(ref); err != nil {
+			return "", invalidSecretRef("/secret_ref")
+		}
 		return ref, nil
 	}
-	if s := str(body["secret"]); s != "" {
-		return "literal:" + s, nil
+	if _, ok := body["secret"]; ok {
+		ref := "literal:" + str(body["secret"])
+		if err := secretref.Validate(ref); err != nil {
+			return "", invalidSecretRef("/secret")
+		}
+		return ref, nil
 	}
-	return "", &ports.Error{Code: "validation_failed", Message: "secret_ref is required", HTTPStatus: 422, Pointers: []string{"/secret_ref"}}
+	return "", nil
+}
+
+// invalidSecretRef is the single 422 for a bad reference. Its message is fixed
+// so a secret value can never be reflected back to the caller.
+func invalidSecretRef(pointer string) *ports.Error {
+	return &ports.Error{
+		Code:       "validation_failed",
+		Message:    "secret reference must be a set, non-empty env:, file:, inline: or literal: reference",
+		HTTPStatus: 422,
+		Pointers:   []string{pointer},
+	}
 }
 
 func headerOr(body map[string]any, key, def string) string {
