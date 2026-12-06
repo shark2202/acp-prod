@@ -5,7 +5,7 @@
 * **FR-C4**：`channel_binding` 同一目标重复绑定改为“旧行删除 + 新行接管”，同会话幂等；提交后退役旧 subscription/worker 并发出 `channel.binding_replaced` 审计事件；`ACC-84` 真实 SSE 覆盖替换与审计，`ACC-29` 同步。
 * **FR-SEN9**：新增 `response_timeout` 策略（默认 120s/900s，≤1800s），supervisor 以首 token/整回合双阈值检测，命中发 `anomaly.detected` 并以 `first_token_timeout`/`turn_timeout` 取消；监督会话 park `waiting/error` 后由 Sentinel 升级 `blocker`。`ACC-85` 真实 server + SSE 覆盖。
 * **FR-ENV5**：生产守卫要求显式 `ACP_PROD_ENV=prod`、强 token、非默认 workspace、双配额 >0；占位 token/默认 workspace/禁用配额/dev seed 均启动失败。prod 会话默认 `permission_policy=deny-all`；`ACC-86` 真实 startup + 429 覆盖。
-* **FR-SEN14 K2**：`NotificationEnvelope` 删除内部 `session_id`，callback body 不再泄露；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`。process 形态与三形态公共面仍为 GAP。
+* **FR-SEN14 K2**：`NotificationEnvelope` 删除内部 `session_id`，callback body 不再泄露；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`。**未接生产路径**：`internal/app/runtime.go` 仍直接构造 `notifier.New`，Registry/ReplySink 未注入；inbound token→escalation 解析、process 形态与三形态公共面仍为 GAP。
 * **门禁**：`acceptance/requirements.py` 按未转义 `|` 切分并 fail-closed 校验 priority（真值 P0 110/P1 6）；`release_gate` 第 10 步改用生产 Go 代码树哈希，空树 fail closed。修复 `git ls-tree '*.go'` 恒空导致的新假绿。
 * **安全 H-09**：新增 `internal/platform/secretref`，统一 event subscription / agent auth_ref / webhook endpoint / sender `secret_ref` 四条写入路径；裸值、未知 scheme、env 未设置或空串、file 不可读或空文件一律 422 `secret_unresolved`，resolver 删除裸串回退，显式空 `secret_ref` 也拒绝。残余：`senders:write` 仍可用 `env:`/`file:` 形成 MAC/存在性 oracle，需租户 allowlist 或 admin-only 写面。
 * **验收**：全量 **83/83 PASS**，FR **109/116**、7 GAP；`make a0` PASS；`release_gate` 第 10 步因剩余 6 条 P0 GAP 红（真实状态，不再假绿）。

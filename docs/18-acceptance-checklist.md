@@ -541,7 +541,7 @@ FR 域计数（供 §1 行校验）：
 
 - [x] **FR-ENV5 PASS**（`ACC-86`）：生产必须显式 `ACP_PROD_ENV=prod`（或 `ACP_PROD_IS_PRODUCTION=1` 且 env 显式 prod）；占位/短 token、默认 workspace、未启用配额、`ACP_PROD_SEED_DEV=1` 均启动失败并点名字段；有效 prod 会话默认 `permission_policy=deny-all`，workspace 日回合配额耗尽返回 429 `quota_exceeded`。
 - [x] supervisor 新增 `DefaultPermissionPolicy`（非 prod 默认 `approve-reads`，prod 默认 `deny-all`），显式 per-session 值优先。
-- [x] **FR-SEN14 K2 边界**：`NotificationEnvelope` 移除内部 `session_id`（含 `Meta`），改为 `notification_id/escalation_id/channel/text/target/reply_token/thread_anchor/created_at`；callback body 不再包含 `session_id`；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`，K5 换 notifier 不改变升级结果。
+- [x] **FR-SEN14 K2 边界**：`NotificationEnvelope` 移除内部 `session_id`（含 `Meta`），改为 `notification_id/escalation_id/channel/text/target/reply_token/thread_anchor/created_at`；callback body 不再包含 `session_id`；新增 `ReplySink`/`IngestReply` 与 builtin/source `Registry`，K5 换 notifier 不改变升级结果。**未接生产路径**：`internal/app/runtime.go` 仍直接构造 `notifier.New`，Registry/ReplySink 未注入；inbound token→escalation 解析与 process 形态未实现。
 - [ ] **FR-SEN14 仍 GAP**：process 形态 notifier、三形态互换的公共面、独立黑盒验收尚未实现；不得据 K2 硬化宣称 FR-SEN14 PASS。
 - [ ] 残余：`ACP_PROD_IS_PRODUCTION=1` 单独使用会要求 `ACP_PROD_ENV=prod` 显式设置；prod 守卫不做凭据轮换（部署层职责）。
 
