@@ -9475,6 +9475,188 @@ def case_process_channel_form(ctx: CaseContext) -> list[str]:
         fixture.cleanup()
 
 
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def case_process_notifier_blackbox(ctx: CaseContext) -> list[str]:
+    """FR-SEN14: a real external process notifier sends and replies by token.
+
+    plugins.json (written into a dedicated server's config root before startup)
+    declares a kind=notifier integration=process row.  The runtime must discover
+    it, spawn the child with only env_allow, deliver a bounded envelope that has
+    no session id (K2), accept the child's inbound `reply` notification through
+    ReplySink/ReplyByToken, resolve the escalation and wake the session with a
+    source=supervision_reply turn.  Stopping the plugin must reap the child.
+    """
+    key = "acc-proc-notifier"
+    fixture = ServerFixture(ctx.server.repo_root)
+    probe = fixture.data_dir / "proc-notifier-probe.json"
+    fixture.config_dir.mkdir(parents=True, exist_ok=True)
+    (fixture.config_dir / "plugins.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "plugins": [
+                    {
+                        "key": key,
+                        "kind": "notifier",
+                        "integration": "process",
+                        "version": "1.0.0",
+                        "entrypoint": [
+                            sys.executable,
+                            str(ctx.repo_root / "acceptance/fixtures/proc_notifier.py"),
+                        ],
+                        "capabilities": {
+                            "env_allow": ["PATH", "HOME", "TMPDIR", "ACC_NOTIFY_PROBE"],
+                        },
+                    }
+                ],
+            },
+            separators=(",", ":"),
+        ),
+        encoding="utf-8",
+    )
+    fixture.start(env_overrides={"ACC_NOTIFY_PROBE": str(probe)})
+    api = HTTP(fixture.base_url)
+    local = CaseContext(ctx.repo_root, fixture, api)
+    try:
+        listing = _json(api.get("/v1/plugins"), 200, "list plugins")
+        rows = [p for p in (listing.get("plugins") or []) if isinstance(p, dict)]
+        row = next((p for p in rows if p.get("key") == key), None)
+        require(row is not None, f"plugins.json row {key} was not discovered: {listing}")
+        assert row is not None
+        plugin_id = str(row.get("id") or "")
+        require(bool(plugin_id), f"discovered notifier row has no id: {row}")
+        require(
+            row.get("status") == "running",
+            f"process notifier row must be spawned and running, got {row}",
+        )
+
+        sid, _ = _create_session(local, "acceptance-sen14-process-notifier")
+        _set_supervision_policy(local, sid, modules={"notifiers": [key]})
+        _park(local, sid, "ask_user")
+
+        deadline = time.monotonic() + 25.0
+        esc: dict[str, Any] | None = None
+        last: list[dict[str, Any]] = []
+        while time.monotonic() < deadline:
+            last = _escalations_for(local, sid)
+            for candidate in last:
+                receipts = [
+                    n for n in (candidate.get("notifications") or []) if isinstance(n, dict)
+                ]
+                proc_receipts = [n for n in receipts if n.get("channel") == key]
+                if (
+                    candidate.get("kind") == "question"
+                    and candidate.get("status") == "awaiting_reply"
+                    and proc_receipts
+                    and proc_receipts[0].get("status") == "delivered"
+                ):
+                    esc = candidate
+                    break
+            if esc is not None:
+                break
+            time.sleep(0.2)
+        require(
+            esc is not None,
+            f"no awaiting_reply escalation with a delivered {key} receipt: {last}",
+        )
+        assert esc is not None
+        esc_id = str(esc.get("id") or "")
+        require(bool(esc_id), f"escalation missing id: {esc}")
+        receipt = next(
+            n for n in esc["notifications"] if isinstance(n, dict) and n.get("channel") == key
+        )
+        require(bool(receipt.get("delivery_id")), f"delivered receipt has no delivery id: {receipt}")
+
+        require(
+            wait_until(lambda: probe.exists() and probe.stat().st_size > 0, timeout=10),
+            f"process notifier never recorded the envelope at {probe}",
+        )
+        captured = json.loads(probe.read_text(encoding="utf-8"))
+        envelope = captured.get("envelope") or {}
+        require(
+            envelope.get("escalation_id") == esc_id,
+            f"child envelope escalation_id={envelope.get('escalation_id')} want {esc_id}",
+        )
+        require(envelope.get("channel") == key, f"child envelope channel={envelope.get('channel')}")
+        require(bool(envelope.get("notification_id")), f"envelope has no notification_id: {envelope}")
+        require(bool(envelope.get("text")), f"envelope has no text: {envelope}")
+        token = envelope.get("reply_token")
+        require(isinstance(token, str) and bool(token), f"envelope reply_token missing: {envelope}")
+        assert isinstance(token, str)
+        require(len(token) <= 128, f"reply_token exceeds 128 chars: {len(token)}")
+        keys = _walk_keys(envelope)
+        require("session_id" not in keys, f"K2 violated: envelope carries session_id: {envelope}")
+        require("session" not in keys, f"K2 violated: envelope carries session: {envelope}")
+        raw_probe = probe.read_text(encoding="utf-8")
+        require(sid not in raw_probe, f"K2 violated: child probe contains the session id {sid}")
+        child_env = captured.get("env") or {}
+        require(
+            child_env.get("ACC_NOTIFY_PROBE") == str(probe),
+            f"env_allow did not deliver ACC_NOTIFY_PROBE to the child: {child_env}",
+        )
+        pid = int(captured.get("pid") or 0)
+        require(pid > 0, f"child did not record its pid: {captured}")
+        require(_pid_alive(pid), f"spawned notifier child {pid} is not alive")
+
+        deadline = time.monotonic() + 20.0
+        resolved: dict[str, Any] | None = None
+        while time.monotonic() < deadline:
+            for candidate in _escalations_for(local, sid):
+                if (
+                    candidate.get("id") == esc_id
+                    and candidate.get("status") == "resolved"
+                    and candidate.get("resolution") == "resolved"
+                    and candidate.get("reply") == "process says yes"
+                ):
+                    resolved = candidate
+                    break
+            if resolved is not None:
+                break
+            time.sleep(0.2)
+        require(
+            resolved is not None,
+            f"child reply did not resolve escalation {esc_id}: {_escalations_for(local, sid)}",
+        )
+
+        turns = _wait_session_turns(local, sid, 1)
+        injected = [
+            t
+            for t in turns
+            if t.get("source") == "supervision_reply" and _turn_text(t) == "process says yes"
+        ]
+        require(len(injected) == 1, f"token reply did not wake one supervision_reply turn: {turns}")
+        require(injected[0].get("status") == "succeeded", f"reply turn={injected[0]}")
+
+        stopped = api.post(f"/v1/plugins/{plugin_id}/stop", {"reason": "acceptance"})
+        require(
+            stopped.status == 200,
+            f"stop process notifier status={stopped.status} body={stopped.text[:400]}",
+        )
+        require(
+            wait_until(lambda: not _pid_alive(pid), timeout=10),
+            f"notifier child {pid} survived plugin stop",
+        )
+
+        return [
+            f"plugins.json row {key} discovered and spawned (plugin={plugin_id} status=running)",
+            f"session={sid} escalation={esc_id} status=awaiting_reply receipt={json.dumps(receipt)}",
+            f"child envelope: escalation_id={esc_id} reply_token_len={len(token)} "
+            f"notification_id={envelope.get('notification_id')} no session_id/session (K2)",
+            "reply_token resolved the escalation (status=resolved, reply='process says yes') "
+            f"and woke supervision_reply turn={injected[0].get('id')}",
+            f"plugin stop reaped notifier child pid={pid}",
+        ]
+    finally:
+        fixture.cleanup()
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -10355,6 +10537,26 @@ CASES: list[Case] = [
             "modules are compiled, not installable over HTTP."
         ),
         fn=case_process_channel_form,
+    ),
+    Case(
+        id="ACC-90",
+        title="Process notifier blackbox: plugins.json discovery, token reply, child reap",
+        requirements=("FR-SEN14",),
+        description=(
+            "A dedicated real server starts with a plugins.json that declares kind=notifier "
+            "integration=process (acc-proc-notifier). The runtime discovers the row, spawns the "
+            "child with only env_allow (PATH/HOME/TMPDIR/ACC_NOTIFY_PROBE), and a session whose "
+            "supervision policy selects only that notifier parks and escalates: the child records "
+            "the bounded NotificationEnvelope (escalation_id, non-empty reply_token, no "
+            "session_id/session key and the session id absent from its probe = K2), returns a "
+            "delivered receipt, and the escalation becomes awaiting_reply with that delivered "
+            "channel record. The child's inbound reply notification goes through ReplySink -> "
+            "ReplyByToken: the escalation is resolved with the child's text and a "
+            "source=supervision_reply turn wakes the session. Stopping the plugin reaps the child. "
+            "Token backfill of legacy rows and an external vendor integration remain outside this "
+            "case."
+        ),
+        fn=case_process_notifier_blackbox,
     ),
     Case(
         id="ACC-47",
