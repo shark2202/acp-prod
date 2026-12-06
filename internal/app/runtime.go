@@ -217,11 +217,22 @@ type Runtime struct {
 	Webhook        *webhookmatcher.Ingress
 	SecretResolver ports.SecretResolver
 
-	// A3 supervision. Sentinel owns the supervision tables; Notifier fans an
-	// escalation out to its channels; Approval owns the approval state machine.
+	// A3 supervision. Sentinel owns the supervision tables; Notifier is the
+	// dispatch registry (builtin inbox/callback plus process notifier plugins);
+	// Approval owns the approval state machine.
 	Sentinel *sentinolevaluator.Evaluator
-	Notifier *notifier.Notifier
+	Notifier ports.Notifier
 	Approval *approvalservice.Service
+
+	// processNotifiers are the process-form notifier plugins discovered from
+	// the plugin table. They are spawned at construction/RefreshNotifiers and
+	// stopped by Close.
+	notifierMu       sync.Mutex
+	processNotifiers map[string]*processNotifierEntry
+	replySink        ports.ReplySink
+	// builtinNotifier is the inbox/callback outlet; it is kept concrete so
+	// inbound builtin replies (IngestReply) can reach the same ReplySink.
+	builtinNotifier *notifier.Notifier
 
 	// B: outbound senders, bidirectional channels and the plugin host. The
 	// adapter lets the access plane drive the dispatcher without importing it.
@@ -432,15 +443,51 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		Injector: sup,
 	})
 
-	// A3 supervision. The notifier is stateless; the evaluator is the single
-	// writer of the supervision tables and fans escalations out through it. The
-	// reply/nudge Wake re-enters the same session through the supervisor, so a
-	// suspended session is resumed rather than executed on a second path.
-	notif := notifier.New(notifier.Options{
+	// The composition scope is fixed for this runtime and is also the scope a
+	// process notifier reply is resolved in: the notifier never names it.
+	ws, env := cfg.WorkspaceID, cfg.EnvironmentID
+	if ws == "" {
+		ws = "default"
+	}
+	if env == "" {
+		env = "dev"
+	}
+	scopedEnv := ports.EnvScope{WorkspaceID: ws, EnvironmentID: env}
+
+	// A3 supervision. The notifier registry is stateless; the evaluator is the
+	// single writer of the supervision tables and fans escalations out through
+	// it. The reply/nudge Wake re-enters the same session through the
+	// supervisor, so a suspended session is resumed rather than executed on a
+	// second path.
+	//
+	// The reply sink maps an untrusted notifier Reply back into the Kernel:
+	// process/builtin notifiers only carry the opaque token (K2/K4), and the
+	// evaluator owns token -> escalation resolution. sentinel is late-bound
+	// because the evaluator needs the registry the sink itself is wired into.
+	var sentinel *sentinolevaluator.Evaluator
+	replySink := func(ctx context.Context, r ports.Reply) error {
+		if sentinel == nil {
+			return &ports.Error{Code: "reply_unroutable", Message: "reply sink is not ready", HTTPStatus: http.StatusNotFound}
+		}
+		if r.Token != "" {
+			_, err := sentinel.ReplyByToken(ctx, scopedEnv, r.Token, r.Text, r.By)
+			return err
+		}
+		// In-process callers may address the escalation directly; a notifier
+		// reply never does.
+		if r.EscalationID != "" {
+			_, err := sentinel.Reply(ctx, scopedEnv, r.EscalationID, r.Text, r.By)
+			return err
+		}
+		return &ports.Error{Code: "reply_unroutable", Message: "reply carries no token", HTTPStatus: http.StatusNotFound}
+	}
+	builtinNotifier := notifier.New(notifier.Options{
 		CallbackURL: cfg.SupervisionCallbackURL,
 		Timeout:     5 * time.Second,
+		ReplySink:   replySink,
 	})
-	sentinel := sentinolevaluator.New(database, sentinolevaluator.Options{
+	notif := notifier.NewRegistryWithBuiltin(builtinNotifier)
+	sentinel = sentinolevaluator.New(database, sentinolevaluator.Options{
 		Events:          eventLog,
 		Notifier:        notif,
 		Classify:        classify,
@@ -494,15 +541,6 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	sup.onExternalInput = func(ctx context.Context, sessionID string) {
 		_ = sentinel.ResetEpisode(ctx, sessionID)
 	}
-
-	ws, env := cfg.WorkspaceID, cfg.EnvironmentID
-	if ws == "" {
-		ws = "default"
-	}
-	if env == "" {
-		env = "dev"
-	}
-	scopedEnv := ports.EnvScope{WorkspaceID: ws, EnvironmentID: env}
 
 	// FR-MCP4: a high-risk MCP supervision-policy change is applied only after
 	// a human approves the stored request. The approval service owns the
@@ -590,11 +628,21 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		Plugin:               pluginHost,
 		configEnv:            scopedEnv,
 		mcpRevokeAll:         mcpRevokeAll,
+		processNotifiers:     make(map[string]*processNotifierEntry),
+		replySink:            replySink,
+		builtinNotifier:      builtinNotifier,
+	}
+	// Process-form notifier plugins may already be installed (restart of a
+	// durable DB). Discovery is fail-safe: a bad process never blocks the
+	// builtin inbox/callback registry.
+	if err := rt.RefreshNotifiers(ctx); err != nil {
+		log.Printf("app: notifier discovery: %v", err)
 	}
 	// A2-5: file config is projected into the trigger table before the scheduler
 	// loop starts, so file/API/DB all read one row per (workspace, env, key).
 	if cfg.ConfigDir != "" {
 		if _, err := os.Stat(cfg.ConfigDir); err != nil {
+			rt.stopProcessNotifiers()
 			webhook.Close()
 			_ = database.Close()
 			return nil, fmt.Errorf("app: config dir: %w", err)
@@ -609,6 +657,7 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		// Restore the generation floor before the first projection so a restart
 		// never reuses a generation that durable history already recorded.
 		if err := rt.seedConfigGeneration(ctx); err != nil {
+			rt.stopProcessNotifiers()
 			webhook.Close()
 			_ = database.Close()
 			return nil, err
@@ -623,6 +672,7 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 		// whenever the store rejects a file-side CAS.
 		rt.configRec.SetConflictRecorder(rt)
 		if err := rt.ApplyConfig(ctx); err != nil {
+			rt.stopProcessNotifiers()
 			webhook.Close()
 			_ = database.Close()
 			return nil, err
@@ -1110,6 +1160,9 @@ func (r *Runtime) Close() {
 	if r.senderStop != nil {
 		r.senderStop()
 	}
+	// Stop every process notifier child before the database closes: a notifier
+	// must never outlive the runtime that owns its reply sink.
+	r.stopProcessNotifiers()
 	if r.Channel != nil {
 		r.Channel.Close()
 	}

@@ -2,6 +2,7 @@ package sentinolevaluator
 
 import (
 	"context"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"strings"
@@ -9,6 +10,10 @@ import (
 
 	"acpprod/internal/ports"
 )
+
+// maxReplyTokenLen is the contract bound on the opaque reply token
+// (docs/05-mechanisms.md §5.12.4).
+const maxReplyTokenLen = 128
 
 // terminalEscalation reports whether an escalation can no longer be replied to.
 func terminalEscalation(status string) bool {
@@ -96,6 +101,91 @@ func (e *Evaluator) Reply(ctx context.Context, env ports.EnvScope, id, text, by 
 		updated = esc
 	}
 	return escalationToMap(*updated), nil
+}
+
+// ReplyByToken resolves the opaque token a notifier received back to its one
+// escalation and delegates to Reply. The notifier never sees the escalation id
+// or session id (K2/K4): the Kernel owns token -> escalation resolution.
+//
+// An unknown or malformed token is a 404 (never a resolve). A token that matches
+// more than one escalation is ambiguous and must not continue or close
+// anything (docs/05 §5.12.5): it is a 412. A token whose escalation already
+// reached a terminal state hits Reply's 412 precondition, so a duplicate reply
+// cannot re-wake or re-resolve it.
+func (e *Evaluator) ReplyByToken(ctx context.Context, env ports.EnvScope, token, text, by string) (map[string]any, error) {
+	if token == "" || len(token) > maxReplyTokenLen {
+		return nil, ports.ErrNotFound
+	}
+	esc, err := e.escalationByToken(ctx, env, token)
+	if err != nil {
+		return nil, err
+	}
+	if esc == nil {
+		return nil, ports.ErrNotFound
+	}
+	return e.Reply(ctx, env, esc.ID, text, by)
+}
+
+// escalationByToken returns the unique escalation in env whose stored token
+// equals token. It queries by token (the column is stored verbatim as the HMAC
+// hex produced by tokenFor) and then re-verifies in constant time so a database
+// collation quirk cannot turn a near match into an ownership match.
+func (e *Evaluator) escalationByToken(ctx context.Context, env ports.EnvScope, token string) (*escRow, error) {
+	query := `
+		SELECT id, session_id, workspace_id, environment_id, kind, status, COALESCE(resolution, ''),
+		       COALESCE(reason, ''), COALESCE(question, ''), COALESCE(token, ''),
+		       COALESCE(notifications, ''), COALESCE(reply, ''), created_at, updated_at, resolved_at
+		  FROM escalation WHERE token = ?`
+	args := []any{token}
+	if env.WorkspaceID != "" {
+		query += ` AND workspace_id = ?`
+		args = append(args, env.WorkspaceID)
+	}
+	if env.EnvironmentID != "" {
+		query += ` AND environment_id = ?`
+		args = append(args, env.EnvironmentID)
+	}
+	query += ` ORDER BY created_at DESC`
+	rows, err := e.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var matches []escRow
+	for rows.Next() {
+		var (
+			esc              escRow
+			created, updated string
+			resolved         sql.NullString
+		)
+		if err := rows.Scan(&esc.ID, &esc.SessionID, &esc.WorkspaceID, &esc.EnvironmentID, &esc.Kind,
+			&esc.Status, &esc.Resolution, &esc.Reason, &esc.Question, &esc.Token,
+			&esc.Notifications, &esc.Reply, &created, &updated, &resolved); err != nil {
+			return nil, err
+		}
+		if subtle.ConstantTimeCompare([]byte(esc.Token), []byte(token)) != 1 {
+			continue
+		}
+		esc.CreatedAt = parseRFC(created)
+		esc.UpdatedAt = parseRFC(updated)
+		esc.ResolvedAt = parseTimePtr(resolved)
+		matches = append(matches, esc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	switch len(matches) {
+	case 0:
+		return nil, nil
+	case 1:
+		return &matches[0], nil
+	default:
+		return nil, &ports.Error{
+			Code:       "ambiguous_reply_token",
+			Message:    "reply token matches more than one escalation",
+			HTTPStatus: 412,
+		}
+	}
 }
 
 // Complete records an explicit completion declaration (agent via

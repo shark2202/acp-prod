@@ -49,6 +49,20 @@ func (r *Registry) Register(channel string, n ports.Notifier) error {
 	return nil
 }
 
+// Unregister removes a channel binding. It is used when a process notifier is
+// stopped or replaced; an unknown channel is a no-op. Removing a binding turns
+// subsequent Sends into the typed 503 notifier_unavailable (fail-safe) rather
+// than silently keeping a dead transport.
+func (r *Registry) Unregister(channel string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.notifiers[channel]; !ok {
+		return false
+	}
+	delete(r.notifiers, channel)
+	return true
+}
+
 // Send dispatches one envelope to the notifier registered for its channel. An
 // unknown channel is a typed 503 and changes nothing: fail-safe means "not
 // delivered / stay open", never a silent success that would look like
@@ -82,7 +96,13 @@ func (f FuncNotifier) Send(ctx context.Context, env ports.NotificationEnvelope) 
 // NewBuiltinRegistry builds a registry with the builtin inbox and callback
 // outlets registered against one stateless Notifier.
 func NewBuiltinRegistry(opt Options) *Registry {
-	n := New(opt)
+	return NewRegistryWithBuiltin(New(opt))
+}
+
+// NewRegistryWithBuiltin binds an already constructed Notifier to the builtin
+// inbox and callback channels. It lets the composition root keep the concrete
+// Notifier for inbound IngestReply while the evaluator holds the Registry.
+func NewRegistryWithBuiltin(n *Notifier) *Registry {
 	r := NewRegistry()
 	// Both registrations are static, non-empty and distinct: neither can fail.
 	_ = r.Register("inbox", n)

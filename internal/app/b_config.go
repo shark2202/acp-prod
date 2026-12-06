@@ -123,6 +123,14 @@ func (r *Runtime) applyPluginsFile(ctx context.Context, raw []byte) error {
 			spec.Integration = "process"
 		}
 		cfg := map[string]any{}
+		// A notifier/channel process needs its transport config (most visibly
+		// env_allow) at spawn time. capabilities is the schema field for that
+		// per-plugin config; Install persists it into the capabilities column.
+		if caps, ok := p["capabilities"].(map[string]any); ok {
+			for k, v := range caps {
+				cfg[k] = v
+			}
+		}
 		if mr, ok := p["min_runtime_version"].(string); ok && mr != "" {
 			cfg["min_runtime_version"] = mr
 		}
@@ -134,6 +142,10 @@ func (r *Runtime) applyPluginsFile(ctx context.Context, raw []byte) error {
 			return fmt.Errorf("app: project plugin %q: %w", spec.Key, err)
 		}
 	}
+	// A plugins.json projection may have installed a process-form notifier;
+	// spawn/register it now so a supervision policy in the same bundle can use
+	// it immediately. Discovery is fail-safe and never rejects the projection.
+	_ = r.RefreshNotifiers(ctx)
 	return nil
 }
 
