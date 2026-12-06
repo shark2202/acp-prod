@@ -111,7 +111,20 @@ export const useTurnsStore = defineStore("turns", () => {
     try {
       const auth = useAuthStore();
       const response = await auth.client().createTurn(sessionId, trimmed, newId("idem"));
-      const list = turnsFor(sessionId).map((turn) =>
+      const current = turnsFor(sessionId);
+      const optimisticEntry = current.find((turn) => turn.id === localId);
+      const eventBacked = current.find((turn) => turn.id === response.turn_id);
+      if (eventBacked) {
+        // The runtime can emit turn.queued before the POST response is
+        // delivered. Keep the event-backed turn and fold the optimistic input
+        // into it instead of materializing a second row with the same id.
+        const merged = optimisticEntry ? mergeViews(eventBacked, optimisticEntry) : eventBacked;
+        bySession.value[sessionId] = current
+          .filter((turn) => turn.id !== localId)
+          .map((turn) => (turn.id === response.turn_id ? merged : turn));
+        return merged;
+      }
+      const list = current.map((turn) =>
         turn.id === localId
           ? {
               ...turn,
