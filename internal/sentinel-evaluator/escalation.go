@@ -209,6 +209,10 @@ func (e *Evaluator) notifyEscalation(ctx context.Context, c candidate, esc escRo
 
 // sendChannel dispatches one channel through the notifier. With no notifier the
 // durable inbox (the escalation row itself) is the only delivered channel.
+//
+// The envelope is the entire K2 boundary: it carries only the bounded,
+// redacted payload (invariant K2) — never the internal session id. The reply
+// token is opaque to the notifier; the Kernel resolves it back to the session.
 func (e *Evaluator) sendChannel(ctx context.Context, esc escRow, channel string) (ports.DeliveryReceipt, error) {
 	if e.opt.Notifier == nil {
 		if channel == "inbox" {
@@ -219,12 +223,13 @@ func (e *Evaluator) sendChannel(ctx context.Context, esc escRow, channel string)
 	cctx, cancel := context.WithTimeout(ctx, channelTimeout)
 	defer cancel()
 	return e.opt.Notifier.Send(cctx, ports.NotificationEnvelope{
-		SessionID:    esc.SessionID,
-		EscalationID: esc.ID,
-		Channel:      channel,
-		Title:        "Agent escalation: " + esc.Kind,
-		Body:         esc.Question,
-		Meta:         map[string]any{"token": esc.Token, "session_id": esc.SessionID},
+		NotificationID: newID("ntf_"),
+		EscalationID:   esc.ID,
+		Channel:        channel,
+		Text:           esc.Question,
+		Target:         map[string]any{"notifier": channel},
+		ReplyToken:     esc.Token,
+		CreatedAt:      e.opt.Now(),
 	})
 }
 

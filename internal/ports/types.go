@@ -624,14 +624,31 @@ type ClassifyResult struct {
 	Reason     string
 }
 
-// NotificationEnvelope is a policy-free notification payload.
+// NotificationEnvelope is the only outbound data that crosses the
+// Kernel/Notifier boundary (docs/05-mechanisms.md §5.12.4, invariant K2). It is
+// bounded, already redacted, and deliberately carries no internal session id:
+// a notifier sees an opaque reply token it must not interpret, never the
+// session it belongs to.
 type NotificationEnvelope struct {
-	SessionID    string
+	// NotificationID is the outbound idempotency key. The Kernel generates it
+	// once and globally unique; re-sending the same id must not re-deliver.
+	NotificationID string
+	// EscalationID links the envelope to its escalation; the notifier only
+	// echoes it back.
 	EscalationID string
-	Channel      string
-	Title        string
-	Body         string
-	Meta         map[string]any
+	// Channel is the delivery route ("inbox", "callback", "email", ...).
+	Channel string
+	// Text is the recipient-facing body (≤ 4 KiB, already redacted).
+	Text string
+	// Target names the delivery target ({notifier, route}); no internal IDs.
+	Target map[string]any
+	// ReplyToken is the opaque, Kernel-verifiable reply-routing token
+	// (≤ 128 chars). The notifier forwards it and never interprets it.
+	ReplyToken string
+	// ThreadAnchor is the optional provider thread anchor.
+	ThreadAnchor string
+	// CreatedAt is when the Kernel assembled the envelope (RFC 3339 on the wire).
+	CreatedAt time.Time
 }
 
 // Reply is a human reply routed back to a session.
