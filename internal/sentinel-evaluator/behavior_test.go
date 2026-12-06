@@ -2,7 +2,10 @@ package sentinolevaluator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -378,5 +381,129 @@ func TestBelowThreshold_NoAction(t *testing.T) {
 	mustUpsert(t, e, "th", policy(3600, 5, true))
 	if res := mustTick(t, e, "th"); res.Action != ActionNone || res.Reason != "below_threshold" {
 		t.Fatalf("below threshold: res=%+v want none/below_threshold", res)
+	}
+}
+
+// K2: the evaluator is the producer of the envelope, so this is where a
+// session_id leak would originate. The notifier must see only the bounded,
+// redacted envelope: no session id, no free-form meta bag, an opaque reply
+// token, and a target that names the notifier rather than the session.
+func TestEscalationEnvelopeCarriesNoSessionID_K2(t *testing.T) {
+	var got []ports.NotificationEnvelope
+	rec := swapFuncNotifier(func(_ context.Context, env ports.NotificationEnvelope) (ports.DeliveryReceipt, error) {
+		got = append(got, env)
+		return ports.DeliveryReceipt{ID: newID("ntf_"), Status: "delivered", At: time.Now().UTC()}, nil
+	})
+	d, _ := newTestDB(t)
+	e := New(d, Options{Notifier: rec, Classify: classifyAs(verdictNeedsHuman)})
+	seedWaitingSession(t, d, "k2s", waitAskUser)
+	mustUpsert(t, e, "k2s", policy(0, 5, true))
+	if res := mustTick(t, e, "k2s"); res.Action != ActionEscalate {
+		t.Fatalf("action=%q want escalate", res.Action)
+	}
+	if len(got) != 2 {
+		t.Fatalf("envelopes=%d want 2 (inbox+callback)", len(got))
+	}
+	esc, ok := escFor(t, e, "k2s")
+	if !ok {
+		t.Fatal("no escalation")
+	}
+	for _, env := range got {
+		if env.NotificationID == "" || env.EscalationID == "" || env.ReplyToken == "" {
+			t.Fatalf("envelope=%+v want notification_id/escalation_id/reply_token", env)
+		}
+		if env.EscalationID != esc["id"] {
+			t.Fatalf("envelope escalation_id=%q want %v", env.EscalationID, esc["id"])
+		}
+		if env.Text == "" || env.CreatedAt.IsZero() {
+			t.Fatalf("envelope=%+v want text+created_at", env)
+		}
+		if env.Target["notifier"] != env.Channel {
+			t.Fatalf("envelope target=%v want {notifier:%s}", env.Target, env.Channel)
+		}
+		raw, err := json.Marshal(env)
+		if err != nil {
+			t.Fatalf("marshal envelope: %v", err)
+		}
+		// The human-readable text legitimately says "Session ...", so assert on
+		// the identifier itself, not the word.
+		if strings.Contains(string(raw), "session_id") || strings.Contains(string(raw), "k2s") {
+			t.Fatalf("K2: envelope leaks the internal session id: %s", raw)
+		}
+	}
+	typ := reflect.TypeOf(got[0])
+	for i := 0; i < typ.NumField(); i++ {
+		if strings.Contains(strings.ToLower(typ.Field(i).Name), "session") {
+			t.Fatalf("K2: NotificationEnvelope exposes field %q", typ.Field(i).Name)
+		}
+	}
+}
+
+// swapStructNotifier and swapFuncNotifier are interchangeable ports.Notifier
+// implementations (plain struct vs. source-form function adapter). K5: which one
+// is registered must not move the decision, the action verb or the escalation
+// outcome — only the per-channel delivery receipt.
+type swapStructNotifier struct {
+	status string
+	err    error
+}
+
+func (s swapStructNotifier) Send(context.Context, ports.NotificationEnvelope) (ports.DeliveryReceipt, error) {
+	if s.err != nil {
+		return ports.DeliveryReceipt{}, s.err
+	}
+	return ports.DeliveryReceipt{ID: newID("ntf_"), Status: s.status, At: time.Now().UTC()}, nil
+}
+
+type swapFuncNotifier func(context.Context, ports.NotificationEnvelope) (ports.DeliveryReceipt, error)
+
+func (f swapFuncNotifier) Send(ctx context.Context, env ports.NotificationEnvelope) (ports.DeliveryReceipt, error) {
+	return f(ctx, env)
+}
+
+func TestNotifierSwapKeepsEscalationOutcome_K5(t *testing.T) {
+	outcome := func(t *testing.T, n ports.Notifier) (action, escStatus, recordStatus string) {
+		t.Helper()
+		d, _ := newTestDB(t)
+		e := New(d, Options{Notifier: n, Classify: classifyAs(verdictNeedsHuman)})
+		seedWaitingSession(t, d, "sw", "")
+		mustUpsert(t, e, "sw", policy(0, 5, true))
+		res := mustTick(t, e, "sw")
+		esc, ok := escFor(t, e, "sw")
+		if !ok {
+			t.Fatal("no escalation")
+		}
+		recs, ok := esc["notifications"].([]map[string]any)
+		if !ok || len(recs) == 0 {
+			t.Fatalf("no notification records: %v", esc)
+		}
+		status, _ := recs[0]["status"].(string)
+		return res.Action, esc["status"].(string), status
+	}
+
+	delivering := []ports.Notifier{
+		swapStructNotifier{status: "delivered"},
+		swapFuncNotifier(func(context.Context, ports.NotificationEnvelope) (ports.DeliveryReceipt, error) {
+			return ports.DeliveryReceipt{ID: newID("ntf_"), Status: "delivered", At: time.Now().UTC()}, nil
+		}),
+	}
+	for i, n := range delivering {
+		action, escStatus, record := outcome(t, n)
+		if action != ActionEscalate || escStatus != "awaiting_reply" || record != "delivered" {
+			t.Fatalf("delivering impl %d: action=%q status=%q record=%q want escalate/awaiting_reply/delivered", i, action, escStatus, record)
+		}
+	}
+
+	failing := []ports.Notifier{
+		swapStructNotifier{err: errors.New("outage")},
+		swapFuncNotifier(func(context.Context, ports.NotificationEnvelope) (ports.DeliveryReceipt, error) {
+			return ports.DeliveryReceipt{}, errors.New("outage")
+		}),
+	}
+	for i, n := range failing {
+		action, escStatus, record := outcome(t, n)
+		if action != ActionEscalate || escStatus != "open" || record != "failed" {
+			t.Fatalf("failing impl %d: action=%q status=%q record=%q want escalate/open/failed", i, action, escStatus, record)
+		}
 	}
 }

@@ -7,6 +7,12 @@
 // channels and aggregates receipts, so one failing channel never blocks another
 // (invariant K2). The notifier never writes resource tables and never touches a
 // session; the durable inbox is the escalation row itself.
+//
+// The boundary is the envelope, not the session: a notifier sees a bounded,
+// redacted NotificationEnvelope and an opaque reply token, never the internal
+// session id or any other Kernel state. Registry is the builtin/source swap
+// surface (invariant K5) and IngestReply hands inbound replies back to the
+// Kernel's ReplySink without interpreting them (invariant K4).
 package notifier
 
 import (
@@ -45,6 +51,10 @@ type Options struct {
 	// Inbox, when set, records a local inbox delivery. The escalation row is
 	// already the durable inbox, so production wires this to a no-op/observer.
 	Inbox func(ctx context.Context, env ports.NotificationEnvelope) error
+	// ReplySink receives an inbound human reply. The notifier only forwards it:
+	// ownership resolution (token -> unique open escalation) belongs to the
+	// Kernel (invariants K2/K4), and a sink error only means "not acked".
+	ReplySink ports.ReplySink
 	// Delivered, when set, reports whether (escalation_id, channel) was already
 	// notified. It lets a caller make Send idempotent without the notifier
 	// touching the database directly (invariant K5).
@@ -93,6 +103,18 @@ func (n *Notifier) Send(ctx context.Context, env ports.NotificationEnvelope) (po
 	}
 }
 
+// IngestReply forwards an inbound reply to the Kernel-provided sink. The
+// notifier is stateless and never interprets the reply token or resolves its
+// owner (invariant K4); a sink error only means the Kernel did not ack it.
+// Without a wired sink the reply has nowhere to go: a typed 404, never a
+// silent ack that would look like a delivered reply.
+func (n *Notifier) IngestReply(ctx context.Context, r ports.Reply) error {
+	if n.opt.ReplySink == nil {
+		return &ports.Error{Code: "reply_unroutable", Message: "no reply sink wired", HTTPStatus: http.StatusNotFound}
+	}
+	return n.opt.ReplySink(ctx, r)
+}
+
 func (n *Notifier) inbox(ctx context.Context, env ports.NotificationEnvelope) (ports.DeliveryReceipt, error) {
 	if n.opt.Inbox != nil {
 		if err := n.opt.Inbox(ctx, env); err != nil {
@@ -100,6 +122,20 @@ func (n *Notifier) inbox(ctx context.Context, env ports.NotificationEnvelope) (p
 		}
 	}
 	return ports.DeliveryReceipt{ID: newID("ntf_"), Status: "delivered", At: time.Now().UTC()}, nil
+}
+
+// callbackPayload is the exact outbound JSON contract (docs/05 §5.12.4). It is
+// a closed set: this struct is the only way to widen what a remote notifier
+// sees, and the internal session id is deliberately absent (invariant K2).
+type callbackPayload struct {
+	NotificationID string         `json:"notification_id"`
+	EscalationID   string         `json:"escalation_id"`
+	Channel        string         `json:"channel"`
+	Text           string         `json:"text"`
+	Target         map[string]any `json:"target"`
+	ReplyToken     string         `json:"reply_token,omitempty"`
+	ThreadAnchor   string         `json:"thread_anchor,omitempty"`
+	CreatedAt      time.Time      `json:"created_at"`
 }
 
 func (n *Notifier) callback(ctx context.Context, env ports.NotificationEnvelope) (ports.DeliveryReceipt, error) {
@@ -113,13 +149,19 @@ func (n *Notifier) callback(ctx context.Context, env ports.NotificationEnvelope)
 	if err := netpolicy.CheckURL(cctx, n.opt.CallbackURL, n.opt.AllowPrivate); err != nil {
 		return ports.DeliveryReceipt{}, &ports.Error{Code: "callback_url_blocked", Message: err.Error(), HTTPStatus: http.StatusUnprocessableEntity}
 	}
-	body, err := json.Marshal(map[string]any{
-		"escalation_id": env.EscalationID,
-		"session_id":    env.SessionID,
-		"channel":       env.Channel,
-		"title":         env.Title,
-		"body":          env.Body,
-		"meta":          env.Meta,
+	target := env.Target
+	if target == nil {
+		target = map[string]any{}
+	}
+	body, err := json.Marshal(callbackPayload{
+		NotificationID: env.NotificationID,
+		EscalationID:   env.EscalationID,
+		Channel:        env.Channel,
+		Text:           env.Text,
+		Target:         target,
+		ReplyToken:     env.ReplyToken,
+		ThreadAnchor:   env.ThreadAnchor,
+		CreatedAt:      env.CreatedAt,
 	})
 	if err != nil {
 		return ports.DeliveryReceipt{}, err
