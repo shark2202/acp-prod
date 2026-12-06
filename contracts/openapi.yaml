@@ -1262,6 +1262,75 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /v1/channel-bindings/{binding_id}/inbound:
+    post:
+      tags: [Channels]
+      operationId: ingestChannelInbound
+      x-acp-scope: operator
+      x-acp-risk: medium
+      summary: Hand one platform inbound message to a binding
+      description: >-
+        Injects at most one source=channel turn per (binding_id,
+        platform_message_id). Duplicate ids are accepted idempotently and do not
+        create a second turn. An outbound-only channel returns 422
+        channel_one_way. The request path never waits for the agent.
+      parameters:
+        - name: binding_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelInboundCreate'
+      responses:
+        '202':
+          description: Accepted (duplicate platform ids are accepted without a new turn)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelInboundResult'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/channel-bindings/{binding_id}/outbound:
+    post:
+      tags: [Channels]
+      operationId: queueChannelOutbound
+      x-acp-scope: operator
+      x-acp-risk: medium
+      summary: Enqueue one outbound message on a binding
+      description: >-
+        Normalizes to one of the five ordered kinds (message|question|error|
+        files|idle) and enqueues it on the binding's bounded per-binding queue.
+        The call returns 202 without waiting for the platform send; overflow is
+        recorded as channel.dropped. An inbound-only binding returns 422
+        channel_one_way.
+      parameters:
+        - name: binding_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelOutboundCreate'
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelOutboundResult'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /v1/sessions/{session_id}/supervision:
     parameters:
       - $ref: '#/components/parameters/SessionId'
@@ -2967,6 +3036,53 @@ components:
             last_outbound_at:
               type: string
               format: date-time
+
+    ChannelInboundCreate:
+      type: object
+      required: [platform_message_id, text]
+      properties:
+        platform_message_id:
+          type: string
+          description: Platform-side message id; the dedup key within one binding.
+        text:
+          type: string
+        meta:
+          type: object
+          additionalProperties: true
+          description: Optional platform metadata (for example sender).
+
+    ChannelInboundResult:
+      type: object
+      required: [status, binding_id]
+      properties:
+        status:
+          type: string
+          enum: [accepted, duplicate]
+        binding_id:
+          type: string
+
+    ChannelOutboundCreate:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [message, question, error, files, idle]
+        text:
+          type: string
+        meta:
+          type: object
+          additionalProperties: true
+
+    ChannelOutboundResult:
+      type: object
+      required: [status, binding_id]
+      properties:
+        status:
+          type: string
+          enum: [queued]
+        binding_id:
+          type: string
 
     SupervisionPolicy:
       type: object

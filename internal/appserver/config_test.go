@@ -324,6 +324,42 @@ func TestParseConfigProductionGuard(t *testing.T) {
 	}
 }
 
+// TestRuntimeConfigRegistersBuiltinLocalChannel proves the headless server
+// wires the builtin local channel only outside production: it has no connector
+// trust boundary and must not be an arbitrary turn-injection path in prod.
+func TestRuntimeConfigRegistersBuiltinLocalChannel(t *testing.T) {
+	dev, err := ParseConfig(nil, envMap(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	factory := runtimeConfig(dev).ChannelModules["local"]
+	if factory == nil {
+		t.Fatalf("dev runtimeConfig missing local channel module")
+	}
+	man := factory().Manifest()
+	if man.Key != "local" || man.Kind != "channel" || man.Integration != "builtin" {
+		t.Fatalf("local manifest=%+v", man)
+	}
+
+	prod, err := ParseConfig(nil, envMap(map[string]string{
+		"ACP_PROD_ENV":                    "prod",
+		"ACP_PROD_TOKEN":                  "0123456789abcdef0123456789abcdef",
+		"ACP_PROD_WORKSPACE":              "prod-ws",
+		"ACP_PROD_WORKSPACE_MAX_SESSIONS": "1",
+		"ACP_PROD_WORKSPACE_DAILY_TURNS":  "1",
+	}))
+	if err != nil {
+		t.Fatalf("prod config: %v", err)
+	}
+	prodRC := runtimeConfig(prod)
+	if _, ok := prodRC.ChannelModules["local"]; ok {
+		t.Fatalf("production registered builtin local channel: %v", prodRC.ChannelModules)
+	}
+	if len(prodRC.ChannelModules) != 0 {
+		t.Fatalf("production ChannelModules=%v want empty", prodRC.ChannelModules)
+	}
+}
+
 // TestRuntimeConfigCarriesProductionPolicy proves the composition root forwards
 // the guarded default into supervisor.Options instead of dropping it.
 func TestRuntimeConfigCarriesProductionPolicy(t *testing.T) {

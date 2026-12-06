@@ -758,6 +758,13 @@ func (h *Host) stopBindingRuntime(id string) {
 	}
 }
 
+// GetBinding returns one binding projection scoped to the workspace/environment.
+// The public inbound/outbound data plane resolves the target binding through it
+// before calling Ingest/Deliver, so a foreign id stays 404.
+func (h *Host) GetBinding(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error) {
+	return h.getBinding(ctx, env, id)
+}
+
 func (h *Host) getBinding(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error) {
 	b, err := h.getBindingRow(ctx, env, id)
 	if err != nil {

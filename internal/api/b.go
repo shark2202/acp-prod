@@ -30,7 +30,8 @@ type SenderAdmin interface {
 }
 
 // ChannelAdmin is the structural channel/binding surface (B). channel-host
-// satisfies it directly.
+// satisfies it directly. GetBinding scopes a binding lookup to the authenticated
+// environment; Ingest/Deliver drive the public channel data plane.
 type ChannelAdmin interface {
 	CreateChannel(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
 	GetChannel(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
@@ -39,8 +40,11 @@ type ChannelAdmin interface {
 	StartChannel(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
 	StopChannel(ctx context.Context, env ports.EnvScope, id, reason string) (map[string]any, error)
 	CreateBinding(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	GetBinding(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
 	ListBindings(ctx context.Context, env ports.EnvScope, limit int) ([]map[string]any, error)
 	DeleteBinding(ctx context.Context, env ports.EnvScope, id string) error
+	Ingest(ctx context.Context, in ports.Inbound) error
+	Deliver(ctx context.Context, out ports.Outbound) error
 }
 
 // PluginAdmin is the structural plugin host surface (B).
@@ -79,6 +83,10 @@ func (s *Server) routesB() {
 	s.mux.HandleFunc("POST /v1/channel-bindings", s.handleCreateBinding)
 	s.mux.HandleFunc("GET /v1/bindings", s.handleListBindings)
 	s.mux.HandleFunc("DELETE /v1/bindings/{id}", s.handleDeleteBinding)
+	// Public channel data plane: one edge for platform inbound, one for outbound
+	// delivery through the binding's ordered queue.
+	s.mux.HandleFunc("POST /v1/channel-bindings/{id}/inbound", s.handleChannelInbound)
+	s.mux.HandleFunc("POST /v1/channel-bindings/{id}/outbound", s.handleChannelOutbound)
 
 	// Plugins (admin-only install/start/stop/upgrade — PL3).
 	s.mux.HandleFunc("POST /v1/plugins", s.handleInstallPlugin)
@@ -573,6 +581,105 @@ func (s *Server) handleDeleteBinding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- public channel data plane ----------------------------------------------
+
+// handleChannelInbound serves POST /v1/channel-bindings/{id}/inbound: a
+// platform connector hands one inbound message to the binding, which dedups by
+// platform_message_id and injects a source=channel turn.
+func (s *Server) handleChannelInbound(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:write", "binding")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	id := r.PathValue("id")
+	// Resolve the binding in the authenticated scope first: a foreign or
+	// unknown id is a 404 and never reaches the channel host.
+	binding, err := s.deps.ChannelAdmin.GetBinding(r.Context(), envScope(p), id)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	text := strVal(body["text"])
+	if strings.TrimSpace(text) == "" {
+		writeProblem(w, r, validationFailed("text is required", "/text"))
+		return
+	}
+	platformMessageID := strVal(body["platform_message_id"])
+	if platformMessageID == "" {
+		writeProblem(w, r, validationFailed("platform_message_id is required", "/platform_message_id"))
+		return
+	}
+	meta, _ := body["meta"].(map[string]any)
+	if err := s.deps.ChannelAdmin.Ingest(r.Context(), ports.Inbound{
+		BindingRef: ports.BindingRef{
+			WorkspaceID:   p.WorkspaceID,
+			EnvironmentID: p.EnvironmentID,
+			ChannelID:     strVal(binding["channel_id"]),
+			BindingID:     id,
+		},
+		Kind:              "message",
+		Text:              text,
+		PlatformMessageID: platformMessageID,
+		Meta:              meta,
+	}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	// Ingest is idempotent: a duplicate platform message id is a 202 accepted
+	// hit too (no second turn is created).
+	writeJSON(w, http.StatusAccepted, map[string]any{"status": "accepted", "binding_id": id})
+}
+
+// handleChannelOutbound serves POST /v1/channel-bindings/{id}/outbound: it
+// normalizes one of the five ordered kinds and enqueues it on the binding's
+// bounded queue. The request path never waits for the platform send.
+func (s *Server) handleChannelOutbound(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requireScope(w, r, "channels:write", "binding")
+	if !ok {
+		return
+	}
+	if s.deps.ChannelAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	id := r.PathValue("id")
+	binding, err := s.deps.ChannelAdmin.GetBinding(r.Context(), envScope(p), id)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	meta, _ := body["meta"].(map[string]any)
+	if err := s.deps.ChannelAdmin.Deliver(r.Context(), ports.Outbound{
+		BindingRef: ports.BindingRef{
+			WorkspaceID:   p.WorkspaceID,
+			EnvironmentID: p.EnvironmentID,
+			ChannelID:     strVal(binding["channel_id"]),
+			BindingID:     id,
+		},
+		Kind: strVal(body["kind"]),
+		Text: strVal(body["text"]),
+		Meta: meta,
+	}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"status": "queued", "binding_id": id})
 }
 
 // --- plugins ----------------------------------------------------------------

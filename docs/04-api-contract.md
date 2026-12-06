@@ -216,6 +216,8 @@ Scopes 采用 `resource:action`：`sessions:read`、`sessions:write`、`turns:wr
 | GET | `/v1/channels/{channel_id}/health` | 心跳/最近错误 |
 | POST | `/v1/channel-bindings` | 绑定会话与平台目标 |
 | GET | `/v1/channel-bindings` | 列表（按 channel / session） |
+| POST | `/v1/channel-bindings/{binding_id}/inbound` | 平台入站：按 `platform_message_id` 去重并注入 `source=channel` 回合，202 |
+| POST | `/v1/channel-bindings/{binding_id}/outbound` | 出站入队：5 类有序有界，202（不等待平台发送） |
 | PATCH | `/v1/channel-bindings/{binding_id}` | 更新 allowlist/方向/状态 |
 | DELETE | `/v1/channel-bindings/{binding_id}` | 解绑 |
 
