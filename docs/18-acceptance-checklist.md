@@ -16,11 +16,11 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 106 |
-| OpenAPI path / op | 57 / 78 |
-| OpenAPI 已路由 | 78 / 78（缺 0） |
+| `/v1` 路由 | 108 |
+| OpenAPI path / op | 59 / 80 |
+| OpenAPI 已路由 | 80 / 80（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 520（internal）/ 521（internal+cmd） |
+| 测试函数 | 526（internal）/ 527（internal+cmd） |
 | CLI case 标签（含嵌套） | 91 |
 | docs（00–18） | 19 |
 
@@ -545,6 +545,15 @@ FR 域计数（供 §1 行校验）：
 - [ ] **FR-SEN14 仍 GAP**：process 形态 notifier、三形态互换的公共面、独立黑盒验收尚未实现；不得据 K2 硬化宣称 FR-SEN14 PASS。
 - [ ] 残余：`ACP_PROD_IS_PRODUCTION=1` 单独使用会要求 `ACP_PROD_ENV=prod` 显式设置；prod 守卫不做凭据轮换（部署层职责）。
 
+### P63 公共 channel 数据面（C3/C5）— **已交付**
+
+- [x] **FR-C3 PASS**（`ACC-87`）：`POST /v1/channel-bindings/{binding_id}/outbound` 接受 `message|question|error|files|idle` 五类，202 入队，`channel.outbound` 事件按 binding 严格递增 seq；未知 kind 在 `/kind` 422；每 binding 有界队列溢出仍发 `channel.dropped`（单测 `TestC3_BoundedQueueLocalModuleDelay` 5 次稳定）。
+- [x] **FR-C5 PASS**（`ACC-88`）：`outbound_only` 通道的 `POST .../inbound` 返回 422 `channel_one_way`，不注入回合；`inbound` 方向 binding 的出站同样 422（单测覆盖）。
+- [x] 新增内置 `local` 通道模块（`internal/channel-host/local.go`），仅非生产注册；生产 `runtimeConfig` 不注册 local，避免 `channels:write` 绕过平台连接器信任边界。
+- [x] 新增 `POST /v1/channel-bindings/{binding_id}/inbound` 与 `.../outbound`，OpenAPI 2 路径 + 4 schema，`docs/04` 路由表同步；入站按 `(binding_id, platform_message_id)` 去重。
+- [ ] **FR-C8 仍 GAP**：builtin/source/process 三形态的 process 通道模块尚未接到 Host，三形态互换未黑盒验证；`local` 只证明 builtin。
+- [ ] 残余：`local` 为测试/运维通道，不实现平台 SDK；生产需安装真实 source/process 模块。
+
 ### P6 独立 D 验收 — 待外部
 
 - [ ] 非实现方派单的只读验证者，按 PRD §12.4 复跑 `295d03e`/当前 HEAD，产出 `VERDICT: PASS` 与证据。
@@ -556,7 +565,7 @@ FR 域计数（供 §1 行校验）：
 
 ## 7. 维护与判定
 
-- **独立黑盒验收工程**：`acceptance/`（83 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**83 PASS / 0 FAIL**；FR 已映射 109/116，其余 7 明确为 GAP（FR-ACC4、C3、C5、C6、C7、C8、SEN14）。它不替代 P6 外部独立 VERDICT。
+- **独立黑盒验收工程**：`acceptance/`（85 个场景 + 116 FR 注册表）；每次运行写 `acceptance/reports/acceptance-<UTC>.html` 与时间戳 JSON（失败/阻塞也落盘）；只有全量运行更新 `latest.html`/`latest.json`。当前基线：**85 PASS / 0 FAIL**；FR 已映射 111/116，其余 5 明确为 GAP（FR-ACC4、C6、C7、C8、SEN14）。它不替代 P6 外部独立 VERDICT。
 - 数字（FR 数、`/v1` 路由、OpenAPI op、已路由、MCP 工具、测试函数、CLI case 标签、docs 数）由 `python3 scripts/gen_acceptance_matrix.py --write` 写入 `BEGIN:auto` 块；`--check` 在门禁中失败即阻断。
 - 手工维护：每行的「状态 / 缺口」、以及新增功能域时补一行；脚本会校验每个 FR 域的行含正确的 `FR-X1–Xn（n）` 计数串。
 - 交付判定仍按 PRD §12.1（发布级）与 §12.4（变更级 DoD）；本矩阵只是盘点，不替代独立 VERDICT。

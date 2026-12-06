@@ -118,6 +118,8 @@ sources:
 | Channel 健康 | `GET /v1/channels/{channel_id}/health` | `channels:read` | contract | 实现状态待探测 |
 | Binding 列表 | `GET /v1/channel-bindings` | `channels:read` | live | — |
 | Binding 创建 | `POST /v1/channel-bindings` | `channels:write` | live | 重复目标替换旧绑定；仅并发竞态 409 |
+| Channel 入站 | `POST /v1/channel-bindings/{binding_id}/inbound` | `channels:write` | live | 202；按 `platform_message_id` 去重；单向 422 |
+| Channel 出站 | `POST /v1/channel-bindings/{binding_id}/outbound` | `channels:write` | live | 202 入队；5 类有序有界；单向 422 |
 | Binding 删除 | `DELETE /v1/channel-bindings/{binding_id}` | `channels:write` | contract | 实现状态待探测 |
 | Sender 列表 | `GET /v1/senders` | `senders:read` | live | — |
 | Sender 创建 | `POST /v1/senders` | `senders:write` | live | — |

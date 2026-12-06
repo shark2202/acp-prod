@@ -9247,6 +9247,129 @@ def case_production_guard(ctx: CaseContext) -> list[str]:
         fixture.cleanup()
 
 
+def case_channel_outbound_data_plane(ctx: CaseContext) -> list[str]:
+    """FR-C3: the public outbound edge accepts all five kinds, in order.
+
+    A real dev server runs the builtin local channel; the binding's ordered
+    worker records each delivery and emits channel.outbound with a strictly
+    increasing seq. Unknown kinds are rejected at /kind before the queue.
+    """
+    sid, _ = _create_session(ctx, "acceptance-c3-outbound")
+    channel = _json(
+        ctx.http.post(
+            "/v1/channels",
+            {
+                "key": "acceptance-c3-outbound",
+                "kind": "chat",
+                "name": "C3 outbound",
+                "plugin": "local",
+                "direction": "bidirectional",
+            },
+        ),
+        201,
+        "create C3 channel",
+    )
+    channel_id = channel.get("id")
+    require(bool(channel_id), f"C3 channel={channel}")
+    started = ctx.http.post(f"/v1/channels/{channel_id}/start", {})
+    require(started.status == 200, f"C3 start status={started.status} body={started.text[:300]}")
+    binding = _json(
+        ctx.http.post(
+            "/v1/channel-bindings",
+            {"channel": channel_id, "session": sid, "target": {"chat": "c3-room"}},
+        ),
+        201,
+        "create C3 binding",
+    )
+    binding_id = binding.get("id")
+    require(bool(binding_id), f"C3 binding={binding}")
+
+    conn, resp = _sse_open_query(ctx, "/v1/events?types=channel.outbound")
+    try:
+        kinds = ("message", "question", "error", "files", "idle")
+        seqs: list[int] = []
+        for kind in kinds:
+            sent = ctx.http.post(
+                f"/v1/channel-bindings/{binding_id}/outbound",
+                {"kind": kind, "text": f"c3-{kind}"},
+            )
+            require(sent.status == 202, f"C3 outbound {kind} status={sent.status} body={sent.text[:300]}")
+        for kind in kinds:
+            view = _sse_read_until_view(
+                resp,
+                lambda v, kind=kind: v.get("type") == "channel.outbound"
+                and isinstance(v.get("data"), dict)
+                and v["data"].get("binding_id") == binding_id
+                and v["data"].get("kind") == kind,
+                timeout=15.0,
+            )
+            if view is None:
+                raise AcceptanceFailure(f"C3 channel.outbound {kind} not observed")
+            seqs.append(int(view["data"].get("seq") or 0))
+        require(seqs == sorted(seqs) and len(set(seqs)) == len(seqs), f"C3 seqs={seqs}")
+
+        bad = ctx.http.post(
+            f"/v1/channel-bindings/{binding_id}/outbound",
+            {"kind": "bogus", "text": "x"},
+        )
+        require(bad.status == 422, f"C3 bad kind status={bad.status} body={bad.text[:300]}")
+        require("/kind" in _problem_fields(bad.json()), f"C3 bad kind fields={_problem_fields(bad.json())}")
+        return [
+            f"channel={channel_id} started; binding={binding_id}",
+            f"five kinds accepted 202 and observed as channel.outbound with ordered seqs={seqs}",
+            "unknown outbound kind=422 at /kind",
+        ]
+    finally:
+        try:
+            conn.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def case_channel_one_way(ctx: CaseContext) -> list[str]:
+    """FR-C5: a one-way channel is never used in the unsupported direction."""
+    sid, _ = _create_session(ctx, "acceptance-c5-one-way")
+    channel = _json(
+        ctx.http.post(
+            "/v1/channels",
+            {
+                "key": "acceptance-c5-outbound-only",
+                "kind": "chat",
+                "name": "C5 one way",
+                "plugin": "local",
+                "direction": "outbound_only",
+            },
+        ),
+        201,
+        "create C5 channel",
+    )
+    channel_id = channel.get("id")
+    require(bool(channel_id), f"C5 channel={channel}")
+    binding = _json(
+        ctx.http.post(
+            "/v1/channel-bindings",
+            {"channel": channel_id, "session": sid, "target": {"chat": "c5-room"}},
+        ),
+        201,
+        "create C5 binding",
+    )
+    binding_id = binding.get("id")
+    require(bool(binding_id), f"C5 binding={binding}")
+
+    rejected = ctx.http.post(
+        f"/v1/channel-bindings/{binding_id}/inbound",
+        {"platform_message_id": "c5-msg-1", "text": "must not enter"},
+    )
+    require(rejected.status == 422, f"C5 inbound status={rejected.status} body={rejected.text[:300]}")
+    require(rejected.json().get("code") == "channel_one_way", f"C5 inbound problem={rejected.text[:300]}")
+    require(_session_turns(ctx, sid) == [], "C5 outbound-only inbound created a turn")
+
+    return [
+        f"channel={channel_id} direction=outbound_only; binding={binding_id}",
+        "inbound=422 channel_one_way and no turn was injected",
+    ]
+
+
 CASES: list[Case] = [
     Case(
         id="ACC-01",
@@ -10090,6 +10213,29 @@ CASES: list[Case] = [
             "no-dev-seed clauses of FR-ENV5."
         ),
         fn=case_production_guard,
+    ),
+    Case(
+        id="ACC-87",
+        title="Channel data plane: five outbound kinds ordered on a local channel",
+        requirements=("FR-C3",),
+        description=(
+            "A dev server starts the builtin local channel, binds a session, and the public "
+            "outbound edge accepts message|question|error|files|idle with 202. Real SSE "
+            "channel.outbound events carry the binding id and strictly increasing seqs. An "
+            "unknown kind is a 422 at /kind and never reaches the module."
+        ),
+        fn=case_channel_outbound_data_plane,
+    ),
+    Case(
+        id="ACC-88",
+        title="Channel one-way: outbound-only binding rejects inbound with no turn",
+        requirements=("FR-C5",),
+        description=(
+            "A real outbound_only local channel is bound to a session; POST inbound returns "
+            "422 channel_one_way and the session has no turn. This pins the direction guard "
+            "at the public data plane, not only inside the host."
+        ),
+        fn=case_channel_one_way,
     ),
     Case(
         id="ACC-47",
