@@ -79,7 +79,7 @@ export ACP_PROD_TOKEN='<bearer-token>'
 
 `app doctor` 打印版本、内嵌 UI 状态、DB/配置/Agent 路径与 token 是否存在（不回显值）。
 
-> **TUI**：本产品是 headless runtime，不包含内置 TUI；TUI 是外部的
+> **TUI**：核心 runtime 是 headless，不包含内置 TUI；单二进制 `app` 已内嵌 WebUI。TUI 是外部的
 > Claude Code / Codex / Pi-Agent，通过 `/v1` 或 ACP 网关使用运行时。
 > 需要第一方 TUI 时，它是独立的新客户端工程，不在 `app` 交付内。
 

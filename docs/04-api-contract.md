@@ -8,7 +8,7 @@ status: stable
 
 # 04 · API 契约
 
-API 是本产品唯一的控制面契约。TUI、CLI、SDK、第三方集成都调用同一套 `/v1`；没有“内部接口”。产品无自带 UI。
+API 是本产品唯一的控制面契约。TUI、CLI、SDK、第三方集成都调用同一套 `/v1`；没有“内部接口”。核心 runtime 无自带特权 UI，`app` 集成 WebUI/CLI 也只是公开 API 客户端。
 
 ## 1. 通用约定
 
@@ -737,9 +737,9 @@ Content-Type: application/json
 - **SSE 是单向降级出口**：仅用于只能走 HTTP 的客户端或 WS 不可用时的回退；两者**共享同一 `seq` 游标**——SSE 的 `Last-Event-ID` 等价于 WS 的 `resume_from`，可跨协议续传。
 - WS 的连接建立、帧信封、订阅过滤、有序/去重/续传窗口、背压与关闭码，见 [12-access-plane.md §3](12-access-plane.md)；本节的 SSE 细节作为降级形态保持一致，不另立第二套事件语义。
 
-## 5. 控制面与客户端的关系（无自带 UI）
+## 5. 控制面与客户端的关系（headless 核心 + App 集成 WebUI）
 
-- 产品没有自带 UI；所有客户端（TUI、CLI、SDK、第三方）都只通过公开 `/v1` 操作，不允许调用内部 RPC 或数据库。
+- 核心 runtime 没有自带特权 UI；`app` 内嵌 WebUI/CLI、TUI、SDK、第三方都只通过公开 `/v1` 操作，不允许调用内部 RPC 或数据库。
 - 认证统一用 Bearer：API Key，或交互式 CLI/TUI 经 OIDC 换取的短期 token；不再有浏览器 cookie 会话。
 - 一次典型会话交互 = `GET snapshot` + WS/SSE + `POST turns` + `GET/POST approvals`；TUI 只是把这些调用包成顺手的样子。
 - “升级收件箱”就是 `GET /v1/escalations?status=open`；回复就是 `POST reply/resolve`。

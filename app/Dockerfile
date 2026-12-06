@@ -2,7 +2,7 @@
 FROM node:22-alpine AS webui
 WORKDIR /src
 COPY webui/package.json webui/package-lock.json webui/.npmrc ./webui/
-RUN cd webui && npm ci --no-audit --no-fund
+RUN cd webui && NODE_ENV=development npm ci --include=dev --no-audit --no-fund
 COPY webui ./webui
 RUN cd webui && npm run build
 

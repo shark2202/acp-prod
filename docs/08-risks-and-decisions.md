@@ -35,17 +35,17 @@ status: stable
 - 负面：必须做进程上限与回收；崩溃影响面更大；凭证存活更久；断点恢复依赖 ACP 能力。
 - 约束：没有 `idle_ttl` / `max_resident_sessions` / 看门狗的常驻实现不允许上线。
 
-### ADR-003：无自带 UI，TUI / API / 文件 / MCP 同权
+### ADR-003：Headless 核心 + 单二进制 App，TUI / API / 文件 / MCP 同权
 
-**状态**：已定（修订自早期“Web 控制台是主入口”）。
+**状态**：已定（修订自早期“Web 控制台是主入口”；2026-12-06 再修订：`app` 集成 WebUI 作为单一产品交付，核心 runtime 仍 headless）。
 
-**背景**：产品本质是一个运行时（harness），UI 不该被塞进运行时；而用户已经在 Claude Code / Codex / Pi-Agent 这类 TUI 里工作。早期设想带 Web 控制台，会把呈现与契约绑死，也让运行时背上前端负担。
+**背景**：产品本质是一个运行时（harness），UI 不该被塞进运行时；而用户已经在 Claude Code / Codex / Pi-Agent 这类 TUI 里工作。早期设想带 Web 控制台，会把呈现与契约绑死，也让运行时背上前端负担。现在的交付决定是：核心 runtime 保持 headless，单二进制 `app` 把 runtime、内嵌 WebUI 与 CLI 集成在一起，作为同一个产品的默认客户端。
 
-**决策**：产品是 headless runtime，**不捆绑任何自带 UI**。所有能力经公开 `/v1` + JSON 文件 + MCP 暴露；TUI 只是这些能力的客户端之一，且与 ACP 共用同一 agent 内核。任何客户端里都不做隐藏能力。
+**决策**：核心 runtime 是 headless，**不设特权 UI**；交付形态 `app` 集成内嵌 WebUI + CLI。所有能力经公开 `/v1` + JSON 文件 + MCP 暴露；WebUI、TUI 都只是这些能力的客户端之一，且与 ACP 共用同一 agent 内核。任何客户端里都不做隐藏能力。
 
 **后果**：
-- 正面：运行时与界面解耦；契约驱动；自动化与人工同一套语义；可测试；TUI 可直接复用。
-- 负面：没有开箱即用的图形界面，呈现交给 TUI/SDK/第三方。
+- 正面：核心运行时与界面解耦；`app` 提供开箱即用的默认 WebUI；契约驱动；自动化与人工同一套语义；可测试；TUI 可直接复用。
+- 负面：`app` 需要维护内嵌 WebUI 与前端构建；独立界面仍交给 TUI/SDK/第三方。
 - 约束：新增能力必须先有 API 端点 + JSON schema 设计；不能先做某个客户端的私有功能。
 
 ### ADR-004：Go 单实现
@@ -58,7 +58,7 @@ status: stable
 
 **后果**：
 - 正面：单二进制、进程管理简单、部署轻。
-- 负面：没有自带 UI；TypeScript SDK 仍需维护（供 TUI/第三方消费）；部分生态库不如 Python 丰富。
+- 负面：核心 runtime 没有自带 UI；单二进制 `app` 需要维护内嵌 WebUI；TypeScript SDK 仍需维护（供 TUI/第三方消费）；部分生态库不如 Python 丰富。
 
 ### ADR-005：SQLite + Outbox 为 v1 事实源，Postgres 用于规模化
 
@@ -240,7 +240,7 @@ status: stable
 
 **状态**：已定。
 
-**背景**：产品是无自带 UI 的常驻运行时。实际访问渠道不止一个：人写 JSON 文件、程序调 `/v1`、客户端要双向实时（不只是收事件）、运维要 CLI、本地又要落 SQLite。如果每个渠道各自实现一套读写与状态，就会出现“文件一套、API 另一套、WS 又一套”的分裂，破坏 generation/事件/审计的单源性。详见 [12-access-plane.md](12-access-plane.md)。
+**背景**：产品核心是无自带 UI 的常驻运行时；交付形态 `app` 集成 WebUI/CLI。实际访问渠道不止一个：人写 JSON 文件、程序调 `/v1`、客户端要双向实时（不只是收事件）、运维要 CLI、本地又要落 SQLite。如果每个渠道各自实现一套读写与状态，就会出现“文件一套、API 另一套、WS 又一套”的分裂，破坏 generation/事件/审计的单源性。详见 [12-access-plane.md](12-access-plane.md)。
 
 **决策**：所有接入面都必须落到**同一个资源服务**：同一次 generation CAS、同一事件日志（`seq`）、同一审计、同一幂等键语义。业务写面记为 `surface ∈ {file, api, mcp, cli, ws}`；**SQLite 不是业务写面**——它是唯一的本地持久层与事实存储，只由 runtime 写，外部仅通过 CLI 做只读/备份/完整性检查。WebSocket（`/v1/ws`，子协议 `acp.realtime.v1`）是**双向实时主通道**，SSE 是**单向降级出口**，两者共享同一 `seq` 游标（`Last-Event-ID` ≡ `resume_from`），可跨协议续传。WS 上的轻量命令（`turn.create` / `turn.cancel` / `approval.decide` / `escalation.reply` / `session.snapshot`）映射到既有 REST 语义，写入同样要求 `idempotency_key`。
 
@@ -253,13 +253,13 @@ status: stable
 
 **状态**：已定。
 
-**背景**：运维与人需要一个舒服的命令行入口，但产品原则要求“机制即 API”“无自带 UI”。若把 CLI 做成自带状态、独立语义的客户端，它就会漂移成第二个事实源。
+**背景**：运维与人需要一个舒服的命令行入口，但产品原则要求“机制即 API”“核心 headless”。若把 CLI 做成自带状态、独立语义的客户端，它就会漂移成第二个事实源。
 
 **决策**：`acp-prod` CLI 是**薄客户端**：每条命令都翻译成公开 `/v1`（或 WS 命令）的调用，不持有自己的资源模型、不做本地缓存作为权威、不新增服务端没有的能力。配置存 `~/.config/acp-prod/config.json`（0600），支持多 profile 与显式环境；退出码固定（0 成功 / 2 用法 / 3 未找到 / 4 认证授权 / 5 冲突 / 6 前置条件 / 7 限流 / 8 超时 / 9 服务不可用，权威定义见 [12-access-plane.md §6.5](12-access-plane.md)）。它服务于脚本与人类操作，不承担交互式 TUI 的职责。
 
 **后果**：
 - 正面：CLI 与 SDK/API 同源，契约测试可复用；不会成为特权后门。
-- 负面：CLI 能力受 API 边界约束（刻意为之）；复杂交互仍交给 TUI/第三方。
+- 负面：CLI 能力受 API 边界约束（刻意为之）；复杂交互仍交给 `app` WebUI/TUI/第三方客户端。
 - 约束：CLI 的关键路径纳入与 SDK 相同的契约测试；任何 API 语义变更同步反映到 CLI，防止漂移（见 R27）。
 
 ### ADR-021：Channel 与 Sentinel 插件化/模块化
@@ -313,7 +313,7 @@ status: stable
 
 **状态**：已定。
 
-**背景**：ACP 的认证在 v1 是 `authenticate` / `logout`，v2 改为 `auth/login` / `auth/logout`，由 Client 调用来完成 Agent 认证；还包含“终端认证”（Client 在交互式终端复现 agent 调用，需声明 `auth.terminal`）。这些方法跨版本命名不同，且要求 Client 介入交互式认证流程。ACP Prod 是无自带 UI 的常驻运行时，凭据已由配置层（env / `secret_ref`）在进程启动时注入，协议内认证既多余又制造版本分化与交互面。详见 [10-acp-capabilities.md](10-acp-capabilities.md) §13。
+**背景**：ACP 的认证在 v1 是 `authenticate` / `logout`，v2 改为 `auth/login` / `auth/logout`，由 Client 调用来完成 Agent 认证；还包含“终端认证”（Client 在交互式终端复现 agent 调用，需声明 `auth.terminal`）。这些方法跨版本命名不同，且要求 Client 介入交互式认证流程。ACP Prod 是核心 headless 的常驻运行时，凭据已由配置层（env / `secret_ref`）在进程启动时注入，协议内认证既多余又制造版本分化与交互面。详见 [10-acp-capabilities.md](10-acp-capabilities.md) §13。
 
 **决策**：**禁用 ACP 认证方法**。我们不实现、不调用 `authenticate` / `auth/login` / `logout` / `auth/logout`，也不声明 `auth.terminal` Client 能力；凭据一律经环境变量 / `secret_ref` 在进程启动时注入。声明了非空 `authMethods` 但仍可匿名工作的 agent 不受影响；若 agent 不认证就无法工作，握手后明确失败（`session.failed` + 明确错误，提示改用 env / `secret_ref`），不回退到协议认证。需要 ACP 认证才可用的会话不在 v1 支持范围。
 
@@ -440,7 +440,7 @@ status: stable
 | --- | --- | --- | --- | --- |
 | Q1 | v1 是否强制要求容器隔离 agent？ | 影响安全承诺与部署复杂度 | 产品 + 安全 | 不做默认；企业版可选 |
 | Q2 | v1 是否以单机 file + SQLite 为基线？ | 决定默认部署与代码分支 | 工程 | 是（参考 Hive）；SQLite 为 v1 默认与主要路径，Postgres 为规模化等价后端 |
-| Q3 | 是否提供官方 UI / SDK？ | 影响获客与易用性 | 产品 | 不捆绑 UI；开源核心运行时 + TypeScript SDK，界面交给 TUI/第三方 |
+| Q3 | 是否提供官方 UI / SDK？ | 影响获客与易用性 | 产品 | 核心 runtime 不设特权 UI；单二进制 `app` 集成默认 WebUI，开源核心 + TypeScript SDK；独立界面仍交给 TUI/第三方 |
 | Q4 | Sentinel 分类器是否默认独立小模型？ | 影响成本与准确性 | 产品 + 算法 | 默认复用会话模型，可配置独立模型 |
 | Q5 | 是否支持 ACP 远程传输？ | 影响跨机部署 | 工程 | v1 不做；等上游稳定 |
 | Q6 | 邮件是否只做通知，不做营销？ | 影响合规与滥用风险 | 产品 | v1 只做通知/事务邮件 |

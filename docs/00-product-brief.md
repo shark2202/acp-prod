@@ -27,9 +27,9 @@ Hive 在自己的架构里把这些问题解过一遍：单执行原语、事件
 1. 以**常驻会话**的形式活着；
 2. 被 **trigger / webhook / channel / email** 从外部唤醒；
 3. 在无人值守时被 **sentinel** 持续监督；
-4. 全过程通过 **HTTP API + JSON 配置** 被管理、观察和审计（产品本身无自带 UI）。
+4. 全过程通过 **HTTP API + JSON 配置** 被管理、观察和审计（核心 runtime 无自带特权 UI；单二进制 `app` 集成 WebUI 作为默认客户端）。
 
-一句话：**Agent 引擎用别人的，运行时用我们的；界面也用别人的（TUI / 自建）。**
+一句话：**Agent 引擎用别人的，运行时用我们的；界面默认随 `app` 内嵌 WebUI，也支持 TUI / 自建客户端。**
 
 ## 3. 目标用户
 
@@ -53,14 +53,14 @@ Hive 在自己的架构里把这些问题解过一遍：单执行原语、事件
 
 ## 5. 产品形态
 
-**Headless 运行时，服务端部署；无自带 UI（harness as a service）。**
+**Headless 运行时核心；单二进制 App 集成 WebUI/CLI 交付（harness as a service）。**
 
-- 产品是一个可执行的服务进程（`acp-prod serve`）加一套 HTTP API；不捆绑 Web 控制台、桌面端或移动端。
+- 产品核心是一个可执行的服务进程（`acp-prod serve`）加一套 HTTP API；交付形态 `app` 把 runtime、内嵌 WebUI 与 CLI 集成为单二进制；不交付独立 Web 控制台、桌面端或移动端。
 - 对外契约收敛为两类入口：**JSON 文件**（声明式配置）+ **HTTP API**（`/v1`，含 WebSocket 双向实时；CLI 是它的薄客户端）。第三方系统用同一套 API；外部事件走 `https://<host>/hooks/{key}`。五个接入面（CLI / API / WS / 文件 / SQLite）的统一契约见 [12-access-plane.md](12-access-plane.md)。
-- **控制面是 TUI**：人在 Claude Code / Codex / Pi-Agent 等既有终端 agent 里完成设计与配置——编辑 JSON、调用 API、查看事件流。**TUI 与 ACP 共用同一 agent 内核**（同一个 agent 二进制 / adapter），运行时把这个内核变成可常驻、可被事件唤醒、可被 API 驱动的服务，而不是另造一个引擎。
+- **客户端默认是 App 内嵌 WebUI，也可用 TUI**：人在 `app` WebUI 或 Claude Code / Codex / Pi-Agent 等终端 agent 里完成设计与配置——编辑 JSON、调用 API、查看事件流。**TUI 与 ACP 共用同一 agent 内核**（同一个 agent 二进制 / adapter），运行时把这个内核变成可常驻、可被事件唤醒、可被 API 驱动的服务，而不是另造一个引擎。
 - 声明式配置：工作区有一份人类可编辑的 JSON 配置目录（`triggers.json`、`senders.json`、`webhooks.json`、`channels.json`、`supervision.json` 等），支持 Git 评审、离线编辑与冲突检测。
 - MCP：每个 ACP 会话可以注入 `acp_prod` MCP server，agent 用工具自主创建/修改自己的触发器、Webhook、发件器、通道，并在任务完成时用 `acp_session_complete` 显式声明；高风险动作进入人工审批。**升级回复与监督策略修改不暴露给 agent**（防止被监督方自解升级/关闭监督）。
-- 可观测性通过 events（WS 主 / SSE 降级 / API）、结构化日志、Prometheus 指标、审计暴露；任何图形界面都由 SDK/第三方基于 API 自建，`web` channel 只是默认通知出口，不是产品 UI。
+- 可观测性通过 events（WS 主 / SSE 降级 / API）、结构化日志、Prometheus 指标、审计暴露；任何图形界面都只经公开 API，`app` 内嵌 WebUI 是默认客户端，SDK/第三方可自建；`web` channel 只是默认通知出口，不是控制面。
 - 环境隔离：**dev / test / uat / prod 是硬边界**；默认一环境一部署（独立 DB、存储、密钥、config、ingress），配置跨环境提升只走显式 export/apply，运行态不共享。
 - **v1 基线：单机模式（参考 Hive）**——一个二进制进程 + **JSON 文件 + SQLite（WAL）** + 本机 ACP agent；零外部依赖，配置以文件为权威，运行时状态、事件、队列、outbox 都落在同一个 SQLite 文件与本地目录。这是默认与首选形态。
 - **规模化形态（可选，后置）**——API 无状态多副本 + Postgres + 对象存储 + 若干 runtime worker（每个 worker 托管常驻 agent 进程）+ 独立 ingress；资源与事件语义与单机完全一致，只换存储与拓扑。

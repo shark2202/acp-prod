@@ -7,7 +7,7 @@
 
 ## 1. 这是什么 / 目标
 
-交付 **ACP Prod**：headless、ACP-native、API-first、**无自带 UI** 的常驻智能体运行时（harness as a service）。不自研 agent 引擎，把外部 ACP agent 变成可常驻、可编排、可观测、可审计的服务端资源。交互只有 JSON 文件 + HTTP API（含 WS/SSE）。
+交付 **ACP Prod**：headless 核心 + 单二进制 App（runtime + 内嵌 WebUI + CLI）的常驻智能体运行时（harness as a service）。不自研 agent 引擎，把外部 ACP agent 变成可常驻、可编排、可观测、可审计的服务端资源。核心交互始终是 JSON 文件 + HTTP API（含 WS/SSE）；app 内嵌 WebUI/CLI 只是公开 API 的默认客户端。
 
 **交付模型（关键）**：按 `architecture/implementation-plan.md` 逐门推进 **A0 → A1 → A2 → A3 → B/C → D**。**每一门必须由独立对抗式验证者（默认 FAIL）复验 PASS 才算关闭**；实现者永不自评通过。详见 `OPCTEAM.md`「五条验证准则」。
 

@@ -1,7 +1,7 @@
 ---
 okf_version: "0.3"
 title: ACP Prod（工作名）
-description: 常驻智能体运行时（harness as a service）的产品、架构与接口知识库，用于查询 ACP-native、API-first、无自带 UI 的设计与契约。
+description: 常驻智能体运行时（harness as a service）的产品、架构与接口知识库，用于查询 ACP-native、API-first、headless 核心 + 单二进制 App 集成 WebUI 的设计与契约。
 ---
 
 # ACP Prod 知识库
@@ -16,3 +16,6 @@ Format (OKF) v0.3（见仓库根 [`SPEC.md`](SPEC.md)）；人类入口见 [`REA
 * [架构](architecture/index.md) - 分层与模块、端口契约、SQLite 数据 schema、FR 追溯（下推自 docs/02、03、17）
 * [详细设计](detailed-design/index.md) - 首轮 P0 核心 9 个模块的可实现详设（端口/DDL/算法/状态机/验收）
 * [WebUI（独立客户端）](webui/index.md) - 基于 acp-ui 的独立 Web UI；v1.0（P0）已验收交付，只消费公开 `/v1`
+* [App（集成交付）](app/README.md) - 单二进制 CLI + 运行时 + 内嵌 WebUI 同源交付
+* [Agent Groups（组编排）](features/agent-groups/index.md) - 默认独立、按组编排；MCP 注入 Coordinator/共享看板，不自研 agent 引擎
+* [需求本体论（Requirements Ontology）](modeling/README.md) - 静态结构（本体论）+ 动态行为（过程本体论）；同一 YAML 生成 agent JSON 与人类 HTML

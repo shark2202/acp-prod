@@ -459,7 +459,7 @@ sequenceDiagram
 
 ### 4.6 默认通知出口：inbox（API）
 
-- `web` 不是产品 UI，而是一个可选通道：WS/SSE 推送 output，`POST /v1/turns`（或 WS 命令）作为入站。TUI 或第三方可以消费它，但运行时不自带界面。
+- `web` 不是控制面 UI，而是一个可选通道：WS/SSE 推送 output，`POST /v1/turns`（或 WS 命令）作为入站。TUI 或第三方可以消费它；核心运行时不自带界面，`app` 的内嵌 WebUI 是公开 API 客户端。
 - Sentinel 的默认 `notify_order` 第一项是 `inbox`——一个经 `GET /v1/escalations` 暴露的逻辑收件箱；不依赖任何外部平台即可完成“升级 → 人回复 → 续跑”。
 - 因此 Channel 可以在 M4 才完整落地，但 Sentinel 的闭环在 M3 就能成立。
 

@@ -69,7 +69,7 @@ flowchart TB
 
 原则：**控制面可无状态多副本；运行时按会话粘性；所有跨进程协作走数据库或队列，不走内存共享。** 接入面有两种客户端形态：**API 客户端**（TUI 经 `/v1` + WS/SSE，`managed` 会话）与 **ACP 客户端**（TUI/IDE 经 **ACP 网关**，`gateway` 会话）；二者收敛到同一资源服务与同一个 ACP Supervisor，不是两套实现（§3.7）。
 
-产品是无自带 UI 的运行时（harness as a service）：同一个 agent 内核既可以在用户的 TUI（Claude Code / Codex / Pi-Agent）里交互运行，也可以被本运行时以常驻会话方式托管，并通过 `/v1` 暴露为服务。运行时**不自研引擎**，也不捆绑界面；TUI、SDK、第三方都只是同一个 API 的客户端。
+产品核心是无自带 UI 的 headless 运行时（harness as a service）：同一个 agent 内核既可以在用户的 TUI（Claude Code / Codex / Pi-Agent）里交互运行，也可以被本运行时以常驻会话方式托管，并通过 `/v1` 暴露为服务。交付形态 `app` 把 runtime、内嵌 WebUI 与 CLI 集成为单一二进制、同源进程；运行时**不自研引擎**，也不设特权界面，TUI、WebUI、SDK、第三方都只是同一个 API 的客户端。
 
 ## 2. 组件职责
 
@@ -648,7 +648,7 @@ flowchart TB
 | 数据库 | **SQLite（WAL，v1 默认）** / Postgres 16（规模化） | 单机零外部依赖、单写者事务；规模化用 JSONB、SKIP LOCKED、分区 |
 | 队列 | **SQLite 事务 + 租约列（v1 默认）** / Postgres 表 + `SKIP LOCKED`（规模化） | 单机不引入额外基础设施；规模化保留同一语义 |
 | 对象存储 | S3 兼容 | 转录/附件/审计 |
-| 客户端 SDK | TypeScript（主）/ Go | 产品无自带 UI；SDK + WS/SSE 供 TUI 与第三方自建界面 |
+| 客户端 SDK | TypeScript（主）/ Go | 核心 runtime 无自带特权 UI；`app` 内嵌 WebUI/CLI；SDK + WS/SSE 供 TUI 与第三方自建界面 |
 | 可观测 | OpenTelemetry + Prometheus | 标准化 |
 | 契约 | OpenAPI 3.1 + JSON Schema | 生成客户端与契约测试 |
 

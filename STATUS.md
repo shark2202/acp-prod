@@ -21,7 +21,7 @@ P25–P42 已交付：MCP high-risk supervision approval、file hot reload/file_
 
 ## 1. 目标
 
-交付一个 headless、ACP-native、API-first 的常驻智能体运行时（harness as a service）：不自研 agent 引擎，把外部 ACP agent 变为可常驻、可编排、可观测、可审计的服务端资源；交互只有 JSON 文件 + HTTP API（含 WS/SSE），无自带 UI。里程碑与出口判据以 `architecture/implementation-plan.md` 为准。
+交付一个 headless 核心、ACP-native、API-first 的常驻智能体运行时（harness as a service）：不自研 agent 引擎，把外部 ACP agent 变为可常驻、可编排、可观测、可审计的服务端资源；核心交互是 JSON 文件 + HTTP API（含 WS/SSE），单二进制 `app` 集成内嵌 WebUI/CLI 作为默认客户端。里程碑与出口判据以 `architecture/implementation-plan.md` 为准。
 
 ## 2. 进度（任务清单）
 

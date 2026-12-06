@@ -14,10 +14,10 @@ status: stable
 
 ## 0. 定位与范围
 
-- **产品**：ACP Prod —— ACP-native、API-first、三面同源、无自带 UI 的常驻智能体运行时（harness as a service）。
-- **一句话**：Agent 引擎用别人的，运行时用我们的；界面也用别人的（TUI / CLI / SDK / 第三方）。
+- **产品**：ACP Prod —— ACP-native、API-first、三面同源、headless 核心 + 单二进制 App（内嵌 WebUI/CLI）的常驻智能体运行时（harness as a service）。
+- **一句话**：Agent 引擎用别人的，运行时用我们的；界面默认随 `app` 内嵌 WebUI，也支持 TUI / CLI / SDK / 第三方客户端。
 - **本 PRD 覆盖**：v1（GA 前）的全部功能与非功能需求、优先级、验收、指标、发布门。
-- **不覆盖**：agent 内部实现（LLM 循环、工具、记忆、规划）、任何自带图形界面、多 agent 对等编排、ACP 远程传输（见 §2 非目标）。
+- **不覆盖**：agent 内部实现（LLM 循环、工具、记忆、规划）、独立 Web/桌面/移动控制台、多 agent 对等编排、ACP 远程传输（见 §2 非目标）；`app` 内嵌 WebUI 作为单一产品交付，不属于独立控制台。
 
 ### 0.1 与其它文档的关系
 
@@ -59,7 +59,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 1. 底层只做 ACP，不自研 agent 引擎；
 2. ACP 会话**常驻**；
 3. trigger / webhook / sender / channel / sentinel 都是一等 API 资源；
-4. 无自带 UI，运行时即服务；
+4. Headless 核心 + 单二进制 App 交付；
 5. 三面同源：JSON 文件 + API + MCP 写同一份资源、同一代 generation、同一组事件与审计。
 
 ### 1.3 北极星

@@ -17,7 +17,7 @@ status: stable
 - **Webhook 是 Trigger 的入口**，所以 Trigger 与 Webhook 同一个里程碑交付，避免“只能定时、不能接事件”的半成品。
 - **Sentinel 的逆向往返依赖 Channel/Sender**，但不应被它们阻塞：MVP 先用 `inbox + callback` 完成闭环，Channel/Sender 作为 Notifier 升级项。
 - **常驻 ACP 是地基**，没有它，后面所有机制的延迟、恢复、事件都不可靠。
-- **无自带 UI，交互从第一天就是 JSON + API**：每个里程碑的能力都必须能经 JSON 文件或 API 完成，不依赖任何界面；TUI（Claude Code / Codex / Pi）只是这些能力的一个客户端。
+- **Headless 核心，交互从第一天就是 JSON + API；`app` 集成 WebUI 作为单一产品交付**：每个里程碑的能力都必须能经 JSON 文件或 API 完成，不依赖任何 UI；`app` 内嵌 WebUI、TUI（Claude Code / Codex / Pi）都只是这些能力的客户端。
 - **部署基线是单机 file + SQLite（参考 Hive）**：v1 用一个进程 + JSON 文件 + SQLite 跑通全部机制；Postgres/多副本是后置的规模化形态，不阻塞里程碑。
 
 ## 1. 里程碑总览
