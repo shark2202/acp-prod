@@ -120,7 +120,7 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 
 ### UC-2 外部事件唤醒并修复 CI
 
-- **主流程**：外部系统签名 `POST /hooks/{key}` → 202 `accepted` → delivery 持久化 → 匹配 trigger → 注入回合 → agent 修复 → 结果经 Sender(Slack/email/webhook) 送出。
+- **主流程**：外部系统签名 `POST /hooks/{key}` → 202 `accepted` → delivery 持久化 → 匹配 trigger → 注入回合 → agent 修复 → 结果经 Sender(email/webhook) 送出。
 - **失败/边界**：错签/过期 401；重复 202 `duplicate`；无匹配 202 `no_match`；body 超限 413；目标私网拒绝。
 - **验收**：FR-W1–W8、FR-TR1–TR7、FR-SND1–SND9。
 
@@ -257,9 +257,11 @@ ACP Prod 把这套**机制语义**从 Hive 的应用壳里拆出来，换成标�
 | FR-C3 | 出站归一 5 类 `message/question/error/files/idle`，每绑定有序有界队列 | P0 | M4 | 慢插件不阻塞 agent；溢出 `seq` 缺口事件 |
 | FR-C4 | 一个平台目标同一时刻只绑定一个会话 | P0 | M4 | 重复绑定替换旧绑定并审计 |
 | FR-C5 | 单向通道必须显式标记，不能作为 Sentinel 回复入口 | P0 | M4 | 验收含真实入站 |
-| FR-C6 | 至少 Telegram / Slack 其一双向 E2E；出站不带内部 session_id | P0 | M4 | 只用 binding id / thread anchor |
+| FR-C6 | 至少 Telegram / Slack 其一双向 E2E；出站不带内部 session_id | P0 | M4 | Telegram/Slack 集成已移除（国内不可用）；FR-C6 书面豁免，不冒充 PASS |
 | FR-C7 | 凭据经 env/临时文件注入，不进 argv；自定义插件仅管理员 | P1 | M4 | 最小权限运行 |
 | FR-C8 | Channel 模块化：manifest + `acp-channel/1`、能力/协议协商、安全点热更新、builtin/source/process 三形态、失败域仅本通道 | P0 | M4 | `process` 崩溃不影响其他通道/会话；不兼容即 `failed` |
+
+> 2026-12-06 产品决定：Telegram/Slack 在国内不可用，两个 connector 已移除；FR-C6 保持 GAP 并登记书面豁免，不冒充 PASS。
 
 ### 5.9 Sentinel / 监督 / 异常识别（FR-SEN）
 

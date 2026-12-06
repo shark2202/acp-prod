@@ -56,7 +56,7 @@ FR 域计数（供 §1 行校验）：
 | 触发与调度 | FR-TR1–TR7（7） | `scheduler` | `/v1/triggers`、`/v1/triggers/{id}/runs` | `TestA2_WebhookAndTriggerEndToEnd`、`TestReadSurfacesTurnsAgentsTriggerRuns` | 机制已落 |
 | Webhook 入站 | FR-W1–W8（8） | `webhook-matcher`、`sender-transport` | `/v1/webhook-endpoints`、`/hooks/{key}` | `TestW3_DedupReturnsSameDeliveryAndInjectsOnce`、`TestD6_RedirectToMetadataRejected` | 机制已落；真实第三方验签未做 |
 | 出站消息与回复 | FR-SND1–SND9（9） | `sender-transport` | `/v1/senders`、`/v1/messages`、MCP `acp_message_*` | `TestSND_AcceptRejectsHeaderInjection`、`TestD2_SenderDimensionDefersDispatch` | 机制已落；真实 provider 外呼延后 |
-| 双向通道 | FR-C1–C8（8） | `channel-host` | `/v1/channels`、`/v1/channel-bindings` | `TestC3_BoundedQueueDropsOldest`、`TestC8_ChannelIsolation` | 机制已落；真实 Telegram/Slack E2E 延后 |
+| 双向通道 | FR-C1–C8（8） | `channel-host` | `/v1/channels`、`/v1/channel-bindings` | `TestC3_BoundedQueueDropsOldest`、`TestC8_ChannelIsolation` | 机制已落；Telegram/Slack 集成已移除（FR-C6 豁免） |
 | 监督与升级 | FR-SEN1–SEN18（18） | `sentinel-evaluator`、`notifier` | `/v1/escalations`、supervision | `TestParkEscalateReply_A31`、`TestRestartNoDuplicateNotification_A33` | 机制已落；callback 已接 `netpolicy` |
 | 审批 | FR-A1–A5（5） | `approval-service` | `/v1/approvals` | `TestApprovalLifecycle_A3`、`TestDecideRejectsAgent_A35` | 机制已落；MCP 明确不暴露 decide |
 | 事件与订阅 | FR-E1–E5（5） | `event-bus-outbox`、`app` | `/v1/events`、`/v1/event-subscriptions` | `TestEventBusFanoutAndFilter`、`TestEventSubscriptionCRUDAndDelivery`、`TestEventSubscriptionReplayDeadDelivery` | 机制已落（P2：CRUD、HMAC、重试/死信、指标；P9：单条 dead 投递 replay） |

@@ -132,7 +132,7 @@ status: stable
 | FR-C3 | `channel-host` | ChannelModule | 出站 5 类有序有界 |
 | FR-C4 | `channel-host` | — | `channel_binding(channel_id, target)` 唯一 |
 | FR-C5 | `channel-host` | — | 单向显式标记 |
-| FR-C6 | `channel-host` | — | Telegram/Slack E2E |
+| FR-C6 | `channel-host` | — | Telegram/Slack 集成已移除；FR-C6 豁免 |
 | FR-C7 | `secret-resolver` | SecretResolver | 凭据经 env/临时文件 |
 | FR-C8 | `channel-host` | ChannelModule | 三形态 + 失败域隔离 |
 
