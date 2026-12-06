@@ -112,8 +112,34 @@ func (h *Host) Register(ctx context.Context, m ports.ChannelModule) error {
 	return nil
 }
 
+// Unregister removes the module registered under key, if any. It never closes a
+// live subscription or outbound worker: a running channel whose module
+// disappeared fails its next start/send with channel_module_missing, so one
+// plugin leaving cannot crash the host or other channels (FR-C8).
+func (h *Host) Unregister(key string) {
+	if key == "" {
+		return
+	}
+	h.mu.Lock()
+	delete(h.modules, key)
+	h.mu.Unlock()
+}
+
+// managedModule is implemented by modules whose spawn/hello/start/stop lifecycle
+// belongs to another host (the plugin host for process-form plugins). The
+// channel host only attaches routing to the live instance; starting it again
+// here would spawn a second child (FR-C8).
+type managedModule interface{ Managed() bool }
+
+func isManaged(m ports.ChannelModule) bool {
+	mm, ok := m.(managedModule)
+	return ok && mm.Managed()
+}
+
 // Start implements ports.ChannelHost: it negotiates and starts the channel's
-// module, then subscribes to every active binding of the channel.
+// module, then subscribes to every active binding of the channel. A managed
+// module was already negotiated and started by its owning host, so Start only
+// checks its health and attaches routing.
 func (h *Host) Start(ctx context.Context, channelID string) error {
 	ch, err := h.loadChannel(ctx, channelID)
 	if err != nil {
@@ -123,13 +149,27 @@ func (h *Host) Start(ctx context.Context, channelID string) error {
 	if mod == nil {
 		return &ports.Error{Code: "channel_module_missing", Message: "no module registered for channel", HTTPStatus: 503}
 	}
-	if _, err := mod.Hello(ctx); err != nil {
-		h.setChannelStatus(ctx, ch.id, "failed")
-		return &ports.Error{Code: "channel_start_failed", Message: err.Error(), HTTPStatus: 502}
+	manifest := mod.Manifest()
+	if manifest.Kind != "" && manifest.Kind != "channel" {
+		return validation("module kind must be channel", "/manifest/kind")
 	}
-	if err := mod.Start(ctx, ports.BindingConfig{ChannelID: ch.id, Config: ch.config}); err != nil {
-		h.setChannelStatus(ctx, ch.id, "failed")
-		return &ports.Error{Code: "channel_start_failed", Message: err.Error(), HTTPStatus: 502}
+	if isManaged(mod) {
+		if hl, err := mod.Health(ctx); err != nil {
+			h.setChannelStatus(ctx, ch.id, "failed")
+			return &ports.Error{Code: "channel_start_failed", Message: "plugin health check failed: " + err.Error(), HTTPStatus: 502}
+		} else if hl.Status == "failed" {
+			h.setChannelStatus(ctx, ch.id, "failed")
+			return &ports.Error{Code: "channel_start_failed", Message: "plugin is not healthy", HTTPStatus: 502}
+		}
+	} else {
+		if _, err := mod.Hello(ctx); err != nil {
+			h.setChannelStatus(ctx, ch.id, "failed")
+			return &ports.Error{Code: "channel_start_failed", Message: err.Error(), HTTPStatus: 502}
+		}
+		if err := mod.Start(ctx, ports.BindingConfig{ChannelID: ch.id, Config: ch.config}); err != nil {
+			h.setChannelStatus(ctx, ch.id, "failed")
+			return &ports.Error{Code: "channel_start_failed", Message: err.Error(), HTTPStatus: 502}
+		}
 	}
 	h.setChannelStatus(ctx, ch.id, "running")
 	h.emit(ctx, ch, "channel.started", map[string]any{"channel_id": ch.id})
@@ -137,14 +177,16 @@ func (h *Host) Start(ctx context.Context, channelID string) error {
 	return nil
 }
 
-// Stop implements ports.ChannelHost.
+// Stop implements ports.ChannelHost. A managed module keeps running: its
+// lifecycle is owned by the plugin host, so stopping a channel only detaches
+// routing.
 func (h *Host) Stop(ctx context.Context, channelID string, reason string) error {
 	ch, err := h.loadChannel(ctx, channelID)
 	if err != nil {
 		return err
 	}
 	h.unsubscribeChannel(ch.id)
-	if mod := h.moduleFor(ch); mod != nil {
+	if mod := h.moduleFor(ch); mod != nil && !isManaged(mod) {
 		_ = mod.Stop(ctx, reason)
 	}
 	h.setChannelStatus(ctx, ch.id, "stopped")

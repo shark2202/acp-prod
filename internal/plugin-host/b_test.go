@@ -226,8 +226,15 @@ func TestPL1_ThreeForms(t *testing.T) {
 		}
 	}
 	for _, id := range []ports.PluginID{biID, srcID, procID} {
-		if _, ok := h.Module(id); !ok {
+		mod, ok := h.Module(id)
+		if !ok {
 			t.Fatalf("module %s not available", id)
+		}
+		// Every hosted module is managed: the plugin host owns spawn/hello/
+		// start/stop, so the channel host must not start it again (FR-C8).
+		mm, ok := mod.(interface{ Managed() bool })
+		if !ok || !mm.Managed() {
+			t.Fatalf("module %s is not marked managed", id)
 		}
 		hl, err := h.Health(ctx, id)
 		if err != nil || hl.Status != "healthy" {

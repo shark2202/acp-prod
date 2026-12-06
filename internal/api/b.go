@@ -31,7 +31,9 @@ type SenderAdmin interface {
 
 // ChannelAdmin is the structural channel/binding surface (B). channel-host
 // satisfies it directly. GetBinding scopes a binding lookup to the authenticated
-// environment; Ingest/Deliver drive the public channel data plane.
+// environment; Ingest/Deliver drive the public channel data plane. Register and
+// Unregister let the plugin admin surface attach a process-form module and
+// detach it on plugin stop; they are keyed by the module manifest key.
 type ChannelAdmin interface {
 	CreateChannel(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
 	GetChannel(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
@@ -45,13 +47,18 @@ type ChannelAdmin interface {
 	DeleteBinding(ctx context.Context, env ports.EnvScope, id string) error
 	Ingest(ctx context.Context, in ports.Inbound) error
 	Deliver(ctx context.Context, out ports.Outbound) error
+	Register(ctx context.Context, m ports.ChannelModule) error
+	Unregister(key string)
 }
 
-// PluginAdmin is the structural plugin host surface (B).
+// PluginAdmin is the structural plugin host surface (B). Module returns the
+// live module of a started plugin so it can be registered with the channel
+// host; the hosted wrapper keeps that identity across a hot upgrade.
 type PluginAdmin interface {
 	ports.PluginHost
 	Get(ctx context.Context, id string) (map[string]any, error)
 	List(ctx context.Context, limit int) ([]map[string]any, error)
+	Module(id ports.PluginID) (ports.ChannelModule, bool)
 }
 
 func (s *Server) routesB() {
@@ -745,9 +752,37 @@ func (s *Server) handleStartPlugin(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, ports.ErrUnsupported)
 		return
 	}
-	if err := s.deps.PluginAdmin.Start(r.Context(), ports.PluginID(r.PathValue("id"))); err != nil {
+	id := ports.PluginID(r.PathValue("id"))
+	row, err := s.deps.PluginAdmin.Get(r.Context(), string(id))
+	if err != nil {
 		writeProblem(w, r, err)
 		return
+	}
+	if err := s.deps.PluginAdmin.Start(r.Context(), id); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	// A process-form plugin is spawned and started by the plugin host. The
+	// channel host only learns the live module, so a channel row whose plugin
+	// key matches resolves to it (FR-C8). Registration failure is fail-closed:
+	// the plugin is stopped instead of running with no routing.
+	if strVal(row["integration"]) == "process" {
+		if s.deps.ChannelAdmin == nil {
+			_ = s.deps.PluginAdmin.Stop(r.Context(), id, "channel_host_unavailable")
+			writeProblem(w, r, ports.ErrUnsupported)
+			return
+		}
+		mod, ok := s.deps.PluginAdmin.Module(id)
+		if !ok || mod == nil {
+			_ = s.deps.PluginAdmin.Stop(r.Context(), id, "module_missing")
+			writeProblem(w, r, &ports.Error{Code: "plugin_crashed", Message: "plugin started without a module", HTTPStatus: 502})
+			return
+		}
+		if err := s.deps.ChannelAdmin.Register(r.Context(), mod); err != nil {
+			_ = s.deps.PluginAdmin.Stop(r.Context(), id, "registration_failed")
+			writeProblem(w, r, err)
+			return
+		}
 	}
 	out, err := s.deps.PluginAdmin.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -765,11 +800,25 @@ func (s *Server) handleStopPlugin(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, ports.ErrUnsupported)
 		return
 	}
-	body, _ := readBody(r)
-	reason, _ := body["reason"].(string)
-	if err := s.deps.PluginAdmin.Stop(r.Context(), ports.PluginID(r.PathValue("id")), reason); err != nil {
+	id := ports.PluginID(r.PathValue("id"))
+	row, err := s.deps.PluginAdmin.Get(r.Context(), string(id))
+	if err != nil {
 		writeProblem(w, r, err)
 		return
+	}
+	body, _ := readBody(r)
+	reason, _ := body["reason"].(string)
+	if err := s.deps.PluginAdmin.Stop(r.Context(), id, reason); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	// Detach the stopped plugin's module by its plugin row key. A channel that
+	// still references it fails its next start/send with channel_module_missing
+	// instead of crashing the host (FR-C8).
+	if strVal(row["integration"]) == "process" && s.deps.ChannelAdmin != nil {
+		if key := strVal(row["key"]); key != "" {
+			s.deps.ChannelAdmin.Unregister(key)
+		}
 	}
 	out, err := s.deps.PluginAdmin.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
