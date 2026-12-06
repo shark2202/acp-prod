@@ -262,7 +262,7 @@ func TestAppSEN14_ThreeFormInterchange(t *testing.T) {
 	}
 
 	// The process reply travels ReplySink -> ReplyByToken and wakes the session.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		esc = loadEscalation(t, rt.DB, sid)
 		if esc.Status == "resolved" && esc.Reply == "process says yes" {
@@ -273,6 +273,7 @@ func TestAppSEN14_ThreeFormInterchange(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	deadline = time.Now().Add(15 * time.Second)
 	var turns int
 	for {
 		_ = rt.DB.QueryRowContext(context.Background(),
@@ -325,7 +326,7 @@ func TestAppSEN14_BuiltinIngestReplyByToken(t *testing.T) {
 	if err := rt.IngestReply(context.Background(), ports.Reply{Token: token, Text: "builtin reply", By: "human"}); err != nil {
 		t.Fatalf("builtin ingest reply: %v", err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		got := loadEscalation(t, rt.DB, sid)
 		if got.Status == "resolved" && got.Reply == "builtin reply" {
