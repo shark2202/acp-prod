@@ -8,7 +8,7 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | `0f9cef1`（四个 lane 已合并；文档/验收改动待提交） |
+| 代码/证据 HEAD | `fd3e943`（四个功能 lane + 验收/文档已提交；工作区仅余先前未跟踪的 app/arch/PM 产物） |
 | 独立验收 | **83/83 PASS**，FR **109/116**，7 GAP |
 | 测试函数 | **520 internal / 521 internal+cmd** |
 | `/v1` 路由 / OpenAPI | 见 `BEGIN:auto` 块；closure/consistency 在 `make a0` 中通过 |
