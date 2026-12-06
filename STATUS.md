@@ -8,8 +8,9 @@
 
 | 指标 | 实测 |
 |---|---|
-| 代码/证据 HEAD | 功能代码 `a989e11`（移除 Telegram/Slack 集成；含 gate 工作树指纹 + C7 scopes）；验收/文档见 `acceptance/reports/latest.json` |
+| 代码/证据 HEAD | 功能代码 `3180e0f`（app 单二进制交付收口；含 Telegram/Slack 移除、gate 工作树指纹 + C7 scopes）；验收/文档见 `acceptance/reports/latest.json` |
 | 独立验收 | **87/87 PASS**，FR **114/116**，2 GAP（FR-ACC4、FR-C6 均已有书面豁免） |
+| App 集成 | **14/14 PASS**（单二进制 `app`：CLI + runtime + 内嵌 WebUI + SSE + Chrome；version 1.0.0） |
 | 测试函数 | **550 internal / 551 internal+cmd** |
 | `/v1` 路由 / OpenAPI | 见 `BEGIN:auto` 块；closure/consistency 在 `make a0` 中通过 |
 | 门禁 | `make a0` **PASS**；`release_gate` **10/10 PASS**（2 条 P0 GAP 均已 WAIVED，FR 覆盖仍为 114/116） |

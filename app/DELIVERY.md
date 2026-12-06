@@ -2,8 +2,9 @@
 
 - **交付形态**：单二进制 `app`（CLI + 运行时 + 内嵌 WebUI，同源单进程）
 - **版本**：1.0.0
-- **基线 commit**：`8a8126d`（工作区未提交）
-- **二进制**：`app/dist/app`（14 MiB；SHA-256 见 `delivery/SHA256SUMS`）
+- **基线 commit**：`3180e0f`（app 交付修复；app acceptance 14/14 于 2026-12-06 生成，工作区有未跟踪 QA 文件）
+- **二进制**：`app/dist/app`（14 MiB；SHA-256 `502a6d2702cd68379a4e4b875ced143e1ff64993ff7b29a2bd645e8794429781`）
+- **交付包**：`app/delivery/acp-prod-app-v1.0.0.tar.gz`（7.9 MiB；SHA-256 `6a92aa2bd90aaa5ebadf48a959f66c57a555d253b38fa6f29885f9debf0c7003`）
 - **WebUI**：继承 `webui` v1.0（P0）交付；P1 未交付
 
 ## 1. 交付结果
