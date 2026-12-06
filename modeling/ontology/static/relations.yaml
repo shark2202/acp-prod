@@ -1,0 +1,482 @@
+ontology_version: "1.0.0"
+document: static-relations
+title: ACP Prod 静态本体 · 关系与基数
+description: >-
+  类之间的直接关系。cardinality 写作「from:to」：1:N 表示一个 from 实例关联多个 to 实例；
+  0..1 表示可选。关系只表达业务/运行时约束，不是数据库外键设计。
+relations:
+
+  # 租户与身份
+  - id: R-WS-ENV
+    from: Workspace
+    to: Environment
+    cardinality: 1:N
+    kind: composition
+    label: has
+    description: "一个工作区可有多个环境；环境随工作区删除而失效。"
+    requirements: [FR-ENV1, FR-ENV2]
+
+  - id: R-WS-MEMBER
+    from: Workspace
+    to: Membership
+    cardinality: 1:N
+    kind: composition
+    label: members
+    description: "工作区通过成员关系授予用户角色。"
+    requirements: [FR-ACC6]
+
+  - id: R-USER-MEMBER
+    from: User
+    to: Membership
+    cardinality: 1:N
+    kind: association
+    label: joins
+    description: "一个用户可加入多个工作区，每个工作区一个角色。"
+    requirements: [FR-ACC6]
+
+  - id: R-WS-KEY
+    from: Workspace
+    to: APIKey
+    cardinality: 1:N
+    kind: composition
+    label: issues
+    description: "工作区签发 API Key。"
+    requirements: [FR-ACC6]
+
+  - id: R-ENV-KEY
+    from: Environment
+    to: APIKey
+    cardinality: 1:N
+    kind: association
+    label: scopes
+    description: "API Key 绑定单一环境；dev key 不能读 prod。"
+    requirements: [FR-ENV1, FR-ENV2, FR-ACC6]
+
+  - id: R-SESSION-MCPTOKEN
+    from: AgentSession
+    to: MCPToken
+    cardinality: 1:N
+    kind: composition
+    label: injects
+    description: "会话注入一个 scoped MCP token；token 绑定 workspace+env+session。"
+    requirements: [FR-MCP1, FR-MCP3]
+
+  - id: R-ENV-SECRET
+    from: Environment
+    to: SecretRef
+    cardinality: 1:N
+    kind: association
+    label: namespaces
+    description: "每个环境独立密钥命名空间；引用不跨环境解析。"
+    requirements: [FR-ENV2, FR-CFG11]
+
+  # Agent 与会话
+  - id: R-WS-AGENT
+    from: Workspace
+    to: Agent
+    cardinality: 1:N
+    kind: composition
+    label: registers
+    description: "Agent 注册项属于工作区。"
+    requirements: [FR-S1]
+
+  - id: R-ENV-AGENT
+    from: Environment
+    to: Agent
+    cardinality: 1:N
+    kind: association
+    label: scopes
+    description: "Agent 注册项同样受环境作用域约束。"
+    requirements: [FR-ENV1]
+
+  - id: R-WS-PLUGIN
+    from: Workspace
+    to: Plugin
+    cardinality: 1:N
+    kind: composition
+    label: registers
+    description: "模块插件由管理员在工作区注册。"
+    requirements: [FR-C8, FR-SEN12]
+
+  - id: R-WS-SESSION
+    from: Workspace
+    to: AgentSession
+    cardinality: 1:N
+    kind: composition
+    label: owns
+    description: "工作区拥有常驻会话。"
+    requirements: [FR-S1, FR-ENV1]
+
+  - id: R-ENV-SESSION
+    from: Environment
+    to: AgentSession
+    cardinality: 1:N
+    kind: association
+    label: isolates
+    description: "会话只在所属环境节点运行，永不跨环境迁移。"
+    requirements: [FR-ENV3]
+
+  - id: R-AGENT-SESSION
+    from: Agent
+    to: AgentSession
+    cardinality: 1:N
+    kind: association
+    label: instantiates
+    description: "一个 Agent 注册项可实例化多个会话；agent 一经绑定不可热切。"
+    requirements: [FR-S1, FR-S3]
+
+  - id: R-SESSION-TURN
+    from: AgentSession
+    to: Turn
+    cardinality: 1:N
+    kind: composition
+    label: runs
+    description: "会话按 FIFO 执行回合；同一时刻最多一个 active turn。"
+    requirements: [FR-T2, FR-T3]
+
+  - id: R-SESSION-POLICY
+    from: AgentSession
+    to: SupervisionPolicy
+    cardinality: "1:1"
+    kind: composition
+    label: supervises
+    description: "每个会话一份监督策略；默认关闭。"
+    requirements: [FR-SEN1]
+
+  - id: R-SESSION-SSTATE
+    from: AgentSession
+    to: SupervisionState
+    cardinality: "1:1"
+    kind: composition
+    label: tracks
+    description: "每个会话一份监督运行态；只落 DB。"
+    requirements: [FR-SEN8, FR-SEN18]
+
+  - id: R-SESSION-APPROVAL
+    from: AgentSession
+    to: Approval
+    cardinality: 1:N
+    kind: composition
+    label: requests
+    description: "回合内的权限请求变成审批资源。"
+    requirements: [FR-A1, FR-A2]
+
+  - id: R-SESSION-ESCALATION
+    from: AgentSession
+    to: Escalation
+    cardinality: 1:N
+    kind: composition
+    label: opens
+    description: "同一会话同一时刻最多一个 open/awaiting_reply 升级。"
+    requirements: [FR-SEN5]
+
+  - id: R-SESSION-ANOMALY
+    from: AgentSession
+    to: Anomaly
+    cardinality: 1:N
+    kind: composition
+    label: detects
+    description: "确定性异常检测按会话记录；超时/重复命中产生 anomaly.detected。"
+    requirements: [FR-SEN9, FR-SEN10]
+
+  - id: R-ESC-NOTIF
+    from: Escalation
+    to: EscalationNotification
+    cardinality: 1:N
+    kind: composition
+    label: notifies
+    description: "升级按 notify_order 逐通道投递并记录。"
+    requirements: [FR-SEN6]
+
+  - id: R-SESSION-BINDING
+    from: AgentSession
+    to: ChannelBinding
+    cardinality: 1:N
+    kind: composition
+    label: binds
+    description: "一个会话可绑定多个通道目标（如 Web + Slack）。"
+    requirements: [FR-C4, FR-C6]
+
+  - id: R-CHANNEL-BINDING
+    from: Channel
+    to: ChannelBinding
+    cardinality: 1:N
+    kind: composition
+    label: serves
+    description: "通道实例服务多个绑定；目标重复绑定替换旧绑定。"
+    requirements: [FR-C2, FR-C4]
+
+  - id: R-CHANNEL-PLUGIN
+    from: Channel
+    to: Plugin
+    cardinality: N:1
+    kind: reference
+    label: uses
+    description: "Channel 引用已注册的 channel 插件。"
+    requirements: [FR-C1, FR-C8]
+
+  # 自动化
+  - id: R-SESSION-TRIGGER
+    from: AgentSession
+    to: Trigger
+    cardinality: 1:N
+    kind: association
+    label: schedules
+    description: "target.kind=session 的触发器向既有会话注入回合。"
+    requirements: [FR-TR1, FR-TR5]
+
+  - id: R-AGENT-TRIGGER
+    from: Agent
+    to: Trigger
+    cardinality: 1:N
+    kind: association
+    label: instantiates
+    description: "target.kind=ephemeral 的触发器每次新建一次性会话。"
+    requirements: [FR-TR1, FR-TR3]
+
+  - id: R-ENDPOINT-TRIGGER
+    from: WebhookEndpoint
+    to: Trigger
+    cardinality: 1:N
+    kind: association
+    label: fans_out
+    description: "一个入口按 endpoint+method+JSONPath 条件扇出到多个触发器。"
+    requirements: [FR-W5, FR-TR1]
+
+  - id: R-ENDPOINT-DELIVERY
+    from: WebhookEndpoint
+    to: WebhookDelivery
+    cardinality: 1:N
+    kind: composition
+    label: receives
+    description: "入口接收的每次请求持久化为投递记录。"
+    requirements: [FR-W3, FR-W6]
+
+  - id: R-DELIVERY-TRIGGER
+    from: WebhookDelivery
+    to: Trigger
+    cardinality: N:M
+    kind: association
+    label: matches
+    description: "一次投递可匹配多个触发器；重放沿用 delivery_id。"
+    requirements: [FR-W5, FR-W7]
+
+  - id: R-TRIGGER-RUN
+    from: Trigger
+    to: TriggerRun
+    cardinality: 1:N
+    kind: composition
+    label: executes
+    description: "每次触发执行产生一条运行记录。"
+    requirements: [FR-TR3, FR-TR4, FR-TR7]
+
+  - id: R-RUN-TURN
+    from: TriggerRun
+    to: Turn
+    cardinality: "1:0..1"
+    kind: reference
+    label: injects
+    description: "运行注入一个回合；会话忙被 skip 时没有回合。"
+    requirements: [FR-TR3, FR-TR5]
+
+  - id: R-RUN-SESSION
+    from: TriggerRun
+    to: AgentSession
+    cardinality: "1:0..1"
+    kind: reference
+    label: creates
+    description: "ephemeral 运行创建一次性会话；session 目标不创建。"
+    requirements: [FR-TR1, FR-TR3]
+
+  # 出站投递
+  - id: R-POOL-SENDER
+    from: SenderPool
+    to: Sender
+    cardinality: N:M
+    kind: aggregation
+    label: contains
+    description: "池包含多个同类型 Sender；不能混 email 与 webhook。"
+    requirements: [FR-SND1, FR-SND8]
+
+  - id: R-SENDER-MESSAGE
+    from: Sender
+    to: Message
+    cardinality: 1:N
+    kind: association
+    label: emits
+    description: "Sender 承担消息投递；kind 必须等于 sender.type。"
+    requirements: [FR-SND1, FR-SND5]
+
+  - id: R-POOL-MESSAGE
+    from: SenderPool
+    to: Message
+    cardinality: 1:N
+    kind: association
+    label: allocates
+    description: "池按策略分摊额度并选出发送 Sender。"
+    requirements: [FR-SND4, FR-SND8]
+
+  - id: R-MSG-SESSION
+    from: Message
+    to: AgentSession
+    cardinality: N:1
+    kind: reference
+    label: routes_reply
+    description: "email 回复经 conversation_token 路由回会话；第三方平台看不到内部 session_id。"
+    requirements: [FR-SND7]
+
+  - id: R-MSG-SUPPRESSION
+    from: Message
+    to: Suppression
+    cardinality: N:1
+    kind: reference
+    label: checks
+    description: "email 目标发送前检查抑制名单；webhook 不适用。"
+    requirements: [FR-SND4, FR-SND9]
+
+  - id: R-SENDER-SECRET
+    from: Sender
+    to: SecretRef
+    cardinality: "1:0..1"
+    kind: reference
+    label: authenticates
+    description: "Sender 的凭据/签名密钥只存引用。"
+    requirements: [FR-SND2, FR-SND3, FR-CFG11]
+
+  - id: R-AGENT-SECRET
+    from: Agent
+    to: SecretRef
+    cardinality: "1:0..1"
+    kind: reference
+    label: authenticates
+    description: "Agent 凭据经 secret_ref 注入，不进 argv/响应。"
+    requirements: [FR-S9, FR-CFG11]
+
+  - id: R-CHANNEL-SECRET
+    from: Channel
+    to: SecretRef
+    cardinality: "1:0..1"
+    kind: reference
+    label: authenticates
+    description: "通道凭据经 credential_ref 加密注入。"
+    requirements: [FR-C7, FR-CFG11]
+
+  - id: R-ENDPOINT-SECRET
+    from: WebhookEndpoint
+    to: SecretRef
+    cardinality: "1:1"
+    kind: reference
+    label: verifies
+    description: "入口 secret 只写；轮换有双密钥 grace 窗口。"
+    requirements: [FR-W2, FR-W8, FR-CFG11]
+
+  - id: R-SUB-SECRET
+    from: EventSubscription
+    to: SecretRef
+    cardinality: "1:1"
+    kind: reference
+    label: signs
+    description: "回调订阅签名密钥只存引用，响应只回引用。"
+    requirements: [FR-E4, FR-CFG11]
+
+  # 事件与订阅
+  - id: R-WS-SUB
+    from: Workspace
+    to: EventSubscription
+    cardinality: 1:N
+    kind: composition
+    label: configures
+    description: "工作区配置客户回调订阅。"
+    requirements: [FR-E2, FR-E4]
+
+  - id: R-WS-EVENT
+    from: Workspace
+    to: Event
+    cardinality: 1:N
+    kind: composition
+    label: emits
+    description: "事件按 workspace 单调 seq。"
+    requirements: [FR-E1]
+
+  - id: R-ENV-EVENT
+    from: Environment
+    to: Event
+    cardinality: 1:N
+    kind: association
+    label: scopes
+    description: "事件按环境隔离。"
+    requirements: [FR-ENV1, FR-E1]
+
+  - id: R-SESSION-EVENT
+    from: AgentSession
+    to: Event
+    cardinality: 1:N
+    kind: association
+    label: streams
+    description: "会话内事件子序列连续；跨会话不保证顺序。"
+    requirements: [FR-E1, FR-E3]
+
+  - id: R-TURN-EVENT
+    from: Turn
+    to: Event
+    cardinality: 1:N
+    kind: association
+    label: streams
+    description: "回合增量与终态事件。"
+    requirements: [FR-E2, FR-E3]
+
+  # 监督策略对插件的选择
+  - id: R-POLICY-PLUGIN
+    from: SupervisionPolicy
+    to: Plugin
+    cardinality: N:M
+    kind: reference
+    label: selects_notifier
+    description: "策略的 modules.notifiers 可选择已注册 notifier 插件；不得安装或改入口。"
+    requirements: [FR-SEN6, FR-SEN12, FR-SEN14]
+
+  # 运维
+  - id: R-WS-AUDIT
+    from: Workspace
+    to: AuditLog
+    cardinality: 1:N
+    kind: composition
+    label: records
+    description: "所有写面都落审计。"
+    requirements: [FR-OPS1, FR-ACC5]
+
+  - id: R-WS-USAGE
+    from: Workspace
+    to: UsageRecord
+    cardinality: 1:N
+    kind: composition
+    label: aggregates
+    description: "按 workspace/session/day 聚合用量。"
+    requirements: [FR-OPS2]
+
+  - id: R-WS-QUOTA
+    from: Workspace
+    to: Quota
+    cardinality: "1:1"
+    kind: composition
+    label: limits
+    description: "每个工作区一份硬配额。"
+    requirements: [FR-OPS3]
+
+  - id: R-WS-CONFIG
+    from: Workspace
+    to: ConfigGeneration
+    cardinality: 1:N
+    kind: composition
+    label: commits
+    description: "配置提交按工作区/环境计代。"
+    requirements: [FR-CFG5, FR-CFG10]
+
+  - id: R-ENV-CONFIG
+    from: Environment
+    to: ConfigGeneration
+    cardinality: 1:N
+    kind: association
+    label: isolates
+    description: "generation 与 applied.json 按环境隔离。"
+    requirements: [FR-ENV2]

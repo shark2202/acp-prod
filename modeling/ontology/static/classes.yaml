@@ -1,0 +1,1699 @@
+ontology_version: "1.0.0"
+document: static-classes
+title: ACP Prod 静态本体 · 资源类
+description: >-
+  产品运行时的概念层：租户、身份、Agent 注册、常驻会话、回合、自动化资源、
+  出站投递、通道、监督、事件与运维。字段级定义以 docs/03-domain-model.md 为准；
+  本文件只做 agent 可读的规范化抽取与 FR 追溯，不替代契约 schema。
+classes:
+
+  # ── 租户 ────────────────────────────────────────────────────────────────
+  - id: Workspace
+    name: 工作区
+    layer: tenancy
+    kind: entity
+    doc: docs/03-domain-model.md §2 Workspace
+    summary: "租户边界。所有资源属于且只属于一个 workspace；跨租户查询一律 404。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "ws_<ULID>"
+        description: "租户主键；所有查询强制过滤"
+      - name: name
+        type: string
+        required: true
+        description: "展示名"
+      - name: plan
+        type: enum
+        required: true
+        enum: [free, pro, enterprise]
+        description: "计费计划"
+      - name: data_region
+        type: string
+        required: false
+        description: "数据驻留区域（企业版）"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "创建时间"
+    constraints:
+      - "任何资源都属于且只属于一个 workspace"
+      - "跨租户查询返回 404，不泄露存在性"
+    requirements: [FR-ENV1, FR-ACC6]
+
+  - id: Environment
+    name: 环境
+    layer: tenancy
+    kind: entity
+    doc: docs/03-domain-model.md §2 Environment
+    summary: "运行模式的硬隔离边界；每个资源同时属于一个 (workspace_id, environment_id)。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "env_<ULID>"
+        description: "环境主键"
+      - name: workspace_id
+        type: string
+        required: true
+        description: "所属工作区"
+      - name: mode
+        type: enum
+        required: true
+        enum: [dev, test, uat, prod]
+        description: "运行模式；可扩展"
+      - name: name
+        type: string
+        required: true
+        description: "展示名"
+      - name: is_production
+        type: bool
+        required: true
+        description: "prod 守卫：更严默认、独立凭据、额外审批"
+      - name: data_region
+        type: string
+        required: false
+        description: "可覆盖 workspace 的数据驻留"
+      - name: status
+        type: enum
+        required: true
+        enum: [active, archived]
+        description: "环境状态"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "创建时间"
+    constraints:
+      - "环境之间不共享 DB、存储前缀、密钥命名空间、API Key、Webhook key、config root 与 generation"
+      - "会话只在本环境节点运行，永不跨环境迁移或被接管"
+    requirements: [FR-ENV1, FR-ENV2, FR-ENV3, FR-ENV5]
+
+  # ── 身份与访问 ──────────────────────────────────────────────────────────
+  - id: User
+    name: 用户
+    layer: identity
+    kind: entity
+    doc: docs/03-domain-model.md §2 User / Membership
+    summary: "交互式主体。经 OIDC/邮箱魔法链接登录，换取短期 Bearer token；不使用浏览器 cookie。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "usr_<ULID>"
+        description: "用户主键"
+      - name: email
+        type: string
+        required: true
+        format: "email"
+        description: "登录标识"
+      - name: display_name
+        type: string
+        required: false
+        description: "展示名"
+    constraints:
+      - "用户与 workspace 的关系经 Membership 表达"
+    requirements: [FR-ACC6]
+
+  - id: Membership
+    name: 成员关系
+    layer: identity
+    kind: entity
+    doc: docs/03-domain-model.md §2 User / Membership
+    summary: "用户在一个 workspace 内的角色：owner/admin/operator/viewer。"
+    attributes:
+      - name: user_id
+        type: string
+        required: true
+        description: "用户"
+      - name: workspace_id
+        type: string
+        required: true
+        description: "工作区"
+      - name: role
+        type: enum
+        required: true
+        enum: [owner, admin, operator, viewer]
+        description: "角色决定可执行的操作集合"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "加入时间"
+    constraints:
+      - "owner 含计费、删除工作区、管理成员；viewer 只读"
+    requirements: [FR-ACC6, FR-OPS1]
+
+  - id: APIKey
+    name: API 密钥
+    layer: identity
+    kind: entity
+    doc: docs/03-domain-model.md §2 APIKey
+    summary: "绑定单一环境的 Bearer 凭据；明文只在创建时返回一次。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "key_<ULID>"
+        description: "密钥主键"
+      - name: environment_id
+        type: string
+        required: true
+        description: "绑定环境；dev key 不能读 prod"
+      - name: prefix
+        type: string
+        required: true
+        description: "前 8 位，用于展示与识别"
+      - name: hash
+        type: string
+        required: true
+        sensitive: true
+        description: "Argon2id 哈希；不存明文"
+      - name: scopes
+        type: array<string>
+        required: true
+        description: "sessions/triggers/webhooks/senders/messages/channels/supervision/events/admin 等 scope"
+      - name: expires_at
+        type: timestamp
+        required: false
+        description: "可空"
+      - name: last_used_at
+        type: timestamp
+        required: false
+        description: "审计用途"
+    constraints:
+      - "API Key 绑定到单一环境"
+    requirements: [FR-ACC6, FR-OPS1]
+
+  - id: MCPToken
+    name: MCP 令牌
+    layer: identity
+    kind: runtime_record
+    doc: docs/09-config-and-mcp.md §5.4; docs/11-prd.md FR-MCP1/3
+    summary: "注入到 ACP 会话的 scoped token；绑定 workspace+environment+session+scopes。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "mcp_<ULID>"
+        description: "令牌主键"
+      - name: session_id
+        type: string
+        required: true
+        description: "绑定的 AgentSession"
+      - name: preset
+        type: enum
+        required: true
+        enum: [mcp:self, mcp:operator, mcp:admin]
+        description: "权限预设；默认 mcp:self"
+      - name: scopes
+        type: array<string>
+        required: true
+        description: "实际授予的 scope 集合"
+      - name: token_hash
+        type: string
+        required: true
+        sensitive: true
+        description: "令牌哈希；明文只在下发时出现一次"
+      - name: expires_at
+        type: timestamp
+        required: false
+        description: "过期时间"
+      - name: status
+        type: enum
+        required: true
+        enum: [active, revoked, expired]
+        description: "令牌状态；scope 收紧需重新签发，不热更新"
+    constraints:
+      - "scope 不热更新：收紧权限必须重新签发"
+      - "mcp:self 不能回复 escalation、不能修改 supervision policy、不能发消息或建发件器"
+    requirements: [FR-MCP1, FR-MCP3, FR-MCP4]
+
+  # ── Agent 注册 ──────────────────────────────────────────────────────────
+  - id: Agent
+    name: Agent 注册项
+    layer: agent
+    kind: entity
+    doc: docs/03-domain-model.md §3 Agent
+    summary: "Agent 注册项，不是进程。内置适配器只表示名字与模板存在，不代表已安装或已认证。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "agent_<ULID>"
+        description: "注册项主键"
+      - name: key
+        type: string
+        required: true
+        description: "workspace 内稳定标识；配置引用；不可变"
+      - name: name
+        type: string
+        required: true
+        description: "claude/codex/内部别名"
+      - name: adapter
+        type: string
+        required: true
+        description: "内置 registry key 或自定义适配器"
+      - name: argv
+        type: array<string>
+        required: true
+        sensitive: true
+        description: "启动参数；仅管理员可写；API 调用方不能传任意 argv"
+      - name: cwd
+        type: string
+        required: true
+        description: "默认工作目录；必须在允许根内"
+      - name: env_allow
+        type: array<string>
+        required: false
+        description: "允许继承/注入的环境变量名"
+      - name: env_block
+        type: array<string>
+        required: false
+        description: "显式屏蔽的环境变量名"
+      - name: auth_ref
+        type: string
+        required: false
+        sensitive: true
+        description: "凭据引用；响应不返回明文"
+      - name: capabilities
+        type: object
+        required: false
+        description: "最近一次握手探测到的能力快照"
+      - name: access_mode
+        type: enum
+        required: true
+        enum: [managed, gateway, both]
+        description: "会话接入方式；默认 managed"
+      - name: status
+        type: enum
+        required: true
+        enum: [available, unavailable, misconfigured]
+        description: "可用性"
+      - name: last_error
+        type: string
+        required: false
+        description: "最近一次启动/握手错误"
+    constraints:
+      - "agent 一经绑定不可热切"
+      - "禁用全部 fs/* 与 terminal/* 客户端方法与 ACP 认证方法"
+    requirements: [FR-S1, FR-S7, FR-S9, FR-ACC6, FR-ENV3]
+
+  - id: Plugin
+    name: 模块插件
+    layer: agent
+    kind: entity
+    doc: docs/03-domain-model.md §3 Plugin
+    summary: "管理员维护的外部实现注册项，只承载 Channel 与 Sentinel Notifier 两类。"
+    attributes:
+      - name: key
+        type: string
+        required: true
+        description: "唯一名；Channel.plugin 与 supervision.modules.notifiers 引用"
+      - name: kind
+        type: enum
+        required: true
+        enum: [channel, notifier]
+        description: "插件类别"
+      - name: integration
+        type: enum
+        required: true
+        enum: [builtin, source, process]
+        description: "集成形态；process 为默认"
+      - name: version
+        type: string
+        required: true
+        format: semver
+        description: "语义版本；builtin 随二进制"
+      - name: protocol
+        type: enum
+        required: false
+        enum: [acp-channel/1, acp-sentinel-notifier/1]
+        description: "process 形态必填"
+      - name: entrypoint
+        type: array<string>
+        required: false
+        sensitive: true
+        description: "process 启动 argv；仅管理员可写"
+      - name: platforms
+        type: array<string>
+        required: false
+        description: "channel 支持的平台"
+      - name: capabilities
+        type: object
+        required: false
+        description: "channel: inbound/outbound/threads；notifier: send/receive"
+      - name: config_schema
+        type: string
+        required: false
+        description: "插件配置 schema 引用；不含 secret"
+      - name: limits
+        type: object
+        required: false
+        description: "timeout_ms / max_memory_mb"
+      - name: status
+        type: enum
+        required: true
+        enum: [available, unavailable, misconfigured]
+        description: "可用性"
+      - name: enabled
+        type: bool
+        required: true
+        description: "是否启用"
+    constraints:
+      - "MCP/agent 不能安装、卸载或改 entrypoint，只能在已注册模块内选择"
+      - "detector/classifier/action 是 Kernel 内建模块，不是 Provider"
+    requirements: [FR-C1, FR-C8, FR-SEN12, FR-SEN14, FR-MCP5]
+
+  # ── 会话与回合 ──────────────────────────────────────────────────────────
+  - id: AgentSession
+    name: 常驻会话
+    layer: session
+    kind: entity
+    doc: docs/03-domain-model.md §3 AgentSession
+    summary: "acp_prod 的托管句柄，不是会话状态本体；底层 ACP 会话由 agent 创建并持有。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "sess_<ULID>"
+        description: "对外主键"
+      - name: key
+        type: string
+        required: true
+        description: "workspace 内稳定标识；配置引用；不可变"
+      - name: workspace_id
+        type: string
+        required: true
+        description: "所属工作区"
+      - name: environment_id
+        type: string
+        required: true
+        description: "所属环境"
+      - name: agent_id
+        type: string
+        required: true
+        description: "绑定的 Agent 注册项"
+      - name: name
+        type: string
+        required: true
+        description: "用户可读名称"
+      - name: status
+        type: enum
+        required: true
+        enum: [provisioning, idle, running, waiting, suspended, failed, closed]
+        description: "会话生命周期状态"
+      - name: mode
+        type: enum
+        required: true
+        enum: [managed, gateway]
+        description: "会话起源：acp_prod 发起 session/new 或经 ACP 网关接管"
+      - name: wait_reason
+        type: enum
+        required: false
+        enum: [ask_user, permission, channel_reply, supervision, empty]
+        description: "waiting 时在等什么"
+      - name: runtime_node
+        type: string
+        required: false
+        description: "当前持有进程的节点；不对外暴露"
+      - name: acp_session_id
+        type: string
+        required: false
+        sensitive: true
+        description: "agent 返回的 session id；仅内部指针"
+      - name: workdir
+        type: string
+        required: true
+        description: "会话根目录；逻辑路径，不暴露宿主机绝对路径"
+      - name: permission_policy
+        type: enum
+        required: true
+        enum: [approve-all, approve-reads, deny-all]
+        description: "默认 approve-reads；ephemeral 默认 deny-all"
+      - name: supervision_enabled
+        type: bool
+        required: true
+        description: "是否启用监督"
+      - name: supervision_state
+        type: object
+        required: false
+        description: "每会话监督 episode 状态；运行态只落 DB"
+      - name: metadata
+        type: object
+        required: false
+        description: "调用方自定义，≤ 4 KiB"
+      - name: usage
+        type: object
+        required: false
+        description: "tokens / cost / turns 最近快照"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "创建时间"
+      - name: updated_at
+        type: timestamp
+        required: true
+        description: "更新时间"
+      - name: last_active_at
+        type: timestamp
+        required: false
+        description: "最近活跃"
+      - name: closed_at
+        type: timestamp
+        required: false
+        description: "关闭时间"
+    constraints:
+      - "acp_prod 从不创建会话：managed 发起 session/new，gateway 透传外部 client 会话"
+      - "session_id 不外泄：通道/邮件/第三方只拿 conversation token / thread anchor"
+      - "同一会话同一时刻最多一个 active turn"
+    requirements:
+      [FR-S1, FR-S2, FR-S3, FR-S4, FR-S5, FR-S6, FR-S7, FR-S8, FR-S9,
+       FR-T2, FR-ENV3, FR-SEN18, FR-ACC4]
+
+  - id: Turn
+    name: 回合
+    layer: session
+    kind: entity
+    doc: docs/03-domain-model.md §3 Turn
+    summary: "单执行原语的执行记录。所有机制最终都注入同一条回合路径。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "turn_<ULID>"
+        description: "回合主键"
+      - name: session_id
+        type: string
+        required: true
+        description: "所属会话"
+      - name: status
+        type: enum
+        required: true
+        enum: [queued, running, succeeded, failed, cancelled]
+        description: "回合状态机"
+      - name: source
+        type: enum
+        required: true
+        enum: [api, web, trigger, webhook, channel, email, supervision, supervision_reply, approval_reply]
+        description: "回合来源；用于审计与 episode 边界"
+      - name: input
+        type: object
+        required: true
+        description: "text + 可选 resources（文件/图片引用）"
+      - name: output
+        type: object
+        required: false
+        description: "最终文本摘要、stop_reason、usage"
+      - name: error
+        type: object
+        required: false
+        description: "类型化错误"
+      - name: idempotency_key
+        type: string
+        required: false
+        description: "唯一约束 (session_id, idempotency_key)"
+      - name: queued_at
+        type: timestamp
+        required: true
+        description: "入队时间"
+      - name: started_at
+        type: timestamp
+        required: false
+        description: "开始时间"
+      - name: ended_at
+        type: timestamp
+        required: false
+        description: "结束时间"
+      - name: trace_id
+        type: string
+        required: true
+        description: "贯穿事件与日志"
+    constraints:
+      - "202 只表示入队，不表示完成"
+      - "取消保留队列其余条目"
+      - "waiting 是会话状态，不是回合状态"
+    requirements: [FR-T1, FR-T2, FR-T3, FR-T4, FR-T5, FR-T6, FR-A1, FR-E2]
+
+  # ── 自动化：触发器与 Webhook ────────────────────────────────────────────
+  - id: Trigger
+    name: 触发器
+    layer: automation
+    kind: entity
+    doc: docs/03-domain-model.md §4 Trigger
+    summary: "按计划/事件向会话注入一条任务消息；不是执行脚本，也不做 DAG 编排。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "trg_<ULID>"
+        description: "触发器主键"
+      - name: key
+        type: string
+        required: true
+        description: "workspace 内稳定标识；不可变"
+      - name: name
+        type: string
+        required: true
+        description: "展示名"
+      - name: type
+        type: enum
+        required: true
+        enum: [schedule, webhook, manual]
+        description: "驱动方式"
+      - name: target
+        type: object
+        required: true
+        description: "kind=session 复用会话；kind=ephemeral 每次新建一次性会话"
+      - name: schedule
+        type: object
+        required: false
+        description: "cron / interval_seconds / at / delay 四选一；含 one_shot/concurrency/misfire_policy/timezone"
+      - name: webhook_filter
+        type: object
+        required: false
+        description: "按 endpoint、path、method、JSONPath 条件过滤"
+      - name: prompt_template
+        type: string
+        required: true
+        description: "注入的任务指令；只做字符串替换，不执行代码"
+      - name: payload_mode
+        type: enum
+        required: true
+        enum: [json_block, template_only, raw]
+        description: "payload 注入格式"
+      - name: enabled
+        type: bool
+        required: true
+        description: "是否启用"
+      - name: misfire_policy
+        type: enum
+        required: true
+        enum: [skip, run_once, run_all]
+        description: "错过策略；at/delay 不允许 run_all"
+      - name: limits
+        type: object
+        required: false
+        description: "max_runs、expires_at"
+      - name: state
+        type: object
+        required: false
+        description: "last_run_at/next_run_at/scheduled_for/run_count/last_error/completed"
+    constraints:
+      - "状态由 enabled + state 推导，不单独维护复杂状态机"
+      - "一次性触发器执行后 enabled=false 且 state.completed=true"
+      - "timezone 仅用于展示，计算永远 UTC"
+    requirements: [FR-TR1, FR-TR2, FR-TR3, FR-TR4, FR-TR5, FR-TR6, FR-TR7, FR-MCP7]
+
+  - id: TriggerRun
+    name: 触发器运行记录
+    layer: automation
+    kind: runtime_record
+    doc: docs/05-mechanisms.md §1.7; docs/11-prd.md FR-TR7
+    summary: "一次触发执行的记录；ephemeral 目标每次产生新会话，run 保留审计关联。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "run_<ULID>"
+        description: "运行主键"
+      - name: trigger_id
+        type: string
+        required: true
+        description: "所属触发器"
+      - name: status
+        type: enum
+        required: true
+        enum: [queued, injected, skipped, failed, completed]
+        description: "本次运行结果"
+      - name: scheduled_for
+        type: timestamp
+        required: false
+        description: "计划时间；delay 在 apply 时物化"
+      - name: catch_up
+        type: bool
+        required: true
+        description: "是否为补跑"
+      - name: turn_id
+        type: string
+        required: false
+        description: "注入的回合"
+      - name: session_id
+        type: string
+        required: false
+        description: "ephemeral 目标创建的会话"
+      - name: error
+        type: string
+        required: false
+        description: "类型化错误"
+      - name: started_at
+        type: timestamp
+        required: true
+        description: "开始时间"
+      - name: finished_at
+        type: timestamp
+        required: false
+        description: "结束时间"
+    constraints:
+      - "每次运行可由 GET /v1/triggers/{id}/runs 查询"
+    requirements: [FR-TR3, FR-TR4, FR-TR7, FR-MCP7]
+
+  - id: WebhookEndpoint
+    name: Webhook 入口
+    layer: automation
+    kind: entity
+    doc: docs/03-domain-model.md §4 WebhookEndpoint
+    summary: "外部系统的事件入口；独立资源，secret 独立轮换，一个入口可扇出多个触发器。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "whk_<ULID>"
+        description: "入口主键"
+      - name: name
+        type: string
+        required: true
+        description: "展示名"
+      - name: key
+        type: string
+        required: true
+        sensitive: true
+        description: "URL 中的随机标识；32 bytes base62"
+      - name: secret
+        type: string
+        required: true
+        sensitive: true
+        description: "HMAC 密钥；只写，创建/轮换时返回一次"
+      - name: allowed_methods
+        type: array<string>
+        required: true
+        description: "默认 [POST]"
+      - name: max_body_bytes
+        type: int
+        required: true
+        description: "默认 1 MiB，上限 10 MiB"
+      - name: signature_header
+        type: string
+        required: true
+        description: "默认 X-ACP-Signature"
+      - name: timestamp_header
+        type: string
+        required: true
+        description: "默认 X-ACP-Timestamp"
+      - name: dedup_window_seconds
+        type: int
+        required: true
+        description: "默认 24h"
+      - name: rate_limit
+        type: object
+        required: false
+        description: "每 endpoint 每秒/每分钟"
+      - name: ip_allowlist
+        type: array<string>
+        required: false
+        description: "可选 IP 白名单"
+      - name: status
+        type: enum
+        required: true
+        enum: [active, paused, disabled]
+        description: "入口状态"
+    constraints:
+      - "不区分不存在/停用，统一 404"
+      - "secret 轮换有双密钥 grace 窗口；endpoint_key 轮换立即 404"
+    requirements: [FR-W1, FR-W2, FR-W8]
+
+  - id: WebhookDelivery
+    name: Webhook 投递
+    layer: automation
+    kind: entity
+    doc: docs/03-domain-model.md §4 WebhookDelivery
+    summary: "一次入站请求的持久记录；去重后重复请求返回原 delivery。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "whd_<ULID>"
+        description: "投递主键"
+      - name: endpoint_id
+        type: string
+        required: true
+        description: "所属入口"
+      - name: status
+        type: enum
+        required: true
+        enum: [received, verified, rejected, duplicate, matched, no_match, failed]
+        description: "投递生命周期"
+      - name: request
+        type: object
+        required: true
+        sensitive: true
+        description: "method/path/headers（脱敏）/query/body 摘要 + 原文引用"
+      - name: signature_ok
+        type: bool
+        required: true
+        description: "验签结果"
+      - name: matched_triggers
+        type: array<string>
+        required: false
+        description: "命中的触发器"
+      - name: error
+        type: object
+        required: false
+        description: "类型化错误"
+      - name: received_at
+        type: timestamp
+        required: true
+        description: "接收时间"
+    constraints:
+      - "唯一键 (endpoint_id, idempotency_key) 或 (endpoint_id, provider_delivery_id)"
+      - "no_match 不是错误，可事后重放"
+    requirements: [FR-W3, FR-W4, FR-W5, FR-W6, FR-W7]
+
+  # ── 出站投递 ────────────────────────────────────────────────────────────
+  - id: Sender
+    name: 发件器
+    layer: delivery
+    kind: entity
+    doc: docs/03-domain-model.md §5 Sender
+    summary: "出站投递抽象，type=email 或 webhook；运行时只认 Message，由 Sender 决定投递方式。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "snd_<ULID>"
+        description: "发件器主键"
+      - name: type
+        type: enum
+        required: true
+        enum: [email, webhook]
+        description: "投递类型"
+      - name: name
+        type: string
+        required: true
+        description: "展示名"
+      - name: enabled
+        type: bool
+        required: true
+        description: "是否启用"
+      - name: daily_limit
+        type: int
+        required: true
+        description: "每发件器日配额；两类都适用"
+      - name: spec
+        type: object
+        required: true
+        description: "按 type 取值：email provider/from/verified/can_receive/credential_ref；webhook url/method/secret_ref/retry_policy 等"
+      - name: status
+        type: enum
+        required: true
+        enum: [active, verified, failed, disabled]
+        description: "发件器状态"
+      - name: last_error
+        type: string
+        required: false
+        description: "最近错误"
+    constraints:
+      - "webhook url 创建后固定，改地址视为新端点"
+      - "未验证 email sender 不能启用"
+      - "无可用 sender 时 fail closed，不静默换身份"
+    requirements: [FR-SND1, FR-SND2, FR-SND3, FR-SND4, FR-SND8, FR-SND9]
+
+  - id: SenderPool
+    name: 发件器池
+    layer: delivery
+    kind: entity
+    doc: docs/03-domain-model.md §5 SenderPool
+    summary: "同类型 Sender 的配额分摊池；不能混 email 与 webhook。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "pool_<ULID>"
+        description: "池主键"
+      - name: type
+        type: enum
+        required: true
+        enum: [email, webhook]
+        description: "池内 sender 必须同 type"
+      - name: sender_ids
+        type: array<string>
+        required: true
+        description: "池成员"
+      - name: policy
+        type: enum
+        required: true
+        enum: [round_robin, weighted, least_used]
+        description: "选择策略"
+      - name: weights
+        type: object
+        required: false
+        description: "weighted 时使用"
+      - name: fallback_sender_id
+        type: string
+        required: false
+        description: "可选，必须同 type"
+    constraints:
+      - "不能把 email 与 webhook 混在一个池"
+    requirements: [FR-SND1, FR-SND4, FR-SND8]
+
+  - id: Message
+    name: 出站消息
+    layer: delivery
+    kind: entity
+    doc: docs/03-domain-model.md §5 Message
+    summary: "一张表承载 email 与 webhook 两类投递；kind 与发送方 type 必须一致。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "msg_<ULID>"
+        description: "消息主键"
+      - name: kind
+        type: enum
+        required: true
+        enum: [email, webhook]
+        description: "投递类型；必须等于 sender.type"
+      - name: sender_id
+        type: string
+        required: false
+        description: "与 pool_id 二选一"
+      - name: pool_id
+        type: string
+        required: false
+        description: "与 sender_id 二选一"
+      - name: status
+        type: enum
+        required: true
+        enum: [accepted, reserved, sending, sent, delivered, retrying, failed, suppressed, duplicate, quota_exceeded, bounced, complained]
+        description: "消息状态机"
+      - name: target
+        type: object
+        required: true
+        description: "email：to/cc/bcc/subject/html/text/attachments；webhook：payload/headers"
+      - name: conversation_token
+        type: string
+        required: false
+        sensitive: true
+        description: "仅 email：回复路由用；不对收件人暴露内部 ID"
+      - name: provider_message_id
+        type: string
+        required: false
+        description: "投递方回执"
+      - name: attempts
+        type: array<object>
+        required: false
+        description: "每次尝试的状态、响应码、错误与时间"
+      - name: idempotency_key
+        type: string
+        required: false
+        description: "(workspace, idempotency_key) 唯一"
+      - name: error
+        type: object
+        required: false
+        description: "类型化错误"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "创建时间"
+      - name: updated_at
+        type: timestamp
+        required: true
+        description: "更新时间"
+    constraints:
+      - "发送前事务性 reserve；失败释放配额"
+      - "重试仅对 timeout/5xx/429；4xx（除 429）不重试"
+      - "每 Message 必须有终态"
+    requirements: [FR-SND1, FR-SND2, FR-SND3, FR-SND5, FR-SND6, FR-SND7, FR-SND9]
+
+  - id: Suppression
+    name: 抑制项
+    layer: delivery
+    kind: entity
+    doc: docs/03-domain-model.md §5 Suppression
+    summary: "仅作用于 email 目标地址的抑制名单；只有 manual 可被 API 显式移除。"
+    attributes:
+      - name: address
+        type: string
+        required: true
+        description: "email 地址"
+      - name: reason
+        type: enum
+        required: true
+        enum: [hard_bounce, complaint, manual, unsubscribe]
+        description: "抑制原因"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "加入时间"
+      - name: source
+        type: string
+        required: true
+        description: "来源系统/操作者"
+    constraints:
+      - "发送前强制检查抑制名单"
+      - "webhook 没有收件人名单；其抑制是 Sender 级出站策略"
+    requirements: [FR-SND4, FR-SND9]
+
+  # ── 通道 ────────────────────────────────────────────────────────────────
+  - id: Channel
+    name: 通道
+    layer: channel
+    kind: entity
+    doc: docs/03-domain-model.md §6 Channel
+    summary: "账号/插件实例；双向或单向；一个通道可绑定多个会话目标。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "chn_<ULID>"
+        description: "通道主键"
+      - name: kind
+        type: string
+        required: true
+        description: "telegram/slack/discord/wecom/lark/web 或自定义"
+      - name: name
+        type: string
+        required: true
+        description: "展示名"
+      - name: plugin
+        type: string
+        required: true
+        description: "内置或自定义插件 key"
+      - name: plugin_version
+        type: string
+        required: true
+        description: "期望插件版本；不兼容则 failed"
+      - name: config
+        type: object
+        required: false
+        description: "插件非机密配置；由 config_schema 约束"
+      - name: direction
+        type: enum
+        required: true
+        enum: [bidirectional, outbound_only]
+        description: "通道方向；单向不能作为 Sentinel 回复入口"
+      - name: credential_ref
+        type: string
+        required: false
+        sensitive: true
+        description: "加密凭据引用"
+      - name: status
+        type: enum
+        required: true
+        enum: [running, stopped, failed]
+        description: "通道状态"
+      - name: health
+        type: object
+        required: false
+        description: "最近心跳与错误"
+      - name: capabilities
+        type: object
+        required: false
+        description: "attachments/threads/reactions/edit 等"
+    constraints:
+      - "process 形态崩溃只影响自身，不影响其他通道/会话"
+    requirements: [FR-C1, FR-C5, FR-C7, FR-C8]
+
+  - id: ChannelBinding
+    name: 通道绑定
+    layer: channel
+    kind: entity
+    doc: docs/03-domain-model.md §6 ChannelBinding
+    summary: "通道目标与会话的绑定；一个平台目标同一时刻只绑定一个会话。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "cbd_<ULID>"
+        description: "绑定主键"
+      - name: channel_id
+        type: string
+        required: true
+        description: "所属通道"
+      - name: session_id
+        type: string
+        required: true
+        description: "绑定会话"
+      - name: target
+        type: object
+        required: true
+        description: "平台目标（chat_id/channel/thread）"
+      - name: direction
+        type: enum
+        required: true
+        enum: [inbound, outbound, both]
+        description: "绑定方向"
+      - name: status
+        type: enum
+        required: true
+        enum: [active, paused, error]
+        description: "绑定状态"
+      - name: allowlist
+        type: array<string>
+        required: false
+        description: "允许的入站发送者"
+      - name: last_inbound_at
+        type: timestamp
+        required: false
+        description: "最近入站"
+      - name: last_outbound_at
+        type: timestamp
+        required: false
+        description: "最近出站"
+    constraints:
+      - "一条消息不能进两个 agent：目标重复绑定替换旧绑定并审计"
+    requirements: [FR-C2, FR-C3, FR-C4, FR-C5, FR-C6]
+
+  # ── 监督与审批 ──────────────────────────────────────────────────────────
+  - id: SupervisionPolicy
+    name: 监督策略
+    layer: supervision
+    kind: entity
+    doc: docs/03-domain-model.md §7 SupervisionPolicy
+    summary: "per-session 监督策略；完成不是策略字段，完成由显式声明产生。"
+    attributes:
+      - name: enabled
+        type: bool
+        required: true
+        description: "是否启用；默认 false"
+      - name: classify_after_seconds
+        type: int
+        required: true
+        description: "空闲多久后评估；默认 300"
+      - name: max_nudges
+        type: int
+        required: true
+        description: "催办上限；默认 5，超过转升级"
+      - name: escalate_on_hard_blocker
+        type: bool
+        required: true
+        description: "硬阻塞立即升级；默认 true"
+      - name: notify_order
+        type: array<string>
+        required: true
+        description: "通知路由顺序；默认 [inbox, callback]"
+      - name: modules
+        type: object
+        required: true
+        description: "detectors/classifier/actions 只能取内置名；notifiers 可为插件"
+      - name: classifier_enabled
+        type: bool
+        required: true
+        description: "是否允许 LLM 分类；默认 true"
+      - name: classifier_model
+        type: string
+        required: false
+        description: "可选独立小模型"
+      - name: allow_resume_from_reply
+        type: bool
+        required: true
+        description: "回复是否唤醒会话；默认 true"
+      - name: quiet_hours
+        type: object
+        required: false
+        description: "免打扰窗口；升级仍记录，不发送"
+      - name: response_timeout
+        type: object
+        required: false
+        description: "首 token/整回合阈值与动作；默认 120s/900s"
+      - name: response_duplicate
+        type: object
+        required: false
+        description: "相似度阈值、连续次数、动作；默认 0.95/2/3"
+      - name: nudge_append
+        type: string
+        required: false
+        description: "可选追加文本，白名单变量纯替换，≤2 KiB；仅管理员面可写"
+    constraints:
+      - "完成不是策略字段"
+      - "被监督方不能修改自己的监督策略"
+      - "nudge_append 仅管理员面可写，acp_supervision_set 不得设置"
+    requirements:
+      [FR-SEN1, FR-SEN9, FR-SEN10, FR-SEN11, FR-SEN12, FR-SEN13,
+       FR-SEN14, FR-SEN16]
+
+  - id: SupervisionState
+    name: 监督运行态
+    layer: supervision
+    kind: runtime_record
+    doc: docs/03-domain-model.md §7 SupervisionState
+    summary: "每会话监督 episode 的运行态；只落 DB，不写回配置文件。"
+    attributes:
+      - name: held
+        type: bool
+        required: true
+        description: "是否已暂停自动决策"
+      - name: episode_id
+        type: string
+        required: false
+        description: "当前监督 episode 的稳定 ID；新外部回合生成新 ID"
+      - name: nudge_count
+        type: int
+        required: true
+        description: "当前 episode 已提醒次数"
+      - name: last_report_sig
+        type: string
+        required: false
+        description: "hash(wait_reason + 归一化最后 assistant 文本)，窗口去重"
+      - name: last_evaluated_at
+        type: timestamp
+        required: false
+        description: "上次评估时间"
+      - name: completed_at
+        type: timestamp
+        required: false
+        description: "完成声明时间；非空表示当前 episode 已完成"
+      - name: completed_by
+        type: enum
+        required: false
+        enum: [agent, human]
+        description: "完成声明来源"
+      - name: completion_summary
+        type: string
+        required: false
+        description: "完成摘要；脱敏，≤2 KiB，不入通知"
+      - name: completion_pending_turn_id
+        type: string
+        required: false
+        description: "回合内声明、待该回合成功结束时应用"
+    constraints:
+      - "任何外部来源的新回合开启新 episode 并清空完成/催办状态"
+      - "source=supervision 的 nudge 回合不开启新 episode"
+      - "完成幂等；完成不关闭会话"
+    requirements: [FR-SEN8, FR-SEN15, FR-SEN17, FR-SEN18]
+
+  - id: Anomaly
+    name: 异常
+    layer: supervision
+    kind: runtime_record
+    doc: docs/03-domain-model.md §7 Anomaly
+    summary: "Sentinel 内建的确定性异常检测记录；不依赖 LLM。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "anm_<ULID>"
+        description: "异常主键"
+      - name: kind
+        type: enum
+        required: true
+        enum: [response_timeout, response_duplicate]
+        description: "异常类型"
+      - name: session_id
+        type: string
+        required: true
+        description: "所属会话"
+      - name: turn_id
+        type: string
+        required: false
+        description: "触发异常的回合"
+      - name: detail
+        type: object
+        required: false
+        description: "阈值、耗时、相似度等可审计细节"
+      - name: action
+        type: enum
+        required: false
+        enum: [notify, cancel, nudge, escalate, none]
+        description: "命中后动作"
+      - name: detected_at
+        type: timestamp
+        required: true
+        description: "命中时间"
+      - name: resolved_at
+        type: timestamp
+        required: false
+        description: "恢复正常时间"
+    constraints:
+      - "enabled=false 时只记事件不动作"
+      - "超时不等于失败：会话、队列与升级记录保留"
+    requirements: [FR-SEN9, FR-SEN10, FR-SEN11, FR-SEN13]
+
+  - id: Escalation
+    name: 升级
+    layer: supervision
+    kind: entity
+    doc: docs/03-domain-model.md §7 Escalation
+    summary: "需要人处理的升级记录；同一会话同一时刻最多一个 open/awaiting_reply。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "esc_<ULID>"
+        description: "升级主键"
+      - name: session_id
+        type: string
+        required: true
+        description: "所属会话"
+      - name: kind
+        type: enum
+        required: true
+        enum: [blocker, heartbeat, loop, question, permission]
+        description: "升级类型；完成不是 escalation"
+      - name: status
+        type: enum
+        required: true
+        enum: [open, notifying, awaiting_reply, nudged, resolved, expired, cancelled]
+        description: "升级状态机"
+      - name: resolution
+        type: enum
+        required: false
+        enum: [completed, superseded, expired, cancelled, resolved]
+        description: "解决原因；仅终态有值"
+      - name: reason
+        type: string
+        required: false
+        description: "分类器/确定性规则结论"
+      - name: question
+        type: string
+        required: false
+        description: "对人展示的问题"
+      - name: token
+        type: string
+        required: false
+        sensitive: true
+        description: "HMAC 短 token；回复关联；一次性"
+      - name: notifications
+        type: array<object>
+        required: false
+        description: "每通道投递记录与 thread anchor"
+      - name: reply
+        type: object
+        required: false
+        sensitive: true
+        description: "人的回复（脱敏后）"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "创建时间"
+      - name: updated_at
+        type: timestamp
+        required: true
+        description: "更新时间"
+      - name: resolved_at
+        type: timestamp
+        required: false
+        description: "解决时间"
+    constraints:
+      - "通知失败不回滚升级；记录仍 open 并按退避重试"
+      - "新升级替换旧 open 时旧记录 resolution=superseded"
+    requirements: [FR-SEN5, FR-SEN6, FR-SEN7, FR-SEN8]
+
+  - id: EscalationNotification
+    name: 升级通知
+    layer: supervision
+    kind: runtime_record
+    doc: docs/05-mechanisms.md §5.6
+    summary: "一次升级在某个 Notifier 上的投递记录。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "ntf_<ULID>"
+        description: "通知主键"
+      - name: escalation_id
+        type: string
+        required: true
+        description: "所属升级"
+      - name: channel
+        type: string
+        required: true
+        description: "Notifier 名或插件 key"
+      - name: target
+        type: string
+        required: false
+        description: "平台目标"
+      - name: provider_message_id
+        type: string
+        required: false
+        description: "平台消息 ID"
+      - name: thread_anchor
+        type: string
+        required: false
+        sensitive: true
+        description: "回复关联锚点"
+      - name: status
+        type: enum
+        required: true
+        enum: [pending, sent, failed]
+        description: "投递状态"
+      - name: error
+        type: string
+        required: false
+        description: "失败原因"
+    constraints:
+      - "平台消息只带 token/thread，不带内部 session_id"
+      - "notification_id 唯一键；重试不重复发送同一条平台消息"
+    requirements: [FR-SEN6, FR-SEN7]
+
+  - id: Approval
+    name: 审批
+    layer: supervision
+    kind: entity
+    doc: docs/03-domain-model.md §7 Approval
+    summary: "权限/升级决策/破坏性动作的审批资源；agent 不能自批。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "apr_<ULID>"
+        description: "审批主键"
+      - name: session_id
+        type: string
+        required: true
+        description: "所属会话"
+      - name: turn_id
+        type: string
+        required: false
+        description: "所属回合"
+      - name: kind
+        type: enum
+        required: true
+        enum: [permission, escalation_decision, destructive_action]
+        description: "审批类型"
+      - name: request
+        type: object
+        required: true
+        description: "工具名、参数摘要、风险级别、原始请求引用"
+      - name: status
+        type: enum
+        required: true
+        enum: [pending, approved, denied, expired, cancelled]
+        description: "审批状态机"
+      - name: decided_by
+        type: string
+        required: false
+        description: "用户或系统策略"
+      - name: decided_at
+        type: timestamp
+        required: false
+        description: "决定时间"
+      - name: expires_at
+        type: timestamp
+        required: true
+        description: "默认 5 min"
+    constraints:
+      - "非交互无人值守默认 deny/fail closed"
+      - "迟到批准不能授权新操作"
+      - "MCP 不暴露 approval.decide；agent 不能自批"
+    requirements: [FR-A1, FR-A2, FR-A3, FR-A4, FR-A5, FR-MCP4]
+
+  # ── 事件与订阅 ──────────────────────────────────────────────────────────
+  - id: Event
+    name: 事件
+    layer: events
+    kind: entity
+    doc: docs/03-domain-model.md §8 Event
+    summary: "追加写事件信封；workspace 内 seq 单调；事件是信号不是真相。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "evt_<ULID>"
+        description: "事件主键；出站回调幂等键"
+      - name: seq
+        type: int
+        required: true
+        description: "workspace 内单调递增；SSE id 与 WS resume_from 共用"
+      - name: workspace_id
+        type: string
+        required: true
+        description: "所属工作区"
+      - name: environment_id
+        type: string
+        required: true
+        description: "所属环境"
+      - name: session_id
+        type: string
+        required: false
+        description: "可空：workspace 级事件没有"
+      - name: turn_id
+        type: string
+        required: false
+        description: "可空"
+      - name: type
+        type: string
+        required: true
+        format: "lower.dot.case"
+        description: "小写点分类型；目录见 contracts/event-catalog.md"
+      - name: occurred_at
+        type: timestamp
+        required: true
+        description: "发生时间"
+      - name: data
+        type: object
+        required: true
+        description: "类型专属；大对象只放 storage_ref"
+      - name: trace_id
+        type: string
+        required: true
+        description: "贯穿 API/worker/agent"
+    constraints:
+      - "事件顺序只在会话内保证；跨会话消费者自己处理乱序"
+      - "大对象不入事件，只放 storage_ref"
+      - "事件不携带密钥/完整环境变量"
+    requirements: [FR-E1, FR-E2, FR-E3, FR-E4, FR-E5]
+
+  - id: EventSubscription
+    name: 事件订阅
+    layer: events
+    kind: entity
+    doc: docs/03-domain-model.md §8 EventSubscription
+    summary: "客户出站回调订阅；连续失败进入死信。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        format: "sub_<ULID>"
+        description: "订阅主键"
+      - name: url
+        type: string
+        required: true
+        description: "HTTPS 回调地址"
+      - name: event_types
+        type: array<string>
+        required: true
+        description: "订阅类型或前缀（如 turn.*）"
+      - name: secret
+        type: string
+        required: true
+        sensitive: true
+        description: "SecretResolver 引用；只写；响应只回引用"
+      - name: status
+        type: enum
+        required: true
+        enum: [active, paused, disabled]
+        description: "订阅状态"
+      - name: failure_count
+        type: int
+        required: false
+        description: "连续失败计数"
+      - name: last_error
+        type: string
+        required: false
+        description: "最近错误"
+    constraints:
+      - "回调消费方按 event_id 去重"
+      - "连续失败进入死信，可 replay"
+    requirements: [FR-E2, FR-E3, FR-E4, FR-OPS4]
+
+  # ── 运维与配置 ──────────────────────────────────────────────────────────
+  - id: AuditLog
+    name: 审计日志
+    layer: ops
+    kind: entity
+    doc: docs/03-domain-model.md §9 AuditLog
+    summary: "只追加审计：谁、对什么、做了什么、结果、IP/UA/request_id。"
+    attributes:
+      - name: id
+        type: string
+        required: true
+        description: "审计主键"
+      - name: actor
+        type: string
+        required: true
+        description: "user / api key / system"
+      - name: surface
+        type: enum
+        required: true
+        enum: [file, api, mcp, cli, ws]
+        description: "写入面"
+      - name: resource
+        type: string
+        required: true
+        description: "资源类型与 ID"
+      - name: action
+        type: string
+        required: true
+        description: "动作"
+      - name: result
+        type: enum
+        required: true
+        enum: [ok, rejected, error]
+        description: "结果"
+      - name: request_id
+        type: string
+        required: false
+        description: "请求关联"
+      - name: occurred_at
+        type: timestamp
+        required: true
+        description: "发生时间"
+    constraints:
+      - "所有写面（file/api/mcp/cli/ws）都留审计"
+      - "只追加，可按 workspace 导出"
+    requirements: [FR-OPS1, FR-ACC5, FR-ENV4]
+
+  - id: UsageRecord
+    name: 用量记录
+    layer: ops
+    kind: entity
+    doc: docs/03-domain-model.md §9 UsageRecord
+    summary: "按 workspace/session/day 聚合的用量；计费与配额共用。"
+    attributes:
+      - name: workspace_id
+        type: string
+        required: true
+        description: "工作区"
+      - name: session_id
+        type: string
+        required: false
+        description: "可空：工作区级聚合"
+      - name: day
+        type: string
+        required: true
+        format: "YYYY-MM-DD"
+        description: "聚合日"
+      - name: active_minutes
+        type: int
+        required: true
+        description: "活跃会话分钟"
+      - name: turns
+        type: int
+        required: true
+        description: "回合数"
+      - name: tokens
+        type: object
+        required: false
+        description: "输入/输出 tokens"
+      - name: messages
+        type: int
+        required: false
+        description: "邮件/通道消息数"
+      - name: webhook_deliveries
+        type: int
+        required: false
+        description: "webhook 投递数"
+    constraints:
+      - "聚合值等于原始记录求和"
+    requirements: [FR-OPS2, FR-OPS3]
+
+  - id: Quota
+    name: 配额
+    layer: ops
+    kind: entity
+    doc: docs/03-domain-model.md §9 Quota
+    summary: "workspace 级硬限制；超限 429 quota_exceeded 并给 retry_after。"
+    attributes:
+      - name: workspace_id
+        type: string
+        required: true
+        description: "工作区"
+      - name: max_sessions
+        type: int
+        required: true
+        description: "最大会话数"
+      - name: max_daily_turns
+        type: int
+        required: true
+        description: "每日回合上限"
+      - name: max_daily_messages
+        type: int
+        required: true
+        description: "每日出站消息上限"
+      - name: max_concurrency
+        type: int
+        required: true
+        description: "最大并发"
+    constraints:
+      - "配额 fail closed；失败释放预留"
+    requirements: [FR-OPS3, FR-SND8, FR-T2]
+
+  - id: ConfigGeneration
+    name: 配置代
+    layer: ops
+    kind: runtime_record
+    doc: docs/02-architecture.md §5.2; docs/14-config-reference.md
+    summary: "一次配置提交的代际记录；文件/API/MCP 写同一资源、同一 generation。"
+    attributes:
+      - name: generation
+        type: int
+        required: true
+        description: "每个资源严格递增的 generation"
+      - name: provider
+        type: enum
+        required: true
+        enum: [file, db]
+        description: "配置权威源类型"
+      - name: surface
+        type: enum
+        required: true
+        enum: [file, api, mcp]
+        description: "本次提交来源"
+      - name: file_hash
+        type: string
+        required: false
+        description: "file provider 的快照哈希；相同则跳过"
+      - name: status
+        type: enum
+        required: true
+        enum: [applied, rejected, conflict, writeback_pending]
+        description: "提交结果"
+      - name: keys
+        type: array<string>
+        required: false
+        description: "受影响的资源 key"
+      - name: conflicts
+        type: array<object>
+        required: false
+        description: "并发冲突的双方版本"
+      - name: applied_at
+        type: timestamp
+        required: true
+        description: "提交时间"
+      - name: previous_generation
+        type: int
+        required: false
+        description: "上一代；rollback 生成新代而非时间倒流"
+    constraints:
+      - "原子：bundle 全有或全无"
+      - "CAS 失败显式 config_conflict，不静默覆盖"
+      - "运行态不入文件"
+    requirements:
+      [FR-CFG1, FR-CFG2, FR-CFG3, FR-CFG4, FR-CFG5, FR-CFG6,
+       FR-CFG7, FR-CFG8, FR-CFG9, FR-CFG10, FR-CFG11, FR-CFG12, FR-ACC5]
+
+  - id: SecretRef
+    name: 密钥引用
+    layer: identity
+    kind: value_object
+    doc: docs/14-config-reference.md; docs/11-prd.md FR-CFG11
+    summary: "只存引用不存明文的值对象；文件面只允许 secret_ref/credential_ref/auth_ref。"
+    attributes:
+      - name: scheme
+        type: enum
+        required: true
+        enum: [env, file]
+        description: "引用方案"
+      - name: reference
+        type: string
+        required: true
+        description: "env 变量名或文件路径"
+      - name: purpose
+        type: string
+        required: false
+        description: "用途说明；不得含明文"
+    constraints:
+      - "文件不承载运行时事实；只存引用"
+      - "含引用文件 0600，普通定义 0644"
+      - "导出默认脱敏"
+    requirements: [FR-CFG11, FR-ENV2, FR-CLI3]

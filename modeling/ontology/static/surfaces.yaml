@@ -1,0 +1,104 @@
+ontology_version: "1.0.0"
+document: static-surfaces
+title: ACP Prod 静态本体 · 接入面与协议
+description: >-
+  产品对外的五个接入面（CLI/HTTP API/WS/JSON 文件/SQLite）与协议边界。
+  SQLite 是本地持久层，不是公共写面；Webhook Ingress、ACP 网关、Channel/Notifier
+  插件协议与 ACP 线协议是运行时边界。
+surfaces:
+
+  - id: S-REST
+    name: HTTP /v1 控制面 API
+    path: /v1
+    direction: bidirectional
+    auth: [Bearer API Key, OIDC 短期 Bearer token]
+    description: "控制面唯一公开契约；problem+json、幂等键、游标分页；所有资源 CRUD 与查询。"
+    requirements: [FR-ACC1, FR-ACC2, FR-ACC5, FR-ACC6]
+
+  - id: S-WS
+    name: WebSocket 实时通道
+    path: /v1/ws（子协议 acp.realtime.v1）
+    direction: bidirectional
+    auth: [Bearer API Key, 短期 token]
+    description: "双向实时主通道：订阅事件 + 轻量命令（turn.create/cancel、approval.decide、escalation.reply）；ack/续传/背压/关闭码。"
+    requirements: [FR-ACC3, FR-E2, FR-E3, FR-E4]
+
+  - id: S-SSE
+    name: SSE 事件流（降级）
+    path: /v1/sessions/{session_id}/events
+    direction: outbound
+    auth: [Bearer API Key]
+    description: "单向降级出口；Last-Event-ID 与 WS resume_from 共用 seq 游标，可跨协议续传。"
+    requirements: [FR-E2, FR-E3, FR-E4]
+
+  - id: S-CLI
+    name: acp-prod CLI
+    path: acp-prod
+    direction: bidirectional
+    auth: [本地 profile token（keychain/0600）, --token-stdin]
+    description: "薄客户端：命令 ↔ API 一一映射；稳定退出码；流式 events tail --follow；本地 db backup/check/migrate。"
+    requirements: [FR-CLI1, FR-CLI2, FR-CLI3, FR-CLI4, FR-CLI5, FR-CLI6, FR-ACC1]
+
+  - id: S-FILE
+    name: JSON 配置目录
+    path: "<config_root>/*.json"
+    direction: bidirectional
+    auth: [文件系统权限；含引用文件 0600，普通定义 0644]
+    description: "声明式配置权威面：triggers/senders/webhooks/channels/sessions/plugins/supervision；500ms 防抖热更新；不承载运行态。"
+    requirements: [FR-ACC1, FR-CFG1, FR-CFG2, FR-CFG4, FR-CFG8, FR-CFG9, FR-CFG11]
+
+  - id: S-SQLITE
+    name: SQLite 本地持久层
+    path: "<data_dir>/acp.db"
+    direction: local
+    auth: [本地文件权限；仅 runtime 写]
+    description: "资源、事件、outbox、队列的唯一持久层；不是公共写面；运维经 CLI 只读/备份。"
+    requirements: [FR-ACC1, FR-ACC4, FR-OPS5]
+
+  - id: S-MCP
+    name: acp_prod MCP server
+    path: session/new.mcpServers
+    direction: bidirectional
+    auth: [scoped MCP token（workspace+env+session+scopes）]
+    description: "注入到每个 ACP 会话的 MCP server；工具目录由 OpenAPI 生成；默认 mcp:self，高风险动作进审批。"
+    requirements: [FR-MCP1, FR-MCP2, FR-MCP3, FR-MCP4, FR-MCP5, FR-MCP6, FR-MCP7]
+
+  - id: S-WEBHOOK-INGRESS
+    name: Webhook 入站入口
+    path: /hooks/{endpoint_key}
+    direction: inbound
+    auth: [HMAC-SHA256 + 时间戳 ±5min]
+    description: "公网事件入口；限流→body 上限→时间戳→HMAC→去重→持久化→匹配→入队→202，ingress 不调用 agent。"
+    requirements: [FR-W1, FR-W2, FR-W3, FR-W4, FR-W5, FR-W6, FR-W7, FR-W8]
+
+  - id: S-ACP-GATEWAY
+    name: ACP 网关
+    path: /acp/agents/{key}
+    direction: bidirectional
+    auth: [Bearer + agent 级授权]
+    description: "外部 ACP client 经网关发起/接管会话（mode=gateway），透传并托管到同一 Supervisor。"
+    requirements: [FR-S3, FR-S5, FR-ACC6]
+
+  - id: S-CHANNEL-PROTOCOL
+    name: Channel 插件协议
+    path: acp-channel/1
+    direction: bidirectional
+    auth: [Host↔process 之间本地通道；凭据经 env/临时文件]
+    description: "Channel Host 与 process 模块的 JSON-RPC 契约；能力/协议协商；失败域仅本通道。"
+    requirements: [FR-C1, FR-C5, FR-C7, FR-C8]
+
+  - id: S-NOTIFIER-PROTOCOL
+    name: Notifier 插件协议
+    path: acp-sentinel-notifier/1
+    direction: bidirectional
+    auth: [Host↔process 之间本地通道]
+    description: "Sentinel Kernel 与 Notifier 的唯一 Send/ReplySink 边界；notifier 无策略、无状态、无 DB/session 直连。"
+    requirements: [FR-SEN12, FR-SEN14]
+
+  - id: S-ACP-WIRE
+    name: ACP 线协议
+    path: stdio NDJSON JSON-RPC
+    direction: bidirectional
+    auth: [进程边界；env/secret_ref 注入凭据]
+    description: "Runtime 作为 ACP Client 与 agent 通信；v1 稳定 + v2 Preview；禁用 fs/*、terminal/* 与认证方法。"
+    requirements: [FR-S2, FR-S7, FR-S8, FR-S9]

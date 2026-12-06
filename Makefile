@@ -1,7 +1,7 @@
 # ACP Prod — A0 architecture baseline gates.
 # Every target is a reproducible command (OPCTEAM.md 准则 1/4).
 
-.PHONY: a0 build vet fmt-check test deps migrate-check acceptance acceptance-list app-build app-test app-acceptance
+.PHONY: a0 build vet fmt-check test deps migrate-check acceptance acceptance-list app-build app-test app-acceptance model model-check
 
 # Full A0 gate: A0-1 (build/vet) + fmt + A0-2/A0-3 (deps) + A0-4/A0-5/A0-6 (tests).
 a0: build vet fmt-check deps test
@@ -45,3 +45,11 @@ app-test:
 
 app-acceptance:
 	node app/tools/acceptance.mjs
+
+# Requirements ontology: source YAML -> agent-facing JSON + human HTML.
+# Deterministic; --check fails when dist/ is stale or the model breaks its gates.
+model:
+	python3 modeling/build.py --write
+
+model-check:
+	python3 modeling/build.py --check

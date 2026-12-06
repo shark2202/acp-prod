@@ -1,0 +1,812 @@
+ontology_version: "1.0.0"
+document: processes
+title: ACP Prod 过程本体 · 运行时过程
+description: >-
+  产品动态行为的概念层：每个过程是一条可观察的运行时路径，包含参与者、触发、
+  步骤、事件、失败分支与关联状态机。过程只描述「系统做什么」，不替代实现详设。
+processes:
+
+  - id: P-SESSION
+    name: 常驻会话建立与多轮对话
+    category: core
+    goal: "让外部 ACP agent 以常驻会话形式活着；同一会话多轮复用进程与 MCP 连接。"
+    actors: [User, API, AuthService, ResourceStore, Supervisor, AgentAdapter, ACP Agent, EventLog]
+    calls: [P-TURN, P-RESUME]
+    trigger:
+      kind: api
+      description: "POST /v1/sessions（managed），或外部 ACP client 经网关接管（gateway）"
+    preconditions:
+      - "Agent 已注册且 status=available"
+      - "调用者具备 sessions:write；workspace+environment 配额未超"
+    steps:
+      - id: S1
+        actor: API
+        action: "鉴权并解析 workspace/environment；校验 scope、会话配额与 agent 可用性"
+        input: ["Bearer token", "CreateSessionRequest"]
+        next: [S2]
+        on_failure:
+          - when: "鉴权失败/越权"
+            action: "403 或 404；不落资源"
+          - when: "配额超限"
+            action: "429 quota_exceeded；不落资源"
+      - id: S2
+        actor: ResourceStore
+        action: "持久化 AgentSession(status=provisioning)，写 outbox"
+        emits: [session.created]
+        next: [S3]
+      - id: S3
+        actor: Supervisor
+        action: "启动 agent 子进程（argv 数组，不经 shell）；按连接协商 ACP 版本"
+        next: [S4]
+        on_failure:
+          - when: "启动失败/握手失败"
+            action: "status=failed，记录 last_error"
+            emits: [session.failed]
+      - id: S4
+        actor: AgentAdapter
+        action: "managed 发起 session/new；gateway 透传外部 ACP client 的会话创建"
+        next: [S5]
+      - id: S5
+        actor: Supervisor
+        action: "握手成功进入 idle；能力快照写入 Agent.capabilities"
+        emits: [session.ready]
+        next: [S6]
+      - id: S6
+        actor: API
+        action: "接受 POST turns，交给回合管线（P-TURN）；返回 202 + turn_id"
+        next: [S7]
+      - id: S7
+        actor: EventLog
+        action: "回合与流式增量按 seq 追加，投影到 WS（主）/SSE（降级）"
+        emits: [turn.started, turn.output.delta, turn.completed]
+        next: [S8]
+      - id: S8
+        actor: Supervisor
+        action: "回合结束：成功回 idle；等待输入回 waiting 并记录 wait_reason"
+        emits: [session.parked]
+        next: [S6, S9]
+      - id: S9
+        actor: API
+        action: "DELETE /v1/sessions/{id} 关闭会话；结束进程、保留审计与事件"
+        emits: [session.closed]
+    outcomes:
+      success: ["会话可复用同一进程完成多轮回合", "流式事件不重不漏", "关闭后资源有终态"]
+      failure: ["握手失败→failed + 明确错误", "队列满→429 queue_full", "进程崩溃→failed，下一次输入尝试 resume"]
+    state_machines: [SM-SESSION, SM-TURN]
+    requirements: [FR-S1, FR-S2, FR-S3, FR-S7, FR-S8, FR-T3, FR-E2]
+
+  - id: P-TURN
+    name: 回合执行管线（单执行原语）
+    category: core
+    goal: "所有机制通过同一条 FIFO 队列注入并执行回合；入口 202 只表示入队。"
+    actors: [User, API, TurnQueue, Supervisor, ACP Agent, ApprovalService, EventLog, ResourceStore]
+    calls: [P-APPROVAL]
+    trigger:
+      kind: api
+      description: "POST /v1/sessions/{id}/turns，或内部机制等价入队"
+    preconditions:
+      - "会话存在且未关闭"
+      - "队列深度小于 max_queue_depth（默认 32）"
+    steps:
+      - id: T1
+        actor: API
+        action: "鉴权；按 (session_id, idempotency_key) 查重；校验会话状态与队列余量"
+        next: [T2]
+        on_failure:
+          - when: "队列满"
+            action: "429 queue_full"
+          - when: "相同幂等键不同 body"
+            action: "409 idempotency_conflict"
+      - id: T2
+        actor: ResourceStore
+        action: "INSERT turn(status=queued) + outbox；返回 202 + turn_id"
+        emits: [turn.queued]
+        next: [T3]
+      - id: T3
+        actor: TurnQueue
+        action: "Supervisor 按 FIFO 领取 queued 回合；保证每会话单活跃"
+        next: [T4]
+      - id: T4
+        actor: Supervisor
+        action: "向 agent 发 session/prompt；记录首内容增量计时与整回合墙钟"
+        emits: [turn.started]
+        next: [T5]
+      - id: T5
+        actor: ACP Agent
+        action: "产出 session/update（text/thought/tool/plan/usage），由 Supervisor 投影为事件"
+        emits: [turn.output.delta, turn.thinking.delta, turn.tool.started, turn.tool.completed, turn.plan.updated, turn.usage]
+        next: [T6, T7]
+      - id: T6
+        actor: ApprovalService
+        action: "收到 session/request_permission 时创建 Approval 并等待决定（P-APPROVAL）"
+        emits: [approval.requested]
+        next: [T5]
+      - id: T7
+        actor: Supervisor
+        action: "prompt response 到达：按 stopReason / 错误 / 取消写终态与 usage"
+        emits: [turn.completed, turn.failed, turn.cancelled]
+        next: [T8]
+        on_failure:
+          - when: "turn_timeout（默认 30 min）"
+            action: "session/cancel；cancel_grace 后杀进程组；回合 cancelled"
+          - when: "agent 崩溃"
+            action: "回合 failed；会话 failed；退避重试后下次输入 resume"
+      - id: T8
+        actor: TurnQueue
+        action: "释放活跃槽；领取下一条 queued 回合；队列保留其余条目"
+        next: [T3]
+    outcomes:
+      success: ["每回合有终态并带 stop_reason/usage/trace_id", "取消不丢失队列其余条目"]
+      failure: ["队列满/握手失败/超时/崩溃均有类型化错误与事件"]
+    state_machines: [SM-TURN, SM-APPROVAL]
+    requirements: [FR-T1, FR-T2, FR-T3, FR-T4, FR-T5, FR-T6, FR-A1]
+
+  - id: P-RESUME
+    name: 会话回收与恢复
+    category: core
+    goal: "回收只结束进程，不删除会话；下次输入优先 resume，失败明确报错而不静默新建。"
+    actors: [Supervisor, ResourceStore, AgentAdapter, ACP Agent, EventLog]
+    calls: [P-TURN]
+    trigger:
+      kind: system
+      description: "idle_ttl / max_lifetime / LRU 触发回收；或回收后的下一次输入"
+    preconditions:
+      - "会话处于 idle/waiting/suspended"
+    steps:
+      - id: R1
+        actor: Supervisor
+        action: "按 idle_ttl（默认 15 min）、max_lifetime（12 h）或 LRU 结束 agent 进程"
+        emits: [session.reclaimed]
+        next: [R2]
+      - id: R2
+        actor: ResourceStore
+        action: "保留会话记录、事件、升级、绑定与触发器；状态置 suspended"
+        next: [R3]
+      - id: R3
+        actor: Supervisor
+        action: "收到新输入：状态回 provisioning，准备恢复"
+        next: [R4]
+      - id: R4
+        actor: AgentAdapter
+        action: "优先 session/resume（v1/v2）；仅不支持时回退 v1 session/load"
+        next: [R5]
+      - id: R5
+        actor: Supervisor
+        action: "恢复成功进入 idle/running；重建 MCP 连接"
+        emits: [session.resumed]
+        next: [R6]
+      - id: R6
+        actor: Supervisor
+        action: "resume/load 都不可用：明确失败，不静默新建『看起来一样』的会话"
+        emits: [session.resume_failed]
+    outcomes:
+      success: ["回收后会话可恢复，状态与升级记录不丢"]
+      failure: ["恢复失败→failed + resume_failed 事件；用户输入不被吞掉"]
+    state_machines: [SM-SESSION]
+    requirements: [FR-S4, FR-S5, FR-S6, FR-SEN7]
+
+  - id: P-TRIGGER
+    name: 触发器调度与注入
+    category: mechanism
+    goal: "在无人说话时，按计划/手动/预算向会话注入任务；不做脚本执行或 DAG 编排。"
+    actors: [Scheduler, ResourceStore, TurnQueue, Supervisor, AgentAdapter, EventLog]
+    calls: [P-TURN, P-SESSION]
+    trigger:
+      kind: schedule
+      description: "Scheduler 到点；或 POST /v1/triggers/{id}/run"
+    preconditions:
+      - "触发器 enabled=true 且未 completed/expired"
+      - "目标会话可用，或 workspace 会话配额未超（ephemeral）"
+    steps:
+      - id: G1
+        actor: Scheduler
+        action: "按 UTC 计算 next_run_at（cron/interval/at/delay），不做本地时区换算"
+        next: [G2]
+      - id: G2
+        actor: Scheduler
+        action: "到点触发；按 concurrency=queue|skip|replace 处理会话忙"
+        next: [G3]
+        on_failure:
+          - when: "concurrency=skip 且会话忙"
+            action: "记录 skipped，不产生第二个回合"
+            emits: [trigger.skipped]
+      - id: G3
+        actor: Scheduler
+        action: "渲染 prompt_template（仅字符串替换）；组装 payload（json_block/template_only/raw）"
+        next: [G4]
+      - id: G4
+        actor: TurnQueue
+        action: "target=session 向既有会话注入回合；target=ephemeral 先 session/new 再 prompt/close"
+        emits: [trigger.fired]
+        next: [G5]
+        on_failure:
+          - when: "ephemeral session/new 或握手失败"
+            action: "本次 failed，记录 last_error；不 resume"
+            emits: [trigger.run_failed]
+      - id: G5
+        actor: ResourceStore
+        action: "写 TriggerRun 与 state（last_run_at/run_count/next_run_at）；一次性触发器置 completed/disabled"
+        emits: [trigger.completed]
+        next: [G6]
+      - id: G6
+        actor: Scheduler
+        action: "错过策略：skip / run_once / run_all（at/delay 不允许 run_all；补跑默认上限 1、封顶 10）"
+        emits: [trigger.misfired]
+        next: [G7]
+      - id: G7
+        actor: Scheduler
+        action: "达到 max_runs/expires_at 自动停用；agent 自建触发器连续自触达预算上限转 paused_budget"
+        emits: [trigger.deactivated, trigger.paused_budget]
+    outcomes:
+      success: ["到点注入一次且 run_count 正确", "一次性触发器执行后 completed/disabled", "next_run_at/scheduled_for 重启稳定"]
+      failure: ["非法 schedule 422 不落库", "会话不可用本次 skipped 并记录", "ephemeral 失败不影响后续周期"]
+    state_machines: [SM-TRIGGER]
+    requirements: [FR-TR1, FR-TR2, FR-TR3, FR-TR4, FR-TR5, FR-TR6, FR-TR7, FR-MCP7]
+
+  - id: P-WEBHOOK
+    name: Webhook 入站与匹配
+    category: mechanism
+    goal: "让外部系统的事件可靠进入运行时，并决定送进哪个会话、变成什么任务。"
+    actors: [WebhookIngress, ResourceStore, WebhookMatcher, TurnQueue, EventLog]
+    calls: [P-TURN]
+    trigger:
+      kind: inbound
+      description: "POST /hooks/{endpoint_key}"
+    preconditions:
+      - "endpoint status=active；请求方法/大小在限制内"
+    steps:
+      - id: W1
+        actor: WebhookIngress
+        action: "限流、方法校验、body 上限检查；超限快速拒绝"
+        next: [W2]
+        on_failure:
+          - when: "超限/方法不允许"
+            action: "413/405/429；不持久化 delivery"
+      - id: W2
+        actor: WebhookIngress
+        action: "校验时间戳在 ±5 min 窗口"
+        next: [W3]
+      - id: W3
+        actor: WebhookIngress
+        action: "HMAC-SHA256 常量时间比较；失败 401"
+        next: [W4]
+        on_failure:
+          - when: "错签/过期"
+            action: "401；记录 rejected"
+            emits: [webhook.rejected]
+      - id: W4
+        actor: WebhookIngress
+        action: "去重键优先级 X-ACP-Delivery > Idempotency-Key > body sha256（默认 24h）"
+        emits: [webhook.received, webhook.duplicate]
+        next: [W5]
+      - id: W5
+        actor: ResourceStore
+        action: "持久化 WebhookDelivery（request 摘要 + 原文引用）；验签通过置 verified"
+        emits: [webhook.verified]
+        next: [W6]
+      - id: W6
+        actor: WebhookMatcher
+        action: "按 endpoint+method+JSONPath 条件匹配多个触发器；无匹配记 no_match（非错误）"
+        emits: [webhook.matched, webhook.no_match]
+        next: [W7]
+      - id: W7
+        actor: TurnQueue
+        action: "为每个匹配触发器注入回合（P-TURN）；单 endpoint 可扇出多条"
+        next: [W8]
+      - id: W8
+        actor: WebhookIngress
+        action: "返回 202 accepted + delivery 状态；ingress 不调用 agent"
+        next: [W9]
+      - id: W9
+        actor: WebhookMatcher
+        action: "人工重放：重新匹配并注入，不重新验签；新 run_id 沿用 delivery_id"
+        emits: [webhook.replay]
+    outcomes:
+      success: ["签名正确的事件在 p99 100ms 内入队并 202", "重复请求返回原 delivery", "无匹配可事后重放"]
+      failure: ["错签/过期 401；超限 413/429；均不进入 agent"]
+    state_machines: [SM-WEBHOOK-DELIVERY, SM-WEBHOOK-ENDPOINT]
+    requirements: [FR-W1, FR-W2, FR-W3, FR-W4, FR-W5, FR-W6, FR-W7, FR-W8]
+
+  - id: P-SENDER
+    name: 出站投递与回复接回
+    category: mechanism
+    goal: "统一 email/webhook 出站：先 reserve 再投递，失败可重试/死信；email 回复经 token 接回会话。"
+    actors: [User, API, SenderWorker, ResourceStore, Sender, SenderPool, External Provider, EventLog]
+    calls: [P-TURN]
+    trigger:
+      kind: api
+      description: "POST /v1/messages（API/MCP/agent）"
+    preconditions:
+      - "sender 或 pool 可用；kind 与 sender.type 一致"
+      - "email 目标未命中抑制名单"
+    steps:
+      - id: M1
+        actor: API
+        action: "校验 kind==sender.type；按 (workspace, idempotency_key) 查重；INSERT accepted"
+        emits: [message.accepted]
+        next: [M2]
+        on_failure:
+          - when: "kind 与 sender.type 不一致"
+            action: "422 拒绝；不落消息"
+      - id: M2
+        actor: SenderWorker
+        action: "事务性 reserve：抑制(email)/URL 策略(webhook)/日配额/可用性；失败释放配额"
+        next: [M3]
+        on_failure:
+          - when: "命中抑制/重复/配额不足/无 sender"
+            action: "置 suppressed/duplicate/quota_exceeded；不投递"
+      - id: M3
+        actor: SenderWorker
+        action: "status=sending；email 走 SMTP/ESP，webhook 发签名 POST（固定 URL、TLS、不跟随重定向）"
+        next: [M4]
+      - id: M4
+        actor: External Provider
+        action: "返回 provider message id / HTTP 状态；响应体有界且按不可信处理"
+        emits: [message.sent, message.delivered, message.retrying, message.failed]
+        next: [M5]
+        on_failure:
+          - when: "timeout/5xx/429"
+            action: "指数退避重试（有上限）；耗尽→failed 进死信"
+          - when: "4xx（除 429）"
+            action: "不重试，直接 failed"
+      - id: M5
+        actor: SenderWorker
+        action: "email 回复经 provider webhook/IMAP 匹配 conversation_token；找到则注入 source=email 回合"
+        emits: [email.replied]
+        next: [M6]
+        on_failure:
+          - when: "找不到 conversation_token"
+            action: "进入 unrouted 队列，可人工关联，不丢弃"
+      - id: M6
+        actor: API
+        action: "死信 replay：沿用原 message_id 重投，记审计"
+    outcomes:
+      success: ["每消息有终态与 attempts", "并发不超过日配额", "回复进入同一会话"]
+      failure: ["抑制/配额/无 sender fail closed，不静默换身份", "重试耗尽进死信可重放"]
+    state_machines: [SM-MESSAGE]
+    requirements: [FR-SND1, FR-SND2, FR-SND3, FR-SND4, FR-SND5, FR-SND6, FR-SND7, FR-SND8, FR-SND9]
+
+  - id: P-CHANNEL
+    name: 双向通道接入与出站
+    category: mechanism
+    goal: "把 IM 平台消息归一为回合，并把会话输出按绑定有序投递；失败域仅限本通道。"
+    actors: [ChannelHost, Channel, ChannelBinding, TurnQueue, Supervisor, EventLog]
+    calls: [P-TURN]
+    trigger:
+      kind: inbound
+      description: "平台入站消息，或会话回合输出"
+    preconditions:
+      - "channel status=running；binding status=active；入站发送者在 allowlist"
+    steps:
+      - id: C1
+        actor: ChannelHost
+        action: "启动 builtin/source/process 模块；协商 acp-channel/1 版本与能力"
+        emits: [channel.started]
+        next: [C2]
+      - id: C2
+        actor: ChannelHost
+        action: "入站归一为 channel.inbound；按 (binding_id, platform_message_id) 去重；校验 allowlist"
+        emits: [channel.inbound]
+        next: [C3]
+        on_failure:
+          - when: "重复或不在 allowlist"
+            action: "不注入；记录 rejected"
+            emits: [channel.rejected]
+      - id: C3
+        actor: TurnQueue
+        action: "向绑定会话注入回合（source=channel）；一个目标同一时刻只绑定一个会话"
+        next: [C4]
+      - id: C4
+        actor: Supervisor
+        action: "回合输出归一为 5 类出站（message/question/error/files/idle），进入每绑定有序有界队列"
+        next: [C5]
+      - id: C5
+        actor: Channel
+        action: "插件投递到平台目标；慢插件不阻塞 agent；队列溢出产生 gap 事件"
+        emits: [channel.outbound, channel.dropped]
+        next: [C6]
+      - id: C6
+        actor: ResourceStore
+        action: "绑定变更：目标重复绑定替换旧绑定并审计；绑定只暴露 binding id/thread anchor"
+        next: [C7]
+      - id: C7
+        actor: ChannelHost
+        action: "模块崩溃/版本不兼容只影响本通道，置 failed 并记录 health；其他通道继续"
+        emits: [channel.stopped, channel.error]
+    outcomes:
+      success: ["真实双向入站/出站 E2E；出站不带内部 session_id", "绑定唯一且可审计"]
+      failure: ["单向通道不能作为 Sentinel 回复入口", "插件崩溃不拖垮其他通道/会话"]
+    state_machines: [SM-CHANNEL, SM-CHANNEL-BINDING]
+    requirements: [FR-C1, FR-C2, FR-C3, FR-C4, FR-C5, FR-C6, FR-C7, FR-C8]
+
+  - id: P-SENTINEL
+    name: 监督评估、升级与回复
+    category: mechanism
+    goal: "区分暂停待处理与还能继续；确定性优先，仅在模糊停车时调分类器；完成不由 Sentinel 推断。"
+    actors: [SentinelEvaluator, Supervisor, Escalation, Notifier, ApprovalService, ChannelHost, Sender, EventLog]
+    calls: [P-NUDGE-COMPLETE, P-APPROVAL, P-TURN]
+    trigger:
+      kind: system
+      description: "周期评估 tick（默认 classify_after_seconds 后）"
+    preconditions:
+      - "session status=waiting；idle ≥ classify_after_seconds；last_report_sig 未在本窗口评估"
+    steps:
+      - id: E1
+        actor: SentinelEvaluator
+        action: "选取候选会话；completed_at 非空或 enabled=false 直接 NOOP"
+        next: [E2]
+      - id: E2
+        actor: SentinelEvaluator
+        action: "确定性命中：硬阻塞→BLOCKED；nudge_count ≥ max_nudges→STUCK；不调 LLM"
+        emits: [supervision.evaluated]
+        next: [E3]
+      - id: E3
+        actor: SentinelEvaluator
+        action: "按 wait_reason 分流：ask_user→question；permission→permission；channel_reply→hold 等外部"
+        next: [E4]
+      - id: E4
+        actor: SentinelEvaluator
+        action: "仅模糊停车调分类器：严格 JSON continue|needs_human|errored；done 视为未知→errored"
+        emits: [supervision.evaluated]
+        next: [E5]
+        on_failure:
+          - when: "分类器坏 JSON/异常/限速"
+            action: "errored：不动作、记指标；确定性路径仍工作"
+      - id: E5
+        actor: SentinelEvaluator
+        action: "动作选择：continue→nudge（若启用）；needs_human/blocker→escalate；errored→noop"
+        next: [E6]
+      - id: E6
+        actor: ResourceStore
+        action: "创建 Escalation（同会话最多一个 open）；新升级把旧 open 置 superseded"
+        emits: [escalation.opened]
+        next: [E7]
+      - id: E7
+        actor: Notifier
+        action: "按 notify_order（inbox/callback/email/channel）投递；至少一个成功→awaiting_reply"
+        emits: [escalation.notified, escalation.notify_failed]
+        next: [E8]
+        on_failure:
+          - when: "全部通知失败"
+            action: "升级仍 open；退避重试，不回滚"
+      - id: E8
+        actor: ChannelHost
+        action: "回复解析 token→唯一 open→thread→丢弃；allowlist 校验；去除引用内容"
+        emits: [escalation.replied]
+        next: [E9]
+      - id: E9
+        actor: Supervisor
+        action: "回复作为新回合注入（source=supervision_reply）；会话已回收则 resume，失败明确报错"
+        emits: [escalation.resolved, escalation.reply_failed]
+        next: [E10]
+      - id: E10
+        actor: SentinelEvaluator
+        action: "升级终态：resolved/expired/cancelled；通知失败不改变升级状态"
+        emits: [escalation.expired]
+    outcomes:
+      success: ["ask_user/permission 正确升级；模糊停车才调分类器；重启不重复升级/通知"]
+      failure: ["分类器失败不误判 continue", "通知失败不丢升级", "回复无法唤醒时明确报错"]
+    state_machines: [SM-ESCALATION, SM-SUPERVISION-EPISODE]
+    requirements: [FR-SEN1, FR-SEN2, FR-SEN3, FR-SEN4, FR-SEN5, FR-SEN6, FR-SEN7, FR-SEN8, FR-SEN9, FR-SEN10, FR-SEN11, FR-SEN12, FR-SEN13, FR-SEN14, FR-SEN17]
+
+  - id: P-NUDGE-COMPLETE
+    name: nudge 注入与完成声明
+    category: mechanism
+    goal: "nudge 是注入新回合而非状态变更；完成只由显式声明产生，完成不关闭会话。"
+    actors: [SentinelEvaluator, Supervisor, TurnQueue, AgentSession, MCPAdapter, API, EventLog]
+    calls: [P-TURN]
+    trigger:
+      kind: system
+      description: "分类器 continue 且 nudge 已启用；或 acp_session_complete / POST complete"
+    preconditions:
+      - "当前 supervision episode 未完成"
+      - "nudge：actions 含 nudge 且 nudge_count < max_nudges"
+    steps:
+      - id: N1
+        actor: SentinelEvaluator
+        action: "拼固定信封：wait_reason/stop_reason/最后 assistant/最近输入/已暴露 plan/最近错误；不编造 goal"
+        next: [N2]
+      - id: N2
+        actor: SentinelEvaluator
+        action: "可选 nudge_append 仅做白名单变量替换（无 goal、无表达式、≤2 KiB）"
+        next: [N3]
+        on_failure:
+          - when: "未知变量/表达式/超长"
+            action: "写入时整份拒绝并给 JSON Pointer；运行时不得静默失败"
+      - id: N3
+        actor: TurnQueue
+        action: "向同一 per-session FIFO 注入 source=supervision 回合；nudge_count++"
+        emits: [supervision.nudged]
+        next: [N4]
+      - id: N4
+        actor: SentinelEvaluator
+        action: "达到 max_nudges 转 escalate(heartbeat)；nudge 不创建 Escalation、不通知人"
+        next: [N5]
+      - id: N5
+        actor: MCPAdapter
+        action: "acp_session_complete（scope=self，无 Approval）或人经 API/CLI POST complete"
+        next: [N6]
+        on_failure:
+          - when: "存在 open permission escalation"
+            action: "409 approval_pending；完成不能代替审批"
+      - id: N6
+        actor: Supervisor
+        action: "回合内声明记录 completion_pending_turn_id；仅 succeeded 时应用，failed/cancelled 丢弃"
+        next: [N7]
+      - id: N7
+        actor: ResourceStore
+        action: "写 completed_at/completed_by/summary；发事件；关闭 open escalation（resolution=completed）；不关闭会话"
+        emits: [supervision.completed]
+        next: [N8]
+      - id: N8
+        actor: Supervisor
+        action: "同一 episode 幂等；任何外部来源新回合开启新 episode 并清空完成/催办状态"
+    outcomes:
+      success: ["nudge 不编造 goal；达上限转 heartbeat", "agent 声明完成只影响本会话当前 episode"]
+      failure: ["回合失败不完成", "permission 未决 409", "重复声明只有一条事件"]
+    state_machines: [SM-SUPERVISION-EPISODE]
+    requirements: [FR-SEN15, FR-SEN16, FR-SEN18, FR-MCP3]
+
+  - id: P-APPROVAL
+    name: 权限审批
+    category: mechanism
+    goal: "把 agent 的权限请求变成可审计审批；默认拒绝，agent 不能自批，迟到批准无效。"
+    actors: [ACP Agent, ApprovalService, User, API, WS, Supervisor, EventLog]
+    calls: []
+    trigger:
+      kind: event
+      description: "agent 发 session/request_permission"
+    preconditions:
+      - "会话权限策略允许进入审批（approve-reads 默认）"
+    steps:
+      - id: A1
+        actor: ApprovalService
+        action: "创建 Approval(kind=permission)，记录工具、参数摘要、风险与原始请求引用"
+        emits: [approval.requested]
+        next: [A2]
+      - id: A2
+        actor: ApprovalService
+        action: "策略裁决：读类按 approve-reads 自动批准；写/执行进入人工；无人值守默认 deny"
+        next: [A3]
+      - id: A3
+        actor: User
+        action: "经 API/WS/CLI 决定 allow/deny；可带 remember per-tool 规则；agent 无 decide 工具"
+        emits: [approval.decided, approval.rule_applied]
+        next: [A4]
+      - id: A4
+        actor: ApprovalService
+        action: "超时默认 deny（5 min）；回合结束撤销未决；迟到批准不能授权新操作"
+        emits: [approval.expired]
+        next: [A5]
+      - id: A5
+        actor: Supervisor
+        action: "把决定回给 agent：allow→工具继续；deny→拒绝；审批记录保留审计"
+    outcomes:
+      success: ["每个审批有终态与决定人", "读自动批/写需批符合策略"]
+      failure: ["超时 deny；迟到批准无效；agent 自批被拒"]
+    state_machines: [SM-APPROVAL]
+    requirements: [FR-A1, FR-A2, FR-A3, FR-A4, FR-A5, FR-MCP4, FR-MCP5]
+
+  - id: P-CONFIG
+    name: 配置三面热更新
+    category: control
+    goal: "文件/API/MCP 写同一资源、同一 generation；原子提交、显式冲突、安全点生效。"
+    actors: [User, CLI, API, MCPAdapter, ConfigProvider, ConfigReconciler, ResourceStore, EventLog, SecretResolver]
+    calls: []
+    trigger:
+      kind: api
+      description: "文件变更（500ms 防抖）、PATCH/PUT /v1 资源、MCP 工具写入"
+    preconditions:
+      - "候选快照通过 schema、语义与跨文件引用校验"
+    steps:
+      - id: F1
+        actor: ConfigProvider
+        action: "从统一入口收取候选：file 监听/API 请求/MCP 调用；provider 串行化并发入口"
+        next: [F2]
+      - id: F2
+        actor: ConfigReconciler
+        action: "解析+JSON Schema+语义+跨文件引用校验；任一非法整份拒绝并给 JSON Pointer"
+        emits: [config.rejected]
+        next: [F3]
+      - id: F3
+        actor: ConfigReconciler
+        action: "与当前资源逐 key diff；读 expected_generation/file_hash；未变则幂等跳过"
+        next: [F4]
+        on_failure:
+          - when: "CAS 不一致且非幂等"
+            action: "409 config_conflict；两版都保留"
+            emits: [config.conflict]
+      - id: F4
+        actor: ResourceStore
+        action: "单事务更新资源行、generation++、领域事件与 outbox；全有或全无"
+        emits: [config.applied]
+        next: [F5]
+      - id: F5
+        actor: ConfigReconciler
+        action: "发布 config.changed；worker 失效缓存；单机即时、规模化轮询收敛"
+        next: [F6]
+      - id: F6
+        actor: ConfigProvider
+        action: "file provider 原子回写 applied.json；失败标 writeback_pending 重试，重启对账修复"
+        next: [F7]
+        on_failure:
+          - when: "回写失败"
+            action: "DB 已提交；标记 writeback_pending，不把陈旧文件再 apply"
+      - id: F7
+        actor: ConfigReconciler
+        action: "安全点生效：只影响未来调度/reserve/评估，不撕裂进行中回合、已 reserve 消息、已开升级"
+        next: [F8]
+      - id: F8
+        actor: API
+        action: "GET config/status 暴露 provider/generation/冲突/file_missing/writeback_pending；rollback 生成新代"
+    outcomes:
+      success: ["三面写入收敛到同一 generation；热更新 ≤1s（单机）", "非法配置整份拒绝，线上不变"]
+      failure: ["并发冲突显式 409，不静默覆盖", "回写失败可重试且重启安全"]
+    state_machines: [SM-CONFIG-GENERATION]
+    requirements: [FR-CFG1, FR-CFG2, FR-CFG3, FR-CFG4, FR-CFG5, FR-CFG6, FR-CFG7, FR-CFG8, FR-CFG9, FR-CFG10, FR-CFG11, FR-CFG12, FR-ACC5]
+
+  - id: P-MCP
+    name: MCP 自服务
+    category: control
+    goal: "让 agent 在最小权限下管理自己的机制与声明完成；高风险动作进审批，不暴露自身治理能力。"
+    actors: [AgentSession, MCPAdapter, API, ApprovalService, ResourceStore, AuthService, EventLog]
+    calls: [P-TRIGGER, P-APPROVAL, P-NUDGE-COMPLETE]
+    trigger:
+      kind: api
+      description: "会话注入 acp_prod MCP server 后 agent 调用 acp_* 工具"
+    preconditions:
+      - "MCP token 绑定 workspace+environment+session；scope 足够"
+    steps:
+      - id: Q1
+        actor: Supervisor
+        action: "session/new 时经 mcpServers 注入 acp_prod；下发 scoped token（默认 mcp:self）"
+        next: [Q2]
+        on_failure:
+          - when: "MCP server 连接/握手失败"
+            action: "不阻塞会话；记录事件并允许会话继续"
+            emits: [mcp.server.failed]
+      - id: Q2
+        actor: MCPAdapter
+        action: "acp_whoami 返回 principal/workspace/env/scopes；不含 token"
+        next: [Q3]
+      - id: Q3
+        actor: MCPAdapter
+        action: "工具目录由 OpenAPI 生成（acp_*），参数/scope/风险一致；surface=mcp 审计"
+        next: [Q4]
+      - id: Q4
+        actor: AuthService
+        action: "scope 门控：self/operator/admin；不足 403；acp_escalation_reply 不存在→-32601"
+        next: [Q5]
+      - id: Q5
+        actor: MCPAdapter
+        action: "自建 trigger/webhook endpoint；服务端填 max_runs/expires_at，连续自触达预算→paused_budget"
+        next: [Q6]
+        on_failure:
+          - when: "mcp:self 尝试发消息/建发件器/改监督策略"
+            action: "403；不落资源"
+      - id: Q6
+        actor: ApprovalService
+        action: "高风险动作（如 supervision_set、高风险管理）进入 Approval；agent 不能自批"
+        next: [Q7]
+      - id: Q7
+        actor: MCPAdapter
+        action: "acp_session_complete 只作用于本会话；越权 404；回合内声明按 pending 规则应用"
+        next: [Q8]
+      - id: Q8
+        actor: MCPAdapter
+        action: "结果有界、脱敏、提示注入安全；限流降级只读；不返回 secret/内部路径/跨租户数据"
+    outcomes:
+      success: ["agent 可自建触发器/入口并在完成时声明", "25 工具目录与 OpenAPI 同源"]
+      failure: ["scope 不足 403；不存在工具 -32601；高风险动作等待人工"]
+    state_machines: []
+    requirements: [FR-MCP1, FR-MCP2, FR-MCP3, FR-MCP4, FR-MCP5, FR-MCP6, FR-MCP7]
+
+  - id: P-EVENTS
+    name: 事件流、续传与订阅
+    category: mechanism
+    goal: "事件追加写、按 seq 续传、慢消费者不阻塞写者；客户回调可重试进死信。"
+    actors: [EventLog, EventBus, WS, SSE, EventSubscription, Outbox, ResourceStore]
+    calls: []
+    trigger:
+      kind: system
+      description: "领域资源变更写 outbox；客户端订阅 WS/SSE"
+    preconditions:
+      - "订阅者通过鉴权与事件过滤"
+    steps:
+      - id: V1
+        actor: EventLog
+        action: "事件追加写，workspace 内 seq 单调；写 outbox"
+        emits: [turn.queued]
+        next: [V2]
+      - id: V2
+        actor: EventBus
+        action: "WS 双向主通道 / SSE 单向降级；按类型前缀、会话、debug 权限过滤"
+        next: [V3]
+      - id: V3
+        actor: WS
+        action: "ack + resume_from 续传；SSE 用 Last-Event-ID；超出窗口返回 resync"
+        next: [V4]
+      - id: V4
+        actor: EventBus
+        action: "每连接/会话/客户端有界缓冲；溢出显式 lag/resync，绝不阻塞写者"
+        next: [V5]
+      - id: V5
+        actor: Outbox
+        action: "客户订阅 HMAC 投递；失败退出重试，连续失败进死信，可 replay"
+        emits: [callback.delivered, callback.failed, callback.dead_letter]
+    outcomes:
+      success: ["断线续传不重不漏；慢消费者只影响自己", "事件流可交互率 ≥99.5%"]
+      failure: ["超出窗口显式 resync；死信可重放"]
+    state_machines: []
+    requirements: [FR-E1, FR-E2, FR-E3, FR-E4, FR-E5, FR-ACC3]
+
+  - id: P-PROMOTE
+    name: 跨环境配置提升
+    category: control
+    goal: "只提升配置，不提升运行态；提升必须显式 export → dry-run diff → apply。"
+    actors: [User, CLI, API, ConfigProvider, ConfigReconciler, AuditLog]
+    calls: [P-CONFIG]
+    trigger:
+      kind: manual
+      description: "人在源环境 config/export，在目标环境 config/apply"
+    preconditions:
+      - "操作者拥有两个环境的权限；源/目标环境不同"
+    steps:
+      - id: X1
+        actor: CLI
+        action: "源环境 config/export；默认脱敏，只含声明式定义与引用"
+        next: [X2]
+      - id: X2
+        actor: ConfigReconciler
+        action: "目标环境 config/apply --dry-run；输出 diff 与校验结果"
+        next: [X3]
+      - id: X3
+        actor: ConfigReconciler
+        action: "config/apply 原子提交；写审计事件（操作者/源/目标/diff 摘要）"
+        emits: [config.applied]
+        next: [X4]
+      - id: X4
+        actor: ConfigReconciler
+        action: "运行态（会话/回合/投递/消息/升级）不提升；源/目标环境 key、secret、ingress 各自独立"
+    outcomes:
+      success: ["配置可审计地跨环境提升；目标环境按安全点生效"]
+      failure: ["dev key 访问 prod→404；未 dry-run 的破坏性变更不落"]
+    state_machines: [SM-CONFIG-GENERATION]
+    requirements: [FR-ENV1, FR-ENV2, FR-ENV4, FR-ENV5]
+
+  - id: P-OPS
+    name: 运维、排障与恢复
+    category: ops
+    goal: "让运维能定位到具体会话/投递/升级并恢复；备份/迁移有可复跑证据。"
+    actors: [User, CLI, Observer, ResourceStore, Supervisor, ObjectStore, AuditLog]
+    calls: [P-SENDER, P-WEBHOOK, P-RESUME]
+    trigger:
+      kind: manual
+      description: "人经 CLI/API 查看状态、取消、重放、备份"
+    preconditions:
+      - "操作者具备运维 scope；SQLite 仅本地管理员访问"
+    steps:
+      - id: O1
+        actor: Observer
+        action: "暴露 /metrics /healthz /readyz 与 OTel trace；关键告警覆盖会话/投递/升级"
+        next: [O2]
+      - id: O2
+        actor: CLI
+        action: "sessions ls / events tail / escalations ls / messages replay 定位具体资源"
+        next: [O3]
+      - id: O3
+        actor: Supervisor
+        action: "必要时 cancel 回合、resume 会话、重放死信；保留审计"
+        next: [O4]
+      - id: O4
+        actor: CLI
+        action: "db backup（VACUUM INTO）+ 配置/对象目录；db check/migrate；恢复演练留书面记录"
+        next: [O5]
+      - id: O5
+        actor: API
+        action: "数据库不可用：快速失败 503 + retry_after；supervisor 停止领取；恢复后 outbox 幂等重放"
+    outcomes:
+      success: ["MTTR ≤5min；备份可恢复；告警能回答哪个会话/投递/升级出问题"]
+      failure: ["DB 故障不半写；恢复后不重复副作用"]
+    state_machines: []
+    requirements: [FR-OPS1, FR-OPS2, FR-OPS3, FR-OPS4, FR-OPS5, FR-CLI1, FR-CLI2, FR-CLI3, FR-CLI4, FR-CLI5, FR-CLI6]

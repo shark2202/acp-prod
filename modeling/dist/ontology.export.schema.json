@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://acp-prod.local/schema/ontology-export/v1.json",
+  "title": "ACP Prod Requirements Ontology Export",
+  "description": "modeling/dist/ontology.json 的结构契约；agent 消费此文件。",
+  "type": "object",
+  "required": [
+    "schema",
+    "ontology_version",
+    "product",
+    "source",
+    "stats",
+    "layers",
+    "classes",
+    "relations",
+    "invariants",
+    "surfaces",
+    "processes",
+    "state_machines",
+    "events",
+    "requirements",
+    "elements",
+    "coverage"
+  ],
+  "properties": {
+    "schema": {
+      "const": "acp-prod-ontology/v1"
+    },
+    "ontology_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "product": {
+      "type": "object",
+      "required": [
+        "name",
+        "statement",
+        "north_star"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "north_star": {
+          "type": "string"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "documents",
+        "model_sha256",
+        "meta_schema"
+      ],
+      "properties": {
+        "documents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "model_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "meta_schema": {
+          "type": "string"
+        }
+      }
+    },
+    "stats": {
+      "type": "object"
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "classes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "layer",
+          "kind",
+          "summary",
+          "attributes",
+          "requirements"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]+$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "layer": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^FR-[A-Z]+[0-9]+$"
+            }
+          }
+        }
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "to",
+          "cardinality",
+          "requirements"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "cardinality": {
+            "type": "string"
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^FR-[A-Z]+[0-9]+$"
+            }
+          }
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "statement"
+        ]
+      }
+    },
+    "surfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "processes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "goal",
+          "steps",
+          "requirements"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "actor",
+                "action"
+              ]
+            }
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^FR-[A-Z]+[0-9]+$"
+            }
+          }
+        }
+      }
+    },
+    "state_machines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "subject",
+          "initial",
+          "states",
+          "transitions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "initial": {
+            "type": "string"
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "transitions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "family"
+        ]
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "statement",
+          "priority",
+          "model_refs"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^FR-[A-Z]+[0-9]+$"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "model_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind"
+        ]
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "total",
+        "mapped",
+        "unmapped"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "mapped": {
+          "type": "integer"
+        },
+        "unmapped": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^FR-[A-Z]+[0-9]+$"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,686 @@
+ontology_version: "1.0.0"
+document: state-machines
+title: ACP Prod 过程本体 · 状态机
+description: >-
+  资源生命周期的单一事实来源。状态名与字段枚举一致；转换只列合法边，
+  未列出的转换即非法。from/to 使用 [*] 表示创建入口。
+machines:
+
+  - id: SM-SESSION
+    name: AgentSession 生命周期
+    subject: AgentSession
+    field: status
+    doc: docs/02-architecture.md §3.1；docs/03-domain-model.md §3
+    initial: provisioning
+    states:
+      - name: provisioning
+        description: "正在启动进程或恢复会话"
+      - name: idle
+        description: "进程就绪且无活跃回合"
+      - name: running
+        description: "有活跃回合正在执行"
+      - name: waiting
+        description: "回合结束且等待输入/回复；wait_reason 说明在等什么"
+      - name: suspended
+        description: "进程已回收；会话记录与升级保留，可 resume"
+      - name: failed
+        description: "不可恢复错误；需显式 retry 或下一次输入"
+      - name: closed
+        description: "会话已关闭"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: provisioning
+        "on": "session/new 请求（managed）或网关接管（gateway）"
+      - from: provisioning
+        to: idle
+        "on": "initialize + session/new|resume 成功"
+        emits: [session.ready]
+      - from: provisioning
+        to: failed
+        "on": "握手失败/版本不符"
+        emits: [session.failed]
+      - from: idle
+        to: running
+        "on": "turn 入队并被领取"
+        emits: [turn.started]
+      - from: running
+        to: idle
+        "on": "turn 成功结束"
+        emits: [turn.completed]
+      - from: running
+        to: waiting
+        "on": "turn 以 ask_user / 等待回复结束"
+        emits: [session.parked]
+      - from: waiting
+        to: running
+        "on": "收到 client input / channel reply / approval"
+        emits: [session.unparked]
+      - from: running
+        to: failed
+        "on": "agent 崩溃/超时/不可恢复错误"
+        emits: [session.failed]
+      - from: idle
+        to: suspended
+        "on": "idle_ttl 到期，进程回收"
+        emits: [session.reclaimed]
+      - from: waiting
+        to: suspended
+        "on": "idle_ttl 到期（保留 escalation）"
+        emits: [session.reclaimed]
+      - from: suspended
+        to: provisioning
+        "on": "下次输入触发 resume"
+      - from: failed
+        to: provisioning
+        "on": "显式 retry 或下一次输入"
+      - from: idle
+        to: closed
+        "on": "DELETE session"
+        emits: [session.closed]
+      - from: waiting
+        to: closed
+        "on": "DELETE session"
+        emits: [session.closed]
+      - from: failed
+        to: closed
+        "on": "DELETE session"
+        emits: [session.closed]
+      - from: suspended
+        to: closed
+        "on": "DELETE session"
+        emits: [session.closed]
+    requirements: [FR-S3, FR-S4, FR-S5, FR-S6]
+
+  - id: SM-TURN
+    name: Turn 回合
+    subject: Turn
+    field: status
+    doc: docs/03-domain-model.md §3 Turn
+    initial: queued
+    states:
+      - name: queued
+        description: "已入队，等待活跃槽"
+      - name: running
+        description: "agent 正在处理"
+      - name: succeeded
+        description: "正常结束；带 stop_reason"
+        terminal: true
+      - name: failed
+        description: "失败；带类型化错误"
+        terminal: true
+      - name: cancelled
+        description: "用户取消或超时取消"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: queued
+        "on": "POST turns 或内部机制入队"
+        emits: [turn.queued]
+      - from: queued
+        to: running
+        "on": "Supervisor 领取"
+        emits: [turn.started]
+      - from: queued
+        to: cancelled
+        "on": "入队后被取消"
+        emits: [turn.cancelled]
+      - from: running
+        to: succeeded
+        "on": "prompt response 正常返回"
+        emits: [turn.completed]
+      - from: running
+        to: failed
+        "on": "agent 错误/崩溃/不可恢复"
+        emits: [turn.failed]
+      - from: running
+        to: cancelled
+        "on": "用户取消或 turn_timeout"
+        emits: [turn.cancelled]
+    requirements: [FR-T2, FR-T3, FR-T4, FR-T6]
+
+  - id: SM-ESCALATION
+    name: Escalation 升级生命周期
+    subject: Escalation
+    field: status
+    doc: docs/05-mechanisms.md §5.5
+    initial: open
+    states:
+      - name: open
+        description: "判定需要人，尚未开始通知"
+      - name: notifying
+        description: "选择 Notifier 并投递中"
+      - name: awaiting_reply
+        description: "至少一个通知送达，等待人回复"
+      - name: nudged
+        description: "已再次催办，继续等待"
+      - name: resolved
+        description: "收到回复/人工解决/完成声明关闭"
+        terminal: true
+      - name: expired
+        description: "超过 expires_at"
+      - name: cancelled
+        description: "会话关闭/用户停止监督"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: open
+        "on": "确定性规则或分类器判定需要人"
+        emits: [escalation.opened]
+      - from: open
+        to: notifying
+        "on": "选择 Notifier"
+      - from: notifying
+        to: awaiting_reply
+        "on": "至少一个通知送达"
+        emits: [escalation.notified]
+      - from: notifying
+        to: open
+        "on": "全部通知失败（退避重试）"
+        emits: [escalation.notify_failed]
+      - from: awaiting_reply
+        to: nudged
+        "on": "再次催办（可选）"
+      - from: nudged
+        to: awaiting_reply
+        "on": "继续等待"
+      - from: awaiting_reply
+        to: resolved
+        "on": "收到回复/人工解决"
+        emits: [escalation.resolved]
+      - from: open
+        to: resolved
+        "on": "显式完成声明关闭当前 episode"
+        emits: [escalation.resolved]
+      - from: awaiting_reply
+        to: expired
+        "on": "超过 expires_at"
+        emits: [escalation.expired]
+      - from: expired
+        to: resolved
+        "on": "事后人工处理"
+        emits: [escalation.resolved]
+      - from: open
+        to: cancelled
+        "on": "会话关闭/用户停止监督"
+        emits: [escalation.resolved]
+    requirements: [FR-SEN5, FR-SEN6, FR-SEN7, FR-SEN18]
+
+  - id: SM-APPROVAL
+    name: Approval 审批
+    subject: Approval
+    field: status
+    doc: docs/03-domain-model.md §7 Approval
+    initial: pending
+    states:
+      - name: pending
+        description: "等待人工或策略决定"
+      - name: approved
+        description: "允许执行"
+        terminal: true
+      - name: denied
+        description: "拒绝执行"
+        terminal: true
+      - name: expired
+        description: "超时默认 deny"
+        terminal: true
+      - name: cancelled
+        description: "回合结束撤销未决"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: pending
+        "on": "session/request_permission"
+        emits: [approval.requested]
+      - from: pending
+        to: approved
+        "on": "人工 allow 或策略自动批准"
+        emits: [approval.decided]
+      - from: pending
+        to: denied
+        "on": "人工 deny 或默认策略拒绝"
+        emits: [approval.decided]
+      - from: pending
+        to: expired
+        "on": "超时（默认 5 min）"
+        emits: [approval.expired]
+      - from: pending
+        to: cancelled
+        "on": "回合结束撤销未决"
+    requirements: [FR-A1, FR-A3, FR-A4]
+
+  - id: SM-MESSAGE
+    name: Message 出站消息
+    subject: Message
+    field: status
+    doc: docs/03-domain-model.md §5 Message；docs/05-mechanisms.md §3
+    initial: accepted
+    states:
+      - name: accepted
+        description: "已接收，尚未预留配额"
+      - name: reserved
+        description: "配额已预留，准备投递"
+      - name: sending
+        description: "投递中"
+      - name: sent
+        description: "投递方已接受"
+      - name: delivered
+        description: "确认送达（email provider / webhook 2xx）"
+      - name: retrying
+        description: "可重试失败，等待退避"
+      - name: failed
+        description: "重试耗尽或不可重试"
+        terminal: true
+      - name: suppressed
+        description: "email 命中抑制名单"
+        terminal: true
+      - name: duplicate
+        description: "幂等重复，不投递"
+        terminal: true
+      - name: quota_exceeded
+        description: "配额不足，不投递"
+        terminal: true
+      - name: bounced
+        description: "邮件退信"
+        terminal: true
+      - name: complained
+        description: "邮件投诉"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: accepted
+        "on": "POST /v1/messages"
+        emits: [message.accepted]
+      - from: accepted
+        to: reserved
+        "on": "事务性 reserve 成功"
+      - from: accepted
+        to: suppressed
+        "on": "email 目标命中抑制名单"
+        emits: [message.suppressed]
+      - from: accepted
+        to: duplicate
+        "on": "幂等键重复"
+      - from: accepted
+        to: quota_exceeded
+        "on": "日配额/可用性检查失败"
+      - from: reserved
+        to: sending
+        "on": "Sender Worker 领取"
+      - from: sending
+        to: sent
+        "on": "provider 接受 / webhook 2xx"
+        emits: [message.sent]
+      - from: sent
+        to: delivered
+        "on": "provider 确认送达"
+        emits: [message.delivered]
+      - from: sent
+        to: bounced
+        "on": "邮件退信"
+        emits: [email.bounced]
+      - from: delivered
+        to: complained
+        "on": "收件人投诉"
+        emits: [email.complained]
+      - from: sending
+        to: retrying
+        "on": "timeout/5xx/429"
+        emits: [message.retrying]
+      - from: retrying
+        to: sending
+        "on": "退避到期，下一次尝试"
+      - from: retrying
+        to: failed
+        "on": "重试耗尽"
+        emits: [message.failed]
+      - from: sending
+        to: failed
+        "on": "4xx（除 429）等不可重试错误"
+        emits: [message.failed]
+    requirements: [FR-SND4, FR-SND5, FR-SND6, FR-SND7, FR-SND9]
+
+  - id: SM-WEBHOOK-DELIVERY
+    name: WebhookDelivery 投递
+    subject: WebhookDelivery
+    field: status
+    doc: docs/03-domain-model.md §4 WebhookDelivery；docs/05-mechanisms.md §2
+    initial: received
+    states:
+      - name: received
+        description: "请求已接收，等待验签/去重"
+      - name: verified
+        description: "签名与时间窗通过"
+      - name: rejected
+        description: "验签/限流/超限失败"
+        terminal: true
+      - name: duplicate
+        description: "命中去重，返回原 delivery"
+        terminal: true
+      - name: matched
+        description: "至少匹配一个触发器"
+      - name: no_match
+        description: "无匹配；不是错误，可重放"
+      - name: failed
+        description: "匹配后入队失败"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: received
+        "on": "ingress 接收请求"
+        emits: [webhook.received]
+      - from: received
+        to: verified
+        "on": "时间戳与 HMAC 通过"
+        emits: [webhook.verified]
+      - from: received
+        to: rejected
+        "on": "错签/过期/限流/超限"
+        emits: [webhook.rejected]
+      - from: received
+        to: duplicate
+        "on": "命中去重键"
+        emits: [webhook.duplicate]
+      - from: verified
+        to: matched
+        "on": "匹配到一个或多个触发器"
+        emits: [webhook.matched]
+      - from: verified
+        to: no_match
+        "on": "无触发器匹配"
+        emits: [webhook.no_match]
+      - from: matched
+        to: failed
+        "on": "入队失败"
+        emits: [webhook.rejected]
+      - from: no_match
+        to: matched
+        "on": "人工重放并匹配"
+        emits: [webhook.replay]
+    requirements: [FR-W3, FR-W4, FR-W5, FR-W6, FR-W7]
+
+  - id: SM-CHANNEL
+    name: Channel 通道
+    subject: Channel
+    field: status
+    doc: docs/03-domain-model.md §6 Channel
+    initial: stopped
+    states:
+      - name: stopped
+        description: "插件未运行"
+      - name: running
+        description: "插件已启动并心跳正常"
+      - name: failed
+        description: "插件崩溃/版本不兼容"
+    transitions:
+      - from: "[*]"
+        to: running
+        "on": "启动成功"
+        emits: [channel.started]
+      - from: stopped
+        to: running
+        "on": "启动成功"
+        emits: [channel.started]
+      - from: running
+        to: stopped
+        "on": "停止/排空"
+        emits: [channel.stopped]
+      - from: running
+        to: failed
+        "on": "插件崩溃/不兼容"
+        emits: [channel.error]
+      - from: failed
+        to: running
+        "on": "重启/修复后重试"
+        emits: [channel.started]
+    requirements: [FR-C1, FR-C8]
+
+  - id: SM-CHANNEL-BINDING
+    name: ChannelBinding 绑定
+    subject: ChannelBinding
+    field: status
+    doc: docs/03-domain-model.md §6 ChannelBinding
+    initial: active
+    states:
+      - name: active
+        description: "绑定生效"
+      - name: paused
+        description: "暂停入站/出站"
+      - name: error
+        description: "投递失败或平台错误"
+    transitions:
+      - from: "[*]"
+        to: active
+        "on": "创建绑定；目标唯一"
+      - from: active
+        to: paused
+        "on": "人工暂停"
+      - from: paused
+        to: active
+        "on": "恢复"
+      - from: active
+        to: error
+        "on": "投递失败/平台错误"
+      - from: error
+        to: active
+        "on": "修复后重试"
+      - from: error
+        to: paused
+        "on": "人工暂停"
+    requirements: [FR-C2, FR-C4, FR-C5]
+
+  - id: SM-TRIGGER
+    name: Trigger 派生状态
+    subject: Trigger
+    field: enabled + state
+    doc: docs/03-domain-model.md §4 Trigger
+    initial: active
+    states:
+      - name: active
+        description: "enabled=true 且未 completed/expired"
+      - name: disabled
+        description: "enabled=false；可重新启用"
+      - name: completed
+        description: "one-shot 已执行或达到 max_runs"
+        terminal: true
+      - name: expired
+        description: "expires_at 已过"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: active
+        "on": "创建且 enabled=true"
+        emits: [trigger.activated]
+      - from: active
+        to: disabled
+        "on": "PATCH enabled=false"
+        emits: [trigger.deactivated]
+      - from: disabled
+        to: active
+        "on": "PATCH enabled=true"
+        emits: [trigger.activated]
+      - from: active
+        to: completed
+        "on": "one-shot 执行一次或 run_count 达 max_runs"
+        emits: [trigger.completed]
+      - from: active
+        to: expired
+        "on": "到达 expires_at"
+        emits: [trigger.deactivated]
+      - from: active
+        to: disabled
+        "on": "agent 自建触发达预算上限"
+        emits: [trigger.paused_budget]
+    requirements: [FR-TR4, FR-MCP7]
+
+  - id: SM-CONFIG-GENERATION
+    name: 配置代提交
+    subject: ConfigGeneration
+    field: status
+    doc: docs/02-architecture.md §5.2.2–§5.2.5
+    initial: candidate
+    states:
+      - name: candidate
+        description: "候选快照，尚未提交"
+      - name: applied
+        description: "已原子提交并生效（或仅待回写）"
+      - name: rejected
+        description: "解析/schema/引用校验失败，整份拒绝"
+        terminal: true
+      - name: conflict
+        description: "CAS 冲突，保留落败版本"
+        terminal: true
+      - name: writeback_pending
+        description: "DB 已提交但文件回写失败，重试中"
+    transitions:
+      - from: "[*]"
+        to: candidate
+        "on": "文件/API/MCP 提交候选快照"
+      - from: candidate
+        to: rejected
+        "on": "任一资源非法/引用缺失"
+        emits: [config.rejected]
+      - from: candidate
+        to: conflict
+        "on": "expected_generation/file_hash 不一致"
+        emits: [config.conflict]
+      - from: candidate
+        to: applied
+        "on": "diff+CAS+单事务成功"
+        emits: [config.applied]
+      - from: applied
+        to: writeback_pending
+        "on": "file provider 回写失败"
+      - from: writeback_pending
+        to: applied
+        "on": "回写重试成功"
+    requirements: [FR-CFG5, FR-CFG7, FR-CFG9, FR-CFG10]
+
+  - id: SM-SUPERVISION-EPISODE
+    name: 监督 episode
+    subject: SupervisionState
+    field: episode
+    doc: docs/15-pause-vs-done.md §3；docs/03-domain-model.md §7
+    initial: active
+    states:
+      - name: active
+        description: "当前 episode 进行中，可评估/nudge"
+      - name: held
+        description: "暂停自动决策"
+      - name: completed
+        description: "显式完成声明已应用；不是会话终态"
+    transitions:
+      - from: "[*]"
+        to: active
+        "on": "会话创建或外部来源新回合"
+      - from: active
+        to: held
+        "on": "人暂停监督决策"
+      - from: held
+        to: active
+        "on": "恢复监督"
+      - from: active
+        to: completed
+        "on": "acp_session_complete / POST complete"
+        emits: [supervision.completed]
+      - from: held
+        to: completed
+        "on": "显式完成声明"
+        emits: [supervision.completed]
+      - from: completed
+        to: active
+        "on": "新的外部来源回合开启新 episode"
+    requirements: [FR-SEN8, FR-SEN15, FR-SEN17, FR-SEN18]
+
+  - id: SM-WEBHOOK-ENDPOINT
+    name: WebhookEndpoint
+    subject: WebhookEndpoint
+    field: status
+    doc: docs/03-domain-model.md §4 WebhookEndpoint
+    initial: active
+    states:
+      - name: active
+        description: "接收请求"
+      - name: paused
+        description: "暂停接收，可恢复"
+      - name: disabled
+        description: "停用；不区分不存在/停用，统一 404"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: active
+        "on": "创建入口"
+      - from: active
+        to: paused
+        "on": "PATCH status=paused"
+      - from: paused
+        to: active
+        "on": "恢复"
+      - from: active
+        to: disabled
+        "on": "停用/删除"
+      - from: paused
+        to: disabled
+        "on": "停用/删除"
+      - from: active
+        to: active
+        "on": "轮换 secret（grace 双读）或 endpoint_key（旧路径立即 404）"
+    requirements: [FR-W1, FR-W2, FR-W8]
+
+  - id: SM-ANOMALY
+    name: Anomaly 异常
+    subject: Anomaly
+    field: resolved_at
+    doc: docs/03-domain-model.md §7 Anomaly；docs/05-mechanisms.md §5.3.1
+    initial: detected
+    states:
+      - name: detected
+        description: "阈值命中，已产生 anomaly.detected"
+      - name: resolved
+        description: "后续回合恢复正常"
+    transitions:
+      - from: "[*]"
+        to: detected
+        "on": "response_timeout/response_duplicate 命中"
+        emits: [anomaly.detected]
+      - from: detected
+        to: resolved
+        "on": "后续回合恢复正常"
+        emits: [anomaly.resolved]
+      - from: detected
+        to: detected
+        "on": "同 kind 再次命中（更新 detail）"
+        emits: [anomaly.detected]
+    requirements: [FR-SEN9, FR-SEN10, FR-SEN11]
+
+  - id: SM-EVENT-SUBSCRIPTION
+    name: EventSubscription
+    subject: EventSubscription
+    field: status
+    doc: docs/03-domain-model.md §8 EventSubscription
+    initial: active
+    states:
+      - name: active
+        description: "投递回调"
+      - name: paused
+        description: "暂停投递"
+      - name: disabled
+        description: "停用"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: active
+        "on": "创建订阅"
+      - from: active
+        to: paused
+        "on": "PATCH status=paused"
+      - from: paused
+        to: active
+        "on": "恢复"
+      - from: active
+        to: disabled
+        "on": "停用/删除"
+      - from: paused
+        to: disabled
+        "on": "停用/删除"
+    requirements: [FR-E4]

@@ -1,0 +1,115 @@
+ontology_version: "1.0.0"
+document: static-invariants
+title: ACP Prod 静态本体 · 不变量
+description: >-
+  跨类必须始终成立的断言。K* 来自领域模型 §10，M* 来自机制共同不变量 05 §0；
+  任何流程、状态机或实现都不得违反。id 与文档编号的对应见每条 doc 字段。
+invariants:
+
+  - id: K1
+    statement: "任何资源都属于且只属于一个 workspace 和一个 environment；跨租户/跨环境查询一律 404，不泄露存在性。"
+    scope: [Workspace, Environment, AgentSession, Trigger, WebhookEndpoint, Sender, Message, Channel, Escalation, Approval, Event, ConfigGeneration]
+    doc: docs/03-domain-model.md §10.1；05-mechanisms.md §0
+    requirements: [FR-ENV1, FR-ENV2, FR-ENV5]
+
+  - id: K2
+    statement: "任何回合都属于一个会话；任何会话同一时刻最多一个 active turn。"
+    scope: [AgentSession, Turn]
+    doc: docs/03-domain-model.md §10.2
+    requirements: [FR-T2, FR-T4]
+
+  - id: K3
+    statement: "任何通道绑定同一时刻只能指向一个会话；一个目标重复绑定会替换旧绑定并产生审计。"
+    scope: [ChannelBinding, Channel, AgentSession]
+    doc: docs/03-domain-model.md §10.3
+    requirements: [FR-C4]
+
+  - id: K4
+    statement: "任何升级在解决前保持 open/awaiting_reply；同一会话最多一个 open 升级；通知失败不回滚升级。"
+    scope: [Escalation, EscalationNotification]
+    doc: docs/03-domain-model.md §10.4；05-mechanisms.md §5.5
+    requirements: [FR-SEN5, FR-SEN6, FR-SEN8]
+
+  - id: K5
+    statement: "任何 webhook delivery 都有唯一键；重复请求不产生第二个 delivery。"
+    scope: [WebhookEndpoint, WebhookDelivery]
+    doc: docs/03-domain-model.md §10.5
+    requirements: [FR-W3, FR-W7]
+
+  - id: K6
+    statement: "任何出站消息在投递前完成配额预留（email 另查抑制名单、webhook 另查 URL 策略）；失败释放配额。"
+    scope: [Message, Sender, SenderPool, Suppression, Quota]
+    doc: docs/03-domain-model.md §10.6；05-mechanisms.md §3.3
+    requirements: [FR-SND4, FR-SND8, FR-SND9]
+
+  - id: K7
+    statement: "对外永不暴露内部 session_id、宿主机路径、agent 原始 argv 中的密钥、完整环境变量。"
+    scope: [AgentSession, Agent, Message, Escalation, Event, ChannelBinding]
+    doc: docs/03-domain-model.md §10.7
+    requirements: [FR-ACC6, FR-E5, FR-C6, FR-MCP6]
+
+  - id: K8
+    statement: "完成只由显式完成声明（MCP/API/CLI）产生；运行时不得从 end_turn、plan、分类器或 NOOP 推断完成。"
+    scope: [SupervisionState, Escalation, Turn, AgentSession]
+    doc: docs/03-domain-model.md §10.8；15-pause-vs-done.md
+    requirements: [FR-SEN17, FR-SEN18]
+
+  - id: K9
+    statement: "事件顺序只在会话内保证；跨会话消费者必须自己处理乱序。seq 在 workspace 内单调。"
+    scope: [Event, AgentSession, EventSubscription]
+    doc: docs/03-domain-model.md §10.9；§8
+    requirements: [FR-E1, FR-E3]
+
+  - id: K10
+    statement: "配置提交原子且单调：bundle 全有或全无，generation 严格递增，CAS 失败显式冲突，运行态不入文件。"
+    scope: [ConfigGeneration, Trigger, Sender, WebhookEndpoint, ChannelBinding, SupervisionPolicy]
+    doc: docs/02-architecture.md §5.2.2–§5.2.4
+    requirements: [FR-CFG5, FR-CFG7, FR-CFG9, FR-CFG11]
+
+  - id: K11
+    statement: "热更新只在安全点对『未来工作』生效，不撕裂进行中的回合、已 reserve 消息或已打开的升级。"
+    scope: [Trigger, Sender, Channel, SupervisionPolicy, WebhookEndpoint]
+    doc: docs/02-architecture.md §5.2.3
+    requirements: [FR-CFG6]
+
+  - id: M1
+    statement: "单执行原语：所有机制最终调用同一条『注入回合』路径，没有第二套执行路径。"
+    scope: [Turn, Trigger, WebhookDelivery, ChannelBinding, Message, Approval]
+    doc: docs/05-mechanisms.md §0.1
+    requirements: [FR-T1, FR-TR5, FR-C2, FR-SND7]
+
+  - id: M2
+    statement: "定义与运行分离：Trigger/WebhookEndpoint/ChannelBinding/Supervision/Sender 是持久定义，进程与连接是可重建运行时。"
+    scope: [Trigger, WebhookEndpoint, ChannelBinding, SupervisionPolicy, Sender, AgentSession]
+    doc: docs/05-mechanisms.md §0.2
+    requirements: [FR-S3, FR-CFG11, FR-SEN8]
+
+  - id: M3
+    statement: "202 非成功：入口接收成功不等于任务成功，结果看资源状态或事件。"
+    scope: [Turn, WebhookDelivery, Message, TriggerRun]
+    doc: docs/05-mechanisms.md §0.3
+    requirements: [FR-T3, FR-W4, FR-SND5]
+
+  - id: M4
+    statement: "入口幂等：delivery id / platform message id / idempotency key / trigger run id 唯一，重复不产生第二次副作用。"
+    scope: [Turn, WebhookDelivery, Message, TriggerRun, Approval]
+    doc: docs/05-mechanisms.md §0.4
+    requirements: [FR-T5, FR-W3, FR-SND4]
+
+  - id: M5
+    statement: "事件是信号不是真相：机制状态以资源表为准，事件用于实时性与审计。"
+    scope: [Event, Turn, Escalation, Message, Trigger]
+    doc: docs/05-mechanisms.md §0.5
+    requirements: [FR-E1, FR-SEN8]
+
+  - id: M6
+    statement: "默认拒绝：无人值守时未批准的权限、未验证的 webhook、未允许的通道发送者一律拒绝。"
+    scope: [Approval, WebhookEndpoint, ChannelBinding, Sender]
+    doc: docs/05-mechanisms.md §0.6
+    requirements: [FR-A2, FR-W2, FR-C2, FR-SND2]
+
+  - id: M7
+    statement: "面面同权：文件、API、MCP 写同一资源、同一 generation、同一事件、同一审计，没有隐藏特权通道。"
+    scope: [ConfigGeneration, AuditLog, Trigger, Sender, WebhookEndpoint, Channel]
+    doc: docs/05-mechanisms.md §0.7；docs/11-prd.md FR-CFG1
+    requirements: [FR-CFG1, FR-ACC5]
