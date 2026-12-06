@@ -339,6 +339,21 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 	if cfg.TurnTimeout > 0 {
 		opts.TurnTimeout = cfg.TurnTimeout
 	}
+	// FR-SEN9: the supervisor enforces the response_timeout detector for
+	// supervised sessions. The evaluator is constructed below (its nudge/reply
+	// Wake needs the supervisor), so the provider is late-bound through this
+	// closure instead of reordering the composition root.
+	var responseTimeouts func(context.Context, string) (time.Duration, time.Duration, bool, error)
+	opts.ResponseTimeouts = func(ctx context.Context, sessionID string) (time.Duration, time.Duration, bool) {
+		if responseTimeouts == nil {
+			return 0, 0, false
+		}
+		firstToken, turnTimeout, ok, err := responseTimeouts(ctx, sessionID)
+		if err != nil || !ok {
+			return 0, 0, false
+		}
+		return firstToken, turnTimeout, true
+	}
 	opts.AgentSpec = agents.specFor
 	opts.AdapterFor = agents.adapterFor
 	// Automatic idle reclaim (FR-S4): disabled unless configured. Reclaim goes
@@ -465,6 +480,10 @@ func NewRuntime(ctx context.Context, cfg RuntimeConfig) (*Runtime, error) {
 			return err
 		},
 	})
+	// The supervisor's late-bound provider now reads the real per-session
+	// response_timeout policy (FR-SEN9). A missing row yields ok=false and the
+	// supervisor applies the documented 120s/900s defaults.
+	responseTimeouts = sentinel.ResponseTimeouts
 	approval := approvalservice.New(database, approvalservice.Options{
 		Events:     eventLog,
 		DefaultTTL: cfg.ApprovalDefaultTTL,

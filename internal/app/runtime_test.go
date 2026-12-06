@@ -51,6 +51,10 @@ func TestHelperProcess(t *testing.T) {
 			if d, err := time.ParseDuration(strings.TrimPrefix(a, "delay=")); err == nil {
 				srv.PromptDelay = d
 			}
+		case strings.HasPrefix(a, "first-token-delay="):
+			if d, err := time.ParseDuration(strings.TrimPrefix(a, "first-token-delay=")); err == nil {
+				srv.FirstTokenDelay = d
+			}
 		case strings.HasPrefix(a, "perm="):
 			if len(srv.Script) > 0 {
 				srv.Script[0].PermissionKind = strings.TrimPrefix(a, "perm=")

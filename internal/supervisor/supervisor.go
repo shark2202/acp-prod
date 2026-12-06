@@ -137,7 +137,23 @@ type Options struct {
 	// idempotent and bounded; its error is ignored because a closed/failed
 	// session is already rejected by token lookup.
 	RevokeMCPToken func(ctx context.Context, sessionID string)
+
+	// ResponseTimeouts, when non-nil, reports the supervised response_timeout
+	// detector thresholds (FR-SEN9) for a session: first-token and whole-turn
+	// bounds. ok=false (or a nil provider) means no policy exists, so a
+	// supervised session uses the documented 120s/900s defaults. A per-dimension
+	// value of 0 disables that dimension. The whole-turn bound only tightens the
+	// supervisor's TurnTimeout; it never loosens it.
+	ResponseTimeouts func(ctx context.Context, sessionID string) (firstToken, turn time.Duration, ok bool)
 }
+
+const (
+	// defaultFirstTokenTimeout / defaultTurnTimeout are the documented
+	// response_timeout defaults (docs/05 §5.3.1, FR-SEN9) used for a supervised
+	// session with no policy row.
+	defaultFirstTokenTimeout = 120 * time.Second
+	defaultTurnTimeout       = 900 * time.Second
+)
 
 func (o *Options) applyDefaults() {
 	if o.AgentSpec == nil {
@@ -404,13 +420,42 @@ type process struct {
 	mu      sync.Mutex
 	output  []byte
 	toolSeq []string
+	// firstToken is closed by the first content-bearing session/update of the
+	// current turn (agent_message_chunk with text, or a named tool_call), so
+	// sendPrompt can tell a slow first token from a slow whole turn (FR-SEN9).
+	// Both fields are recreated per turn under mu.
+	firstToken     chan struct{}
+	firstTokenOnce *sync.Once
 }
 
 func (p *process) resetTurnCapture() {
 	p.mu.Lock()
 	p.output = p.output[:0]
 	p.toolSeq = nil
+	p.firstToken = make(chan struct{})
+	p.firstTokenOnce = &sync.Once{}
 	p.mu.Unlock()
+}
+
+// firstTokenSignal returns the current turn's first-token channel, creating one
+// if no turn has started (defensive: an unsolicited update must never panic).
+func (p *process) firstTokenSignal() <-chan struct{} {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.firstToken == nil {
+		p.firstToken = make(chan struct{})
+		p.firstTokenOnce = &sync.Once{}
+	}
+	return p.firstToken
+}
+
+// markFirstToken closes the first-token channel exactly once per turn. The
+// caller must hold p.mu.
+func (p *process) markFirstToken() {
+	if p.firstTokenOnce == nil {
+		return
+	}
+	p.firstTokenOnce.Do(func() { close(p.firstToken) })
 }
 
 func (p *process) kill() {
@@ -453,6 +498,10 @@ func (p *process) noteUpdate(params json.RawMessage) {
 		if env.Update.Content.Text == "" {
 			return
 		}
+		// Content-bearing: the response has started, so the first-token bound
+		// is satisfied (FR-SEN9). Empty chunks and other protocol noise do not
+		// count as a first token.
+		p.markFirstToken()
 		// Keep the buffer bounded; we only need a short summary.
 		const max = 4 << 10
 		room := max - len(p.output)
@@ -480,6 +529,7 @@ func (p *process) noteUpdate(params json.RawMessage) {
 		if name == "" {
 			return
 		}
+		p.markFirstToken()
 		if len(name) > 128 {
 			name = name[:128]
 		}
@@ -782,26 +832,11 @@ func (s *Supervisor) runTurn(ctx context.Context, sessionID string, turn ports.T
 	s.store.Update(sessionID, func(r *Session) { r.Status = statusRunning; r.UpdatedAt = s.now() })
 	s.emit(sessionID, turn.ID, "turn.started", nil)
 
-	res, err := s.sendPrompt(actx, proc, sessionID, turn.Input)
+	res, err := s.sendPrompt(actx, proc, sessionID, turn.ID, turn.Input)
 	if err != nil {
-		switch {
-		case errors.Is(actx.Err(), context.Canceled):
-			s.cancelAndKill(sessionID, proc)
-			_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{StopReason: "cancelled"})
-			s.emit(sessionID, turn.ID, "turn.cancelled", nil)
-		case errors.Is(actx.Err(), context.DeadlineExceeded):
-			s.cancelAndKill(sessionID, proc)
-			_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{Err: &ports.TypedError{Code: "turn_timeout", Message: "turn exceeded timeout", HTTPStatus: 504}})
-			s.emit(sessionID, turn.ID, "turn.failed", map[string]any{"code": "turn_timeout"})
-		default:
-			s.dropProcess(sessionID, proc)
-			s.store.Update(sessionID, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
-			s.revokeMCPToken(sessionID)
-			_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{Err: toTyped(err)})
-			s.emit(sessionID, turn.ID, "turn.failed", map[string]any{"code": codeOfError(err)})
-		}
-		// Persist the terminal failure/cancel status so a stale waiting row never
-		// survives a turn that could not complete.
+		s.failTurn(actx, proc, sessionID, turn, err)
+		// Persist the terminal failure/cancel/park status so a stale waiting row
+		// never survives a turn that could not complete.
 		s.notifyState(sessionID)
 		return
 	}
@@ -842,12 +877,33 @@ func (s *Supervisor) runTurn(ctx context.Context, sessionID string, turn ports.T
 	}
 }
 
-func (s *Supervisor) sendPrompt(ctx context.Context, proc *process, sessionID string, in ports.TurnInput) (ports.TurnResult, error) {
+func (s *Supervisor) sendPrompt(ctx context.Context, proc *process, sessionID, turnID string, in ports.TurnInput) (ports.TurnResult, error) {
 	rec, ok := s.store.Get(sessionID)
 	if !ok {
 		return ports.TurnResult{}, typedErr("session_not_found", 404, "session "+sessionID)
 	}
-	pctx, cancel := context.WithTimeout(ctx, s.opts.TurnTimeout)
+	// FR-SEN9: a supervised session runs under the built-in response_timeout
+	// detector. Its whole-turn threshold only tightens the supervisor's own
+	// bound, never loosens it; 0 disables one dimension. An unsupervised
+	// session keeps the A1 behavior exactly (no detector, no timer).
+	turnLimit := s.opts.TurnTimeout
+	var firstTokenTimeout, turnThreshold time.Duration
+	if rec.SupervisionEnabled {
+		firstTokenTimeout, turnThreshold = defaultFirstTokenTimeout, defaultTurnTimeout
+		if s.opts.ResponseTimeouts != nil {
+			if ft, turn, ok := s.opts.ResponseTimeouts(ctx, sessionID); ok {
+				firstTokenTimeout, turnThreshold = ft, turn
+			}
+		}
+		if turnThreshold > 0 && turnThreshold < turnLimit {
+			turnLimit = turnThreshold
+		} else {
+			// The supervisor deadline is the binding one; hitting it is not a
+			// response_timeout detection, so no anomaly is attributed to it.
+			turnThreshold = 0
+		}
+	}
+	pctx, cancel := context.WithTimeout(ctx, turnLimit)
 	defer cancel()
 	// Capture assistant text and tool identifiers per turn: the process buffer
 	// lives across turns, so a cumulative summary would make every later turn
@@ -865,22 +921,160 @@ func (s *Supervisor) sendPrompt(ctx context.Context, proc *process, sessionID st
 			OutputTokens int `json:"outputTokens"`
 		} `json:"usage"`
 	}
-	if err := proc.conn.Call(pctx, "session/prompt", params, &resp); err != nil {
+	start := s.now()
+	// Run the prompt off the turn goroutine so the first-token timer and the
+	// whole-turn deadline can win: Call itself only unblocks on the response,
+	// EOF, or its context.
+	done := make(chan error, 1)
+	go func() {
+		done <- proc.conn.Call(pctx, "session/prompt", params, &resp)
+	}()
+	firstToken := proc.firstTokenSignal()
+	var firstTimer <-chan time.Time
+	if firstTokenTimeout > 0 {
+		timer := time.NewTimer(firstTokenTimeout)
+		defer timer.Stop()
+		firstTimer = timer.C
+	}
+
+	finish := func(err error) (ports.TurnResult, error) {
+		if err != nil {
+			if ctx.Err() != nil {
+				return ports.TurnResult{}, ctx.Err()
+			}
+			if pctx.Err() != nil {
+				return ports.TurnResult{}, typedErr("turn_timeout", 504, "turn exceeded timeout")
+			}
+			return ports.TurnResult{}, err
+		}
+		return ports.TurnResult{
+			StopReason:    resp.StopReason,
+			Usage:         ports.Usage{InputTokens: int64(resp.Usage.InputTokens), OutputTokens: int64(resp.Usage.OutputTokens)},
+			OutputSummary: proc.summary(),
+			ToolSequence:  proc.toolSequence(),
+		}, nil
+	}
+	turnDeadline := func() (ports.TurnResult, error) {
 		if ctx.Err() != nil {
 			return ports.TurnResult{}, ctx.Err()
 		}
-		if pctx.Err() != nil {
-			return ports.TurnResult{}, typedErr("turn_timeout", 504, "turn exceeded timeout")
+		if turnThreshold > 0 {
+			s.emitResponseAnomaly(sessionID, turnID, "turn", s.now().Sub(start), turnThreshold)
 		}
-		return ports.TurnResult{}, err
+		return ports.TurnResult{}, typedErr("turn_timeout", 504, "turn exceeded timeout")
 	}
-	return ports.TurnResult{
-		StopReason:    resp.StopReason,
-		Usage:         ports.Usage{InputTokens: int64(resp.Usage.InputTokens), OutputTokens: int64(resp.Usage.OutputTokens)},
-		OutputSummary: proc.summary(),
-		ToolSequence:  proc.toolSequence(),
-	}, nil
+
+	firstSeen := false
+	for {
+		if firstSeen {
+			select {
+			case err := <-done:
+				return finish(err)
+			case <-pctx.Done():
+				return turnDeadline()
+			}
+		}
+		select {
+		case err := <-done:
+			return finish(err)
+		case <-firstToken:
+			firstSeen = true
+			firstTimer = nil
+		case <-firstTimer:
+			// A content update may have arrived concurrently with the timer;
+			// re-check before declaring a first-token timeout, so the anomaly is
+			// emitted for a real miss only.
+			select {
+			case <-firstToken:
+				firstSeen = true
+				firstTimer = nil
+			default:
+				s.emitResponseAnomaly(sessionID, turnID, "first_token", s.now().Sub(start), firstTokenTimeout)
+				return ports.TurnResult{}, typedErr("first_token_timeout", 504, "turn produced no first token within timeout")
+			}
+		case <-pctx.Done():
+			return turnDeadline()
+		}
+	}
 }
+
+// emitResponseAnomaly records one deterministic response_timeout detection
+// (FR-SEN9). It carries identifiers and durations only, never agent content,
+// and is emitted exactly once per dimension per turn by sendPrompt.
+func (s *Supervisor) emitResponseAnomaly(sessionID, turnID, dimension string, elapsed, threshold time.Duration) {
+	s.emit(sessionID, turnID, "anomaly.detected", map[string]any{
+		"kind":         "response_timeout",
+		"session_id":   sessionID,
+		"turn_id":      turnID,
+		"dimension":    dimension,
+		"elapsed_ms":   elapsed.Milliseconds(),
+		"threshold_ms": threshold.Milliseconds(),
+	})
+}
+
+// failTurn settles one failed prompt exactly as the turn state machine requires:
+// cancel -> turn.cancelled, timeout -> turn.failed(turn_timeout/
+// first_token_timeout), anything else -> turn.failed + failed status. A
+// supervised timeout parks the session as waiting/error instead of failed, so
+// the existing Sentinel tick escalates it as a blocker (FR-SEN9); an
+// unsupervised timeout keeps the A1 behavior (the session returns to idle).
+func (s *Supervisor) failTurn(ctx context.Context, proc *process, sessionID string, turn ports.Turn, err error) {
+	switch {
+	case errors.Is(ctx.Err(), context.Canceled):
+		s.cancelAndKill(sessionID, proc)
+		_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{StopReason: "cancelled"})
+		s.emit(sessionID, turn.ID, "turn.cancelled", nil)
+	case errors.Is(ctx.Err(), context.DeadlineExceeded) ||
+		isCode(err, "turn_timeout") || isCode(err, "first_token_timeout"):
+		s.cancelAndKill(sessionID, proc)
+		code := "turn_timeout"
+		message := "turn exceeded timeout"
+		if isCode(err, "first_token_timeout") {
+			code = "first_token_timeout"
+			message = "turn produced no first token within timeout"
+		}
+		_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{
+			Err: &ports.TypedError{Code: code, Message: message, HTTPStatus: 504},
+		})
+		s.emit(sessionID, turn.ID, "turn.failed", map[string]any{"code": code})
+		// A timeout is not a failure for a supervised session: park it with
+		// wait_reason=error so the Sentinel treats it as a hard blocker and
+		// escalates per policy. The session, queue and process stay usable.
+		if s.parkTimedOut(sessionID, turn.ID) {
+			return
+		}
+		// Unsupervised: cancelAndKill already returned the session to idle.
+	default:
+		s.dropProcess(sessionID, proc)
+		s.store.Update(sessionID, func(r *Session) { r.Status = statusFailed; r.UpdatedAt = s.now() })
+		s.revokeMCPToken(sessionID)
+		_ = s.queue.Ack(context.Background(), turn.ID, ports.TurnResult{Err: toTyped(err)})
+		s.emit(sessionID, turn.ID, "turn.failed", map[string]any{"code": codeOfError(err)})
+	}
+}
+
+// parkTimedOut parks a supervised timed-out turn as waiting/error and emits
+// session.parked. ok=false means the session is not supervised and the caller
+// must keep the existing (idle) timeout behavior.
+func (s *Supervisor) parkTimedOut(sessionID, turnID string) bool {
+	rec, ok := s.store.Get(sessionID)
+	if !ok || !rec.SupervisionEnabled {
+		return false
+	}
+	s.store.Update(sessionID, func(r *Session) {
+		r.Status = statusWaiting
+		r.WaitReason = waitError
+		r.UpdatedAt = s.now()
+	})
+	s.emit(sessionID, turnID, "session.parked", map[string]any{
+		"wait_reason": waitError,
+		"stop_reason": "error",
+	})
+	return true
+}
+
+// waitError is the park reason the Sentinel maps to escalate(blocker).
+const waitError = "error"
 
 // cancelAndKill sends session/cancel, waits the grace window, then kills the
 // process group and recovers the session to idle.
