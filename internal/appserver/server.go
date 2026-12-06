@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"acpprod/internal/app"
+	channelhost "acpprod/internal/channel-host"
 	"acpprod/internal/ports"
 	"acpprod/internal/supervisor"
 )
@@ -112,7 +113,7 @@ func Run(ctx context.Context, cfg *Config, wrap func(http.Handler) http.Handler,
 // Extracted from Run so the FR-ENV5 supervisor defaults (deny-all sessions on
 // a production server) are testable without binding a listener.
 func runtimeConfig(cfg *Config) app.RuntimeConfig {
-	return app.RuntimeConfig{
+	out := app.RuntimeConfig{
 		DBPath:                            cfg.DBPath,
 		ConfigDir:                         cfg.ConfigRoot,
 		ConfigWatch:                       &cfg.ConfigWatch,
@@ -146,6 +147,17 @@ func runtimeConfig(cfg *Config) app.RuntimeConfig {
 		// inherit this default (approve-reads in dev, deny-all in production).
 		Supervisor: supervisor.Options{DefaultPermissionPolicy: cfg.DefaultPermissionPolicy},
 	}
+	// The builtin "local" channel backs the public inbound/outbound data plane
+	// for dev/test without a platform SDK. It stays out of production: it has no
+	// connector trust boundary, so channels:write + local inbound must not be
+	// able to inject arbitrary channel turns there. Operators install a real
+	// channel module instead.
+	if !cfg.IsProduction {
+		out.ChannelModules = map[string]func() ports.ChannelModule{
+			"local": func() ports.ChannelModule { return channelhost.NewLocalModule() },
+		}
+	}
+	return out
 }
 
 // RateSpec is re-exported for callers that want to build a config without
