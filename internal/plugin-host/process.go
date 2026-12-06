@@ -235,6 +235,14 @@ func (p *procClient) call(ctx context.Context, method string, params any, out an
 	p.pending[id] = ch
 	stdin := p.stdin
 	p.mu.Unlock()
+	if stdin == nil {
+		// The child never spawned (e.g. a failed upgrade candidate): fail closed
+		// instead of dereferencing a nil pipe.
+		p.mu.Lock()
+		delete(p.pending, id)
+		p.mu.Unlock()
+		return &ports.Error{Code: "plugin_crashed", Message: "plugin process is not running", HTTPStatus: 502}
+	}
 
 	line, err := json.Marshal(rpcRequest{JSONRPC: "2.0", ID: id, Method: method, Params: params})
 	if err != nil {

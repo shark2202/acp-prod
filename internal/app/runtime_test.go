@@ -33,6 +33,10 @@ const (
 // with helperArg, giving the supervisor a real subprocess without a separate
 // binary (same pattern as the supervisor package tests).
 func TestHelperProcess(t *testing.T) {
+	if hasArg(channelPluginHelperArg) {
+		runChannelPluginHelper()
+		return
+	}
 	if !hasArg(helperArg) {
 		return
 	}

@@ -28,6 +28,11 @@ type hosted struct {
 
 var _ ports.ChannelModule = (*hosted)(nil)
 
+// Managed reports that the spawn/hello/start/stop lifecycle belongs to the
+// plugin host. The channel host uses it to attach routing without starting the
+// plugin a second time (FR-C8).
+func (m *hosted) Managed() bool { return true }
+
 func newHosted(id ports.PluginID, spec ports.PluginSpec, inner ports.ChannelModule) *hosted {
 	return &hosted{
 		id: id,
