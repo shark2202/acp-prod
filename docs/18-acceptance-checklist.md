@@ -217,7 +217,7 @@ FR 域计数（供 §1 行校验）：
 
 ### P12 resume MCP 注入 + session PATCH 策略 — **已交付（本轮）**
 
-- [x] `session/resume`/`session/load` 携带 `mcpServers`，resume 前撤销旧 token、失败撤销新 token；adapter 不支持时 fail closed。
+- [x] `session/resume`/`session/load` 携带 `mcpServers` 与绝对 `cwd`，resume 前撤销旧 token、失败撤销新 token；adapter 不支持时 fail closed。真实 `claude-agent-acp`/`pi-acp` 在 suspend→resume 后均能接回同一对话上下文。
 - [x] `PATCH /v1/sessions/{id}` 支持 `permission_policy` 与 `supervision.enabled`；supervisor 内存、agent_session、supervisor_policy 同步，失败补偿。
 - [x] `mcp:self` 不得修改 supervision；trigger 仅可操作 target.session=绑定会话，Webhook/投递 fail-closed。
 - [x] 测试：`TestMCPInjectionResumeMintsFreshToken`、`TestMCPInjectionResumeLoadFallbackCarriesServers`、`TestSessionPatchPermissionPolicyChangesDecision`、`TestSessionPatchSupervisionTogglesEvaluatorPolicy`、`TestSessionPatchRollsBackOnStorageFailure`。

@@ -111,8 +111,8 @@ type AgentAdapter interface {
     Command(spec AgentSpec) (argv []string, err error)     // argv 数组，不经 shell
     Environment(ctx context.Context, spec AgentSpec) (env []string, err error) // env_allow/env_block + 注入凭据
     Negotiate(ctx context.Context, conn ACPConn) (AgentCapabilities, error)    // initialize 协商
-    Resume(ctx context.Context, conn ACPConn, acpSessionID string, from uint64) error // session/resume 优先
-    Load(ctx context.Context, conn ACPConn, acpSessionID string) error            // session/load 回退（v1）
+    Resume(ctx context.Context, conn ACPConn, acpSessionID string, cwd string, from uint64) error // session/resume 优先
+    Load(ctx context.Context, conn ACPConn, acpSessionID string, cwd string) error            // session/load 回退（v1）
 }
 
 type AgentSpec struct {

@@ -355,8 +355,11 @@ func supportedVersion(v int) bool {
 // Resume prefers session/resume; when the agent reports it as unsupported it
 // falls back to session/load (v1). If neither is available it returns
 // session_not_resumable — it never creates a new session.
-func (a *Adapter) Resume(ctx context.Context, conn ports.ACPConn, acpSessionID string, from uint64) error {
+func (a *Adapter) Resume(ctx context.Context, conn ports.ACPConn, acpSessionID string, cwd string, from uint64) error {
 	params := map[string]any{"sessionId": acpSessionID}
+	if cwd != "" {
+		params["cwd"] = cwd
+	}
 	if from > 0 {
 		params["replayFrom"] = from
 	}
@@ -365,7 +368,7 @@ func (a *Adapter) Resume(ctx context.Context, conn ports.ACPConn, acpSessionID s
 		return nil
 	}
 	if isMethodNotFound(err) {
-		if loadErr := a.Load(ctx, conn, acpSessionID); loadErr == nil {
+		if loadErr := a.Load(ctx, conn, acpSessionID, cwd); loadErr == nil {
 			return nil
 		} else if isMethodNotFound(loadErr) {
 			return errCode("session_not_resumable", "agent supports neither session/resume nor session/load")
@@ -377,8 +380,12 @@ func (a *Adapter) Resume(ctx context.Context, conn ports.ACPConn, acpSessionID s
 }
 
 // Load requests session/load directly.
-func (a *Adapter) Load(ctx context.Context, conn ports.ACPConn, acpSessionID string) error {
-	err := conn.Call(ctx, "session/load", map[string]any{"sessionId": acpSessionID}, nil)
+func (a *Adapter) Load(ctx context.Context, conn ports.ACPConn, acpSessionID string, cwd string) error {
+	params := map[string]any{"sessionId": acpSessionID}
+	if cwd != "" {
+		params["cwd"] = cwd
+	}
+	err := conn.Call(ctx, "session/load", params, nil)
 	if err == nil {
 		return nil
 	}
@@ -403,8 +410,11 @@ func mcpServerList(servers []map[string]any) []any {
 // request without servers: a missing method or rejected field is a typed
 // session_not_resumable error, so a session that must carry acp_prod cannot be
 // silently resumed without it.
-func (a *Adapter) ResumeWithMCP(ctx context.Context, conn ports.ACPConn, acpSessionID string, from uint64, servers []map[string]any) error {
+func (a *Adapter) ResumeWithMCP(ctx context.Context, conn ports.ACPConn, acpSessionID string, cwd string, from uint64, servers []map[string]any) error {
 	params := map[string]any{"sessionId": acpSessionID, "mcpServers": mcpServerList(servers)}
+	if cwd != "" {
+		params["cwd"] = cwd
+	}
 	if from > 0 {
 		params["replayFrom"] = from
 	}
@@ -413,7 +423,7 @@ func (a *Adapter) ResumeWithMCP(ctx context.Context, conn ports.ACPConn, acpSess
 		return nil
 	}
 	if isMethodNotFound(err) {
-		if loadErr := a.loadWithMCP(ctx, conn, acpSessionID, servers); loadErr == nil {
+		if loadErr := a.loadWithMCP(ctx, conn, acpSessionID, cwd, servers); loadErr == nil {
 			return nil
 		} else if isMethodNotFound(loadErr) {
 			return errCode("session_not_resumable", "agent supports neither session/resume nor session/load with mcpServers")
@@ -425,8 +435,8 @@ func (a *Adapter) ResumeWithMCP(ctx context.Context, conn ports.ACPConn, acpSess
 }
 
 // LoadWithMCP requests session/load with the supplied mcpServers set.
-func (a *Adapter) LoadWithMCP(ctx context.Context, conn ports.ACPConn, acpSessionID string, servers []map[string]any) error {
-	err := a.loadWithMCP(ctx, conn, acpSessionID, servers)
+func (a *Adapter) LoadWithMCP(ctx context.Context, conn ports.ACPConn, acpSessionID string, cwd string, servers []map[string]any) error {
+	err := a.loadWithMCP(ctx, conn, acpSessionID, cwd, servers)
 	if err == nil {
 		return nil
 	}
@@ -436,11 +446,15 @@ func (a *Adapter) LoadWithMCP(ctx context.Context, conn ports.ACPConn, acpSessio
 	return errCodeWrap("session_not_resumable", 409, "session/load", err)
 }
 
-func (a *Adapter) loadWithMCP(ctx context.Context, conn ports.ACPConn, acpSessionID string, servers []map[string]any) error {
-	return conn.Call(ctx, "session/load", map[string]any{
+func (a *Adapter) loadWithMCP(ctx context.Context, conn ports.ACPConn, acpSessionID string, cwd string, servers []map[string]any) error {
+	params := map[string]any{
 		"sessionId":  acpSessionID,
 		"mcpServers": mcpServerList(servers),
-	}, nil)
+	}
+	if cwd != "" {
+		params["cwd"] = cwd
+	}
+	return conn.Call(ctx, "session/load", params, nil)
 }
 
 var _ ports.MCPResumeAdapter = (*Adapter)(nil)

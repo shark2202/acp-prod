@@ -351,7 +351,7 @@ func TestResumePrefersResume(t *testing.T) {
 	conn.on("session/resume", func(map[string]any) (any, error) { return map[string]any{}, nil })
 	conn.on("session/load", func(map[string]any) (any, error) { return map[string]any{}, nil })
 	a := NewAdapter("x", []string{"agent"})
-	if err := a.Resume(testCtx(t), conn, "sess_1", 0); err != nil {
+	if err := a.Resume(testCtx(t), conn, "sess_1", "/tmp", 0); err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
 	if got := conn.methods(); len(got) != 1 || got[0] != "session/resume" {
@@ -363,7 +363,7 @@ func TestResumeFallsBackToLoad(t *testing.T) {
 	conn := newFakeConn()
 	conn.on("session/load", func(map[string]any) (any, error) { return map[string]any{}, nil })
 	a := NewAdapter("x", []string{"agent"})
-	if err := a.Resume(testCtx(t), conn, "sess_1", 3); err != nil {
+	if err := a.Resume(testCtx(t), conn, "sess_1", "/tmp", 3); err != nil {
 		t.Fatalf("Resume fallback: %v", err)
 	}
 	got := conn.methods()
@@ -375,7 +375,7 @@ func TestResumeFallsBackToLoad(t *testing.T) {
 func TestResumeNotResumable(t *testing.T) {
 	conn := newFakeConn() // every method returns -32601
 	a := NewAdapter("x", []string{"agent"})
-	err := a.Resume(testCtx(t), conn, "sess_1", 0)
+	err := a.Resume(testCtx(t), conn, "sess_1", "/tmp", 0)
 	if codeOf(err) != "session_not_resumable" {
 		t.Fatalf("want session_not_resumable, got %v", err)
 	}
@@ -405,7 +405,7 @@ func TestResumeWithMCPSendsServers(t *testing.T) {
 		return map[string]any{}, nil
 	})
 	a := NewAdapter("x", []string{"agent"})
-	if err := a.ResumeWithMCP(testCtx(t), conn, "sess_1", 4, mcpServersForTest()); err != nil {
+	if err := a.ResumeWithMCP(testCtx(t), conn, "sess_1", "/tmp", 4, mcpServersForTest()); err != nil {
 		t.Fatalf("ResumeWithMCP: %v", err)
 	}
 	if got["sessionId"] != "sess_1" {
@@ -413,6 +413,9 @@ func TestResumeWithMCPSendsServers(t *testing.T) {
 	}
 	if got["replayFrom"] != uint64(4) {
 		t.Fatalf("replayFrom=%v want 4", got["replayFrom"])
+	}
+	if got["cwd"] != "/tmp" {
+		t.Fatalf("cwd=%v want /tmp", got["cwd"])
 	}
 	servers, _ := got["mcpServers"].([]any)
 	if len(servers) != 1 {
@@ -436,7 +439,7 @@ func TestResumeWithMCPFallsBackToLoadWithServers(t *testing.T) {
 		return map[string]any{}, nil
 	})
 	a := NewAdapter("x", []string{"agent"})
-	if err := a.ResumeWithMCP(testCtx(t), conn, "sess_1", 0, mcpServersForTest()); err != nil {
+	if err := a.ResumeWithMCP(testCtx(t), conn, "sess_1", "/tmp", 0, mcpServersForTest()); err != nil {
 		t.Fatalf("ResumeWithMCP fallback: %v", err)
 	}
 	methods := conn.methods()
@@ -447,6 +450,9 @@ func TestResumeWithMCPFallsBackToLoadWithServers(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("load mcpServers=%v want one entry", got["mcpServers"])
 	}
+	if got["cwd"] != "/tmp" {
+		t.Fatalf("load cwd=%v want /tmp", got["cwd"])
+	}
 }
 
 // When neither method accepts mcpServers, the result is a typed resumable
@@ -454,7 +460,7 @@ func TestResumeWithMCPFallsBackToLoadWithServers(t *testing.T) {
 func TestResumeWithMCPNotResumable(t *testing.T) {
 	conn := newFakeConn()
 	a := NewAdapter("x", []string{"agent"})
-	err := a.ResumeWithMCP(testCtx(t), conn, "sess_1", 0, mcpServersForTest())
+	err := a.ResumeWithMCP(testCtx(t), conn, "sess_1", "/tmp", 0, mcpServersForTest())
 	if codeOf(err) != "session_not_resumable" {
 		t.Fatalf("want session_not_resumable, got %v", err)
 	}
@@ -479,7 +485,7 @@ func TestLoadWithMCPSendsServers(t *testing.T) {
 		return map[string]any{}, nil
 	})
 	a := NewAdapter("x", []string{"agent"})
-	if err := a.LoadWithMCP(testCtx(t), conn, "sess_1", mcpServersForTest()); err != nil {
+	if err := a.LoadWithMCP(testCtx(t), conn, "sess_1", "/tmp", mcpServersForTest()); err != nil {
 		t.Fatalf("LoadWithMCP: %v", err)
 	}
 	if servers, _ := got["mcpServers"].([]any); len(servers) != 1 {
@@ -490,7 +496,7 @@ func TestLoadWithMCPSendsServers(t *testing.T) {
 func TestLoadWithMCPNotResumable(t *testing.T) {
 	conn := newFakeConn()
 	a := NewAdapter("x", []string{"agent"})
-	if err := a.LoadWithMCP(testCtx(t), conn, "sess_1", mcpServersForTest()); codeOf(err) != "session_not_resumable" {
+	if err := a.LoadWithMCP(testCtx(t), conn, "sess_1", "/tmp", mcpServersForTest()); codeOf(err) != "session_not_resumable" {
 		t.Fatalf("want session_not_resumable, got %v", err)
 	}
 }

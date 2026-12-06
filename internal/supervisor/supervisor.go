@@ -1196,7 +1196,7 @@ func (s *Supervisor) ensureProcess(ctx context.Context, sessionID string) (*proc
 	}
 	proc.configOptions = caps.ConfigOptions
 	if injectMCP {
-		if err := mcpResume.ResumeWithMCP(ctx, proc.conn, rec.AcpSessionID, 0, mcpServers); err != nil {
+		if err := mcpResume.ResumeWithMCP(ctx, proc.conn, rec.AcpSessionID, rec.Workdir, 0, mcpServers); err != nil {
 			proc.kill()
 			s.failMCPResume(sessionID)
 			return nil, mcpResumeError(err)
@@ -1204,7 +1204,7 @@ func (s *Supervisor) ensureProcess(ctx context.Context, sessionID string) (*proc
 		if len(mcpServers) > 0 {
 			s.markMCPMint(sessionID)
 		}
-	} else if err := s.adapter.Resume(ctx, proc.conn, rec.AcpSessionID, 0); err != nil {
+	} else if err := s.adapter.Resume(ctx, proc.conn, rec.AcpSessionID, rec.Workdir, 0); err != nil {
 		proc.kill()
 		return nil, err
 	}

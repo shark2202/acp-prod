@@ -189,7 +189,10 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	}
 	cfg.AgentAllow = splitPatterns(getenv("ACP_PROD_AGENT_ENV_ALLOW"))
 	cfg.MCPAPIURL = strings.TrimSpace(cfg.MCPAPIURL)
-	if cfg.MCPAPIURL == "" {
+	if cfg.MCPAPIURL == "" && strings.TrimSpace(cfg.MCPCommand) != "" {
+		// Only derive the control-plane URL when MCP injection is actually
+		// enabled. An explicitly empty --mcp-command disables injection; filling
+		// the URL here would re-enable it behind the operator's back.
 		cfg.MCPAPIURL = "http://" + cfg.Listen
 	}
 

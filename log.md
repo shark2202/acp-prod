@@ -1,5 +1,12 @@
 # 目录更新日志
 
+## 2026-12-06（P69：真实对话 session 闭环与 resume cwd 修复）
+
+* **API 可读输出**：`internal/app/d_read_surfaces.go` 新增 `jsonAnyOrText()`，纯文本 `turn.output` 不再被 `jsonAny()` 丢弃；`/v1/sessions/{id}/turns` 与 WebUI 时间线显示真实 assistant 回复。OpenAPI `Turn.output` 允许 string/object，`webui` 能力缺口文档同步。
+* **resume cwd**：ACP 的 `session/resume` 与 `session/load` 要求**绝对 `cwd`**；此前 `AgentAdapter.Resume/Load`、`ResumeWithMCP/LoadWithMCP` 只发 `sessionId`（+`mcpServers`），真实的 `claude-agent-acp` 与 `pi-acp` 均回 `-32602 Invalid params`，导致 suspend 后无法接回。现在 supervisor 传入会话 `rec.Workdir`，adapter 将其纳入 resume/load 参数；测试覆盖 cwd 传递。
+* **配置边界**：`appserver.ParseConfig` 仅在 MCP command 非空时派生 `MCPAPIURL`，显式 `--mcp-command=` 可真正关闭 MCP 注入，不再被默认 URL 反向启用。
+* **Verified**：`claudecode` 会话 `sess_35786b2d5abc48951e205f3f` 三轮（ALPHA-42 / ALPHA-42）在 suspend→resume 后第三轮仍返回 `ALPHA-42`；`pi-agent` 会话 `sess_fbab354cf8f2a729efd74757` 同样在三轮后返回 `BETA-7`。WebUI 真实发送 `UI-OK` 并显示持久化回复；`go test -count=1 ./internal/...`、`make a0` PASS。当前核心验收仍 **87/87 PASS**、FR 114/116、2 条豁免 GAP，未新增验收用例。
+
 ## 2026-12-06（P59–P68：C4 / SEN9 / 门禁与 secret_ref / ENV5 / C3-C5 / C8 进程与 source 通道 / SEN14 通知硬化 / C6 外部集成移除）
 
 * **FR-C4**：`channel_binding` 同一目标重复绑定改为“旧行删除 + 新行接管”，同会话幂等；提交后退役旧 subscription/worker 并发出 `channel.binding_replaced` 审计事件；`ACC-84` 真实 SSE 覆盖替换与审计，`ACC-29` 同步。

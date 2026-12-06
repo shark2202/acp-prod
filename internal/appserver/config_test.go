@@ -32,6 +32,19 @@ func TestParseConfigDefaultsAndFlags(t *testing.T) {
 	}
 }
 
+func TestParseConfigEmptyMCPCommandDisablesInjection(t *testing.T) {
+	cfg, err := ParseConfig([]string{"--mcp-command="}, envMap(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MCPCommand != "" {
+		t.Fatalf("mcp command=%q want empty", cfg.MCPCommand)
+	}
+	if cfg.MCPAPIURL != "" {
+		t.Fatalf("mcp api url=%q want empty when MCP injection is disabled", cfg.MCPAPIURL)
+	}
+}
+
 func TestParseConfigScopesEnv(t *testing.T) {
 	cfg, err := ParseConfig([]string{"--listen", "127.0.0.1:0"}, envMap(map[string]string{
 		"ACP_PROD_API_SCOPES": "plugins:write, channels:write ",

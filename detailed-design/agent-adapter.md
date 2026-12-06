@@ -28,8 +28,8 @@ type AgentAdapter interface {
     Command(spec AgentSpec) (argv []string, err error)
     Environment(ctx context.Context, spec AgentSpec) (env []string, err error)
     Negotiate(ctx context.Context, conn ACPConn) (AgentCapabilities, error)
-    Resume(ctx context.Context, conn ACPConn, acpSessionID string, from uint64) error
-    Load(ctx context.Context, conn ACPConn, acpSessionID string) error
+    Resume(ctx context.Context, conn ACPConn, acpSessionID string, cwd string, from uint64) error
+    Load(ctx context.Context, conn ACPConn, acpSessionID string, cwd string) error
 }
 ```
 
