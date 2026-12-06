@@ -65,8 +65,8 @@ func validationError(pointer, format string, args ...any) *ports.Error {
 // silently coerced by ParsePolicy. notifierPlugins is the set of registered
 // kind=notifier plugin keys allowed in modules.notifiers / notify_order.
 //
-// Documented fields this build does not consume (response_timeout,
-// response_duplicate, quiet_hours, ...) are left to the config schema.
+// Documented fields this build does not consume (quiet_hours,
+// allow_resume_from_reply, ...) are left to the config schema.
 func ValidatePolicyBody(body map[string]any, notifierPlugins []string) error {
 	if err := validateOptionalBool(body, "enabled"); err != nil {
 		return err
@@ -130,6 +130,15 @@ func ValidatePolicyBody(body map[string]any, notifierPlugins []string) error {
 			return err
 		}
 	}
+	if v, ok := body["response_timeout"]; ok {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return validationError("/response_timeout", "response_timeout must be an object")
+		}
+		if err := validateResponseTimeoutMap(m); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -149,7 +158,58 @@ func ValidatePolicySpec(spec PolicySpec, notifierPlugins []string) error {
 	if err := validateResponseDuplicateSpec(normalizedResponseDuplicate(spec.ResponseDuplicate)); err != nil {
 		return err
 	}
+	if err := validateResponseTimeoutSpec(normalizedResponseTimeout(spec.ResponseTimeout)); err != nil {
+		return err
+	}
 	return validateModules(spec.Modules, notifierPlugins)
+}
+
+// validateResponseTimeoutMap validates the writable response_timeout object
+// strictly. A threshold may be 0 (that dimension is off) but never negative
+// and never above the supervisor's 1800s turn_timeout.
+func validateResponseTimeoutMap(m map[string]any) error {
+	for key := range m {
+		switch key {
+		case "enabled", "first_token_seconds", "turn_timeout_seconds":
+		default:
+			return validationError("/response_timeout/"+escapeJSONPointer(key),
+				"unknown response_timeout field %q", key)
+		}
+	}
+	if v, ok := m["enabled"]; ok {
+		if _, ok := v.(bool); !ok {
+			return validationError("/response_timeout/enabled", "response_timeout.enabled must be a boolean")
+		}
+	}
+	for _, field := range []string{"first_token_seconds", "turn_timeout_seconds"} {
+		v, ok := m[field]
+		if !ok {
+			continue
+		}
+		n, ok := integerOf(v)
+		if !ok {
+			return validationError("/response_timeout/"+field,
+				"response_timeout.%s must be an integer between 0 and %d", field, maxResponseTimeoutSeconds)
+		}
+		if n < 0 || n > maxResponseTimeoutSeconds {
+			return validationError("/response_timeout/"+field,
+				"response_timeout.%s must be between 0 and %d", field, maxResponseTimeoutSeconds)
+		}
+	}
+	return nil
+}
+
+// validateResponseTimeoutSpec is the typed invariant behind UpsertPolicy.
+func validateResponseTimeoutSpec(spec ResponseTimeoutSpec) error {
+	if spec.FirstTokenSeconds < 0 || spec.FirstTokenSeconds > maxResponseTimeoutSeconds {
+		return validationError("/response_timeout/first_token_seconds",
+			"response_timeout.first_token_seconds must be between 0 and %d", maxResponseTimeoutSeconds)
+	}
+	if spec.TurnSeconds < 0 || spec.TurnSeconds > maxResponseTimeoutSeconds {
+		return validationError("/response_timeout/turn_timeout_seconds",
+			"response_timeout.turn_timeout_seconds must be between 0 and %d", maxResponseTimeoutSeconds)
+	}
+	return nil
 }
 
 // validateResponseDuplicateMap validates the writable response_duplicate object

@@ -112,6 +112,12 @@ type Server struct {
 	// PromptDelay simulates work inside session/prompt before responding, so a
 	// supervisor can exercise cancel/timeout/kill paths deterministically.
 	PromptDelay time.Duration
+	// FirstTokenDelay, when > 0, holds back the first content-bearing
+	// session/update (tool_call or agent_message_chunk) by that long before
+	// PromptDelay continues to the prompt response. It models a slow model that has
+	// produced nothing yet, so the response_timeout detector's first-token bound
+	// can be exercised (FR-SEN9). Zero keeps the previous single-delay behavior.
+	FirstTokenDelay time.Duration
 
 	// CapturePath, when set, appends every session/new params object as one JSON
 	// line. Tests use it to assert the injected mcpServers payload (including
@@ -368,6 +374,14 @@ func (s *Server) serve(ctx context.Context, enc *json.Encoder, w io.Writer, next
 		if s.CrashOnPrompt && msg.Method == "session/prompt" && promptHasMarker(msg.Params) {
 			return ErrCrashed
 		}
+		if msg.Method == "session/prompt" {
+			// Prompt timing is streamed (first token, then the response), so it
+			// is written here rather than through the generic notifs+resp path.
+			if err := s.servePrompt(enc, msg); err != nil {
+				return err
+			}
+			continue
+		}
 		resp, notifs := s.handle(msg)
 		for _, n := range notifs {
 			if err := enc.Encode(n); err != nil {
@@ -525,6 +539,58 @@ func writeFlood(w io.Writer, n int) error {
 	return nil
 }
 
+// servePrompt answers one session/prompt with realistic streaming: the first
+// content-bearing update (tool_call or agent_message_chunk) is written after
+// FirstTokenDelay, then PromptDelay models the remaining work before the prompt
+// response. With FirstTokenDelay=0 every notification and the response are
+// written after PromptDelay, exactly as before.
+func (s *Server) servePrompt(enc *json.Encoder, msg rpcMessage) error {
+	pr := s.nextPrompt()
+	sessionID := paramsString(msg.Params, "sessionId")
+	if s.EchoPrompt {
+		pr.OutputText = promptText(msg.Params)
+	}
+	notifs := toolCallUpdates(sessionID, s.ToolSequence)
+	notifs = append(notifs, map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "session/update",
+		"params": map[string]any{
+			"sessionId": sessionID,
+			"update": map[string]any{
+				"sessionUpdate": "agent_message_chunk",
+				"content":       map[string]any{"type": "text", "text": pr.OutputText},
+			},
+		},
+	})
+	if pr.PermissionKind != "" {
+		notifs = append(notifs, permissionRequest(sessionID, pr.PermissionKind))
+	}
+	if s.FirstTokenDelay > 0 {
+		time.Sleep(s.FirstTokenDelay)
+		if len(notifs) > 0 {
+			if err := enc.Encode(notifs[0]); err != nil {
+				return err
+			}
+			notifs = notifs[1:]
+		}
+	}
+	if s.PromptDelay > 0 {
+		time.Sleep(s.PromptDelay)
+	}
+	for _, n := range notifs {
+		if err := enc.Encode(n); err != nil {
+			return err
+		}
+	}
+	return enc.Encode(okResp(msg.ID, map[string]any{
+		"stopReason": pr.StopReason,
+		"usage": map[string]any{
+			"inputTokens":  pr.InputTokens,
+			"outputTokens": pr.OutputTokens,
+		},
+	}))
+}
+
 func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 	// Notification from client (no id): ignore.
 	if len(msg.ID) == 0 {
@@ -601,40 +667,6 @@ func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {
 		// Cancellation is best-effort for the fake; a supervisor enforces the
 		// grace+kill policy, so an empty acknowledgement is enough.
 		return okResp(id, map[string]any{}), nil
-
-	case msg.Method == "session/prompt":
-		if s.PromptDelay > 0 {
-			time.Sleep(s.PromptDelay)
-		}
-		pr := s.nextPrompt()
-		sessionID := paramsString(msg.Params, "sessionId")
-		if s.EchoPrompt {
-			pr.OutputText = promptText(msg.Params)
-		}
-		notifs := toolCallUpdates(sessionID, s.ToolSequence)
-		update := map[string]any{
-			"jsonrpc": "2.0",
-			"method":  "session/update",
-			"params": map[string]any{
-				"sessionId": sessionID,
-				"update": map[string]any{
-					"sessionUpdate": "agent_message_chunk",
-					"content":       map[string]any{"type": "text", "text": pr.OutputText},
-				},
-			},
-		}
-		notifs = append(notifs, update)
-		if pr.PermissionKind != "" {
-			notifs = append(notifs, permissionRequest(sessionID, pr.PermissionKind))
-		}
-		resp := okResp(id, map[string]any{
-			"stopReason": pr.StopReason,
-			"usage": map[string]any{
-				"inputTokens":  pr.InputTokens,
-				"outputTokens": pr.OutputTokens,
-			},
-		})
-		return resp, notifs
 
 	default:
 		// fs/*, terminal/*, authenticate, and any unknown method are unsupported.

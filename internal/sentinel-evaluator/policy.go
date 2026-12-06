@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"time"
 
 	"acpprod/internal/ports"
 )
@@ -68,6 +69,76 @@ func normalizedResponseDuplicate(spec ResponseDuplicateSpec) ResponseDuplicateSp
 	return spec
 }
 
+// ResponseTimeoutSpec is the response_timeout detector policy (docs/05 §5.3.1,
+// FR-SEN9). The supervisor enforces it while a turn runs: the first-token
+// threshold bounds the wait for the first content-bearing session/update, and
+// the turn threshold bounds the whole prompt. 0 disables that one dimension.
+type ResponseTimeoutSpec struct {
+	Enabled           bool `json:"enabled"`
+	FirstTokenSeconds int  `json:"first_token_seconds"`
+	TurnSeconds       int  `json:"turn_timeout_seconds"`
+
+	// configured records that the policy actually supplied this object. It is
+	// unexported so it never round-trips through JSON; it separates "key
+	// absent" (documented 120/900 defaults) from an explicit
+	// {"enabled": false}, which really disables both dimensions. A programmatic
+	// caller that must disable the detector uses DisabledResponseTimeout.
+	configured bool
+}
+
+const (
+	defaultFirstTokenSeconds  = 120
+	defaultTurnSeconds        = 900
+	maxResponseTimeoutSeconds = 1800 // must stay <= supervisor TurnTimeout (30m)
+)
+
+// defaultResponseTimeout is the documented default: enabled, 120s to first
+// token, 900s for the whole turn. It is the "not configured" value, so its
+// configured bit stays false.
+func defaultResponseTimeout() ResponseTimeoutSpec {
+	return ResponseTimeoutSpec{
+		Enabled:           true,
+		FirstTokenSeconds: defaultFirstTokenSeconds,
+		TurnSeconds:       defaultTurnSeconds,
+	}
+}
+
+// DisabledResponseTimeout returns an explicitly disabled response_timeout spec
+// for programmatic callers. The zero value means "not configured" and yields
+// the documented defaults, so a caller that wants no detector must use this
+// (setting Enabled:true with both thresholds 0 also enforces nothing).
+func DisabledResponseTimeout() ResponseTimeoutSpec {
+	return ResponseTimeoutSpec{configured: true}
+}
+
+// normalizedResponseTimeout applies the documented defaults only when the
+// policy never supplied a response_timeout object. A configured spec is
+// preserved verbatim, including {"enabled": false} with all-zero thresholds.
+func normalizedResponseTimeout(spec ResponseTimeoutSpec) ResponseTimeoutSpec {
+	if spec.configured {
+		return spec
+	}
+	if spec == (ResponseTimeoutSpec{}) {
+		return defaultResponseTimeout()
+	}
+	return spec
+}
+
+// decodeResponseTimeout reads the stored JSON projection. Any stored row was
+// explicitly configured, even when it disabled the detector. A malformed value
+// fails closed (detector disabled) instead of inventing thresholds.
+func decodeResponseTimeout(raw string) ResponseTimeoutSpec {
+	if raw == "" {
+		return defaultResponseTimeout()
+	}
+	var spec ResponseTimeoutSpec
+	if err := json.Unmarshal([]byte(raw), &spec); err != nil {
+		return ResponseTimeoutSpec{Enabled: false, configured: true}
+	}
+	spec.configured = true
+	return spec
+}
+
 // PolicySpec is the writable supervision policy (file face / API / tests).
 type PolicySpec struct {
 	Enabled               bool
@@ -80,6 +151,7 @@ type PolicySpec struct {
 	NotifyOrder           []string
 	Modules               Modules
 	ResponseDuplicate     ResponseDuplicateSpec
+	ResponseTimeout       ResponseTimeoutSpec
 }
 
 // UpsertPolicy creates or replaces the per-session supervision policy. A session
@@ -104,25 +176,27 @@ func (e *Evaluator) UpsertPolicy(ctx context.Context, env ports.EnvScope, sessio
 	modules, _ := json.Marshal(spec.Modules)
 	order, _ := json.Marshal(spec.NotifyOrder)
 	dup, _ := json.Marshal(normalizedResponseDuplicate(spec.ResponseDuplicate))
+	rt, _ := json.Marshal(normalizedResponseTimeout(spec.ResponseTimeout))
 	now := nowRFC(e.opt.Now())
 	_, err = e.db.ExecContext(ctx, `
 		INSERT INTO supervision_policy
 		  (id, session_id, workspace_id, environment_id, enabled, classify_after_seconds, max_nudges,
 		   escalate_on_hard_blocker, notify_order, modules, classifier_enabled, classifier_model,
-		   nudge_append, response_duplicate, generation, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+		   nudge_append, response_duplicate, response_timeout, generation, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
 		ON CONFLICT(session_id) DO UPDATE SET
 		  enabled=excluded.enabled, classify_after_seconds=excluded.classify_after_seconds,
 		  max_nudges=excluded.max_nudges, escalate_on_hard_blocker=excluded.escalate_on_hard_blocker,
 		  notify_order=excluded.notify_order, modules=excluded.modules,
 		  classifier_enabled=excluded.classifier_enabled, classifier_model=excluded.classifier_model,
 		  nudge_append=excluded.nudge_append, response_duplicate=excluded.response_duplicate,
+		  response_timeout=excluded.response_timeout,
 		  generation=supervision_policy.generation+1,
 		  updated_at=excluded.updated_at`,
 		newID("sup_"), sessionID, ws, eid, boolInt(spec.Enabled), spec.ClassifyAfterSeconds,
 		spec.MaxNudges, boolInt(spec.EscalateOnHardBlocker), nullableList(order),
 		nullableList(modules), boolInt(spec.ClassifierEnabled), nullable(spec.ClassifierModel),
-		nullable(spec.NudgeAppend), nullableList(dup), now, now)
+		nullable(spec.NudgeAppend), nullableList(dup), nullableList(rt), now, now)
 	return err
 }
 
@@ -149,17 +223,17 @@ func (e *Evaluator) GetPolicy(ctx context.Context, env ports.EnvScope, sessionID
 		spec                   PolicySpec
 		enabled, escBlock, clf int
 		orderRaw, modRaw, clfM sql.NullString
-		nudge, dupRaw          sql.NullString
+		nudge, dupRaw, rtRaw   sql.NullString
 	)
 	err := e.db.QueryRowContext(ctx, `
 		SELECT enabled, classify_after_seconds, max_nudges, escalate_on_hard_blocker,
 		       notify_order, modules, classifier_enabled, classifier_model, nudge_append,
-		       response_duplicate
+		       response_duplicate, response_timeout
 		  FROM supervision_policy
 		 WHERE session_id = ? AND workspace_id = ? AND environment_id = ?`,
 		sessionID, env.WorkspaceID, env.EnvironmentID).Scan(
 		&enabled, &spec.ClassifyAfterSeconds, &spec.MaxNudges, &escBlock,
-		&orderRaw, &modRaw, &clf, &clfM, &nudge, &dupRaw)
+		&orderRaw, &modRaw, &clf, &clfM, &nudge, &dupRaw, &rtRaw)
 	if err == sql.ErrNoRows {
 		return PolicySpec{}, false, nil
 	}
@@ -172,6 +246,7 @@ func (e *Evaluator) GetPolicy(ctx context.Context, env ports.EnvScope, sessionID
 	spec.ClassifierModel = clfM.String
 	spec.NudgeAppend = nudge.String
 	spec.ResponseDuplicate = decodeResponseDuplicate(dupRaw.String)
+	spec.ResponseTimeout = decodeResponseTimeout(rtRaw.String)
 	if orderRaw.Valid && orderRaw.String != "" {
 		_ = json.Unmarshal([]byte(orderRaw.String), &spec.NotifyOrder)
 	}
@@ -272,7 +347,35 @@ func policyToMap(spec PolicySpec) map[string]any {
 		"max_repeats":          dup.MaxRepeats,
 		"action":               dup.Action,
 	}
+	rt := normalizedResponseTimeout(spec.ResponseTimeout)
+	m["response_timeout"] = map[string]any{
+		"enabled":              rt.Enabled,
+		"first_token_seconds":  rt.FirstTokenSeconds,
+		"turn_timeout_seconds": rt.TurnSeconds,
+	}
 	return m
+}
+
+// ResponseTimeouts returns the response_timeout thresholds the supervisor must
+// enforce for a session (FR-SEN9). ok=false means no policy row exists, so the
+// caller applies the documented defaults. A disabled detector yields
+// (0, 0, true): both dimensions are off.
+func (e *Evaluator) ResponseTimeouts(ctx context.Context, sessionID string) (firstToken, turn time.Duration, ok bool, err error) {
+	var raw sql.NullString
+	err = e.db.QueryRowContext(ctx,
+		`SELECT response_timeout FROM supervision_policy WHERE session_id = ?`, sessionID).Scan(&raw)
+	if err == sql.ErrNoRows {
+		return 0, 0, false, nil
+	}
+	if err != nil {
+		return 0, 0, false, err
+	}
+	spec := decodeResponseTimeout(raw.String)
+	if !spec.Enabled {
+		return 0, 0, true, nil
+	}
+	return time.Duration(spec.FirstTokenSeconds) * time.Second,
+		time.Duration(spec.TurnSeconds) * time.Second, true, nil
 }
 
 // ParsePolicy decodes a JSON policy body (file face or tests) with the schema
@@ -289,7 +392,35 @@ func ParsePolicy(body map[string]any) PolicySpec {
 		NotifyOrder:           stringsOf(body["notify_order"]),
 		Modules:               modulesOf(body["modules"]),
 		ResponseDuplicate:     parseResponseDuplicate(body["response_duplicate"]),
+		ResponseTimeout:       parseResponseTimeout(body["response_timeout"]),
 	}
+}
+
+// parseResponseTimeout decodes one response_timeout object over the documented
+// defaults. An absent object keeps the defaults (enabled, 120s/900s); a present
+// object is marked configured, so an explicit {"enabled": false} really
+// disables both dimensions instead of falling back to the defaults.
+func parseResponseTimeout(v any) ResponseTimeoutSpec {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return defaultResponseTimeout()
+	}
+	spec := defaultResponseTimeout()
+	spec.configured = true
+	if b, ok := m["enabled"].(bool); ok {
+		spec.Enabled = b
+	}
+	if n, ok := m["first_token_seconds"]; ok {
+		if secs, ok := integerOf(n); ok {
+			spec.FirstTokenSeconds = secs
+		}
+	}
+	if n, ok := m["turn_timeout_seconds"]; ok {
+		if secs, ok := integerOf(n); ok {
+			spec.TurnSeconds = secs
+		}
+	}
+	return spec
 }
 
 // parseResponseDuplicate decodes one response_duplicate object with defaults.

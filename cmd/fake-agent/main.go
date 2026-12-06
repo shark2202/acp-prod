@@ -19,6 +19,7 @@ import (
 
 func main() {
 	delay := flag.Duration("delay", 0, "delay before each session/prompt response (acceptance timeout/cancel probes)")
+	firstTokenDelay := flag.Duration("first-token-delay", 0, "delay before the first content session/update of each prompt (response_timeout first-token probe)")
 	configOptions := flag.Bool("config-options", true, "advertise and accept ACP session/set_config_option")
 	protocolVersion := flag.Int("protocol-version", fakeagent.DefaultProtocolVersion, "ACP protocolVersion reported in initialize (2 models a v2 Preview agent)")
 	initializeUnknownFields := flag.Bool("initialize-unknown-fields", false, "add unknown top-level/agentCapabilities fields to the initialize result (forward-compatibility probe)")
@@ -34,6 +35,7 @@ func main() {
 	flag.Parse()
 	srv := fakeagent.New()
 	srv.PromptDelay = *delay
+	srv.FirstTokenDelay = *firstTokenDelay
 	srv.SupportConfigOptions = *configOptions
 	srv.ProtocolVersion = *protocolVersion
 	srv.InitializeUnknownFields = *initializeUnknownFields
