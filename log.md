@@ -1,6 +1,6 @@
 # 目录更新日志
 
-## 2026-12-06（P59–P67：C4 / SEN9 / 门禁与 secret_ref / ENV5 / C3-C5 / C8 进程与 source 通道 / SEN14 通知硬化）
+## 2026-12-06（P59–P68：C4 / SEN9 / 门禁与 secret_ref / ENV5 / C3-C5 / C8 进程与 source 通道 / SEN14 通知硬化 / C6 Telegram connector）
 
 * **FR-C4**：`channel_binding` 同一目标重复绑定改为“旧行删除 + 新行接管”，同会话幂等；提交后退役旧 subscription/worker 并发出 `channel.binding_replaced` 审计事件；`ACC-84` 真实 SSE 覆盖替换与审计，`ACC-29` 同步。
 * **FR-SEN9**：新增 `response_timeout` 策略（默认 120s/900s，≤1800s），supervisor 以首 token/整回合双阈值检测，命中发 `anomaly.detected` 并以 `first_token_timeout`/`turn_timeout` 取消；监督会话 park `waiting/error` 后由 Sentinel 升级 `blocker`。`ACC-85` 真实 server + SSE 覆盖。
