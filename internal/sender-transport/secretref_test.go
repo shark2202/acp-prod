@@ -29,6 +29,7 @@ func TestUpsertSenderSecretRefPolicy(t *testing.T) {
 		ref  string
 	}{
 		{name: "bare", ref: "attacker-controlled-value"},
+		{name: "empty", ref: ""},
 		{name: "unknown scheme", ref: "secret://h"},
 		{name: "env missing", ref: "env:ACP_SENDER_TEST_UNSET"},
 		{name: "env empty", ref: "env:ACP_SENDER_TEST_EMPTY"},

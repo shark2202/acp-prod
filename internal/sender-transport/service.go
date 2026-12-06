@@ -113,13 +113,13 @@ func (d *Dispatcher) UpsertSender(ctx context.Context, env ports.EnvScope, body 
 		// characters so it cannot smuggle additional headers (SND4).
 		return nil, validation("from_email contains control characters", "/spec/from_email")
 	}
-	// A sender signs outbound bodies with spec.secret_ref. Accepting a bare or
-	// unresolvable reference here would turn the signer into an oracle: the
-	// caller could pick an arbitrary string (or an env variable name the server
-	// owns) and have the server MAC with it. Every write surface applies the
-	// same policy via secretref.
-	if ref := str(spec["secret_ref"]); ref != "" {
-		if err := secretref.Validate(ref); err != nil {
+	// A sender signs outbound bodies with spec.secret_ref. The field's presence
+	// is the intent: an explicitly empty or bare reference must never be
+	// persisted, because the outbound webhook signer would then MAC
+	// attacker-controlled bodies with a value the server does not control.
+	// Every write surface applies the same policy via secretref.
+	if raw, ok := spec["secret_ref"]; ok {
+		if err := secretref.Validate(str(raw)); err != nil {
 			return nil, validation("secret_ref must be a set, non-empty env:, file:, inline: or literal: reference", "/spec/secret_ref")
 		}
 	}
