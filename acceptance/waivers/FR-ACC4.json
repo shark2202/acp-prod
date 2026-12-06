@@ -1,0 +1,16 @@
+{
+  "requirement": "FR-ACC4",
+  "status": "accepted",
+  "approved_by": "user",
+  "approved_at": "2026-12-06",
+  "scope": "single-writer / only-runtime-writes",
+  "rationale": "User accepted the architectural constraint after reviewing the ACC-79 black-box evidence. SQLite is local persistence, not a public surface; there is no HTTP file surface and the CLI is read-only/backup. A same-owner process with filesystem access can still write the live database, so only-runtime-writes cannot be proven by a black-box test. This waiver records the residual risk instead of pretending FR-ACC4 is PASS.",
+  "compensating_controls": [
+    "no HTTP surface exposes the database file",
+    "CLI database access is read-only/backup/migration-gated",
+    "the live database is deployed with owner-only file permissions",
+    "runtime write path is the only supported writer; external writes are unsupported"
+  ],
+  "residual_risk": "A same-owner process with filesystem access can write the live database directly.",
+  "review_by": "2027-06-30"
+}

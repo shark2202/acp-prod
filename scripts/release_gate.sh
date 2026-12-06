@@ -76,7 +76,7 @@ step "10/10 acceptance coverage + report fingerprint (open P0 = 0)"
 # by the substitution subshell and fires before the message can be captured.
 _accept_out=$(mktemp)
 if python3 - >"$_accept_out" 2>&1 <<'STEPS'
-import json, os, subprocess, sys, hashlib
+import json, os, subprocess, sys, hashlib, datetime
 
 REPORT = "acceptance/reports/latest.json"
 KNOWN = {"P0", "P1", "P2", "P3"}
@@ -87,6 +87,39 @@ def die(msg):
 
 def detail(msg):
     print(f"  {msg}")
+
+WAIVER_DIR = "acceptance/waivers"
+
+def load_waivers():
+    waivers = {}
+    if not os.path.isdir(WAIVER_DIR):
+        return waivers
+    for name in sorted(os.listdir(WAIVER_DIR)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(WAIVER_DIR, name)
+        try:
+            w = json.load(open(path, encoding="utf-8"))
+        except Exception as e:
+            die(f"waiver {path} is not valid JSON: {e}")
+        rid = str(w.get("requirement") or "").strip()
+        if not rid:
+            die(f"waiver {path} has no requirement")
+        if rid in waivers:
+            die(f"duplicate waiver for {rid}")
+        if w.get("status") != "accepted":
+            die(f"waiver {path} status must be accepted")
+        for field in ("approved_by", "approved_at", "rationale", "review_by"):
+            if not str(w.get(field) or "").strip():
+                die(f"waiver {path} missing {field}")
+        try:
+            review = datetime.date.fromisoformat(str(w["review_by"]))
+        except Exception:
+            die(f"waiver {path} review_by is not YYYY-MM-DD")
+        if review < datetime.date.today():
+            die(f"waiver {path} expired on {review}")
+        waivers[rid] = w
+    return waivers
 
 def prod_tree_hash():
     # Hash working-tree Go content, not the HEAD tree: uncommitted production
@@ -165,12 +198,20 @@ if unjudgeable:
     die(f"{len(unjudgeable)} requirement record(s) unjudgeable in {REPORT}")
 
 p0 = [x for x in open_reqs if x.get("priority") == "P0"]
-print(f"FR coverage {len(reqs) - len(open_reqs)}/{len(reqs)}, uncovered {len(open_reqs)} (P0 {len(p0)})")
+waivers = load_waivers()
+for rid in waivers:
+    if not any(x.get("id") == rid for x in reqs):
+        die(f"waiver target {rid} is not a known requirement")
+blocking_p0 = [x for x in p0 if x.get("id") not in waivers]
+print(f"FR coverage {len(reqs) - len(open_reqs)}/{len(reqs)}, uncovered {len(open_reqs)} (P0 {len(p0)}, waived {len(p0) - len(blocking_p0)})")
 for x in open_reqs:
-    print(f"  GAP {x.get('id')} [{x.get('priority')}] {str(x.get('statement') or '')[:70]}")
-if p0:
-    detail(f"{len(p0)} P0 requirement(s) have no mapped test case; the release is not qualified")
-    die(f"open P0 = {len(p0)}")
+    suffix = ""
+    if x.get("id") in waivers:
+        suffix = f" (WAIVED by {waivers[x['id']]['approved_by']}, review {waivers[x['id']]['review_by']})"
+    print(f"  GAP {x.get('id')} [{x.get('priority')}] {str(x.get('statement') or '')[:70]}{suffix}")
+if blocking_p0:
+    detail(f"{len(blocking_p0)} P0 requirement(s) have no mapped test case and no accepted waiver; the release is not qualified")
+    die(f"open P0 = {len(blocking_p0)} (waived {len(p0) - len(blocking_p0)})")
 print("acceptance coverage OK")
 STEPS
 then
