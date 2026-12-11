@@ -1,0 +1,283 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4974" height="390" viewBox="0 0 4974 390" font-family="Menlo,Consolas,monospace" font-size="11">
+<title>onto render | view=schema | format=svg | nodes=28 | edges=27 | layers=3</title>
+<desc>deterministic layered layout; element ids are derived from stable identifiers; no timestamps, no absolute paths, no random ids.</desc>
+<style>
+.node rect { fill: #f7f9fc; stroke: #4a5568; stroke-width: 1; }
+.node text { fill: #1a202c; }
+.node-label { font-weight: bold; }
+.node-detail { fill: #4a5568; font-size: 10px; }
+.edge { stroke: #718096; stroke-width: 1; }
+.edge-label { fill: #2d3748; font-size: 10px; }
+.kind-type rect { fill: #e6f0ff; }
+.kind-property rect { fill: #eefaf0; }
+.kind-constraint rect { fill: #fff5e6; }
+.kind-entity rect { fill: #f0f0ff; }
+.kind-relation rect { fill: #f0fff8; }
+.kind-assertion rect { fill: #fff0f5; }
+.kind-subject rect { fill: #f7f7f7; }
+.kind-evidence rect { fill: #fffbe6; }
+.kind-source rect { fill: #f0f7ff; }
+.kind-status rect { fill: #f5f0ff; }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#718096" />
+</marker>
+</defs>
+<g id="edges">
+<line id="e-ea8f9e69ea6db1ebb1f5d4a980d8e056" class="edge" x1="83" y1="238" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-ea8f9e69ea6db1ebb1f5d4a980d8e056-label" class="edge-label" x="83" y="266" text-anchor="middle">acp:binds 0..*-&gt;1..1</text>
+<line id="e-7e6a2da9ea4cc04c29855440942f1c6b" class="edge" x1="229" y1="238" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-7e6a2da9ea4cc04c29855440942f1c6b-label" class="edge-label" x="156" y="266" text-anchor="middle">acp:serves 0..*-&gt;1..1</text>
+<line id="e-2cb07011ab8acb68878468eb270adfeb" class="edge" x1="229" y1="238" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-2cb07011ab8acb68878468eb270adfeb-label" class="edge-label" x="229" y="266" text-anchor="middle">acp:uses 0..1-&gt;0..*</text>
+<line id="e-ff866b5ae21fcd57e507afdab5e1e4da" class="edge" x1="229" y1="238" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-ff866b5ae21fcd57e507afdab5e1e4da-label" class="edge-label" x="302" y="266" text-anchor="middle">acp:authenticates 0..*-&gt;0..1</text>
+<line id="e-32d1d169faab3b6189e4a2e214dedc84" class="edge" x1="114" y1="110" x2="83" y2="166" marker-end="url(#arrow)" />
+<text id="e-32d1d169faab3b6189e4a2e214dedc84-label" class="edge-label" x="98" y="138" text-anchor="middle">declared_in</text>
+<line id="e-c035161c5b75e84123c014a2d149df7c" class="edge" x1="313" y1="82" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-c035161c5b75e84123c014a2d149df7c-label" class="edge-label" x="271" y="124" text-anchor="middle">declared_in</text>
+<line id="e-35cdc6ac8e79472a92e77e6753be6c87" class="edge" x1="494" y1="82" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-35cdc6ac8e79472a92e77e6753be6c87-label" class="edge-label" x="361" y="124" text-anchor="middle">declared_in</text>
+<line id="e-9476892ac3b14be30e248cd7e37958ee" class="edge" x1="682" y1="82" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-9476892ac3b14be30e248cd7e37958ee-label" class="edge-label" x="455" y="124" text-anchor="middle">declared_in</text>
+<line id="e-f45d5c2dabd098ecafa8bc7dd4bdc451" class="edge" x1="922" y1="110" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-f45d5c2dabd098ecafa8bc7dd4bdc451-label" class="edge-label" x="575" y="138" text-anchor="middle">declared_in</text>
+<line id="e-f209662e6cc17af521fed23da07aeeb8" class="edge" x1="1149" y1="82" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-f209662e6cc17af521fed23da07aeeb8-label" class="edge-label" x="689" y="124" text-anchor="middle">declared_in</text>
+<line id="e-134d5d3b4c54939eae9886573c41d7b3" class="edge" x1="1323" y1="110" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-134d5d3b4c54939eae9886573c41d7b3-label" class="edge-label" x="776" y="138" text-anchor="middle">declared_in</text>
+<line id="e-e3cfb7804a09a4f7945720b0148c9a7a" class="edge" x1="1497" y1="96" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-e3cfb7804a09a4f7945720b0148c9a7a-label" class="edge-label" x="863" y="131" text-anchor="middle">declared_in</text>
+<line id="e-66f6eb8e9309fcf01748cf2228069ccd" class="edge" x1="1671" y1="96" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-66f6eb8e9309fcf01748cf2228069ccd-label" class="edge-label" x="950" y="131" text-anchor="middle">declared_in</text>
+<line id="e-dc8d529510891e2915872748b61da2a4" class="edge" x1="1845" y1="96" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-dc8d529510891e2915872748b61da2a4-label" class="edge-label" x="1037" y="131" text-anchor="middle">declared_in</text>
+<line id="e-e6d8dfa015da3b631de6ee1fba26f414" class="edge" x1="2033" y1="96" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-e6d8dfa015da3b631de6ee1fba26f414-label" class="edge-label" x="1131" y="131" text-anchor="middle">declared_in</text>
+<line id="e-88301d21e0a236aa89d76a1aa1316bfd" class="edge" x1="2256" y1="110" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-88301d21e0a236aa89d76a1aa1316bfd-label" class="edge-label" x="1242" y="138" text-anchor="middle">declared_in</text>
+<line id="e-5462f2d3b1278ada0b54614cfb3c300d" class="edge" x1="2489" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-5462f2d3b1278ada0b54614cfb3c300d-label" class="edge-label" x="1286" y="188" text-anchor="middle">declared_in</text>
+<line id="e-5fcc9229593048c790a9db1602909640" class="edge" x1="2712" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-5fcc9229593048c790a9db1602909640-label" class="edge-label" x="1397" y="195" text-anchor="middle">declared_in</text>
+<line id="e-af1e7117b76e7058cf2728111a92646f" class="edge" x1="2977" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-af1e7117b76e7058cf2728111a92646f-label" class="edge-label" x="1530" y="202" text-anchor="middle">declared_in</text>
+<line id="e-1e0eb3dace4ba5c5460dcd84a04c0d02" class="edge" x1="3242" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-1e0eb3dace4ba5c5460dcd84a04c0d02-label" class="edge-label" x="1662" y="202" text-anchor="middle">declared_in</text>
+<line id="e-c6bfa6425221f3ce9d20823b71456c59" class="edge" x1="3483" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-c6bfa6425221f3ce9d20823b71456c59-label" class="edge-label" x="1783" y="188" text-anchor="middle">declared_in</text>
+<line id="e-27dd411ae0a5b35b42ae086e1eebeffc" class="edge" x1="3744" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-27dd411ae0a5b35b42ae086e1eebeffc-label" class="edge-label" x="1913" y="188" text-anchor="middle">declared_in</text>
+<line id="e-6a1330c8329709bc87d54e05f558a29b" class="edge" x1="3988" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-6a1330c8329709bc87d54e05f558a29b-label" class="edge-label" x="2035" y="195" text-anchor="middle">declared_in</text>
+<line id="e-e7826fc8bd6aa519c4fc2d71061d950e" class="edge" x1="4243" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-e7826fc8bd6aa519c4fc2d71061d950e-label" class="edge-label" x="2163" y="202" text-anchor="middle">declared_in</text>
+<line id="e-f0d3698a5a3e06d58e7019727ebdf16e" class="edge" x1="4497" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-f0d3698a5a3e06d58e7019727ebdf16e-label" class="edge-label" x="2290" y="195" text-anchor="middle">declared_in</text>
+<line id="e-eba4a8d531fd36fde9c733fdf302768a" class="edge" x1="4692" y1="110" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-eba4a8d531fd36fde9c733fdf302768a-label" class="edge-label" x="2460" y="202" text-anchor="middle">declared_in</text>
+<line id="e-b163718f8a7007e16dcc5a5a9053b966" class="edge" x1="4870" y1="110" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-b163718f8a7007e16dcc5a5a9053b966-label" class="edge-label" x="2622" y="202" text-anchor="middle">declared_in</text>
+</g>
+<g id="nodes">
+<g id="n-3a95d2bcfcb03a03782b6869f30a09de" class="node node-property kind-property">
+<rect x="24" y="24" width="181" height="86" rx="4" />
+<text class="node-label" x="34" y="42">AgentSession.id</text>
+<text class="node-detail" x="34" y="56">datatype: string</text>
+<text class="node-detail" x="34" y="70">owner: acp:AgentSession</text>
+<text class="node-detail" x="34" y="84">required: true</text>
+<text class="node-detail" x="34" y="98">unique: true</text>
+</g>
+<g id="n-cf0fc9c9b27dcf02d7d277de64982a39" class="node node-property kind-property">
+<rect x="233" y="24" width="160" height="58" rx="4" />
+<text class="node-label" x="243" y="42">Channel.capabilities</text>
+<text class="node-detail" x="243" y="56">datatype: json</text>
+<text class="node-detail" x="243" y="70">owner: acp:Channel</text>
+</g>
+<g id="n-ce2d953219b8bde2c52bbfc6c2781489" class="node node-property kind-property">
+<rect x="421" y="24" width="146" height="58" rx="4" />
+<text class="node-label" x="431" y="42">Channel.config</text>
+<text class="node-detail" x="431" y="56">datatype: json</text>
+<text class="node-detail" x="431" y="70">owner: acp:Channel</text>
+</g>
+<g id="n-8051ce6eb24462efc2713d8a99681d28" class="node node-property kind-property">
+<rect x="595" y="24" width="174" height="58" rx="4" />
+<text class="node-label" x="605" y="42">Channel.credential_ref</text>
+<text class="node-detail" x="605" y="56">datatype: string</text>
+<text class="node-detail" x="605" y="70">owner: acp:Channel</text>
+</g>
+<g id="n-e7d80a9e8e6e00c5fd0479353886c2d4" class="node node-property kind-property">
+<rect x="797" y="24" width="251" height="86" rx="4" />
+<text class="node-label" x="807" y="42">Channel.direction</text>
+<text class="node-detail" x="807" y="56">datatype: acp:ChannelDirection</text>
+<text class="node-detail" x="807" y="70">owner: acp:Channel</text>
+<text class="node-detail" x="807" y="84">required: true</text>
+<text class="node-detail" x="807" y="98">enum: BIDIRECTIONAL|OUTBOUND_ONLY</text>
+</g>
+<g id="n-99e960730d81481242108c4a7ec45c7d" class="node node-property kind-property">
+<rect x="1076" y="24" width="146" height="58" rx="4" />
+<text class="node-label" x="1086" y="42">Channel.health</text>
+<text class="node-detail" x="1086" y="56">datatype: json</text>
+<text class="node-detail" x="1086" y="70">owner: acp:Channel</text>
+</g>
+<g id="n-491ee148cc0622e92dac3c804c035296" class="node node-property kind-property">
+<rect x="1250" y="24" width="146" height="86" rx="4" />
+<text class="node-label" x="1260" y="42">Channel.id</text>
+<text class="node-detail" x="1260" y="56">datatype: string</text>
+<text class="node-detail" x="1260" y="70">owner: acp:Channel</text>
+<text class="node-detail" x="1260" y="84">required: true</text>
+<text class="node-detail" x="1260" y="98">unique: true</text>
+</g>
+<g id="n-490ce0ab48753f367ed9aeed064e5111" class="node node-property kind-property">
+<rect x="1424" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="1434" y="42">Channel.kind</text>
+<text class="node-detail" x="1434" y="56">datatype: string</text>
+<text class="node-detail" x="1434" y="70">owner: acp:Channel</text>
+<text class="node-detail" x="1434" y="84">required: true</text>
+</g>
+<g id="n-816ea981cbe0a3df459dae168228e980" class="node node-property kind-property">
+<rect x="1598" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="1608" y="42">Channel.name</text>
+<text class="node-detail" x="1608" y="56">datatype: string</text>
+<text class="node-detail" x="1608" y="70">owner: acp:Channel</text>
+<text class="node-detail" x="1608" y="84">required: true</text>
+</g>
+<g id="n-9781c439bafc5aa7a4867efa6a49cf50" class="node node-property kind-property">
+<rect x="1772" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="1782" y="42">Channel.plugin</text>
+<text class="node-detail" x="1782" y="56">datatype: string</text>
+<text class="node-detail" x="1782" y="70">owner: acp:Channel</text>
+<text class="node-detail" x="1782" y="84">required: true</text>
+</g>
+<g id="n-4d4551fe5360c5b4fb0ee780e2383fef" class="node node-property kind-property">
+<rect x="1946" y="24" width="174" height="72" rx="4" />
+<text class="node-label" x="1956" y="42">Channel.plugin_version</text>
+<text class="node-detail" x="1956" y="56">datatype: string</text>
+<text class="node-detail" x="1956" y="70">owner: acp:Channel</text>
+<text class="node-detail" x="1956" y="84">required: true</text>
+</g>
+<g id="n-c476ad97b0d8860e194122308ed01dcd" class="node node-property kind-property">
+<rect x="2148" y="24" width="216" height="86" rx="4" />
+<text class="node-label" x="2158" y="42">Channel.status</text>
+<text class="node-detail" x="2158" y="56">datatype: acp:ChannelStatus</text>
+<text class="node-detail" x="2158" y="70">owner: acp:Channel</text>
+<text class="node-detail" x="2158" y="84">required: true</text>
+<text class="node-detail" x="2158" y="98">enum: RUNNING|STOPPED|FAILED</text>
+</g>
+<g id="n-1a80906f9018034c86750a11cc392497" class="node node-property kind-property">
+<rect x="2392" y="24" width="195" height="58" rx="4" />
+<text class="node-label" x="2402" y="42">ChannelBinding.allowlist</text>
+<text class="node-detail" x="2402" y="56">datatype: list</text>
+<text class="node-detail" x="2402" y="70">owner: acp:ChannelBinding</text>
+</g>
+<g id="n-af174d8fe9df45a2671d86581e2ef293" class="node node-property kind-property">
+<rect x="2615" y="24" width="195" height="72" rx="4" />
+<text class="node-label" x="2625" y="42">ChannelBinding.channel_id</text>
+<text class="node-detail" x="2625" y="56">datatype: string</text>
+<text class="node-detail" x="2625" y="70">owner: acp:ChannelBinding</text>
+<text class="node-detail" x="2625" y="84">required: true</text>
+</g>
+<g id="n-3e2632f456f9adac79d82ddfffb4a4f7" class="node node-property kind-property">
+<rect x="2838" y="24" width="279" height="86" rx="4" />
+<text class="node-label" x="2848" y="42">ChannelBinding.direction</text>
+<text class="node-detail" x="2848" y="56">datatype: acp:ChannelBindingDirection</text>
+<text class="node-detail" x="2848" y="70">owner: acp:ChannelBinding</text>
+<text class="node-detail" x="2848" y="84">required: true</text>
+<text class="node-detail" x="2848" y="98">enum: INBOUND|OUTBOUND|BOTH</text>
+</g>
+<g id="n-07292b88193215aef747fbf1eabc51af" class="node node-property kind-property">
+<rect x="3145" y="24" width="195" height="86" rx="4" />
+<text class="node-label" x="3155" y="42">ChannelBinding.id</text>
+<text class="node-detail" x="3155" y="56">datatype: string</text>
+<text class="node-detail" x="3155" y="70">owner: acp:ChannelBinding</text>
+<text class="node-detail" x="3155" y="84">required: true</text>
+<text class="node-detail" x="3155" y="98">unique: true</text>
+</g>
+<g id="n-b0246499cf9d1f9ff8f0ba5cd3623900" class="node node-property kind-property">
+<rect x="3368" y="24" width="230" height="58" rx="4" />
+<text class="node-label" x="3378" y="42">ChannelBinding.last_inbound_at</text>
+<text class="node-detail" x="3378" y="56">datatype: datetime</text>
+<text class="node-detail" x="3378" y="70">owner: acp:ChannelBinding</text>
+</g>
+<g id="n-36a0e7d8f6f3b3e037c18078c2ffcf11" class="node node-property kind-property">
+<rect x="3626" y="24" width="237" height="58" rx="4" />
+<text class="node-label" x="3636" y="42">ChannelBinding.last_outbound_at</text>
+<text class="node-detail" x="3636" y="56">datatype: datetime</text>
+<text class="node-detail" x="3636" y="70">owner: acp:ChannelBinding</text>
+</g>
+<g id="n-804e65a1c3cb0deb4b4a3c1d54b6a576" class="node node-property kind-property">
+<rect x="3891" y="24" width="195" height="72" rx="4" />
+<text class="node-label" x="3901" y="42">ChannelBinding.session_id</text>
+<text class="node-detail" x="3901" y="56">datatype: string</text>
+<text class="node-detail" x="3901" y="70">owner: acp:ChannelBinding</text>
+<text class="node-detail" x="3901" y="84">required: true</text>
+</g>
+<g id="n-d6d007f333eef1f59823fd51e6f6cc6c" class="node node-property kind-property">
+<rect x="4114" y="24" width="258" height="86" rx="4" />
+<text class="node-label" x="4124" y="42">ChannelBinding.status</text>
+<text class="node-detail" x="4124" y="56">datatype: acp:ChannelBindingStatus</text>
+<text class="node-detail" x="4124" y="70">owner: acp:ChannelBinding</text>
+<text class="node-detail" x="4124" y="84">required: true</text>
+<text class="node-detail" x="4124" y="98">enum: ACTIVE|PAUSED|ERROR</text>
+</g>
+<g id="n-aac4144b5d0ae026066bdbbfd0102d03" class="node node-property kind-property">
+<rect x="4400" y="24" width="195" height="72" rx="4" />
+<text class="node-label" x="4410" y="42">ChannelBinding.target</text>
+<text class="node-detail" x="4410" y="56">datatype: json</text>
+<text class="node-detail" x="4410" y="70">owner: acp:ChannelBinding</text>
+<text class="node-detail" x="4410" y="84">required: true</text>
+</g>
+<g id="n-129639e5ccfc42879974e8264239a3a6" class="node node-property kind-property">
+<rect x="4623" y="24" width="139" height="86" rx="4" />
+<text class="node-label" x="4633" y="42">Plugin.id</text>
+<text class="node-detail" x="4633" y="56">datatype: string</text>
+<text class="node-detail" x="4633" y="70">owner: acp:Plugin</text>
+<text class="node-detail" x="4633" y="84">required: true</text>
+<text class="node-detail" x="4633" y="98">unique: true</text>
+</g>
+<g id="n-6d6472e456f2d3335481f6362765a914" class="node node-property kind-property">
+<rect x="4790" y="24" width="160" height="86" rx="4" />
+<text class="node-label" x="4800" y="42">SecretRef.id</text>
+<text class="node-detail" x="4800" y="56">datatype: string</text>
+<text class="node-detail" x="4800" y="70">owner: acp:SecretRef</text>
+<text class="node-detail" x="4800" y="84">required: true</text>
+<text class="node-detail" x="4800" y="98">unique: true</text>
+</g>
+<g id="n-1cfa35c75e3a41759ff54ea7abec5e18" class="node node-type kind-type">
+<rect x="24" y="166" width="118" height="72" rx="4" />
+<text class="node-label" x="34" y="184">AgentSession</text>
+<text class="node-detail" x="34" y="198">kind: entity</text>
+<text class="node-detail" x="34" y="212">properties: 1</text>
+<text class="node-detail" x="34" y="226">constraints: 0</text>
+</g>
+<g id="n-4a99a0e649788a29514e406b753ecf26" class="node node-type kind-type">
+<rect x="170" y="166" width="118" height="72" rx="4" />
+<text class="node-label" x="180" y="184">Channel</text>
+<text class="node-detail" x="180" y="198">kind: entity</text>
+<text class="node-detail" x="180" y="212">properties: 11</text>
+<text class="node-detail" x="180" y="226">constraints: 0</text>
+</g>
+<g id="n-07f56d1a79ea247ee520d8a620e5257b" class="node node-type kind-type">
+<rect x="24" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="34" y="312">ChannelBinding</text>
+<text class="node-detail" x="34" y="326">kind: entity</text>
+<text class="node-detail" x="34" y="340">properties: 9</text>
+<text class="node-detail" x="34" y="354">constraints: 0</text>
+</g>
+<g id="n-4bfbea7fae6e8ee91188f0d258f8ea2c" class="node node-type kind-type">
+<rect x="170" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="180" y="312">Plugin</text>
+<text class="node-detail" x="180" y="326">kind: entity</text>
+<text class="node-detail" x="180" y="340">properties: 1</text>
+<text class="node-detail" x="180" y="354">constraints: 0</text>
+</g>
+<g id="n-5e718c73f4c13137de5b582cdeb48460" class="node node-type kind-type">
+<rect x="316" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="326" y="312">SecretRef</text>
+<text class="node-detail" x="326" y="326">kind: entity</text>
+<text class="node-detail" x="326" y="340">properties: 1</text>
+<text class="node-detail" x="326" y="354">constraints: 0</text>
+</g>
+</g>
+</svg>

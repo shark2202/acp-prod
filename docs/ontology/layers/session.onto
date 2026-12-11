@@ -1,0 +1,258 @@
+// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
+// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+namespace acp
+
+// ── 静态本体：资源类 ──
+enum AgentSessionStatus { PROVISIONING, IDLE, RUNNING, WAITING, SUSPENDED, FAILED, CLOSED }
+enum AgentSessionMode { MANAGED, GATEWAY }
+enum AgentSessionWaitReason { ASK_USER, PERMISSION, CHANNEL_REPLY, SUPERVISION, EMPTY }
+enum AgentSessionPermissionPolicy { APPROVE_ALL, APPROVE_READS, DENY_ALL }
+enum TurnStatus { QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED }
+enum TurnSource { API, WEB, TRIGGER, WEBHOOK, CHANNEL, EMAIL, SUPERVISION, SUPERVISION_REPLY, APPROVAL_REPLY }
+enum PlaybookRunStatus { QUEUED, LOADING, RUNNING, COMPLETED, FAILED, STOPPED, UNSUPPORTED }
+enum PlaybookItemStatus { PENDING, DISPATCHED, SUCCEEDED, FAILED, WAITING, DEADLETTER }
+// 外部引用（完整定义在 acp.onto）
+type Workspace {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Environment {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type MCPToken {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Agent {
+  id: string! @key
+}
+
+// session · docs/03-domain-model.md §3 AgentSession
+type AgentSession {
+  id: string! @key
+  key: string!
+  workspace_id: string!
+  environment_id: string!
+  agent_id: string!
+  name: string!
+  status: AgentSessionStatus!
+  mode: AgentSessionMode!
+  wait_reason: AgentSessionWaitReason?
+  runtime_node: string?
+  acp_session_id: string?
+  workdir: string!
+  permission_policy: AgentSessionPermissionPolicy!
+  supervision_enabled: bool!
+  supervision_state: json?
+  metadata: json?
+  usage: json?
+  created_at: datetime!
+  updated_at: datetime!
+  last_active_at: datetime?
+  closed_at: datetime?
+}
+
+// session · docs/03-domain-model.md §3 Turn
+type Turn {
+  id: string! @key
+  session_id: string!
+  status: TurnStatus!
+  source: TurnSource!
+  input: json!
+  output: json?
+  error: json?
+  idempotency_key: string?
+  queued_at: datetime!
+  started_at: datetime?
+  ended_at: datetime?
+  trace_id: string!
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Trigger {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type TriggerRun {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Message {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type ChannelBinding {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type SupervisionPolicy {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type SupervisionState {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Anomaly {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Escalation {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Approval {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Event {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type PlaybookVersion {
+  id: string! @key
+}
+
+// session · docs/reports/playbook-python-mcp-research-20261206.md
+type PlaybookRun {
+  run_id: string!
+  playbook_key: string!
+  version: string!
+  source_sha256: string!
+  workspace_id: string!
+  environment_id: string!
+  status: PlaybookRunStatus!
+  args: json?
+  dispatched: int!
+  dead_lettered: int!
+  executor: string!
+  created_by: string!
+  created_at: datetime!
+  started_at: datetime?
+  finished_at: datetime?
+  error: json?
+  idempotency_key: string?
+}
+
+// session · docs/reports/playbook-python-mcp-research-20261206.md
+type PlaybookItem {
+  run_id: string!
+  item_key: string!
+  input: json?
+  status: PlaybookItemStatus!
+  agent_key: string?
+  session_id: string?
+  turn_id: string?
+  attempts: int!
+  last_error: string?
+  updated_at: datetime!
+}
+
+// ── 静态本体：关系（from:to → src/dst） ──
+// R-WS-ENV composition · 一个工作区可有多个环境；环境随工作区删除而失效。
+relation has: Workspace -> Environment { src: 0..*, dst: 1..1 }
+
+// R-SESSION-MCPTOKEN composition · 会话注入一个 scoped MCP token；token 绑定 workspace+env+session。
+relation injects: AgentSession -> MCPToken { src: 0..*, dst: 1..1 }
+
+// R-WS-AGENT composition · Agent 注册项属于工作区。
+relation registers: Workspace -> Agent { src: 0..*, dst: 1..1 }
+
+// R-ENV-AGENT association · Agent 注册项同样受环境作用域约束。
+relation scopes: Environment -> Agent { src: 0..*, dst: 1..1 }
+
+// R-WS-SESSION composition · 工作区拥有常驻会话。
+relation owns: Workspace -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-ENV-SESSION association · 会话只在所属环境节点运行，永不跨环境迁移。
+relation isolates: Environment -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-AGENT-SESSION association · 一个 Agent 注册项可实例化多个会话；agent 一经绑定不可热切。
+relation instantiates: Agent -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-SESSION-TURN composition · 会话按 FIFO 执行回合；同一时刻最多一个 active turn。
+relation runs: AgentSession -> Turn { src: 0..*, dst: 1..1 }
+
+// R-SESSION-POLICY composition · 每个会话一份监督策略；默认关闭。
+relation supervises: AgentSession -> SupervisionPolicy { src: 0..1, dst: 0..1 }
+
+// R-SESSION-SSTATE composition · 每个会话一份监督运行态；只落 DB。
+relation tracks: AgentSession -> SupervisionState { src: 0..1, dst: 0..1 }
+
+// R-SESSION-APPROVAL composition · 回合内的权限请求变成审批资源。
+relation requests: AgentSession -> Approval { src: 0..*, dst: 1..1 }
+
+// R-SESSION-ESCALATION composition · 同一会话同一时刻最多一个 open/awaiting_reply 升级。
+relation opens: AgentSession -> Escalation { src: 0..*, dst: 1..1 }
+
+// R-SESSION-ANOMALY composition · 确定性异常检测按会话记录；超时/重复命中产生 anomaly.detected。
+relation detects: AgentSession -> Anomaly { src: 0..*, dst: 1..1 }
+
+// R-SESSION-BINDING composition · 一个会话可绑定多个通道目标（如 Web + Slack）。
+relation binds: AgentSession -> ChannelBinding { src: 0..*, dst: 1..1 }
+
+// R-SESSION-TRIGGER association · target.kind=session 的触发器向既有会话注入回合。
+relation schedules: AgentSession -> Trigger { src: 0..*, dst: 1..1 }
+
+// R-AGENT-TRIGGER association · target.kind=ephemeral 的触发器每次新建一次性会话。
+relation instantiates: Agent -> Trigger { src: 0..*, dst: 1..1 }
+
+// R-TRIGGER-RUN composition · 每次触发执行产生一条运行记录。
+relation executes: Trigger -> TriggerRun { src: 0..*, dst: 1..1 }
+
+// R-RUN-TURN reference · 运行注入一个回合；会话忙被 skip 时没有回合。
+relation injects: TriggerRun -> Turn { src: 0..*, dst: 0..1 }
+
+// R-RUN-SESSION reference · ephemeral 运行创建一次性会话；session 目标不创建。
+relation creates: TriggerRun -> AgentSession { src: 0..*, dst: 0..1 }
+
+// R-MSG-SESSION reference · email 回复经 conversation_token 路由回会话；第三方平台看不到内部 session_id。
+relation routes_reply: Message -> AgentSession { src: 0..1, dst: 0..* }
+
+// R-WS-EVENT composition · 事件按 workspace 单调 seq。
+relation emits: Workspace -> Event { src: 0..*, dst: 1..1 }
+
+// R-ENV-EVENT association · 事件按环境隔离。
+relation scopes: Environment -> Event { src: 0..*, dst: 1..1 }
+
+// R-SESSION-EVENT association · 会话内事件子序列连续；跨会话不保证顺序。
+relation streams: AgentSession -> Event { src: 0..*, dst: 1..1 }
+
+// R-TURN-EVENT association · 回合增量与终态事件。
+relation streams: Turn -> Event { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN reference · run 固定引用一个版本与源码 hash，后续版本不影响历史 run。
+relation executes: PlaybookVersion -> PlaybookRun { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN-ITEM composition · run 内的 item 账本；用于收敛、重试和未解决项。
+relation contains: PlaybookRun -> PlaybookItem { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-ITEM-AGENT association · item 可选择已配置 Agent；不注册新 agent、不修改 agent 定义。
+relation selects: PlaybookItem -> Agent { src: 0..1, dst: 0..* }
+
+// R-PLAYBOOK-ITEM-SESSION association · item 复用已有会话，或用已配置 Agent 创建后绑定会话。
+relation targets: PlaybookItem -> AgentSession { src: 0..1, dst: 0..* }
+
+// R-PLAYBOOK-ITEM-TURN association · 每个 item 通过同一条 turn 管线执行；run 终态不等于业务验收。
+relation dispatches: PlaybookItem -> Turn { src: 0..*, dst: 0..1 }
+
+// R-PLAYBOOK-RUN-WS association · run 属于一个 workspace；跨租户不可见。
+relation owns: Workspace -> PlaybookRun { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN-ENV association · run 固定在一个环境；目标会话必须同环境。
+relation isolates: Environment -> PlaybookRun { src: 0..*, dst: 1..1 }

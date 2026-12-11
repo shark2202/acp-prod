@@ -1,0 +1,130 @@
+// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
+// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+namespace acp
+
+// ── 静态本体：资源类 ──
+enum SupervisionStateCompletedBy { AGENT, HUMAN }
+enum AnomalyKind { RESPONSE_TIMEOUT, RESPONSE_DUPLICATE }
+enum AnomalyAction { NOTIFY, CANCEL, NUDGE, ESCALATE, NONE }
+enum EscalationKind { BLOCKER, HEARTBEAT, LOOP, QUESTION, PERMISSION }
+enum EscalationStatus { OPEN, NOTIFYING, AWAITING_REPLY, NUDGED, RESOLVED, EXPIRED, CANCELLED }
+enum EscalationResolution { COMPLETED, SUPERSEDED, EXPIRED, CANCELLED, RESOLVED }
+enum EscalationNotificationStatus { PENDING, SENT, FAILED }
+enum ApprovalKind { PERMISSION, ESCALATION_DECISION, DESTRUCTIVE_ACTION }
+enum ApprovalStatus { PENDING, APPROVED, DENIED, EXPIRED, CANCELLED }
+// 外部引用（完整定义在 acp.onto）
+type Plugin {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type AgentSession {
+  id: string! @key
+}
+
+// supervision · docs/03-domain-model.md §7 SupervisionPolicy
+type SupervisionPolicy {
+  enabled: bool!
+  classify_after_seconds: int!
+  max_nudges: int!
+  escalate_on_hard_blocker: bool!
+  notify_order: list<string>!
+  modules: json!
+  classifier_enabled: bool!
+  classifier_model: string?
+  allow_resume_from_reply: bool!
+  quiet_hours: json?
+  response_timeout: json?
+  response_duplicate: json?
+  nudge_append: string?
+}
+
+// supervision · docs/03-domain-model.md §7 SupervisionState
+type SupervisionState {
+  held: bool!
+  episode_id: string?
+  nudge_count: int!
+  last_report_sig: string?
+  last_evaluated_at: datetime?
+  completed_at: datetime?
+  completed_by: SupervisionStateCompletedBy?
+  completion_summary: string?
+  completion_pending_turn_id: string?
+}
+
+// supervision · docs/03-domain-model.md §7 Anomaly
+type Anomaly {
+  id: string! @key
+  kind: AnomalyKind!
+  session_id: string!
+  turn_id: string?
+  detail: json?
+  action: AnomalyAction?
+  detected_at: datetime!
+  resolved_at: datetime?
+}
+
+// supervision · docs/03-domain-model.md §7 Escalation
+type Escalation {
+  id: string! @key
+  session_id: string!
+  kind: EscalationKind!
+  status: EscalationStatus!
+  resolution: EscalationResolution?
+  reason: string?
+  question: string?
+  token: string?
+  notifications: json?
+  reply: json?
+  created_at: datetime!
+  updated_at: datetime!
+  resolved_at: datetime?
+}
+
+// supervision · docs/05-mechanisms.md §5.6
+type EscalationNotification {
+  id: string! @key
+  escalation_id: string!
+  channel: string!
+  target: string?
+  provider_message_id: string?
+  thread_anchor: string?
+  status: EscalationNotificationStatus!
+  error: string?
+}
+
+// supervision · docs/03-domain-model.md §7 Approval
+type Approval {
+  id: string! @key
+  session_id: string!
+  turn_id: string?
+  kind: ApprovalKind!
+  request: json!
+  status: ApprovalStatus!
+  decided_by: string?
+  decided_at: datetime?
+  expires_at: datetime!
+}
+
+// ── 静态本体：关系（from:to → src/dst） ──
+// R-SESSION-POLICY composition · 每个会话一份监督策略；默认关闭。
+relation supervises: AgentSession -> SupervisionPolicy { src: 0..1, dst: 0..1 }
+
+// R-SESSION-SSTATE composition · 每个会话一份监督运行态；只落 DB。
+relation tracks: AgentSession -> SupervisionState { src: 0..1, dst: 0..1 }
+
+// R-SESSION-APPROVAL composition · 回合内的权限请求变成审批资源。
+relation requests: AgentSession -> Approval { src: 0..*, dst: 1..1 }
+
+// R-SESSION-ESCALATION composition · 同一会话同一时刻最多一个 open/awaiting_reply 升级。
+relation opens: AgentSession -> Escalation { src: 0..*, dst: 1..1 }
+
+// R-SESSION-ANOMALY composition · 确定性异常检测按会话记录；超时/重复命中产生 anomaly.detected。
+relation detects: AgentSession -> Anomaly { src: 0..*, dst: 1..1 }
+
+// R-ESC-NOTIF composition · 升级按 notify_order 逐通道投递并记录。
+relation notifies: Escalation -> EscalationNotification { src: 0..*, dst: 1..1 }
+
+// R-POLICY-PLUGIN reference · 策略的 modules.notifiers 可选择已注册 notifier 插件；不得安装或改入口。
+relation selects_notifier: SupervisionPolicy -> Plugin { src: 0..*, dst: 0..* }

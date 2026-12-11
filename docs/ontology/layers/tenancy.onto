@@ -1,0 +1,167 @@
+// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
+// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+namespace acp
+
+// ── 静态本体：资源类 ──
+enum WorkspacePlan { FREE, PRO, ENTERPRISE }
+enum EnvironmentMode { DEV, TEST, UAT, PROD }
+enum EnvironmentStatus { ACTIVE, ARCHIVED }
+// tenancy · docs/03-domain-model.md §2 Workspace
+type Workspace {
+  id: string! @key
+  name: string!
+  plan: WorkspacePlan!
+  data_region: string?
+  created_at: datetime!
+}
+
+// tenancy · docs/03-domain-model.md §2 Environment
+type Environment {
+  id: string! @key
+  workspace_id: string!
+  mode: EnvironmentMode!
+  name: string!
+  is_production: bool!
+  data_region: string?
+  status: EnvironmentStatus!
+  created_at: datetime!
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Membership {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type APIKey {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Agent {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Plugin {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type AgentSession {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Event {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type EventSubscription {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type AuditLog {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type UsageRecord {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Quota {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type ConfigGeneration {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type SecretRef {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type PlaybookRun {
+  id: string! @key
+}
+
+// ── 静态本体：关系（from:to → src/dst） ──
+// R-WS-ENV composition · 一个工作区可有多个环境；环境随工作区删除而失效。
+relation has: Workspace -> Environment { src: 0..*, dst: 1..1 }
+
+// R-WS-MEMBER composition · 工作区通过成员关系授予用户角色。
+relation members: Workspace -> Membership { src: 0..*, dst: 1..1 }
+
+// R-WS-KEY composition · 工作区签发 API Key。
+relation issues: Workspace -> APIKey { src: 0..*, dst: 1..1 }
+
+// R-ENV-KEY association · API Key 绑定单一环境；dev key 不能读 prod。
+relation scopes: Environment -> APIKey { src: 0..*, dst: 1..1 }
+
+// R-ENV-SECRET association · 每个环境独立密钥命名空间；引用不跨环境解析。
+relation namespaces: Environment -> SecretRef { src: 0..*, dst: 1..1 }
+
+// R-WS-AGENT composition · Agent 注册项属于工作区。
+relation registers: Workspace -> Agent { src: 0..*, dst: 1..1 }
+
+// R-ENV-AGENT association · Agent 注册项同样受环境作用域约束。
+relation scopes: Environment -> Agent { src: 0..*, dst: 1..1 }
+
+// R-WS-PLUGIN composition · 模块插件由管理员在工作区注册。
+relation registers: Workspace -> Plugin { src: 0..*, dst: 1..1 }
+
+// R-WS-SESSION composition · 工作区拥有常驻会话。
+relation owns: Workspace -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-ENV-SESSION association · 会话只在所属环境节点运行，永不跨环境迁移。
+relation isolates: Environment -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-AGENT-SESSION association · 一个 Agent 注册项可实例化多个会话；agent 一经绑定不可热切。
+relation instantiates: Agent -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-AGENT-SECRET reference · Agent 凭据经 secret_ref 注入，不进 argv/响应。
+relation authenticates: Agent -> SecretRef { src: 0..*, dst: 0..1 }
+
+// R-SUB-SECRET reference · 回调订阅签名密钥只存引用，响应只回引用。
+relation signs: EventSubscription -> SecretRef { src: 0..1, dst: 0..1 }
+
+// R-WS-SUB composition · 工作区配置客户回调订阅。
+relation configures: Workspace -> EventSubscription { src: 0..*, dst: 1..1 }
+
+// R-WS-EVENT composition · 事件按 workspace 单调 seq。
+relation emits: Workspace -> Event { src: 0..*, dst: 1..1 }
+
+// R-ENV-EVENT association · 事件按环境隔离。
+relation scopes: Environment -> Event { src: 0..*, dst: 1..1 }
+
+// R-SESSION-EVENT association · 会话内事件子序列连续；跨会话不保证顺序。
+relation streams: AgentSession -> Event { src: 0..*, dst: 1..1 }
+
+// R-WS-AUDIT composition · 所有写面都落审计。
+relation records: Workspace -> AuditLog { src: 0..*, dst: 1..1 }
+
+// R-WS-USAGE composition · 按 workspace/session/day 聚合用量。
+relation aggregates: Workspace -> UsageRecord { src: 0..*, dst: 1..1 }
+
+// R-WS-QUOTA composition · 每个工作区一份硬配额。
+relation limits: Workspace -> Quota { src: 0..1, dst: 0..1 }
+
+// R-WS-CONFIG composition · 配置提交按工作区/环境计代。
+relation commits: Workspace -> ConfigGeneration { src: 0..*, dst: 1..1 }
+
+// R-ENV-CONFIG association · generation 与 applied.json 按环境隔离。
+relation isolates: Environment -> ConfigGeneration { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN-WS association · run 属于一个 workspace；跨租户不可见。
+relation owns: Workspace -> PlaybookRun { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN-ENV association · run 固定在一个环境；目标会话必须同环境。
+relation isolates: Environment -> PlaybookRun { src: 0..*, dst: 1..1 }

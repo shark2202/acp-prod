@@ -1,0 +1,148 @@
+// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
+// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+namespace acp
+
+// ── 静态本体：资源类 ──
+enum MembershipRole { OWNER, ADMIN, OPERATOR, VIEWER }
+enum MCPTokenPreset { MCP_SELF, MCP_OPERATOR, MCP_ADMIN }
+enum MCPTokenStatus { ACTIVE, REVOKED, EXPIRED }
+enum SecretRefScheme { ENV, FILE }
+// 外部引用（完整定义在 acp.onto）
+type Workspace {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Environment {
+  id: string! @key
+}
+
+// identity · docs/03-domain-model.md §2 User / Membership
+type User {
+  id: string! @key
+  email: string!
+  display_name: string?
+}
+
+// identity · docs/03-domain-model.md §2 User / Membership
+type Membership {
+  user_id: string!
+  workspace_id: string!
+  role: MembershipRole!
+  created_at: datetime!
+}
+
+// identity · docs/03-domain-model.md §2 APIKey
+type APIKey {
+  id: string! @key
+  environment_id: string!
+  prefix: string!
+  hash: string!
+  scopes: list<string>!
+  expires_at: datetime?
+  last_used_at: datetime?
+}
+
+// identity · docs/09-config-and-mcp.md §5.4; docs/11-prd.md FR-MCP1/3
+type MCPToken {
+  id: string! @key
+  session_id: string!
+  preset: MCPTokenPreset!
+  scopes: list<string>!
+  token_hash: string!
+  expires_at: datetime?
+  status: MCPTokenStatus!
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Agent {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type AgentSession {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type WebhookEndpoint {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Sender {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Channel {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type EventSubscription {
+  id: string! @key
+}
+
+// identity · docs/14-config-reference.md; docs/11-prd.md FR-CFG11
+type SecretRef {
+  scheme: SecretRefScheme!
+  reference: string!
+  purpose: string?
+}
+
+// ── 静态本体：关系（from:to → src/dst） ──
+// R-WS-ENV composition · 一个工作区可有多个环境；环境随工作区删除而失效。
+relation has: Workspace -> Environment { src: 0..*, dst: 1..1 }
+
+// R-WS-MEMBER composition · 工作区通过成员关系授予用户角色。
+relation members: Workspace -> Membership { src: 0..*, dst: 1..1 }
+
+// R-USER-MEMBER association · 一个用户可加入多个工作区，每个工作区一个角色。
+relation joins: User -> Membership { src: 0..*, dst: 1..1 }
+
+// R-WS-KEY composition · 工作区签发 API Key。
+relation issues: Workspace -> APIKey { src: 0..*, dst: 1..1 }
+
+// R-ENV-KEY association · API Key 绑定单一环境；dev key 不能读 prod。
+relation scopes: Environment -> APIKey { src: 0..*, dst: 1..1 }
+
+// R-SESSION-MCPTOKEN composition · 会话注入一个 scoped MCP token；token 绑定 workspace+env+session。
+relation injects: AgentSession -> MCPToken { src: 0..*, dst: 1..1 }
+
+// R-ENV-SECRET association · 每个环境独立密钥命名空间；引用不跨环境解析。
+relation namespaces: Environment -> SecretRef { src: 0..*, dst: 1..1 }
+
+// R-WS-AGENT composition · Agent 注册项属于工作区。
+relation registers: Workspace -> Agent { src: 0..*, dst: 1..1 }
+
+// R-ENV-AGENT association · Agent 注册项同样受环境作用域约束。
+relation scopes: Environment -> Agent { src: 0..*, dst: 1..1 }
+
+// R-WS-SESSION composition · 工作区拥有常驻会话。
+relation owns: Workspace -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-ENV-SESSION association · 会话只在所属环境节点运行，永不跨环境迁移。
+relation isolates: Environment -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-AGENT-SESSION association · 一个 Agent 注册项可实例化多个会话；agent 一经绑定不可热切。
+relation instantiates: Agent -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-SENDER-SECRET reference · Sender 的凭据/签名密钥只存引用。
+relation authenticates: Sender -> SecretRef { src: 0..*, dst: 0..1 }
+
+// R-AGENT-SECRET reference · Agent 凭据经 secret_ref 注入，不进 argv/响应。
+relation authenticates: Agent -> SecretRef { src: 0..*, dst: 0..1 }
+
+// R-CHANNEL-SECRET reference · 通道凭据经 credential_ref 加密注入。
+relation authenticates: Channel -> SecretRef { src: 0..*, dst: 0..1 }
+
+// R-ENDPOINT-SECRET reference · 入口 secret 只写；轮换有双密钥 grace 窗口。
+relation verifies: WebhookEndpoint -> SecretRef { src: 0..1, dst: 0..1 }
+
+// R-SUB-SECRET reference · 回调订阅签名密钥只存引用，响应只回引用。
+relation signs: EventSubscription -> SecretRef { src: 0..1, dst: 0..1 }
+
+// R-WS-SUB composition · 工作区配置客户回调订阅。
+relation configures: Workspace -> EventSubscription { src: 0..*, dst: 1..1 }

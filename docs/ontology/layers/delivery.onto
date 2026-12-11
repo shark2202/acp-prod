@@ -1,0 +1,88 @@
+// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
+// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+namespace acp
+
+// ── 静态本体：资源类 ──
+enum SenderType { EMAIL, WEBHOOK }
+enum SenderStatus { ACTIVE, VERIFIED, FAILED, DISABLED }
+enum SenderPoolType { EMAIL, WEBHOOK }
+enum SenderPoolPolicy { ROUND_ROBIN, WEIGHTED, LEAST_USED }
+enum MessageKind { EMAIL, WEBHOOK }
+enum MessageStatus { ACCEPTED, RESERVED, SENDING, SENT, DELIVERED, RETRYING, FAILED, SUPPRESSED, DUPLICATE, QUOTA_EXCEEDED, BOUNCED, COMPLAINED }
+enum SuppressionReason { HARD_BOUNCE, COMPLAINT, MANUAL, UNSUBSCRIBE }
+// 外部引用（完整定义在 acp.onto）
+type AgentSession {
+  id: string! @key
+}
+
+// delivery · docs/03-domain-model.md §5 Sender
+type Sender {
+  id: string! @key
+  type_: SenderType!
+  name: string!
+  enabled: bool!
+  daily_limit: int!
+  spec: json!
+  status: SenderStatus!
+  last_error: string?
+}
+
+// delivery · docs/03-domain-model.md §5 SenderPool
+type SenderPool {
+  id: string! @key
+  type_: SenderPoolType!
+  sender_ids: list<string>!
+  policy: SenderPoolPolicy!
+  weights: json?
+  fallback_sender_id: string?
+}
+
+// delivery · docs/03-domain-model.md §5 Message
+type Message {
+  id: string! @key
+  kind: MessageKind!
+  sender_id: string?
+  pool_id: string?
+  status: MessageStatus!
+  target: json!
+  conversation_token: string?
+  provider_message_id: string?
+  attempts: json?
+  idempotency_key: string?
+  error: json?
+  created_at: datetime!
+  updated_at: datetime!
+}
+
+// delivery · docs/03-domain-model.md §5 Suppression
+type Suppression {
+  address: string!
+  reason: SuppressionReason!
+  created_at: datetime!
+  source: string!
+}
+
+// 外部引用（完整定义在 acp.onto）
+type SecretRef {
+  id: string! @key
+}
+
+// ── 静态本体：关系（from:to → src/dst） ──
+// R-POOL-SENDER aggregation · 池包含多个同类型 Sender；不能混 email 与 webhook。
+relation contains: SenderPool -> Sender { src: 0..*, dst: 0..* }
+
+// R-SENDER-MESSAGE association · Sender 承担消息投递；kind 必须等于 sender.type。
+relation emits: Sender -> Message { src: 0..*, dst: 1..1 }
+
+// R-POOL-MESSAGE association · 池按策略分摊额度并选出发送 Sender。
+relation allocates: SenderPool -> Message { src: 0..*, dst: 1..1 }
+
+// R-MSG-SESSION reference · email 回复经 conversation_token 路由回会话；第三方平台看不到内部 session_id。
+relation routes_reply: Message -> AgentSession { src: 0..1, dst: 0..* }
+
+// R-MSG-SUPPRESSION reference · email 目标发送前检查抑制名单；webhook 不适用。
+relation checks: Message -> Suppression { src: 0..1, dst: 0..* }
+
+// R-SENDER-SECRET reference · Sender 的凭据/签名密钥只存引用。
+relation authenticates: Sender -> SecretRef { src: 0..*, dst: 0..1 }

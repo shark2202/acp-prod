@@ -1,0 +1,1027 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="21470" height="318" viewBox="0 0 21470 318" font-family="Menlo,Consolas,monospace" font-size="11">
+<title>onto render | view=instance | format=svg | nodes=98 | edges=82 | layers=2</title>
+<desc>deterministic layered layout; element ids are derived from stable identifiers; no timestamps, no absolute paths, no random ids.</desc>
+<style>
+.node rect { fill: #f7f9fc; stroke: #4a5568; stroke-width: 1; }
+.node text { fill: #1a202c; }
+.node-label { font-weight: bold; }
+.node-detail { fill: #4a5568; font-size: 10px; }
+.edge { stroke: #718096; stroke-width: 1; }
+.edge-label { fill: #2d3748; font-size: 10px; }
+.kind-type rect { fill: #e6f0ff; }
+.kind-property rect { fill: #eefaf0; }
+.kind-constraint rect { fill: #fff5e6; }
+.kind-entity rect { fill: #f0f0ff; }
+.kind-relation rect { fill: #f0fff8; }
+.kind-assertion rect { fill: #fff0f5; }
+.kind-subject rect { fill: #f7f7f7; }
+.kind-evidence rect { fill: #fffbe6; }
+.kind-source rect { fill: #f0f7ff; }
+.kind-status rect { fill: #f5f0ff; }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#718096" />
+</marker>
+</defs>
+<g id="edges">
+<line id="e-e3f3aed2714e0570f4087a83474b9bf5" class="edge" x1="284" y1="152" x2="128" y2="208" marker-end="url(#arrow)" />
+<text id="e-e3f3aed2714e0570f4087a83474b9bf5-label" class="edge-label" x="206" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ANOMALY-&gt;acp:PState/SM_ANOMALY__detected]</text>
+<line id="e-2935386615bb12d9161a1e622e88660c" class="edge" x1="284" y1="152" x2="365" y2="208" marker-end="url(#arrow)" />
+<text id="e-2935386615bb12d9161a1e622e88660c-label" class="edge-label" x="324" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ANOMALY-&gt;acp:PState/SM_ANOMALY__resolved]</text>
+<line id="e-62eee19be9753664d40786df603a5d5d" class="edge" x1="832" y1="152" x2="606" y2="208" marker-end="url(#arrow)" />
+<text id="e-62eee19be9753664d40786df603a5d5d-label" class="edge-label" x="719" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__approved]</text>
+<line id="e-213f932f38b637b5bb929ce3765e58fa" class="edge" x1="832" y1="152" x2="853" y2="208" marker-end="url(#arrow)" />
+<text id="e-213f932f38b637b5bb929ce3765e58fa-label" class="edge-label" x="842" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__cancelled]</text>
+<line id="e-cf75709889a1ea4651f5431a09d4f4a3" class="edge" x1="832" y1="152" x2="1094" y2="208" marker-end="url(#arrow)" />
+<text id="e-cf75709889a1ea4651f5431a09d4f4a3-label" class="edge-label" x="963" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__denied]</text>
+<line id="e-5fffdfa8648f3ad9dc9b46ba6ce44312" class="edge" x1="832" y1="152" x2="1327" y2="208" marker-end="url(#arrow)" />
+<text id="e-5fffdfa8648f3ad9dc9b46ba6ce44312-label" class="edge-label" x="1079" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__expired]</text>
+<line id="e-26b9ea869e543a589579c69ce1c63a57" class="edge" x1="832" y1="152" x2="1564" y2="208" marker-end="url(#arrow)" />
+<text id="e-26b9ea869e543a589579c69ce1c63a57-label" class="edge-label" x="1198" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__pending]</text>
+<line id="e-8ebdca6aae56eda6ce6d2b70c95be19d" class="edge" x1="1380" y1="152" x2="2624" y2="208" marker-end="url(#arrow)" />
+<text id="e-8ebdca6aae56eda6ce6d2b70c95be19d-label" class="edge-label" x="2002" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-&gt;acp:PState/SM_CHANNEL__failed]</text>
+<line id="e-c3b2b946f956f231c60f0e8c7968aa40" class="edge" x1="1380" y1="152" x2="2851" y2="208" marker-end="url(#arrow)" />
+<text id="e-c3b2b946f956f231c60f0e8c7968aa40-label" class="edge-label" x="2115" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-&gt;acp:PState/SM_CHANNEL__running]</text>
+<line id="e-1f5c9829f51672f82dc4e4ea4a9cc491" class="edge" x1="1380" y1="152" x2="3081" y2="208" marker-end="url(#arrow)" />
+<text id="e-1f5c9829f51672f82dc4e4ea4a9cc491-label" class="edge-label" x="2230" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-&gt;acp:PState/SM_CHANNEL__stopped]</text>
+<line id="e-9c124eb033ea9d860e535a030791e8ff" class="edge" x1="1928" y1="152" x2="1822" y2="208" marker-end="url(#arrow)" />
+<text id="e-9c124eb033ea9d860e535a030791e8ff-label" class="edge-label" x="1875" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-BINDING-&gt;acp:PState/SM_CHANNEL_BINDING__active]</text>
+<line id="e-a827a96abd26ee2b886a10179be9d000" class="edge" x1="1928" y1="152" x2="2098" y2="208" marker-end="url(#arrow)" />
+<text id="e-a827a96abd26ee2b886a10179be9d000-label" class="edge-label" x="2013" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-BINDING-&gt;acp:PState/SM_CHANNEL_BINDING__error]</text>
+<line id="e-4842e62e7f341718b0703ffc756aab85" class="edge" x1="1928" y1="152" x2="2373" y2="208" marker-end="url(#arrow)" />
+<text id="e-4842e62e7f341718b0703ffc756aab85-label" class="edge-label" x="2150" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-BINDING-&gt;acp:PState/SM_CHANNEL_BINDING__paused]</text>
+<line id="e-9e2cbe7546c8ab91778b0970ff2eec3c" class="edge" x1="2476" y1="152" x2="3346" y2="208" marker-end="url(#arrow)" />
+<text id="e-9e2cbe7546c8ab91778b0970ff2eec3c-label" class="edge-label" x="2911" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__applied]</text>
+<line id="e-f7e05f202f73406e1175bcbf0e6cae1b" class="edge" x1="2476" y1="152" x2="3653" y2="208" marker-end="url(#arrow)" />
+<text id="e-f7e05f202f73406e1175bcbf0e6cae1b-label" class="edge-label" x="3064" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__candidate]</text>
+<line id="e-ed874429ad4d4e205227aeb923fc3b4f" class="edge" x1="2476" y1="152" x2="3963" y2="208" marker-end="url(#arrow)" />
+<text id="e-ed874429ad4d4e205227aeb923fc3b4f-label" class="edge-label" x="3219" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__conflict]</text>
+<line id="e-bc835e2e74a40ff94ccb4cd82f428ca2" class="edge" x1="2476" y1="152" x2="4270" y2="208" marker-end="url(#arrow)" />
+<text id="e-bc835e2e74a40ff94ccb4cd82f428ca2-label" class="edge-label" x="3373" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__rejected]</text>
+<line id="e-4eaf199968345642bf6382edf2530dbb" class="edge" x1="2476" y1="152" x2="4609" y2="208" marker-end="url(#arrow)" />
+<text id="e-4eaf199968345642bf6382edf2530dbb-label" class="edge-label" x="3542" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__writeback_pending]</text>
+<line id="e-a44e2716ed4d36ebe285edfcc01da834" class="edge" x1="3024" y1="152" x2="4944" y2="208" marker-end="url(#arrow)" />
+<text id="e-a44e2716ed4d36ebe285edfcc01da834-label" class="edge-label" x="3984" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__awaiting_reply]</text>
+<line id="e-8464218259892c167b8c4296ac3fe03f" class="edge" x1="3024" y1="152" x2="5226" y2="208" marker-end="url(#arrow)" />
+<text id="e-8464218259892c167b8c4296ac3fe03f-label" class="edge-label" x="4125" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__cancelled]</text>
+<line id="e-e2fa4ca968ea5df89a2b259ad1808141" class="edge" x1="3024" y1="152" x2="5484" y2="208" marker-end="url(#arrow)" />
+<text id="e-e2fa4ca968ea5df89a2b259ad1808141-label" class="edge-label" x="4254" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__expired]</text>
+<line id="e-f313293805c9ab37fb0fe8e5f0e00522" class="edge" x1="3024" y1="152" x2="5742" y2="208" marker-end="url(#arrow)" />
+<text id="e-f313293805c9ab37fb0fe8e5f0e00522-label" class="edge-label" x="4383" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__notifying]</text>
+<line id="e-75f6bd91703e3586cc662d41f4038d09" class="edge" x1="3024" y1="152" x2="5997" y2="208" marker-end="url(#arrow)" />
+<text id="e-75f6bd91703e3586cc662d41f4038d09-label" class="edge-label" x="4510" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__nudged]</text>
+<line id="e-87e8c0b8000b1092f22c837fbf711345" class="edge" x1="3024" y1="152" x2="6234" y2="208" marker-end="url(#arrow)" />
+<text id="e-87e8c0b8000b1092f22c837fbf711345-label" class="edge-label" x="4629" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__open]</text>
+<line id="e-c843c8fb5759d0d7e7c6c6d9ae5e8090" class="edge" x1="3024" y1="152" x2="6478" y2="208" marker-end="url(#arrow)" />
+<text id="e-c843c8fb5759d0d7e7c6c6d9ae5e8090-label" class="edge-label" x="4751" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__resolved]</text>
+<line id="e-69e0968edf1c8d93488189eea4c8a480" class="edge" x1="3572" y1="152" x2="6757" y2="208" marker-end="url(#arrow)" />
+<text id="e-69e0968edf1c8d93488189eea4c8a480-label" class="edge-label" x="5164" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-EVENT-SUBSCRIPTION-&gt;acp:PState/SM_EVENT_SUBSCRIPTION__active]</text>
+<line id="e-0b84218fadc5f4a812963b878e0c2f83" class="edge" x1="3572" y1="152" x2="7064" y2="208" marker-end="url(#arrow)" />
+<text id="e-0b84218fadc5f4a812963b878e0c2f83-label" class="edge-label" x="5318" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-EVENT-SUBSCRIPTION-&gt;acp:PState/SM_EVENT_SUBSCRIPTION__disabled]</text>
+<line id="e-85ea1649573ec50101c0997c9c0763ba" class="edge" x1="3572" y1="152" x2="7371" y2="208" marker-end="url(#arrow)" />
+<text id="e-85ea1649573ec50101c0997c9c0763ba-label" class="edge-label" x="5471" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-EVENT-SUBSCRIPTION-&gt;acp:PState/SM_EVENT_SUBSCRIPTION__paused]</text>
+<line id="e-e804cc1b90546434e6358df650f1fa4f" class="edge" x1="4120" y1="152" x2="7639" y2="208" marker-end="url(#arrow)" />
+<text id="e-e804cc1b90546434e6358df650f1fa4f-label" class="edge-label" x="5879" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__accepted]</text>
+<line id="e-93a15263944542ce8b66391d9a0cf31f" class="edge" x1="4120" y1="152" x2="7873" y2="208" marker-end="url(#arrow)" />
+<text id="e-93a15263944542ce8b66391d9a0cf31f-label" class="edge-label" x="5996" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__bounced]</text>
+<line id="e-a338da5f4250599042df36c759c936ab" class="edge" x1="4120" y1="152" x2="8113" y2="208" marker-end="url(#arrow)" />
+<text id="e-a338da5f4250599042df36c759c936ab-label" class="edge-label" x="6116" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__complained]</text>
+<line id="e-620c011c03da7961c258a3522ef2bf9c" class="edge" x1="4120" y1="152" x2="8361" y2="208" marker-end="url(#arrow)" />
+<text id="e-620c011c03da7961c258a3522ef2bf9c-label" class="edge-label" x="6240" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__delivered]</text>
+<line id="e-89cce63f5d4a0155b368df17f30a9884" class="edge" x1="4120" y1="152" x2="8605" y2="208" marker-end="url(#arrow)" />
+<text id="e-89cce63f5d4a0155b368df17f30a9884-label" class="edge-label" x="6362" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__duplicate]</text>
+<line id="e-cbe50b5a5aa2b6c86dd3273df783dfcf" class="edge" x1="4120" y1="152" x2="8838" y2="208" marker-end="url(#arrow)" />
+<text id="e-cbe50b5a5aa2b6c86dd3273df783dfcf-label" class="edge-label" x="6479" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__failed]</text>
+<line id="e-071d1b5a754621b6a9092b6e1b2635f9" class="edge" x1="4120" y1="152" x2="9089" y2="208" marker-end="url(#arrow)" />
+<text id="e-071d1b5a754621b6a9092b6e1b2635f9-label" class="edge-label" x="6604" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__quota_exceeded]</text>
+<line id="e-70360ffe19fb32dd483226bdd41eb416" class="edge" x1="4120" y1="152" x2="9347" y2="208" marker-end="url(#arrow)" />
+<text id="e-70360ffe19fb32dd483226bdd41eb416-label" class="edge-label" x="6733" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__reserved]</text>
+<line id="e-f2f051938c291dde2bfe3d99d0a4a635" class="edge" x1="4120" y1="152" x2="9584" y2="208" marker-end="url(#arrow)" />
+<text id="e-f2f051938c291dde2bfe3d99d0a4a635-label" class="edge-label" x="6852" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__retrying]</text>
+<line id="e-c591bcb65864943978cf956d2352bf8c" class="edge" x1="4120" y1="152" x2="9818" y2="208" marker-end="url(#arrow)" />
+<text id="e-c591bcb65864943978cf956d2352bf8c-label" class="edge-label" x="6969" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__sending]</text>
+<line id="e-26eb36f28f7c30380af23902494bee0f" class="edge" x1="4120" y1="152" x2="10037" y2="208" marker-end="url(#arrow)" />
+<text id="e-26eb36f28f7c30380af23902494bee0f-label" class="edge-label" x="7078" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__sent]</text>
+<line id="e-34dd002a073fe62be41f57c8c3489f20" class="edge" x1="4120" y1="152" x2="10267" y2="208" marker-end="url(#arrow)" />
+<text id="e-34dd002a073fe62be41f57c8c3489f20-label" class="edge-label" x="7193" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__suppressed]</text>
+<line id="e-d5f7fe9a9c85480f4ff8284df13aa82c" class="edge" x1="4668" y1="152" x2="10539" y2="208" marker-end="url(#arrow)" />
+<text id="e-d5f7fe9a9c85480f4ff8284df13aa82c-label" class="edge-label" x="7603" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__deadletter]</text>
+<line id="e-9854422b173a6fb7a28d644f71ed43bc" class="edge" x1="4668" y1="152" x2="10832" y2="208" marker-end="url(#arrow)" />
+<text id="e-9854422b173a6fb7a28d644f71ed43bc-label" class="edge-label" x="7750" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__dispatched]</text>
+<line id="e-d804f629c9734790f272f13735377c33" class="edge" x1="4668" y1="152" x2="11111" y2="208" marker-end="url(#arrow)" />
+<text id="e-d804f629c9734790f272f13735377c33-label" class="edge-label" x="7889" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__failed]</text>
+<line id="e-f3819134c45b889fbf264f937daac436" class="edge" x1="4668" y1="152" x2="11380" y2="208" marker-end="url(#arrow)" />
+<text id="e-f3819134c45b889fbf264f937daac436-label" class="edge-label" x="8024" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__pending]</text>
+<line id="e-ed42e9abcfa3696213d19f12fa816017" class="edge" x1="4668" y1="152" x2="11659" y2="208" marker-end="url(#arrow)" />
+<text id="e-ed42e9abcfa3696213d19f12fa816017-label" class="edge-label" x="8163" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__succeeded]</text>
+<line id="e-e64bbe92c839aa3d8403bc15a8b8635c" class="edge" x1="4668" y1="152" x2="11938" y2="208" marker-end="url(#arrow)" />
+<text id="e-e64bbe92c839aa3d8403bc15a8b8635c-label" class="edge-label" x="8303" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__waiting]</text>
+<line id="e-c72d4bf78bf3587554c29d7360ad66dc" class="edge" x1="5216" y1="152" x2="12213" y2="208" marker-end="url(#arrow)" />
+<text id="e-c72d4bf78bf3587554c29d7360ad66dc-label" class="edge-label" x="8714" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__completed]</text>
+<line id="e-2f51d081e38ecfd0523c712b0b1079cb" class="edge" x1="5216" y1="152" x2="12482" y2="208" marker-end="url(#arrow)" />
+<text id="e-2f51d081e38ecfd0523c712b0b1079cb-label" class="edge-label" x="8849" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__failed]</text>
+<line id="e-2c755cf17627140c4bd4153e14a2c9c9" class="edge" x1="5216" y1="152" x2="12743" y2="208" marker-end="url(#arrow)" />
+<text id="e-2c755cf17627140c4bd4153e14a2c9c9-label" class="edge-label" x="8979" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__loading]</text>
+<line id="e-d9588b1de42b8ceab8b58727b0638ad1" class="edge" x1="5216" y1="152" x2="13005" y2="208" marker-end="url(#arrow)" />
+<text id="e-d9588b1de42b8ceab8b58727b0638ad1-label" class="edge-label" x="9110" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__queued]</text>
+<line id="e-4cb3fff11dc88ab2cd13bf335e5453b3" class="edge" x1="5216" y1="152" x2="13266" y2="208" marker-end="url(#arrow)" />
+<text id="e-4cb3fff11dc88ab2cd13bf335e5453b3-label" class="edge-label" x="9241" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__running]</text>
+<line id="e-17c30b0abfa74eedaf8c18274243db3c" class="edge" x1="5216" y1="152" x2="13531" y2="208" marker-end="url(#arrow)" />
+<text id="e-17c30b0abfa74eedaf8c18274243db3c-label" class="edge-label" x="9373" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__stopped]</text>
+<line id="e-643df72242439300cd18ad3e6befd195" class="edge" x1="5216" y1="152" x2="13810" y2="208" marker-end="url(#arrow)" />
+<text id="e-643df72242439300cd18ad3e6befd195-label" class="edge-label" x="9513" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__unsupported]</text>
+<line id="e-324a83ff0b1426ff5bfe701abd7d765c" class="edge" x1="5764" y1="152" x2="14068" y2="208" marker-end="url(#arrow)" />
+<text id="e-324a83ff0b1426ff5bfe701abd7d765c-label" class="edge-label" x="9916" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__closed]</text>
+<line id="e-4fb3f5618e78fc450ba51ae051105e9e" class="edge" x1="5764" y1="152" x2="14291" y2="208" marker-end="url(#arrow)" />
+<text id="e-4fb3f5618e78fc450ba51ae051105e9e-label" class="edge-label" x="10027" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__failed]</text>
+<line id="e-b349dd879f4041d3a161f84abfb122d4" class="edge" x1="5764" y1="152" x2="14507" y2="208" marker-end="url(#arrow)" />
+<text id="e-b349dd879f4041d3a161f84abfb122d4-label" class="edge-label" x="10135" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__idle]</text>
+<line id="e-f57938e15898309baa42b5e6c1b5690c" class="edge" x1="5764" y1="152" x2="14744" y2="208" marker-end="url(#arrow)" />
+<text id="e-f57938e15898309baa42b5e6c1b5690c-label" class="edge-label" x="10254" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__provisioning]</text>
+<line id="e-f4014a039162e3aa3010cc962bcfe41b" class="edge" x1="5764" y1="152" x2="14992" y2="208" marker-end="url(#arrow)" />
+<text id="e-f4014a039162e3aa3010cc962bcfe41b-label" class="edge-label" x="10378" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__running]</text>
+<line id="e-93e599b3e65fc6074e02f052623b4bae" class="edge" x1="5764" y1="152" x2="15229" y2="208" marker-end="url(#arrow)" />
+<text id="e-93e599b3e65fc6074e02f052623b4bae-label" class="edge-label" x="10496" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__suspended]</text>
+<line id="e-ea2b128e4706e6b0320a2dd7dbbccdb5" class="edge" x1="5764" y1="152" x2="15466" y2="208" marker-end="url(#arrow)" />
+<text id="e-ea2b128e4706e6b0320a2dd7dbbccdb5-label" class="edge-label" x="10615" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__waiting]</text>
+<line id="e-446d81631087be1e6fcec655462ba04d" class="edge" x1="6312" y1="152" x2="15734" y2="208" marker-end="url(#arrow)" />
+<text id="e-446d81631087be1e6fcec655462ba04d-label" class="edge-label" x="11023" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SUPERVISION-EPISODE-&gt;acp:PState/SM_SUPERVISION_EPISODE__active]</text>
+<line id="e-248f1833ff61727c25cfa89a59dff59d" class="edge" x1="6312" y1="152" x2="16052" y2="208" marker-end="url(#arrow)" />
+<text id="e-248f1833ff61727c25cfa89a59dff59d-label" class="edge-label" x="11182" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SUPERVISION-EPISODE-&gt;acp:PState/SM_SUPERVISION_EPISODE__completed]</text>
+<line id="e-9dc9184fd2b839f734c6e6fe378e7b7c" class="edge" x1="6312" y1="152" x2="16362" y2="208" marker-end="url(#arrow)" />
+<text id="e-9dc9184fd2b839f734c6e6fe378e7b7c-label" class="edge-label" x="11337" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SUPERVISION-EPISODE-&gt;acp:PState/SM_SUPERVISION_EPISODE__held]</text>
+<line id="e-d7087d09333956b037f007b2168c1aa3" class="edge" x1="6860" y1="152" x2="16620" y2="208" marker-end="url(#arrow)" />
+<text id="e-d7087d09333956b037f007b2168c1aa3-label" class="edge-label" x="11740" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TRIGGER-&gt;acp:PState/SM_TRIGGER__active]</text>
+<line id="e-fc1767bc00b38c0c56432bc1a3471689" class="edge" x1="6860" y1="152" x2="16854" y2="208" marker-end="url(#arrow)" />
+<text id="e-fc1767bc00b38c0c56432bc1a3471689-label" class="edge-label" x="11857" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TRIGGER-&gt;acp:PState/SM_TRIGGER__completed]</text>
+<line id="e-68a4a57c4ecf114c5c7fe64bf9fff1e7" class="edge" x1="6860" y1="152" x2="17094" y2="208" marker-end="url(#arrow)" />
+<text id="e-68a4a57c4ecf114c5c7fe64bf9fff1e7-label" class="edge-label" x="11977" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TRIGGER-&gt;acp:PState/SM_TRIGGER__disabled]</text>
+<line id="e-5cd8a6b9d760da166252f4f9703e56d3" class="edge" x1="6860" y1="152" x2="17328" y2="208" marker-end="url(#arrow)" />
+<text id="e-5cd8a6b9d760da166252f4f9703e56d3-label" class="edge-label" x="12094" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TRIGGER-&gt;acp:PState/SM_TRIGGER__expired]</text>
+<line id="e-4eaed0002770fa9e7aed0c79cf49bfd3" class="edge" x1="7408" y1="152" x2="17554" y2="208" marker-end="url(#arrow)" />
+<text id="e-4eaed0002770fa9e7aed0c79cf49bfd3-label" class="edge-label" x="12481" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__cancelled]</text>
+<line id="e-bdfae83d2df639f187f4c7c3801b810a" class="edge" x1="7408" y1="152" x2="17767" y2="208" marker-end="url(#arrow)" />
+<text id="e-bdfae83d2df639f187f4c7c3801b810a-label" class="edge-label" x="12587" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__failed]</text>
+<line id="e-cdb91856c6c9ad3eff159955928f9cd1" class="edge" x1="7408" y1="152" x2="17969" y2="208" marker-end="url(#arrow)" />
+<text id="e-cdb91856c6c9ad3eff159955928f9cd1-label" class="edge-label" x="12688" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__queued]</text>
+<line id="e-f82221a24c68739a4e64bfbcc30a8e5f" class="edge" x1="7408" y1="152" x2="18174" y2="208" marker-end="url(#arrow)" />
+<text id="e-f82221a24c68739a4e64bfbcc30a8e5f-label" class="edge-label" x="12791" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__running]</text>
+<line id="e-a07ca6a669375421d872761ebd4e033c" class="edge" x1="7408" y1="152" x2="18390" y2="208" marker-end="url(#arrow)" />
+<text id="e-a07ca6a669375421d872761ebd4e033c-label" class="edge-label" x="12899" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__succeeded]</text>
+<line id="e-55436298d80d10d5d083cc954e709634" class="edge" x1="7956" y1="152" x2="18655" y2="208" marker-end="url(#arrow)" />
+<text id="e-55436298d80d10d5d083cc954e709634-label" class="edge-label" x="13305" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__duplicate]</text>
+<line id="e-e851e5f12443a6a015ba7b76b3d36827" class="edge" x1="7956" y1="152" x2="18952" y2="208" marker-end="url(#arrow)" />
+<text id="e-e851e5f12443a6a015ba7b76b3d36827-label" class="edge-label" x="13454" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__failed]</text>
+<line id="e-19d0af314dae7600f9c0375afa973c15" class="edge" x1="7956" y1="152" x2="19241" y2="208" marker-end="url(#arrow)" />
+<text id="e-19d0af314dae7600f9c0375afa973c15-label" class="edge-label" x="13598" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__matched]</text>
+<line id="e-658d4a36ed771832ceb51eeea0d877a1" class="edge" x1="7956" y1="152" x2="19538" y2="208" marker-end="url(#arrow)" />
+<text id="e-658d4a36ed771832ceb51eeea0d877a1-label" class="edge-label" x="13747" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__no_match]</text>
+<line id="e-df20c23b367d532dafaa3aafa49abf06" class="edge" x1="7956" y1="152" x2="19838" y2="208" marker-end="url(#arrow)" />
+<text id="e-df20c23b367d532dafaa3aafa49abf06-label" class="edge-label" x="13897" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__received]</text>
+<line id="e-4709a32844640ee9035a97a54dc15a06" class="edge" x1="7956" y1="152" x2="20138" y2="208" marker-end="url(#arrow)" />
+<text id="e-4709a32844640ee9035a97a54dc15a06-label" class="edge-label" x="14047" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__rejected]</text>
+<line id="e-aa2e2b2e8586aca20db098ef48dadf71" class="edge" x1="7956" y1="152" x2="20438" y2="208" marker-end="url(#arrow)" />
+<text id="e-aa2e2b2e8586aca20db098ef48dadf71-label" class="edge-label" x="14197" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__verified]</text>
+<line id="e-fe6ca68b7afd401a5f6aee1682062469" class="edge" x1="8504" y1="152" x2="20731" y2="208" marker-end="url(#arrow)" />
+<text id="e-fe6ca68b7afd401a5f6aee1682062469-label" class="edge-label" x="14617" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-ENDPOINT-&gt;acp:PState/SM_WEBHOOK_ENDPOINT__active]</text>
+<line id="e-417837a617f4a7b49e914669b354c533" class="edge" x1="8504" y1="152" x2="21024" y2="208" marker-end="url(#arrow)" />
+<text id="e-417837a617f4a7b49e914669b354c533-label" class="edge-label" x="14764" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-ENDPOINT-&gt;acp:PState/SM_WEBHOOK_ENDPOINT__disabled]</text>
+<line id="e-59083964938d006d34b885934e75c652" class="edge" x1="8504" y1="152" x2="21317" y2="208" marker-end="url(#arrow)" />
+<text id="e-59083964938d006d34b885934e75c652-label" class="edge-label" x="14910" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-ENDPOINT-&gt;acp:PState/SM_WEBHOOK_ENDPOINT__paused]</text>
+</g>
+<g id="nodes">
+<g id="n-7d4ae5ee7807645a15bd6e6d2f48f1d9" class="node node-entity kind-entity">
+<rect x="24" y="208" width="209" height="86" rx="4" />
+<text class="node-label" x="34" y="226">PState/SM_ANOMALY__detected</text>
+<text class="node-detail" x="34" y="240">type: acp:PState</text>
+<text class="node-detail" x="34" y="254">key: SM_ANOMALY__detected</text>
+<text class="node-detail" x="34" y="268">id = &quot;SM_ANOMALY__detected&quot;</text>
+<text class="node-detail" x="34" y="282">name = &quot;detected&quot;</text>
+</g>
+<g id="n-b4d9bff3c02858bc2c5fe11165318767" class="node node-entity kind-entity">
+<rect x="261" y="208" width="209" height="86" rx="4" />
+<text class="node-label" x="271" y="226">PState/SM_ANOMALY__resolved</text>
+<text class="node-detail" x="271" y="240">type: acp:PState</text>
+<text class="node-detail" x="271" y="254">key: SM_ANOMALY__resolved</text>
+<text class="node-detail" x="271" y="268">id = &quot;SM_ANOMALY__resolved&quot;</text>
+<text class="node-detail" x="271" y="282">name = &quot;resolved&quot;</text>
+</g>
+<g id="n-119ff7a12fe89e77e3d387e05fd1a1c6" class="node node-entity kind-entity">
+<rect x="498" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="508" y="226">PState/SM_APPROVAL__approved</text>
+<text class="node-detail" x="508" y="240">type: acp:PState</text>
+<text class="node-detail" x="508" y="254">key: SM_APPROVAL__approved</text>
+<text class="node-detail" x="508" y="268">id = &quot;SM_APPROVAL__approved&quot;</text>
+<text class="node-detail" x="508" y="282">name = &quot;approved&quot;</text>
+</g>
+<g id="n-8c76ec9e75de58db2d36930a5b17c810" class="node node-entity kind-entity">
+<rect x="742" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="752" y="226">PState/SM_APPROVAL__cancelled</text>
+<text class="node-detail" x="752" y="240">type: acp:PState</text>
+<text class="node-detail" x="752" y="254">key: SM_APPROVAL__cancelled</text>
+<text class="node-detail" x="752" y="268">id = &quot;SM_APPROVAL__cancelled&quot;</text>
+<text class="node-detail" x="752" y="282">name = &quot;cancelled&quot;</text>
+</g>
+<g id="n-7f6906963ec7ac7bae488574787beefa" class="node node-entity kind-entity">
+<rect x="993" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="1003" y="226">PState/SM_APPROVAL__denied</text>
+<text class="node-detail" x="1003" y="240">type: acp:PState</text>
+<text class="node-detail" x="1003" y="254">key: SM_APPROVAL__denied</text>
+<text class="node-detail" x="1003" y="268">id = &quot;SM_APPROVAL__denied&quot;</text>
+<text class="node-detail" x="1003" y="282">name = &quot;denied&quot;</text>
+</g>
+<g id="n-a016b445df0ec4590e56dd7c946ae6ce" class="node node-entity kind-entity">
+<rect x="1223" y="208" width="209" height="86" rx="4" />
+<text class="node-label" x="1233" y="226">PState/SM_APPROVAL__expired</text>
+<text class="node-detail" x="1233" y="240">type: acp:PState</text>
+<text class="node-detail" x="1233" y="254">key: SM_APPROVAL__expired</text>
+<text class="node-detail" x="1233" y="268">id = &quot;SM_APPROVAL__expired&quot;</text>
+<text class="node-detail" x="1233" y="282">name = &quot;expired&quot;</text>
+</g>
+<g id="n-d664293163819ed389548c6d97f2fc08" class="node node-entity kind-entity">
+<rect x="1460" y="208" width="209" height="86" rx="4" />
+<text class="node-label" x="1470" y="226">PState/SM_APPROVAL__pending</text>
+<text class="node-detail" x="1470" y="240">type: acp:PState</text>
+<text class="node-detail" x="1470" y="254">key: SM_APPROVAL__pending</text>
+<text class="node-detail" x="1470" y="268">id = &quot;SM_APPROVAL__pending&quot;</text>
+<text class="node-detail" x="1470" y="282">name = &quot;pending&quot;</text>
+</g>
+<g id="n-5c94629c6b1e571a04b49737ee02621d" class="node node-entity kind-entity">
+<rect x="1697" y="208" width="251" height="86" rx="4" />
+<text class="node-label" x="1707" y="226">PState/SM_CHANNEL_BINDING__active</text>
+<text class="node-detail" x="1707" y="240">type: acp:PState</text>
+<text class="node-detail" x="1707" y="254">key: SM_CHANNEL_BINDING__active</text>
+<text class="node-detail" x="1707" y="268">id = &quot;SM_CHANNEL_BINDING__active&quot;</text>
+<text class="node-detail" x="1707" y="282">name = &quot;active&quot;</text>
+</g>
+<g id="n-02a67d15111d05d68cda99d6392bd1db" class="node node-entity kind-entity">
+<rect x="1976" y="208" width="244" height="86" rx="4" />
+<text class="node-label" x="1986" y="226">PState/SM_CHANNEL_BINDING__error</text>
+<text class="node-detail" x="1986" y="240">type: acp:PState</text>
+<text class="node-detail" x="1986" y="254">key: SM_CHANNEL_BINDING__error</text>
+<text class="node-detail" x="1986" y="268">id = &quot;SM_CHANNEL_BINDING__error&quot;</text>
+<text class="node-detail" x="1986" y="282">name = &quot;error&quot;</text>
+</g>
+<g id="n-c4e9bd5d0c4010d2edf3ed719589384d" class="node node-entity kind-entity">
+<rect x="2248" y="208" width="251" height="86" rx="4" />
+<text class="node-label" x="2258" y="226">PState/SM_CHANNEL_BINDING__paused</text>
+<text class="node-detail" x="2258" y="240">type: acp:PState</text>
+<text class="node-detail" x="2258" y="254">key: SM_CHANNEL_BINDING__paused</text>
+<text class="node-detail" x="2258" y="268">id = &quot;SM_CHANNEL_BINDING__paused&quot;</text>
+<text class="node-detail" x="2258" y="282">name = &quot;paused&quot;</text>
+</g>
+<g id="n-33d2a6c196163de7d06223b3a3e5b6a8" class="node node-entity kind-entity">
+<rect x="2527" y="208" width="195" height="86" rx="4" />
+<text class="node-label" x="2537" y="226">PState/SM_CHANNEL__failed</text>
+<text class="node-detail" x="2537" y="240">type: acp:PState</text>
+<text class="node-detail" x="2537" y="254">key: SM_CHANNEL__failed</text>
+<text class="node-detail" x="2537" y="268">id = &quot;SM_CHANNEL__failed&quot;</text>
+<text class="node-detail" x="2537" y="282">name = &quot;failed&quot;</text>
+</g>
+<g id="n-3c3e8d76077210957282e409fc59cdc0" class="node node-entity kind-entity">
+<rect x="2750" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="2760" y="226">PState/SM_CHANNEL__running</text>
+<text class="node-detail" x="2760" y="240">type: acp:PState</text>
+<text class="node-detail" x="2760" y="254">key: SM_CHANNEL__running</text>
+<text class="node-detail" x="2760" y="268">id = &quot;SM_CHANNEL__running&quot;</text>
+<text class="node-detail" x="2760" y="282">name = &quot;running&quot;</text>
+</g>
+<g id="n-2fecea37eefc0ccb28607b7540a6b58a" class="node node-entity kind-entity">
+<rect x="2980" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="2990" y="226">PState/SM_CHANNEL__stopped</text>
+<text class="node-detail" x="2990" y="240">type: acp:PState</text>
+<text class="node-detail" x="2990" y="254">key: SM_CHANNEL__stopped</text>
+<text class="node-detail" x="2990" y="268">id = &quot;SM_CHANNEL__stopped&quot;</text>
+<text class="node-detail" x="2990" y="282">name = &quot;stopped&quot;</text>
+</g>
+<g id="n-45c268225a78b1952d2ba8a2a9c432e8" class="node node-entity kind-entity">
+<rect x="3210" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="3220" y="226">PState/SM_CONFIG_GENERATION__applied</text>
+<text class="node-detail" x="3220" y="240">type: acp:PState</text>
+<text class="node-detail" x="3220" y="254">key: SM_CONFIG_GENERATION__applied</text>
+<text class="node-detail" x="3220" y="268">id = &quot;SM_CONFIG_GENERATION__applied&quot;</text>
+<text class="node-detail" x="3220" y="282">name = &quot;applied&quot;</text>
+</g>
+<g id="n-41e87a2a7b3209cd1d598a42e64413a0" class="node node-entity kind-entity">
+<rect x="3510" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="3520" y="226">PState/SM_CONFIG_GENERATION__candidate</text>
+<text class="node-detail" x="3520" y="240">type: acp:PState</text>
+<text class="node-detail" x="3520" y="254">key: SM_CONFIG_GENERATION__candidate</text>
+<text class="node-detail" x="3520" y="268">id = &quot;SM_CONFIG_GENERATION__candidate&quot;</text>
+<text class="node-detail" x="3520" y="282">name = &quot;candidate&quot;</text>
+</g>
+<g id="n-b978e9a1922c4e221796fbb71764794d" class="node node-entity kind-entity">
+<rect x="3824" y="208" width="279" height="86" rx="4" />
+<text class="node-label" x="3834" y="226">PState/SM_CONFIG_GENERATION__conflict</text>
+<text class="node-detail" x="3834" y="240">type: acp:PState</text>
+<text class="node-detail" x="3834" y="254">key: SM_CONFIG_GENERATION__conflict</text>
+<text class="node-detail" x="3834" y="268">id = &quot;SM_CONFIG_GENERATION__conflict&quot;</text>
+<text class="node-detail" x="3834" y="282">name = &quot;conflict&quot;</text>
+</g>
+<g id="n-2c45a87bbda068d2338b2813e239185d" class="node node-entity kind-entity">
+<rect x="4131" y="208" width="279" height="86" rx="4" />
+<text class="node-label" x="4141" y="226">PState/SM_CONFIG_GENERATION__rejected</text>
+<text class="node-detail" x="4141" y="240">type: acp:PState</text>
+<text class="node-detail" x="4141" y="254">key: SM_CONFIG_GENERATION__rejected</text>
+<text class="node-detail" x="4141" y="268">id = &quot;SM_CONFIG_GENERATION__rejected&quot;</text>
+<text class="node-detail" x="4141" y="282">name = &quot;rejected&quot;</text>
+</g>
+<g id="n-abcdb835e05e592c6638e572e8ab43ed" class="node node-entity kind-entity">
+<rect x="4438" y="208" width="342" height="86" rx="4" />
+<text class="node-label" x="4448" y="226">PState/SM_CONFIG_GENERATION__writeback_pending</text>
+<text class="node-detail" x="4448" y="240">type: acp:PState</text>
+<text class="node-detail" x="4448" y="254">key: SM_CONFIG_GENERATION__writeback_pending</text>
+<text class="node-detail" x="4448" y="268">id = &quot;SM_CONFIG_GENERATION__writeback_pending&quot;</text>
+<text class="node-detail" x="4448" y="282">name = &quot;writeback_pending&quot;</text>
+</g>
+<g id="n-4f682fc66f460ec3ac49f8643ba862c2" class="node node-entity kind-entity">
+<rect x="4808" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="4818" y="226">PState/SM_ESCALATION__awaiting_reply</text>
+<text class="node-detail" x="4818" y="240">type: acp:PState</text>
+<text class="node-detail" x="4818" y="254">key: SM_ESCALATION__awaiting_reply</text>
+<text class="node-detail" x="4818" y="268">id = &quot;SM_ESCALATION__awaiting_reply&quot;</text>
+<text class="node-detail" x="4818" y="282">name = &quot;awaiting_reply&quot;</text>
+</g>
+<g id="n-f16227c11b03875df6455369fa686cc2" class="node node-entity kind-entity">
+<rect x="5108" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="5118" y="226">PState/SM_ESCALATION__cancelled</text>
+<text class="node-detail" x="5118" y="240">type: acp:PState</text>
+<text class="node-detail" x="5118" y="254">key: SM_ESCALATION__cancelled</text>
+<text class="node-detail" x="5118" y="268">id = &quot;SM_ESCALATION__cancelled&quot;</text>
+<text class="node-detail" x="5118" y="282">name = &quot;cancelled&quot;</text>
+</g>
+<g id="n-be597258856d584ba56f1962cbe1b970" class="node node-entity kind-entity">
+<rect x="5373" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="5383" y="226">PState/SM_ESCALATION__expired</text>
+<text class="node-detail" x="5383" y="240">type: acp:PState</text>
+<text class="node-detail" x="5383" y="254">key: SM_ESCALATION__expired</text>
+<text class="node-detail" x="5383" y="268">id = &quot;SM_ESCALATION__expired&quot;</text>
+<text class="node-detail" x="5383" y="282">name = &quot;expired&quot;</text>
+</g>
+<g id="n-d726e8dbf1160d91dbe272295cdea03a" class="node node-entity kind-entity">
+<rect x="5624" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="5634" y="226">PState/SM_ESCALATION__notifying</text>
+<text class="node-detail" x="5634" y="240">type: acp:PState</text>
+<text class="node-detail" x="5634" y="254">key: SM_ESCALATION__notifying</text>
+<text class="node-detail" x="5634" y="268">id = &quot;SM_ESCALATION__notifying&quot;</text>
+<text class="node-detail" x="5634" y="282">name = &quot;notifying&quot;</text>
+</g>
+<g id="n-969a5c094451142f5c0040fd3568413a" class="node node-entity kind-entity">
+<rect x="5889" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="5899" y="226">PState/SM_ESCALATION__nudged</text>
+<text class="node-detail" x="5899" y="240">type: acp:PState</text>
+<text class="node-detail" x="5899" y="254">key: SM_ESCALATION__nudged</text>
+<text class="node-detail" x="5899" y="268">id = &quot;SM_ESCALATION__nudged&quot;</text>
+<text class="node-detail" x="5899" y="282">name = &quot;nudged&quot;</text>
+</g>
+<g id="n-6a791c5e30636da2748e6167318e0347" class="node node-entity kind-entity">
+<rect x="6133" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="6143" y="226">PState/SM_ESCALATION__open</text>
+<text class="node-detail" x="6143" y="240">type: acp:PState</text>
+<text class="node-detail" x="6143" y="254">key: SM_ESCALATION__open</text>
+<text class="node-detail" x="6143" y="268">id = &quot;SM_ESCALATION__open&quot;</text>
+<text class="node-detail" x="6143" y="282">name = &quot;open&quot;</text>
+</g>
+<g id="n-e296b6509f800a8af0802ecc6f052203" class="node node-entity kind-entity">
+<rect x="6363" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="6373" y="226">PState/SM_ESCALATION__resolved</text>
+<text class="node-detail" x="6373" y="240">type: acp:PState</text>
+<text class="node-detail" x="6373" y="254">key: SM_ESCALATION__resolved</text>
+<text class="node-detail" x="6373" y="268">id = &quot;SM_ESCALATION__resolved&quot;</text>
+<text class="node-detail" x="6373" y="282">name = &quot;resolved&quot;</text>
+</g>
+<g id="n-170fb610abb2504558d3a8fc53ab90fc" class="node node-entity kind-entity">
+<rect x="6621" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="6631" y="226">PState/SM_EVENT_SUBSCRIPTION__active</text>
+<text class="node-detail" x="6631" y="240">type: acp:PState</text>
+<text class="node-detail" x="6631" y="254">key: SM_EVENT_SUBSCRIPTION__active</text>
+<text class="node-detail" x="6631" y="268">id = &quot;SM_EVENT_SUBSCRIPTION__active&quot;</text>
+<text class="node-detail" x="6631" y="282">name = &quot;active&quot;</text>
+</g>
+<g id="n-e4da461163078d7b3c124c3561543f42" class="node node-entity kind-entity">
+<rect x="6921" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="6931" y="226">PState/SM_EVENT_SUBSCRIPTION__disabled</text>
+<text class="node-detail" x="6931" y="240">type: acp:PState</text>
+<text class="node-detail" x="6931" y="254">key: SM_EVENT_SUBSCRIPTION__disabled</text>
+<text class="node-detail" x="6931" y="268">id = &quot;SM_EVENT_SUBSCRIPTION__disabled&quot;</text>
+<text class="node-detail" x="6931" y="282">name = &quot;disabled&quot;</text>
+</g>
+<g id="n-ed3588e7cc7133e5e457a3050eeab548" class="node node-entity kind-entity">
+<rect x="7235" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="7245" y="226">PState/SM_EVENT_SUBSCRIPTION__paused</text>
+<text class="node-detail" x="7245" y="240">type: acp:PState</text>
+<text class="node-detail" x="7245" y="254">key: SM_EVENT_SUBSCRIPTION__paused</text>
+<text class="node-detail" x="7245" y="268">id = &quot;SM_EVENT_SUBSCRIPTION__paused&quot;</text>
+<text class="node-detail" x="7245" y="282">name = &quot;paused&quot;</text>
+</g>
+<g id="n-dd1aee0af8b518d7473d9f56b4e4cf10" class="node node-entity kind-entity">
+<rect x="7535" y="208" width="209" height="86" rx="4" />
+<text class="node-label" x="7545" y="226">PState/SM_MESSAGE__accepted</text>
+<text class="node-detail" x="7545" y="240">type: acp:PState</text>
+<text class="node-detail" x="7545" y="254">key: SM_MESSAGE__accepted</text>
+<text class="node-detail" x="7545" y="268">id = &quot;SM_MESSAGE__accepted&quot;</text>
+<text class="node-detail" x="7545" y="282">name = &quot;accepted&quot;</text>
+</g>
+<g id="n-2b2942bd293295067dcf55edca574f4b" class="node node-entity kind-entity">
+<rect x="7772" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="7782" y="226">PState/SM_MESSAGE__bounced</text>
+<text class="node-detail" x="7782" y="240">type: acp:PState</text>
+<text class="node-detail" x="7782" y="254">key: SM_MESSAGE__bounced</text>
+<text class="node-detail" x="7782" y="268">id = &quot;SM_MESSAGE__bounced&quot;</text>
+<text class="node-detail" x="7782" y="282">name = &quot;bounced&quot;</text>
+</g>
+<g id="n-bf8c5afe57d03a48ca3f4aabbfa2f42b" class="node node-entity kind-entity">
+<rect x="8002" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="8012" y="226">PState/SM_MESSAGE__complained</text>
+<text class="node-detail" x="8012" y="240">type: acp:PState</text>
+<text class="node-detail" x="8012" y="254">key: SM_MESSAGE__complained</text>
+<text class="node-detail" x="8012" y="268">id = &quot;SM_MESSAGE__complained&quot;</text>
+<text class="node-detail" x="8012" y="282">name = &quot;complained&quot;</text>
+</g>
+<g id="n-a20c80acb829dc1a51edbcb2013037df" class="node node-entity kind-entity">
+<rect x="8253" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="8263" y="226">PState/SM_MESSAGE__delivered</text>
+<text class="node-detail" x="8263" y="240">type: acp:PState</text>
+<text class="node-detail" x="8263" y="254">key: SM_MESSAGE__delivered</text>
+<text class="node-detail" x="8263" y="268">id = &quot;SM_MESSAGE__delivered&quot;</text>
+<text class="node-detail" x="8263" y="282">name = &quot;delivered&quot;</text>
+</g>
+<g id="n-e7b9a767747b2be7b6b135e05c6d28a6" class="node node-entity kind-entity">
+<rect x="8497" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="8507" y="226">PState/SM_MESSAGE__duplicate</text>
+<text class="node-detail" x="8507" y="240">type: acp:PState</text>
+<text class="node-detail" x="8507" y="254">key: SM_MESSAGE__duplicate</text>
+<text class="node-detail" x="8507" y="268">id = &quot;SM_MESSAGE__duplicate&quot;</text>
+<text class="node-detail" x="8507" y="282">name = &quot;duplicate&quot;</text>
+</g>
+<g id="n-92009cbac5fe7a47f9f7d552f201b424" class="node node-entity kind-entity">
+<rect x="8741" y="208" width="195" height="86" rx="4" />
+<text class="node-label" x="8751" y="226">PState/SM_MESSAGE__failed</text>
+<text class="node-detail" x="8751" y="240">type: acp:PState</text>
+<text class="node-detail" x="8751" y="254">key: SM_MESSAGE__failed</text>
+<text class="node-detail" x="8751" y="268">id = &quot;SM_MESSAGE__failed&quot;</text>
+<text class="node-detail" x="8751" y="282">name = &quot;failed&quot;</text>
+</g>
+<g id="n-58f534323a882cf672530599adeacd19" class="node node-entity kind-entity">
+<rect x="8964" y="208" width="251" height="86" rx="4" />
+<text class="node-label" x="8974" y="226">PState/SM_MESSAGE__quota_exceeded</text>
+<text class="node-detail" x="8974" y="240">type: acp:PState</text>
+<text class="node-detail" x="8974" y="254">key: SM_MESSAGE__quota_exceeded</text>
+<text class="node-detail" x="8974" y="268">id = &quot;SM_MESSAGE__quota_exceeded&quot;</text>
+<text class="node-detail" x="8974" y="282">name = &quot;quota_exceeded&quot;</text>
+</g>
+<g id="n-c0ccd12567bda07adf83526a7d3f158d" class="node node-entity kind-entity">
+<rect x="9243" y="208" width="209" height="86" rx="4" />
+<text class="node-label" x="9253" y="226">PState/SM_MESSAGE__reserved</text>
+<text class="node-detail" x="9253" y="240">type: acp:PState</text>
+<text class="node-detail" x="9253" y="254">key: SM_MESSAGE__reserved</text>
+<text class="node-detail" x="9253" y="268">id = &quot;SM_MESSAGE__reserved&quot;</text>
+<text class="node-detail" x="9253" y="282">name = &quot;reserved&quot;</text>
+</g>
+<g id="n-92a5d3c02ab1a66c59ac95e172e5e0d7" class="node node-entity kind-entity">
+<rect x="9480" y="208" width="209" height="86" rx="4" />
+<text class="node-label" x="9490" y="226">PState/SM_MESSAGE__retrying</text>
+<text class="node-detail" x="9490" y="240">type: acp:PState</text>
+<text class="node-detail" x="9490" y="254">key: SM_MESSAGE__retrying</text>
+<text class="node-detail" x="9490" y="268">id = &quot;SM_MESSAGE__retrying&quot;</text>
+<text class="node-detail" x="9490" y="282">name = &quot;retrying&quot;</text>
+</g>
+<g id="n-6c77de0be991373ce5000c73d4550ed9" class="node node-entity kind-entity">
+<rect x="9717" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="9727" y="226">PState/SM_MESSAGE__sending</text>
+<text class="node-detail" x="9727" y="240">type: acp:PState</text>
+<text class="node-detail" x="9727" y="254">key: SM_MESSAGE__sending</text>
+<text class="node-detail" x="9727" y="268">id = &quot;SM_MESSAGE__sending&quot;</text>
+<text class="node-detail" x="9727" y="282">name = &quot;sending&quot;</text>
+</g>
+<g id="n-cf7eabbc91e5090c8ad4e27dda24336f" class="node node-entity kind-entity">
+<rect x="9947" y="208" width="181" height="86" rx="4" />
+<text class="node-label" x="9957" y="226">PState/SM_MESSAGE__sent</text>
+<text class="node-detail" x="9957" y="240">type: acp:PState</text>
+<text class="node-detail" x="9957" y="254">key: SM_MESSAGE__sent</text>
+<text class="node-detail" x="9957" y="268">id = &quot;SM_MESSAGE__sent&quot;</text>
+<text class="node-detail" x="9957" y="282">name = &quot;sent&quot;</text>
+</g>
+<g id="n-c460e94ab1988800c1be95215b9868a7" class="node node-entity kind-entity">
+<rect x="10156" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="10166" y="226">PState/SM_MESSAGE__suppressed</text>
+<text class="node-detail" x="10166" y="240">type: acp:PState</text>
+<text class="node-detail" x="10166" y="254">key: SM_MESSAGE__suppressed</text>
+<text class="node-detail" x="10166" y="268">id = &quot;SM_MESSAGE__suppressed&quot;</text>
+<text class="node-detail" x="10166" y="282">name = &quot;suppressed&quot;</text>
+</g>
+<g id="n-4c9d53524f16b8a49e9faa0321463303" class="node node-entity kind-entity">
+<rect x="10407" y="208" width="265" height="86" rx="4" />
+<text class="node-label" x="10417" y="226">PState/SM_PLAYBOOK_ITEM__deadletter</text>
+<text class="node-detail" x="10417" y="240">type: acp:PState</text>
+<text class="node-detail" x="10417" y="254">key: SM_PLAYBOOK_ITEM__deadletter</text>
+<text class="node-detail" x="10417" y="268">id = &quot;SM_PLAYBOOK_ITEM__deadletter&quot;</text>
+<text class="node-detail" x="10417" y="282">name = &quot;deadletter&quot;</text>
+</g>
+<g id="n-e481819c9a705b0942481a0cb9e9ef1a" class="node node-entity kind-entity">
+<rect x="10700" y="208" width="265" height="86" rx="4" />
+<text class="node-label" x="10710" y="226">PState/SM_PLAYBOOK_ITEM__dispatched</text>
+<text class="node-detail" x="10710" y="240">type: acp:PState</text>
+<text class="node-detail" x="10710" y="254">key: SM_PLAYBOOK_ITEM__dispatched</text>
+<text class="node-detail" x="10710" y="268">id = &quot;SM_PLAYBOOK_ITEM__dispatched&quot;</text>
+<text class="node-detail" x="10710" y="282">name = &quot;dispatched&quot;</text>
+</g>
+<g id="n-8ca73644f15b8eff75ed26f9414760c4" class="node node-entity kind-entity">
+<rect x="10993" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="11003" y="226">PState/SM_PLAYBOOK_ITEM__failed</text>
+<text class="node-detail" x="11003" y="240">type: acp:PState</text>
+<text class="node-detail" x="11003" y="254">key: SM_PLAYBOOK_ITEM__failed</text>
+<text class="node-detail" x="11003" y="268">id = &quot;SM_PLAYBOOK_ITEM__failed&quot;</text>
+<text class="node-detail" x="11003" y="282">name = &quot;failed&quot;</text>
+</g>
+<g id="n-6772614203724b01886a9e5cbf7a280c" class="node node-entity kind-entity">
+<rect x="11258" y="208" width="244" height="86" rx="4" />
+<text class="node-label" x="11268" y="226">PState/SM_PLAYBOOK_ITEM__pending</text>
+<text class="node-detail" x="11268" y="240">type: acp:PState</text>
+<text class="node-detail" x="11268" y="254">key: SM_PLAYBOOK_ITEM__pending</text>
+<text class="node-detail" x="11268" y="268">id = &quot;SM_PLAYBOOK_ITEM__pending&quot;</text>
+<text class="node-detail" x="11268" y="282">name = &quot;pending&quot;</text>
+</g>
+<g id="n-fc15a244a2820c73e7790aad10958482" class="node node-entity kind-entity">
+<rect x="11530" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="11540" y="226">PState/SM_PLAYBOOK_ITEM__succeeded</text>
+<text class="node-detail" x="11540" y="240">type: acp:PState</text>
+<text class="node-detail" x="11540" y="254">key: SM_PLAYBOOK_ITEM__succeeded</text>
+<text class="node-detail" x="11540" y="268">id = &quot;SM_PLAYBOOK_ITEM__succeeded&quot;</text>
+<text class="node-detail" x="11540" y="282">name = &quot;succeeded&quot;</text>
+</g>
+<g id="n-0520c33ba597b1c5a2bd485a704cba98" class="node node-entity kind-entity">
+<rect x="11816" y="208" width="244" height="86" rx="4" />
+<text class="node-label" x="11826" y="226">PState/SM_PLAYBOOK_ITEM__waiting</text>
+<text class="node-detail" x="11826" y="240">type: acp:PState</text>
+<text class="node-detail" x="11826" y="254">key: SM_PLAYBOOK_ITEM__waiting</text>
+<text class="node-detail" x="11826" y="268">id = &quot;SM_PLAYBOOK_ITEM__waiting&quot;</text>
+<text class="node-detail" x="11826" y="282">name = &quot;waiting&quot;</text>
+</g>
+<g id="n-e4dbef0ad10ea5b3f7acaeb9f466e354" class="node node-entity kind-entity">
+<rect x="12088" y="208" width="251" height="86" rx="4" />
+<text class="node-label" x="12098" y="226">PState/SM_PLAYBOOK_RUN__completed</text>
+<text class="node-detail" x="12098" y="240">type: acp:PState</text>
+<text class="node-detail" x="12098" y="254">key: SM_PLAYBOOK_RUN__completed</text>
+<text class="node-detail" x="12098" y="268">id = &quot;SM_PLAYBOOK_RUN__completed&quot;</text>
+<text class="node-detail" x="12098" y="282">name = &quot;completed&quot;</text>
+</g>
+<g id="n-cf0152d85e776c7f256c3b4d20edc1c6" class="node node-entity kind-entity">
+<rect x="12367" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="12377" y="226">PState/SM_PLAYBOOK_RUN__failed</text>
+<text class="node-detail" x="12377" y="240">type: acp:PState</text>
+<text class="node-detail" x="12377" y="254">key: SM_PLAYBOOK_RUN__failed</text>
+<text class="node-detail" x="12377" y="268">id = &quot;SM_PLAYBOOK_RUN__failed&quot;</text>
+<text class="node-detail" x="12377" y="282">name = &quot;failed&quot;</text>
+</g>
+<g id="n-f043dd4e4dc2edf203c39c9ad3c1c98d" class="node node-entity kind-entity">
+<rect x="12625" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="12635" y="226">PState/SM_PLAYBOOK_RUN__loading</text>
+<text class="node-detail" x="12635" y="240">type: acp:PState</text>
+<text class="node-detail" x="12635" y="254">key: SM_PLAYBOOK_RUN__loading</text>
+<text class="node-detail" x="12635" y="268">id = &quot;SM_PLAYBOOK_RUN__loading&quot;</text>
+<text class="node-detail" x="12635" y="282">name = &quot;loading&quot;</text>
+</g>
+<g id="n-1b91c454c3ba1b577eb7dc51a3b82dba" class="node node-entity kind-entity">
+<rect x="12890" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="12900" y="226">PState/SM_PLAYBOOK_RUN__queued</text>
+<text class="node-detail" x="12900" y="240">type: acp:PState</text>
+<text class="node-detail" x="12900" y="254">key: SM_PLAYBOOK_RUN__queued</text>
+<text class="node-detail" x="12900" y="268">id = &quot;SM_PLAYBOOK_RUN__queued&quot;</text>
+<text class="node-detail" x="12900" y="282">name = &quot;queued&quot;</text>
+</g>
+<g id="n-25c334404c0ab9dd35b47e85891dc50a" class="node node-entity kind-entity">
+<rect x="13148" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="13158" y="226">PState/SM_PLAYBOOK_RUN__running</text>
+<text class="node-detail" x="13158" y="240">type: acp:PState</text>
+<text class="node-detail" x="13158" y="254">key: SM_PLAYBOOK_RUN__running</text>
+<text class="node-detail" x="13158" y="268">id = &quot;SM_PLAYBOOK_RUN__running&quot;</text>
+<text class="node-detail" x="13158" y="282">name = &quot;running&quot;</text>
+</g>
+<g id="n-33cf8a78ec6e576364832f6638ce9780" class="node node-entity kind-entity">
+<rect x="13413" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="13423" y="226">PState/SM_PLAYBOOK_RUN__stopped</text>
+<text class="node-detail" x="13423" y="240">type: acp:PState</text>
+<text class="node-detail" x="13423" y="254">key: SM_PLAYBOOK_RUN__stopped</text>
+<text class="node-detail" x="13423" y="268">id = &quot;SM_PLAYBOOK_RUN__stopped&quot;</text>
+<text class="node-detail" x="13423" y="282">name = &quot;stopped&quot;</text>
+</g>
+<g id="n-da364e766ad1319169225c044a3b2bc2" class="node node-entity kind-entity">
+<rect x="13678" y="208" width="265" height="86" rx="4" />
+<text class="node-label" x="13688" y="226">PState/SM_PLAYBOOK_RUN__unsupported</text>
+<text class="node-detail" x="13688" y="240">type: acp:PState</text>
+<text class="node-detail" x="13688" y="254">key: SM_PLAYBOOK_RUN__unsupported</text>
+<text class="node-detail" x="13688" y="268">id = &quot;SM_PLAYBOOK_RUN__unsupported&quot;</text>
+<text class="node-detail" x="13688" y="282">name = &quot;unsupported&quot;</text>
+</g>
+<g id="n-7ccbbbae2d494b39dddf59721cccd05e" class="node node-entity kind-entity">
+<rect x="13971" y="208" width="195" height="86" rx="4" />
+<text class="node-label" x="13981" y="226">PState/SM_SESSION__closed</text>
+<text class="node-detail" x="13981" y="240">type: acp:PState</text>
+<text class="node-detail" x="13981" y="254">key: SM_SESSION__closed</text>
+<text class="node-detail" x="13981" y="268">id = &quot;SM_SESSION__closed&quot;</text>
+<text class="node-detail" x="13981" y="282">name = &quot;closed&quot;</text>
+</g>
+<g id="n-5f363caefd80d6086a3c58e2252a9583" class="node node-entity kind-entity">
+<rect x="14194" y="208" width="195" height="86" rx="4" />
+<text class="node-label" x="14204" y="226">PState/SM_SESSION__failed</text>
+<text class="node-detail" x="14204" y="240">type: acp:PState</text>
+<text class="node-detail" x="14204" y="254">key: SM_SESSION__failed</text>
+<text class="node-detail" x="14204" y="268">id = &quot;SM_SESSION__failed&quot;</text>
+<text class="node-detail" x="14204" y="282">name = &quot;failed&quot;</text>
+</g>
+<g id="n-e1f0e77426c1091fd255bcfc9421b9c4" class="node node-entity kind-entity">
+<rect x="14417" y="208" width="181" height="86" rx="4" />
+<text class="node-label" x="14427" y="226">PState/SM_SESSION__idle</text>
+<text class="node-detail" x="14427" y="240">type: acp:PState</text>
+<text class="node-detail" x="14427" y="254">key: SM_SESSION__idle</text>
+<text class="node-detail" x="14427" y="268">id = &quot;SM_SESSION__idle&quot;</text>
+<text class="node-detail" x="14427" y="282">name = &quot;idle&quot;</text>
+</g>
+<g id="n-872d869adf9ae9bc63bca67d9ced978b" class="node node-entity kind-entity">
+<rect x="14626" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="14636" y="226">PState/SM_SESSION__provisioning</text>
+<text class="node-detail" x="14636" y="240">type: acp:PState</text>
+<text class="node-detail" x="14636" y="254">key: SM_SESSION__provisioning</text>
+<text class="node-detail" x="14636" y="268">id = &quot;SM_SESSION__provisioning&quot;</text>
+<text class="node-detail" x="14636" y="282">name = &quot;provisioning&quot;</text>
+</g>
+<g id="n-6256d4f73d440da0b4daefb1d43c4cf1" class="node node-entity kind-entity">
+<rect x="14891" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="14901" y="226">PState/SM_SESSION__running</text>
+<text class="node-detail" x="14901" y="240">type: acp:PState</text>
+<text class="node-detail" x="14901" y="254">key: SM_SESSION__running</text>
+<text class="node-detail" x="14901" y="268">id = &quot;SM_SESSION__running&quot;</text>
+<text class="node-detail" x="14901" y="282">name = &quot;running&quot;</text>
+</g>
+<g id="n-5af6fad33abe70fecce6e33530a35a3f" class="node node-entity kind-entity">
+<rect x="15121" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="15131" y="226">PState/SM_SESSION__suspended</text>
+<text class="node-detail" x="15131" y="240">type: acp:PState</text>
+<text class="node-detail" x="15131" y="254">key: SM_SESSION__suspended</text>
+<text class="node-detail" x="15131" y="268">id = &quot;SM_SESSION__suspended&quot;</text>
+<text class="node-detail" x="15131" y="282">name = &quot;suspended&quot;</text>
+</g>
+<g id="n-513b71630f7cc954efb3b68757402d31" class="node node-entity kind-entity">
+<rect x="15365" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="15375" y="226">PState/SM_SESSION__waiting</text>
+<text class="node-detail" x="15375" y="240">type: acp:PState</text>
+<text class="node-detail" x="15375" y="254">key: SM_SESSION__waiting</text>
+<text class="node-detail" x="15375" y="268">id = &quot;SM_SESSION__waiting&quot;</text>
+<text class="node-detail" x="15375" y="282">name = &quot;waiting&quot;</text>
+</g>
+<g id="n-64f809ab309dfc72867623bce0f58889" class="node node-entity kind-entity">
+<rect x="15595" y="208" width="279" height="86" rx="4" />
+<text class="node-label" x="15605" y="226">PState/SM_SUPERVISION_EPISODE__active</text>
+<text class="node-detail" x="15605" y="240">type: acp:PState</text>
+<text class="node-detail" x="15605" y="254">key: SM_SUPERVISION_EPISODE__active</text>
+<text class="node-detail" x="15605" y="268">id = &quot;SM_SUPERVISION_EPISODE__active&quot;</text>
+<text class="node-detail" x="15605" y="282">name = &quot;active&quot;</text>
+</g>
+<g id="n-92a3fd45a487de410d1f98191e72bc30" class="node node-entity kind-entity">
+<rect x="15902" y="208" width="300" height="86" rx="4" />
+<text class="node-label" x="15912" y="226">PState/SM_SUPERVISION_EPISODE__completed</text>
+<text class="node-detail" x="15912" y="240">type: acp:PState</text>
+<text class="node-detail" x="15912" y="254">key: SM_SUPERVISION_EPISODE__completed</text>
+<text class="node-detail" x="15912" y="268">id = &quot;SM_SUPERVISION_EPISODE__completed&quot;</text>
+<text class="node-detail" x="15912" y="282">name = &quot;completed&quot;</text>
+</g>
+<g id="n-1fb911842e1ffe472859a71372b86288" class="node node-entity kind-entity">
+<rect x="16230" y="208" width="265" height="86" rx="4" />
+<text class="node-label" x="16240" y="226">PState/SM_SUPERVISION_EPISODE__held</text>
+<text class="node-detail" x="16240" y="240">type: acp:PState</text>
+<text class="node-detail" x="16240" y="254">key: SM_SUPERVISION_EPISODE__held</text>
+<text class="node-detail" x="16240" y="268">id = &quot;SM_SUPERVISION_EPISODE__held&quot;</text>
+<text class="node-detail" x="16240" y="282">name = &quot;held&quot;</text>
+</g>
+<g id="n-908cdacdd58c43e715f615ad4e58c2e4" class="node node-entity kind-entity">
+<rect x="16523" y="208" width="195" height="86" rx="4" />
+<text class="node-label" x="16533" y="226">PState/SM_TRIGGER__active</text>
+<text class="node-detail" x="16533" y="240">type: acp:PState</text>
+<text class="node-detail" x="16533" y="254">key: SM_TRIGGER__active</text>
+<text class="node-detail" x="16533" y="268">id = &quot;SM_TRIGGER__active&quot;</text>
+<text class="node-detail" x="16533" y="282">name = &quot;active&quot;</text>
+</g>
+<g id="n-c145400077417cfa38a40a4a6a480a97" class="node node-entity kind-entity">
+<rect x="16746" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="16756" y="226">PState/SM_TRIGGER__completed</text>
+<text class="node-detail" x="16756" y="240">type: acp:PState</text>
+<text class="node-detail" x="16756" y="254">key: SM_TRIGGER__completed</text>
+<text class="node-detail" x="16756" y="268">id = &quot;SM_TRIGGER__completed&quot;</text>
+<text class="node-detail" x="16756" y="282">name = &quot;completed&quot;</text>
+</g>
+<g id="n-34af16ed8226fa4d4e18e8f3676aee1a" class="node node-entity kind-entity">
+<rect x="16990" y="208" width="209" height="86" rx="4" />
+<text class="node-label" x="17000" y="226">PState/SM_TRIGGER__disabled</text>
+<text class="node-detail" x="17000" y="240">type: acp:PState</text>
+<text class="node-detail" x="17000" y="254">key: SM_TRIGGER__disabled</text>
+<text class="node-detail" x="17000" y="268">id = &quot;SM_TRIGGER__disabled&quot;</text>
+<text class="node-detail" x="17000" y="282">name = &quot;disabled&quot;</text>
+</g>
+<g id="n-2e4f17654e640a0a24b1e4e3cec531e3" class="node node-entity kind-entity">
+<rect x="17227" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="17237" y="226">PState/SM_TRIGGER__expired</text>
+<text class="node-detail" x="17237" y="240">type: acp:PState</text>
+<text class="node-detail" x="17237" y="254">key: SM_TRIGGER__expired</text>
+<text class="node-detail" x="17237" y="268">id = &quot;SM_TRIGGER__expired&quot;</text>
+<text class="node-detail" x="17237" y="282">name = &quot;expired&quot;</text>
+</g>
+<g id="n-2410860757b37cb769908162b5432c24" class="node node-entity kind-entity">
+<rect x="17457" y="208" width="195" height="86" rx="4" />
+<text class="node-label" x="17467" y="226">PState/SM_TURN__cancelled</text>
+<text class="node-detail" x="17467" y="240">type: acp:PState</text>
+<text class="node-detail" x="17467" y="254">key: SM_TURN__cancelled</text>
+<text class="node-detail" x="17467" y="268">id = &quot;SM_TURN__cancelled&quot;</text>
+<text class="node-detail" x="17467" y="282">name = &quot;cancelled&quot;</text>
+</g>
+<g id="n-370626b2bc1d0b719b7d327d8d3b8e7c" class="node node-entity kind-entity">
+<rect x="17680" y="208" width="174" height="86" rx="4" />
+<text class="node-label" x="17690" y="226">PState/SM_TURN__failed</text>
+<text class="node-detail" x="17690" y="240">type: acp:PState</text>
+<text class="node-detail" x="17690" y="254">key: SM_TURN__failed</text>
+<text class="node-detail" x="17690" y="268">id = &quot;SM_TURN__failed&quot;</text>
+<text class="node-detail" x="17690" y="282">name = &quot;failed&quot;</text>
+</g>
+<g id="n-cf8d3c5cc500af152750200bfe61135c" class="node node-entity kind-entity">
+<rect x="17882" y="208" width="174" height="86" rx="4" />
+<text class="node-label" x="17892" y="226">PState/SM_TURN__queued</text>
+<text class="node-detail" x="17892" y="240">type: acp:PState</text>
+<text class="node-detail" x="17892" y="254">key: SM_TURN__queued</text>
+<text class="node-detail" x="17892" y="268">id = &quot;SM_TURN__queued&quot;</text>
+<text class="node-detail" x="17892" y="282">name = &quot;queued&quot;</text>
+</g>
+<g id="n-0bbd9c4260fe2a0be2de044b5f1d35c4" class="node node-entity kind-entity">
+<rect x="18084" y="208" width="181" height="86" rx="4" />
+<text class="node-label" x="18094" y="226">PState/SM_TURN__running</text>
+<text class="node-detail" x="18094" y="240">type: acp:PState</text>
+<text class="node-detail" x="18094" y="254">key: SM_TURN__running</text>
+<text class="node-detail" x="18094" y="268">id = &quot;SM_TURN__running&quot;</text>
+<text class="node-detail" x="18094" y="282">name = &quot;running&quot;</text>
+</g>
+<g id="n-5417fc3f5e852991c1034394c9ad5cea" class="node node-entity kind-entity">
+<rect x="18293" y="208" width="195" height="86" rx="4" />
+<text class="node-label" x="18303" y="226">PState/SM_TURN__succeeded</text>
+<text class="node-detail" x="18303" y="240">type: acp:PState</text>
+<text class="node-detail" x="18303" y="254">key: SM_TURN__succeeded</text>
+<text class="node-detail" x="18303" y="268">id = &quot;SM_TURN__succeeded&quot;</text>
+<text class="node-detail" x="18303" y="282">name = &quot;succeeded&quot;</text>
+</g>
+<g id="n-4afaecd5321f79c6396eb043b1c67629" class="node node-entity kind-entity">
+<rect x="18516" y="208" width="279" height="86" rx="4" />
+<text class="node-label" x="18526" y="226">PState/SM_WEBHOOK_DELIVERY__duplicate</text>
+<text class="node-detail" x="18526" y="240">type: acp:PState</text>
+<text class="node-detail" x="18526" y="254">key: SM_WEBHOOK_DELIVERY__duplicate</text>
+<text class="node-detail" x="18526" y="268">id = &quot;SM_WEBHOOK_DELIVERY__duplicate&quot;</text>
+<text class="node-detail" x="18526" y="282">name = &quot;duplicate&quot;</text>
+</g>
+<g id="n-d26aa42058a720c43bf787aace774b8d" class="node node-entity kind-entity">
+<rect x="18823" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="18833" y="226">PState/SM_WEBHOOK_DELIVERY__failed</text>
+<text class="node-detail" x="18833" y="240">type: acp:PState</text>
+<text class="node-detail" x="18833" y="254">key: SM_WEBHOOK_DELIVERY__failed</text>
+<text class="node-detail" x="18833" y="268">id = &quot;SM_WEBHOOK_DELIVERY__failed&quot;</text>
+<text class="node-detail" x="18833" y="282">name = &quot;failed&quot;</text>
+</g>
+<g id="n-a487286f6efc83c797416c2513796f40" class="node node-entity kind-entity">
+<rect x="19109" y="208" width="265" height="86" rx="4" />
+<text class="node-label" x="19119" y="226">PState/SM_WEBHOOK_DELIVERY__matched</text>
+<text class="node-detail" x="19119" y="240">type: acp:PState</text>
+<text class="node-detail" x="19119" y="254">key: SM_WEBHOOK_DELIVERY__matched</text>
+<text class="node-detail" x="19119" y="268">id = &quot;SM_WEBHOOK_DELIVERY__matched&quot;</text>
+<text class="node-detail" x="19119" y="282">name = &quot;matched&quot;</text>
+</g>
+<g id="n-4ef1eac668559978fb8e187df7d70309" class="node node-entity kind-entity">
+<rect x="19402" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="19412" y="226">PState/SM_WEBHOOK_DELIVERY__no_match</text>
+<text class="node-detail" x="19412" y="240">type: acp:PState</text>
+<text class="node-detail" x="19412" y="254">key: SM_WEBHOOK_DELIVERY__no_match</text>
+<text class="node-detail" x="19412" y="268">id = &quot;SM_WEBHOOK_DELIVERY__no_match&quot;</text>
+<text class="node-detail" x="19412" y="282">name = &quot;no_match&quot;</text>
+</g>
+<g id="n-b7b2e76a03c2f5e239446be7b56fc5e3" class="node node-entity kind-entity">
+<rect x="19702" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="19712" y="226">PState/SM_WEBHOOK_DELIVERY__received</text>
+<text class="node-detail" x="19712" y="240">type: acp:PState</text>
+<text class="node-detail" x="19712" y="254">key: SM_WEBHOOK_DELIVERY__received</text>
+<text class="node-detail" x="19712" y="268">id = &quot;SM_WEBHOOK_DELIVERY__received&quot;</text>
+<text class="node-detail" x="19712" y="282">name = &quot;received&quot;</text>
+</g>
+<g id="n-d88dd258964d7b37054fcbc00ad0e03a" class="node node-entity kind-entity">
+<rect x="20002" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="20012" y="226">PState/SM_WEBHOOK_DELIVERY__rejected</text>
+<text class="node-detail" x="20012" y="240">type: acp:PState</text>
+<text class="node-detail" x="20012" y="254">key: SM_WEBHOOK_DELIVERY__rejected</text>
+<text class="node-detail" x="20012" y="268">id = &quot;SM_WEBHOOK_DELIVERY__rejected&quot;</text>
+<text class="node-detail" x="20012" y="282">name = &quot;rejected&quot;</text>
+</g>
+<g id="n-3e2e7dc7afe063d56f18a1b5e4f78c4c" class="node node-entity kind-entity">
+<rect x="20302" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="20312" y="226">PState/SM_WEBHOOK_DELIVERY__verified</text>
+<text class="node-detail" x="20312" y="240">type: acp:PState</text>
+<text class="node-detail" x="20312" y="254">key: SM_WEBHOOK_DELIVERY__verified</text>
+<text class="node-detail" x="20312" y="268">id = &quot;SM_WEBHOOK_DELIVERY__verified&quot;</text>
+<text class="node-detail" x="20312" y="282">name = &quot;verified&quot;</text>
+</g>
+<g id="n-c9bbf2d1051e4d6abe84a5c0efef1ba7" class="node node-entity kind-entity">
+<rect x="20602" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="20612" y="226">PState/SM_WEBHOOK_ENDPOINT__active</text>
+<text class="node-detail" x="20612" y="240">type: acp:PState</text>
+<text class="node-detail" x="20612" y="254">key: SM_WEBHOOK_ENDPOINT__active</text>
+<text class="node-detail" x="20612" y="268">id = &quot;SM_WEBHOOK_ENDPOINT__active&quot;</text>
+<text class="node-detail" x="20612" y="282">name = &quot;active&quot;</text>
+</g>
+<g id="n-d5f8a7ef55f4772818da328abfedf70d" class="node node-entity kind-entity">
+<rect x="20888" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="20898" y="226">PState/SM_WEBHOOK_ENDPOINT__disabled</text>
+<text class="node-detail" x="20898" y="240">type: acp:PState</text>
+<text class="node-detail" x="20898" y="254">key: SM_WEBHOOK_ENDPOINT__disabled</text>
+<text class="node-detail" x="20898" y="268">id = &quot;SM_WEBHOOK_ENDPOINT__disabled&quot;</text>
+<text class="node-detail" x="20898" y="282">name = &quot;disabled&quot;</text>
+</g>
+<g id="n-301580a61dd661422b105b41c5fc8313" class="node node-entity kind-entity">
+<rect x="21188" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="21198" y="226">PState/SM_WEBHOOK_ENDPOINT__paused</text>
+<text class="node-detail" x="21198" y="240">type: acp:PState</text>
+<text class="node-detail" x="21198" y="254">key: SM_WEBHOOK_ENDPOINT__paused</text>
+<text class="node-detail" x="21198" y="268">id = &quot;SM_WEBHOOK_ENDPOINT__paused&quot;</text>
+<text class="node-detail" x="21198" y="282">name = &quot;paused&quot;</text>
+</g>
+<g id="n-1d4754fd1f9cbea54becccb9beb796c4" class="node node-entity kind-entity">
+<rect x="24" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="34" y="42">PStateMachine/SM-ANOMALY</text>
+<text class="node-detail" x="34" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="34" y="70">key: SM-ANOMALY</text>
+<text class="node-detail" x="34" y="84">field = &quot;resolved_at&quot;</text>
+<text class="node-detail" x="34" y="98">id = &quot;SM-ANOMALY&quot;</text>
+<text class="node-detail" x="34" y="112">initial = &quot;detected&quot;</text>
+<text class="node-detail" x="34" y="126">name = &quot;Anomaly 异常&quot;</text>
+<text class="node-detail" x="34" y="140">states = [&quot;acp:PState/SM_ANOMALY__detected&quot;,&quot;acp:PState/SM_ANOMALY__resolved&quot;]</text>
+</g>
+<g id="n-f99c73ee52c7e4876d78159772ba2198" class="node node-entity kind-entity">
+<rect x="572" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="582" y="42">PStateMachine/SM-APPROVAL</text>
+<text class="node-detail" x="582" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="582" y="70">key: SM-APPROVAL</text>
+<text class="node-detail" x="582" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="582" y="98">id = &quot;SM-APPROVAL&quot;</text>
+<text class="node-detail" x="582" y="112">initial = &quot;pending&quot;</text>
+<text class="node-detail" x="582" y="126">name = &quot;Approval 审批&quot;</text>
+<text class="node-detail" x="582" y="140">states = [&quot;acp:PState/SM_APPROVAL__pending&quot;,&quot;acp:PState/SM_APPROVAL__approved&quot;,&quot;acp:PState/SM_APPROVAL__denied&quot;,&quot;acp:PState/SM_APPROVAL__expired&quot;,&quot;acp:PState/SM_APPROVAL__cancelled&quot;]</text>
+</g>
+<g id="n-7a1bf1fbcd59adef86282c59c6463e5a" class="node node-entity kind-entity">
+<rect x="1120" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="1130" y="42">PStateMachine/SM-CHANNEL</text>
+<text class="node-detail" x="1130" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="1130" y="70">key: SM-CHANNEL</text>
+<text class="node-detail" x="1130" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="1130" y="98">id = &quot;SM-CHANNEL&quot;</text>
+<text class="node-detail" x="1130" y="112">initial = &quot;stopped&quot;</text>
+<text class="node-detail" x="1130" y="126">name = &quot;Channel 通道&quot;</text>
+<text class="node-detail" x="1130" y="140">states = [&quot;acp:PState/SM_CHANNEL__stopped&quot;,&quot;acp:PState/SM_CHANNEL__running&quot;,&quot;acp:PState/SM_CHANNEL__failed&quot;]</text>
+</g>
+<g id="n-3d0cf09e890c547bf53ad345eb514d32" class="node node-entity kind-entity">
+<rect x="1668" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="1678" y="42">PStateMachine/SM-CHANNEL-BINDING</text>
+<text class="node-detail" x="1678" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="1678" y="70">key: SM-CHANNEL-BINDING</text>
+<text class="node-detail" x="1678" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="1678" y="98">id = &quot;SM-CHANNEL-BINDING&quot;</text>
+<text class="node-detail" x="1678" y="112">initial = &quot;active&quot;</text>
+<text class="node-detail" x="1678" y="126">name = &quot;ChannelBinding 绑定&quot;</text>
+<text class="node-detail" x="1678" y="140">states = [&quot;acp:PState/SM_CHANNEL_BINDING__active&quot;,&quot;acp:PState/SM_CHANNEL_BINDING__paused&quot;,&quot;acp:PState/SM_CHANNEL_BINDING__error&quot;]</text>
+</g>
+<g id="n-77df52d91a1fbb87c6a56e18469434b2" class="node node-entity kind-entity">
+<rect x="2216" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="2226" y="42">PStateMachine/SM-CONFIG-GENERATION</text>
+<text class="node-detail" x="2226" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="2226" y="70">key: SM-CONFIG-GENERATION</text>
+<text class="node-detail" x="2226" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="2226" y="98">id = &quot;SM-CONFIG-GENERATION&quot;</text>
+<text class="node-detail" x="2226" y="112">initial = &quot;candidate&quot;</text>
+<text class="node-detail" x="2226" y="126">name = &quot;配置代提交&quot;</text>
+<text class="node-detail" x="2226" y="140">states = [&quot;acp:PState/SM_CONFIG_GENERATION__candidate&quot;,&quot;acp:PState/SM_CONFIG_GENERATION__applied&quot;,&quot;acp:PState/SM_CONFIG_GENERATION__rejected&quot;,&quot;acp:PState/SM_CONFIG_GENERATION__conflict&quot;,&quot;acp:PState/SM_CONFIG_GENERATION__writeback_pending&quot;]</text>
+</g>
+<g id="n-cceae2b02ed04fc19dd16521488863b6" class="node node-entity kind-entity">
+<rect x="2764" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="2774" y="42">PStateMachine/SM-ESCALATION</text>
+<text class="node-detail" x="2774" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="2774" y="70">key: SM-ESCALATION</text>
+<text class="node-detail" x="2774" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="2774" y="98">id = &quot;SM-ESCALATION&quot;</text>
+<text class="node-detail" x="2774" y="112">initial = &quot;open&quot;</text>
+<text class="node-detail" x="2774" y="126">name = &quot;Escalation 升级生命周期&quot;</text>
+<text class="node-detail" x="2774" y="140">states = [&quot;acp:PState/SM_ESCALATION__open&quot;,&quot;acp:PState/SM_ESCALATION__notifying&quot;,&quot;acp:PState/SM_ESCALATION__awaiting_reply&quot;,&quot;acp:PState/SM_ESCALATION__nudged&quot;,&quot;acp:PState/SM_ESCALATION__resolved&quot;,&quot;acp:PState/SM_ESCALATION__expired&quot;,&quot;acp:PState/SM_ESCALATION__cancelled&quot;]</text>
+</g>
+<g id="n-308b7be44d7e436e3d19379454dc6a0d" class="node node-entity kind-entity">
+<rect x="3312" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="3322" y="42">PStateMachine/SM-EVENT-SUBSCRIPTION</text>
+<text class="node-detail" x="3322" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="3322" y="70">key: SM-EVENT-SUBSCRIPTION</text>
+<text class="node-detail" x="3322" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="3322" y="98">id = &quot;SM-EVENT-SUBSCRIPTION&quot;</text>
+<text class="node-detail" x="3322" y="112">initial = &quot;active&quot;</text>
+<text class="node-detail" x="3322" y="126">name = &quot;EventSubscription&quot;</text>
+<text class="node-detail" x="3322" y="140">states = [&quot;acp:PState/SM_EVENT_SUBSCRIPTION__active&quot;,&quot;acp:PState/SM_EVENT_SUBSCRIPTION__paused&quot;,&quot;acp:PState/SM_EVENT_SUBSCRIPTION__disabled&quot;]</text>
+</g>
+<g id="n-41d6ba425fce540bcb5efc26dd7c82ba" class="node node-entity kind-entity">
+<rect x="3860" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="3870" y="42">PStateMachine/SM-MESSAGE</text>
+<text class="node-detail" x="3870" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="3870" y="70">key: SM-MESSAGE</text>
+<text class="node-detail" x="3870" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="3870" y="98">id = &quot;SM-MESSAGE&quot;</text>
+<text class="node-detail" x="3870" y="112">initial = &quot;accepted&quot;</text>
+<text class="node-detail" x="3870" y="126">name = &quot;Message 出站消息&quot;</text>
+<text class="node-detail" x="3870" y="140">states = [&quot;acp:PState/SM_MESSAGE__accepted&quot;,&quot;acp:PState/SM_MESSAGE__reserved&quot;,&quot;acp:PState/SM_MESSAGE__sending&quot;,&quot;acp:PState/SM_MESSAGE__sent&quot;,&quot;acp:PState/SM_MESSAGE__delivered&quot;,&quot;acp:PState/SM_MESSAGE__retrying&quot;,&quot;acp:PState/SM_MESSAGE__failed&quot;,&quot;acp:PState/SM_MESSAGE__suppressed&quot;,&quot;acp:PState/SM_MESSAGE__duplicate&quot;,&quot;acp:PState/SM_MESSAGE__quota_exceeded&quot;,&quot;acp:PState/SM_MESSAGE__bounced&quot;,&quot;acp:PState/SM_MESSAGE__complained&quot;]</text>
+</g>
+<g id="n-b7d319f0fd5c0d39ca20b52facf8b854" class="node node-entity kind-entity">
+<rect x="4408" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="4418" y="42">PStateMachine/SM-PLAYBOOK-ITEM</text>
+<text class="node-detail" x="4418" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="4418" y="70">key: SM-PLAYBOOK-ITEM</text>
+<text class="node-detail" x="4418" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="4418" y="98">id = &quot;SM-PLAYBOOK-ITEM&quot;</text>
+<text class="node-detail" x="4418" y="112">initial = &quot;pending&quot;</text>
+<text class="node-detail" x="4418" y="126">name = &quot;Playbook 工作项（设计提案）&quot;</text>
+<text class="node-detail" x="4418" y="140">states = [&quot;acp:PState/SM_PLAYBOOK_ITEM__pending&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__dispatched&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__succeeded&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__failed&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__waiting&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__deadletter&quot;]</text>
+</g>
+<g id="n-826f301e133d54631cb10322f0917c74" class="node node-entity kind-entity">
+<rect x="4956" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="4966" y="42">PStateMachine/SM-PLAYBOOK-RUN</text>
+<text class="node-detail" x="4966" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="4966" y="70">key: SM-PLAYBOOK-RUN</text>
+<text class="node-detail" x="4966" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="4966" y="98">id = &quot;SM-PLAYBOOK-RUN&quot;</text>
+<text class="node-detail" x="4966" y="112">initial = &quot;queued&quot;</text>
+<text class="node-detail" x="4966" y="126">name = &quot;Playbook 运行生命周期（设计提案）&quot;</text>
+<text class="node-detail" x="4966" y="140">states = [&quot;acp:PState/SM_PLAYBOOK_RUN__queued&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__loading&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__running&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__completed&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__failed&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__stopped&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__unsupported&quot;]</text>
+</g>
+<g id="n-e066138dbde35b28fc98d2b7b66acbfd" class="node node-entity kind-entity">
+<rect x="5504" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="5514" y="42">PStateMachine/SM-SESSION</text>
+<text class="node-detail" x="5514" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="5514" y="70">key: SM-SESSION</text>
+<text class="node-detail" x="5514" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="5514" y="98">id = &quot;SM-SESSION&quot;</text>
+<text class="node-detail" x="5514" y="112">initial = &quot;provisioning&quot;</text>
+<text class="node-detail" x="5514" y="126">name = &quot;AgentSession 生命周期&quot;</text>
+<text class="node-detail" x="5514" y="140">states = [&quot;acp:PState/SM_SESSION__provisioning&quot;,&quot;acp:PState/SM_SESSION__idle&quot;,&quot;acp:PState/SM_SESSION__running&quot;,&quot;acp:PState/SM_SESSION__waiting&quot;,&quot;acp:PState/SM_SESSION__suspended&quot;,&quot;acp:PState/SM_SESSION__failed&quot;,&quot;acp:PState/SM_SESSION__closed&quot;]</text>
+</g>
+<g id="n-2c047a4706513afff6ae045ec7761df6" class="node node-entity kind-entity">
+<rect x="6052" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="6062" y="42">PStateMachine/SM-SUPERVISION-EPISODE</text>
+<text class="node-detail" x="6062" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="6062" y="70">key: SM-SUPERVISION-EPISODE</text>
+<text class="node-detail" x="6062" y="84">field = &quot;episode&quot;</text>
+<text class="node-detail" x="6062" y="98">id = &quot;SM-SUPERVISION-EPISODE&quot;</text>
+<text class="node-detail" x="6062" y="112">initial = &quot;active&quot;</text>
+<text class="node-detail" x="6062" y="126">name = &quot;监督 episode&quot;</text>
+<text class="node-detail" x="6062" y="140">states = [&quot;acp:PState/SM_SUPERVISION_EPISODE__active&quot;,&quot;acp:PState/SM_SUPERVISION_EPISODE__held&quot;,&quot;acp:PState/SM_SUPERVISION_EPISODE__completed&quot;]</text>
+</g>
+<g id="n-f17f80e92688ecb0a5c2a2fea439f1dd" class="node node-entity kind-entity">
+<rect x="6600" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="6610" y="42">PStateMachine/SM-TRIGGER</text>
+<text class="node-detail" x="6610" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="6610" y="70">key: SM-TRIGGER</text>
+<text class="node-detail" x="6610" y="84">field = &quot;enabled + state&quot;</text>
+<text class="node-detail" x="6610" y="98">id = &quot;SM-TRIGGER&quot;</text>
+<text class="node-detail" x="6610" y="112">initial = &quot;active&quot;</text>
+<text class="node-detail" x="6610" y="126">name = &quot;Trigger 派生状态&quot;</text>
+<text class="node-detail" x="6610" y="140">states = [&quot;acp:PState/SM_TRIGGER__active&quot;,&quot;acp:PState/SM_TRIGGER__disabled&quot;,&quot;acp:PState/SM_TRIGGER__completed&quot;,&quot;acp:PState/SM_TRIGGER__expired&quot;]</text>
+</g>
+<g id="n-f803aedd6494dd33fa6fe84a94b4f058" class="node node-entity kind-entity">
+<rect x="7148" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="7158" y="42">PStateMachine/SM-TURN</text>
+<text class="node-detail" x="7158" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="7158" y="70">key: SM-TURN</text>
+<text class="node-detail" x="7158" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="7158" y="98">id = &quot;SM-TURN&quot;</text>
+<text class="node-detail" x="7158" y="112">initial = &quot;queued&quot;</text>
+<text class="node-detail" x="7158" y="126">name = &quot;Turn 回合&quot;</text>
+<text class="node-detail" x="7158" y="140">states = [&quot;acp:PState/SM_TURN__queued&quot;,&quot;acp:PState/SM_TURN__running&quot;,&quot;acp:PState/SM_TURN__succeeded&quot;,&quot;acp:PState/SM_TURN__failed&quot;,&quot;acp:PState/SM_TURN__cancelled&quot;]</text>
+</g>
+<g id="n-022f1fd5cdb070b0969c4405c47be993" class="node node-entity kind-entity">
+<rect x="7696" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="7706" y="42">PStateMachine/SM-WEBHOOK-DELIVERY</text>
+<text class="node-detail" x="7706" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="7706" y="70">key: SM-WEBHOOK-DELIVERY</text>
+<text class="node-detail" x="7706" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="7706" y="98">id = &quot;SM-WEBHOOK-DELIVERY&quot;</text>
+<text class="node-detail" x="7706" y="112">initial = &quot;received&quot;</text>
+<text class="node-detail" x="7706" y="126">name = &quot;WebhookDelivery 投递&quot;</text>
+<text class="node-detail" x="7706" y="140">states = [&quot;acp:PState/SM_WEBHOOK_DELIVERY__received&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__verified&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__rejected&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__duplicate&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__matched&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__no_match&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__failed&quot;]</text>
+</g>
+<g id="n-76766fc6601696e9cd5611097eefd15e" class="node node-entity kind-entity">
+<rect x="8244" y="24" width="520" height="128" rx="4" />
+<text class="node-label" x="8254" y="42">PStateMachine/SM-WEBHOOK-ENDPOINT</text>
+<text class="node-detail" x="8254" y="56">type: acp:PStateMachine</text>
+<text class="node-detail" x="8254" y="70">key: SM-WEBHOOK-ENDPOINT</text>
+<text class="node-detail" x="8254" y="84">field = &quot;status&quot;</text>
+<text class="node-detail" x="8254" y="98">id = &quot;SM-WEBHOOK-ENDPOINT&quot;</text>
+<text class="node-detail" x="8254" y="112">initial = &quot;active&quot;</text>
+<text class="node-detail" x="8254" y="126">name = &quot;WebhookEndpoint&quot;</text>
+<text class="node-detail" x="8254" y="140">states = [&quot;acp:PState/SM_WEBHOOK_ENDPOINT__active&quot;,&quot;acp:PState/SM_WEBHOOK_ENDPOINT__paused&quot;,&quot;acp:PState/SM_WEBHOOK_ENDPOINT__disabled&quot;]</text>
+</g>
+</g>
+</svg>

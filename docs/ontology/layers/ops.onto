@@ -1,0 +1,85 @@
+// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
+// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+namespace acp
+
+// ── 静态本体：资源类 ──
+enum AuditLogSurface { FILE, API, MCP, CLI, WS }
+enum AuditLogResult { OK, REJECTED, ERROR }
+enum ConfigGenerationProvider { FILE, DB }
+enum ConfigGenerationSurface { FILE, API, MCP }
+enum ConfigGenerationStatus { APPLIED, REJECTED, CONFLICT, WRITEBACK_PENDING }
+// 外部引用（完整定义在 acp.onto）
+type Workspace {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Environment {
+  id: string! @key
+}
+
+// ops · docs/03-domain-model.md §9 AuditLog
+type AuditLog {
+  id: string! @key
+  actor: string!
+  surface: AuditLogSurface!
+  resource: string!
+  action: string!
+  result: AuditLogResult!
+  request_id: string?
+  occurred_at: datetime!
+}
+
+// ops · docs/03-domain-model.md §9 UsageRecord
+type UsageRecord {
+  workspace_id: string!
+  session_id: string?
+  day: string!
+  active_minutes: int!
+  turns: int!
+  tokens: json?
+  messages: int?
+  webhook_deliveries: int?
+}
+
+// ops · docs/03-domain-model.md §9 Quota
+type Quota {
+  workspace_id: string!
+  max_sessions: int!
+  max_daily_turns: int!
+  max_daily_messages: int!
+  max_concurrency: int!
+}
+
+// ops · docs/02-architecture.md §5.2; docs/14-config-reference.md
+type ConfigGeneration {
+  generation: int!
+  provider: ConfigGenerationProvider!
+  surface: ConfigGenerationSurface!
+  file_hash: string?
+  status: ConfigGenerationStatus!
+  keys: list<string>?
+  conflicts: json?
+  applied_at: datetime!
+  previous_generation: int?
+}
+
+// ── 静态本体：关系（from:to → src/dst） ──
+// R-WS-ENV composition · 一个工作区可有多个环境；环境随工作区删除而失效。
+relation has: Workspace -> Environment { src: 0..*, dst: 1..1 }
+
+// R-WS-AUDIT composition · 所有写面都落审计。
+relation records: Workspace -> AuditLog { src: 0..*, dst: 1..1 }
+
+// R-WS-USAGE composition · 按 workspace/session/day 聚合用量。
+relation aggregates: Workspace -> UsageRecord { src: 0..*, dst: 1..1 }
+
+// R-WS-QUOTA composition · 每个工作区一份硬配额。
+relation limits: Workspace -> Quota { src: 0..1, dst: 0..1 }
+
+// R-WS-CONFIG composition · 配置提交按工作区/环境计代。
+relation commits: Workspace -> ConfigGeneration { src: 0..*, dst: 1..1 }
+
+// R-ENV-CONFIG association · generation 与 applied.json 按环境隔离。
+relation isolates: Environment -> ConfigGeneration { src: 0..*, dst: 1..1 }

@@ -1,0 +1,670 @@
+// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
+// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+namespace acp
+
+// ── 静态本体：资源类 ──
+enum WorkspacePlan { FREE, PRO, ENTERPRISE }
+enum EnvironmentMode { DEV, TEST, UAT, PROD }
+enum EnvironmentStatus { ACTIVE, ARCHIVED }
+enum MembershipRole { OWNER, ADMIN, OPERATOR, VIEWER }
+enum MCPTokenPreset { MCP_SELF, MCP_OPERATOR, MCP_ADMIN }
+enum MCPTokenStatus { ACTIVE, REVOKED, EXPIRED }
+enum AgentAccessMode { MANAGED, GATEWAY, BOTH }
+enum AgentStatus { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
+enum PluginKind { CHANNEL, NOTIFIER }
+enum PluginIntegration { BUILTIN, SOURCE, PROCESS }
+enum PluginProtocol { ACP_CHANNEL_1, ACP_SENTINEL_NOTIFIER_1 }
+enum PluginStatus { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
+enum AgentSessionStatus { PROVISIONING, IDLE, RUNNING, WAITING, SUSPENDED, FAILED, CLOSED }
+enum AgentSessionMode { MANAGED, GATEWAY }
+enum AgentSessionWaitReason { ASK_USER, PERMISSION, CHANNEL_REPLY, SUPERVISION, EMPTY }
+enum AgentSessionPermissionPolicy { APPROVE_ALL, APPROVE_READS, DENY_ALL }
+enum TurnStatus { QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED }
+enum TurnSource { API, WEB, TRIGGER, WEBHOOK, CHANNEL, EMAIL, SUPERVISION, SUPERVISION_REPLY, APPROVAL_REPLY }
+enum TriggerType { SCHEDULE, WEBHOOK, MANUAL }
+enum TriggerPayloadMode { JSON_BLOCK, TEMPLATE_ONLY, RAW }
+enum TriggerMisfirePolicy { SKIP, RUN_ONCE, RUN_ALL }
+enum TriggerRunStatus { QUEUED, INJECTED, SKIPPED, FAILED, COMPLETED }
+enum WebhookEndpointStatus { ACTIVE, PAUSED, DISABLED }
+enum WebhookDeliveryStatus { RECEIVED, VERIFIED, REJECTED, DUPLICATE, MATCHED, NO_MATCH, FAILED }
+enum SenderType { EMAIL, WEBHOOK }
+enum SenderStatus { ACTIVE, VERIFIED, FAILED, DISABLED }
+enum SenderPoolType { EMAIL, WEBHOOK }
+enum SenderPoolPolicy { ROUND_ROBIN, WEIGHTED, LEAST_USED }
+enum MessageKind { EMAIL, WEBHOOK }
+enum MessageStatus { ACCEPTED, RESERVED, SENDING, SENT, DELIVERED, RETRYING, FAILED, SUPPRESSED, DUPLICATE, QUOTA_EXCEEDED, BOUNCED, COMPLAINED }
+enum SuppressionReason { HARD_BOUNCE, COMPLAINT, MANUAL, UNSUBSCRIBE }
+enum ChannelDirection { BIDIRECTIONAL, OUTBOUND_ONLY }
+enum ChannelStatus { RUNNING, STOPPED, FAILED }
+enum ChannelBindingDirection { INBOUND, OUTBOUND, BOTH }
+enum ChannelBindingStatus { ACTIVE, PAUSED, ERROR }
+enum SupervisionStateCompletedBy { AGENT, HUMAN }
+enum AnomalyKind { RESPONSE_TIMEOUT, RESPONSE_DUPLICATE }
+enum AnomalyAction { NOTIFY, CANCEL, NUDGE, ESCALATE, NONE }
+enum EscalationKind { BLOCKER, HEARTBEAT, LOOP, QUESTION, PERMISSION }
+enum EscalationStatus { OPEN, NOTIFYING, AWAITING_REPLY, NUDGED, RESOLVED, EXPIRED, CANCELLED }
+enum EscalationResolution { COMPLETED, SUPERSEDED, EXPIRED, CANCELLED, RESOLVED }
+enum EscalationNotificationStatus { PENDING, SENT, FAILED }
+enum ApprovalKind { PERMISSION, ESCALATION_DECISION, DESTRUCTIVE_ACTION }
+enum ApprovalStatus { PENDING, APPROVED, DENIED, EXPIRED, CANCELLED }
+enum EventSubscriptionStatus { ACTIVE, PAUSED, DISABLED }
+enum AuditLogSurface { FILE, API, MCP, CLI, WS }
+enum AuditLogResult { OK, REJECTED, ERROR }
+enum ConfigGenerationProvider { FILE, DB }
+enum ConfigGenerationSurface { FILE, API, MCP }
+enum ConfigGenerationStatus { APPLIED, REJECTED, CONFLICT, WRITEBACK_PENDING }
+enum SecretRefScheme { ENV, FILE }
+enum PlaybookRuntime { PYTHON }
+enum PlaybookTargetPolicy { EXISTING_SESSIONS, CONFIGURED_AGENTS }
+enum PlaybookVersionStatus { INSTALLED, ENABLED, DISABLED, REVOKED }
+enum PlaybookRunStatus { QUEUED, LOADING, RUNNING, COMPLETED, FAILED, STOPPED, UNSUPPORTED }
+enum PlaybookItemStatus { PENDING, DISPATCHED, SUCCEEDED, FAILED, WAITING, DEADLETTER }
+// tenancy · docs/03-domain-model.md §2 Workspace
+type Workspace {
+  id: string! @key
+  name: string!
+  plan: WorkspacePlan!
+  data_region: string?
+  created_at: datetime!
+}
+
+// tenancy · docs/03-domain-model.md §2 Environment
+type Environment {
+  id: string! @key
+  workspace_id: string!
+  mode: EnvironmentMode!
+  name: string!
+  is_production: bool!
+  data_region: string?
+  status: EnvironmentStatus!
+  created_at: datetime!
+}
+
+// identity · docs/03-domain-model.md §2 User / Membership
+type User {
+  id: string! @key
+  email: string!
+  display_name: string?
+}
+
+// identity · docs/03-domain-model.md §2 User / Membership
+type Membership {
+  user_id: string!
+  workspace_id: string!
+  role: MembershipRole!
+  created_at: datetime!
+}
+
+// identity · docs/03-domain-model.md §2 APIKey
+type APIKey {
+  id: string! @key
+  environment_id: string!
+  prefix: string!
+  hash: string!
+  scopes: list<string>!
+  expires_at: datetime?
+  last_used_at: datetime?
+}
+
+// identity · docs/09-config-and-mcp.md §5.4; docs/11-prd.md FR-MCP1/3
+type MCPToken {
+  id: string! @key
+  session_id: string!
+  preset: MCPTokenPreset!
+  scopes: list<string>!
+  token_hash: string!
+  expires_at: datetime?
+  status: MCPTokenStatus!
+}
+
+// agent · docs/03-domain-model.md §3 Agent
+type Agent {
+  id: string! @key
+  key: string!
+  name: string!
+  adapter: string!
+  argv: list<string>!
+  cwd: string!
+  env_allow: list<string>?
+  env_block: list<string>?
+  auth_ref: string?
+  capabilities: json?
+  access_mode: AgentAccessMode!
+  status: AgentStatus!
+  last_error: string?
+}
+
+// agent · docs/03-domain-model.md §3 Plugin
+type Plugin {
+  key: string!
+  kind: PluginKind!
+  integration: PluginIntegration!
+  version: string!
+  protocol: PluginProtocol?
+  entrypoint: list<string>?
+  platforms: list<string>?
+  capabilities: json?
+  config_schema: string?
+  limits: json?
+  status: PluginStatus!
+  enabled: bool!
+}
+
+// session · docs/03-domain-model.md §3 AgentSession
+type AgentSession {
+  id: string! @key
+  key: string!
+  workspace_id: string!
+  environment_id: string!
+  agent_id: string!
+  name: string!
+  status: AgentSessionStatus!
+  mode: AgentSessionMode!
+  wait_reason: AgentSessionWaitReason?
+  runtime_node: string?
+  acp_session_id: string?
+  workdir: string!
+  permission_policy: AgentSessionPermissionPolicy!
+  supervision_enabled: bool!
+  supervision_state: json?
+  metadata: json?
+  usage: json?
+  created_at: datetime!
+  updated_at: datetime!
+  last_active_at: datetime?
+  closed_at: datetime?
+}
+
+// session · docs/03-domain-model.md §3 Turn
+type Turn {
+  id: string! @key
+  session_id: string!
+  status: TurnStatus!
+  source: TurnSource!
+  input: json!
+  output: json?
+  error: json?
+  idempotency_key: string?
+  queued_at: datetime!
+  started_at: datetime?
+  ended_at: datetime?
+  trace_id: string!
+}
+
+// automation · docs/03-domain-model.md §4 Trigger
+type Trigger {
+  id: string! @key
+  key: string!
+  name: string!
+  type_: TriggerType!
+  target: json!
+  schedule: json?
+  webhook_filter: json?
+  prompt_template: string!
+  payload_mode: TriggerPayloadMode!
+  enabled: bool!
+  misfire_policy: TriggerMisfirePolicy!
+  limits: json?
+  state: json?
+}
+
+// automation · docs/05-mechanisms.md §1.7; docs/11-prd.md FR-TR7
+type TriggerRun {
+  id: string! @key
+  trigger_id: string!
+  status: TriggerRunStatus!
+  scheduled_for: datetime?
+  catch_up: bool!
+  turn_id: string?
+  session_id: string?
+  error: string?
+  started_at: datetime!
+  finished_at: datetime?
+}
+
+// automation · docs/03-domain-model.md §4 WebhookEndpoint
+type WebhookEndpoint {
+  id: string! @key
+  name: string!
+  key: string!
+  secret: string!
+  allowed_methods: list<string>!
+  max_body_bytes: int!
+  signature_header: string!
+  timestamp_header: string!
+  dedup_window_seconds: int!
+  rate_limit: json?
+  ip_allowlist: list<string>?
+  status: WebhookEndpointStatus!
+}
+
+// automation · docs/03-domain-model.md §4 WebhookDelivery
+type WebhookDelivery {
+  id: string! @key
+  endpoint_id: string!
+  status: WebhookDeliveryStatus!
+  request: json!
+  signature_ok: bool!
+  matched_triggers: list<string>?
+  error: json?
+  received_at: datetime!
+}
+
+// delivery · docs/03-domain-model.md §5 Sender
+type Sender {
+  id: string! @key
+  type_: SenderType!
+  name: string!
+  enabled: bool!
+  daily_limit: int!
+  spec: json!
+  status: SenderStatus!
+  last_error: string?
+}
+
+// delivery · docs/03-domain-model.md §5 SenderPool
+type SenderPool {
+  id: string! @key
+  type_: SenderPoolType!
+  sender_ids: list<string>!
+  policy: SenderPoolPolicy!
+  weights: json?
+  fallback_sender_id: string?
+}
+
+// delivery · docs/03-domain-model.md §5 Message
+type Message {
+  id: string! @key
+  kind: MessageKind!
+  sender_id: string?
+  pool_id: string?
+  status: MessageStatus!
+  target: json!
+  conversation_token: string?
+  provider_message_id: string?
+  attempts: json?
+  idempotency_key: string?
+  error: json?
+  created_at: datetime!
+  updated_at: datetime!
+}
+
+// delivery · docs/03-domain-model.md §5 Suppression
+type Suppression {
+  address: string!
+  reason: SuppressionReason!
+  created_at: datetime!
+  source: string!
+}
+
+// channel · docs/03-domain-model.md §6 Channel
+type Channel {
+  id: string! @key
+  kind: string!
+  name: string!
+  plugin: string!
+  plugin_version: string!
+  config: json?
+  direction: ChannelDirection!
+  credential_ref: string?
+  status: ChannelStatus!
+  health: json?
+  capabilities: json?
+}
+
+// channel · docs/03-domain-model.md §6 ChannelBinding
+type ChannelBinding {
+  id: string! @key
+  channel_id: string!
+  session_id: string!
+  target: json!
+  direction: ChannelBindingDirection!
+  status: ChannelBindingStatus!
+  allowlist: list<string>?
+  last_inbound_at: datetime?
+  last_outbound_at: datetime?
+}
+
+// supervision · docs/03-domain-model.md §7 SupervisionPolicy
+type SupervisionPolicy {
+  enabled: bool!
+  classify_after_seconds: int!
+  max_nudges: int!
+  escalate_on_hard_blocker: bool!
+  notify_order: list<string>!
+  modules: json!
+  classifier_enabled: bool!
+  classifier_model: string?
+  allow_resume_from_reply: bool!
+  quiet_hours: json?
+  response_timeout: json?
+  response_duplicate: json?
+  nudge_append: string?
+}
+
+// supervision · docs/03-domain-model.md §7 SupervisionState
+type SupervisionState {
+  held: bool!
+  episode_id: string?
+  nudge_count: int!
+  last_report_sig: string?
+  last_evaluated_at: datetime?
+  completed_at: datetime?
+  completed_by: SupervisionStateCompletedBy?
+  completion_summary: string?
+  completion_pending_turn_id: string?
+}
+
+// supervision · docs/03-domain-model.md §7 Anomaly
+type Anomaly {
+  id: string! @key
+  kind: AnomalyKind!
+  session_id: string!
+  turn_id: string?
+  detail: json?
+  action: AnomalyAction?
+  detected_at: datetime!
+  resolved_at: datetime?
+}
+
+// supervision · docs/03-domain-model.md §7 Escalation
+type Escalation {
+  id: string! @key
+  session_id: string!
+  kind: EscalationKind!
+  status: EscalationStatus!
+  resolution: EscalationResolution?
+  reason: string?
+  question: string?
+  token: string?
+  notifications: json?
+  reply: json?
+  created_at: datetime!
+  updated_at: datetime!
+  resolved_at: datetime?
+}
+
+// supervision · docs/05-mechanisms.md §5.6
+type EscalationNotification {
+  id: string! @key
+  escalation_id: string!
+  channel: string!
+  target: string?
+  provider_message_id: string?
+  thread_anchor: string?
+  status: EscalationNotificationStatus!
+  error: string?
+}
+
+// supervision · docs/03-domain-model.md §7 Approval
+type Approval {
+  id: string! @key
+  session_id: string!
+  turn_id: string?
+  kind: ApprovalKind!
+  request: json!
+  status: ApprovalStatus!
+  decided_by: string?
+  decided_at: datetime?
+  expires_at: datetime!
+}
+
+// events · docs/03-domain-model.md §8 Event
+type Event {
+  id: string! @key
+  seq: int!
+  workspace_id: string!
+  environment_id: string!
+  session_id: string?
+  turn_id: string?
+  type_: string!
+  occurred_at: datetime!
+  data: json!
+  trace_id: string!
+}
+
+// events · docs/03-domain-model.md §8 EventSubscription
+type EventSubscription {
+  id: string! @key
+  url: string!
+  event_types: list<string>!
+  secret: string!
+  status: EventSubscriptionStatus!
+  failure_count: int?
+  last_error: string?
+}
+
+// ops · docs/03-domain-model.md §9 AuditLog
+type AuditLog {
+  id: string! @key
+  actor: string!
+  surface: AuditLogSurface!
+  resource: string!
+  action: string!
+  result: AuditLogResult!
+  request_id: string?
+  occurred_at: datetime!
+}
+
+// ops · docs/03-domain-model.md §9 UsageRecord
+type UsageRecord {
+  workspace_id: string!
+  session_id: string?
+  day: string!
+  active_minutes: int!
+  turns: int!
+  tokens: json?
+  messages: int?
+  webhook_deliveries: int?
+}
+
+// ops · docs/03-domain-model.md §9 Quota
+type Quota {
+  workspace_id: string!
+  max_sessions: int!
+  max_daily_turns: int!
+  max_daily_messages: int!
+  max_concurrency: int!
+}
+
+// ops · docs/02-architecture.md §5.2; docs/14-config-reference.md
+type ConfigGeneration {
+  generation: int!
+  provider: ConfigGenerationProvider!
+  surface: ConfigGenerationSurface!
+  file_hash: string?
+  status: ConfigGenerationStatus!
+  keys: list<string>?
+  conflicts: json?
+  applied_at: datetime!
+  previous_generation: int?
+}
+
+// identity · docs/14-config-reference.md; docs/11-prd.md FR-CFG11
+type SecretRef {
+  scheme: SecretRefScheme!
+  reference: string!
+  purpose: string?
+}
+
+// automation · docs/reports/playbook-python-mcp-research-20261206.md
+type Playbook {
+  key: string!
+  name: string!
+  current_version: string!
+  runtime: PlaybookRuntime!
+  enabled: bool!
+  target_policy: PlaybookTargetPolicy!
+  created_by: string!
+  created_at: datetime!
+}
+
+// automation · docs/reports/playbook-python-mcp-research-20261206.md
+type PlaybookVersion {
+  key: string!
+  version: string!
+  source_sha256: string!
+  requirements_sha256: string?
+  runtime: string!
+  runtime_fingerprint: string?
+  status: PlaybookVersionStatus!
+  created_at: datetime!
+  approved_by: string?
+}
+
+// session · docs/reports/playbook-python-mcp-research-20261206.md
+type PlaybookRun {
+  run_id: string!
+  playbook_key: string!
+  version: string!
+  source_sha256: string!
+  workspace_id: string!
+  environment_id: string!
+  status: PlaybookRunStatus!
+  args: json?
+  dispatched: int!
+  dead_lettered: int!
+  executor: string!
+  created_by: string!
+  created_at: datetime!
+  started_at: datetime?
+  finished_at: datetime?
+  error: json?
+  idempotency_key: string?
+}
+
+// session · docs/reports/playbook-python-mcp-research-20261206.md
+type PlaybookItem {
+  run_id: string!
+  item_key: string!
+  input: json?
+  status: PlaybookItemStatus!
+  agent_key: string?
+  session_id: string?
+  turn_id: string?
+  attempts: int!
+  last_error: string?
+  updated_at: datetime!
+}
+
+// ── 静态本体：关系（from:to → src/dst） ──
+
+
+// ── 过程本体：状态机 ──
+type PStateMachine {
+  id: string! @key
+  name: string!
+  field: string!
+  initial: string?
+  states: list<PState>?
+}
+type PState {
+  id: string! @key
+  name: string!
+}
+type PTransition {
+  id: string! @key
+  to: list<PState>?
+}
+relation has_state: PStateMachine -> PState { src: 0..*, dst: 0..1 }
+relation transition_to: PTransition -> PState { src: 0..*, dst: 0..* }
+
+entity SM_SESSION__provisioning: PState { id = "SM_SESSION__provisioning" name = "provisioning" }  // 正在启动进程或恢复会话
+entity SM_SESSION__idle: PState { id = "SM_SESSION__idle" name = "idle" }  // 进程就绪且无活跃回合
+entity SM_SESSION__running: PState { id = "SM_SESSION__running" name = "running" }  // 有活跃回合正在执行
+entity SM_SESSION__waiting: PState { id = "SM_SESSION__waiting" name = "waiting" }  // 回合结束且等待输入/回复；wait_reason 说明在等什么
+entity SM_SESSION__suspended: PState { id = "SM_SESSION__suspended" name = "suspended" }  // 进程已回收；会话记录与升级保留，可 resume
+entity SM_SESSION__failed: PState { id = "SM_SESSION__failed" name = "failed" }  // 不可恢复错误；需显式 retry 或下一次输入
+entity SM_SESSION__closed: PState { id = "SM_SESSION__closed" name = "closed" }  // 会话已关闭
+entity SM_SESSION: PStateMachine { id = "SM-SESSION" name = "AgentSession 生命周期" field = "status" initial = "provisioning" states = [SM_SESSION__provisioning, SM_SESSION__idle, SM_SESSION__running, SM_SESSION__waiting, SM_SESSION__suspended, SM_SESSION__failed, SM_SESSION__closed] }
+entity SM_TURN__queued: PState { id = "SM_TURN__queued" name = "queued" }  // 已入队，等待活跃槽
+entity SM_TURN__running: PState { id = "SM_TURN__running" name = "running" }  // agent 正在处理
+entity SM_TURN__succeeded: PState { id = "SM_TURN__succeeded" name = "succeeded" }  // 正常结束；带 stop_reason
+entity SM_TURN__failed: PState { id = "SM_TURN__failed" name = "failed" }  // 失败；带类型化错误
+entity SM_TURN__cancelled: PState { id = "SM_TURN__cancelled" name = "cancelled" }  // 用户取消或超时取消
+entity SM_TURN: PStateMachine { id = "SM-TURN" name = "Turn 回合" field = "status" initial = "queued" states = [SM_TURN__queued, SM_TURN__running, SM_TURN__succeeded, SM_TURN__failed, SM_TURN__cancelled] }
+entity SM_ESCALATION__open: PState { id = "SM_ESCALATION__open" name = "open" }  // 判定需要人，尚未开始通知
+entity SM_ESCALATION__notifying: PState { id = "SM_ESCALATION__notifying" name = "notifying" }  // 选择 Notifier 并投递中
+entity SM_ESCALATION__awaiting_reply: PState { id = "SM_ESCALATION__awaiting_reply" name = "awaiting_reply" }  // 至少一个通知送达，等待人回复
+entity SM_ESCALATION__nudged: PState { id = "SM_ESCALATION__nudged" name = "nudged" }  // 已再次催办，继续等待
+entity SM_ESCALATION__resolved: PState { id = "SM_ESCALATION__resolved" name = "resolved" }  // 收到回复/人工解决/完成声明关闭
+entity SM_ESCALATION__expired: PState { id = "SM_ESCALATION__expired" name = "expired" }  // 超过 expires_at
+entity SM_ESCALATION__cancelled: PState { id = "SM_ESCALATION__cancelled" name = "cancelled" }  // 会话关闭/用户停止监督
+entity SM_ESCALATION: PStateMachine { id = "SM-ESCALATION" name = "Escalation 升级生命周期" field = "status" initial = "open" states = [SM_ESCALATION__open, SM_ESCALATION__notifying, SM_ESCALATION__awaiting_reply, SM_ESCALATION__nudged, SM_ESCALATION__resolved, SM_ESCALATION__expired, SM_ESCALATION__cancelled] }
+entity SM_APPROVAL__pending: PState { id = "SM_APPROVAL__pending" name = "pending" }  // 等待人工或策略决定
+entity SM_APPROVAL__approved: PState { id = "SM_APPROVAL__approved" name = "approved" }  // 允许执行
+entity SM_APPROVAL__denied: PState { id = "SM_APPROVAL__denied" name = "denied" }  // 拒绝执行
+entity SM_APPROVAL__expired: PState { id = "SM_APPROVAL__expired" name = "expired" }  // 超时默认 deny
+entity SM_APPROVAL__cancelled: PState { id = "SM_APPROVAL__cancelled" name = "cancelled" }  // 回合结束撤销未决
+entity SM_APPROVAL: PStateMachine { id = "SM-APPROVAL" name = "Approval 审批" field = "status" initial = "pending" states = [SM_APPROVAL__pending, SM_APPROVAL__approved, SM_APPROVAL__denied, SM_APPROVAL__expired, SM_APPROVAL__cancelled] }
+entity SM_MESSAGE__accepted: PState { id = "SM_MESSAGE__accepted" name = "accepted" }  // 已接收，尚未预留配额
+entity SM_MESSAGE__reserved: PState { id = "SM_MESSAGE__reserved" name = "reserved" }  // 配额已预留，准备投递
+entity SM_MESSAGE__sending: PState { id = "SM_MESSAGE__sending" name = "sending" }  // 投递中
+entity SM_MESSAGE__sent: PState { id = "SM_MESSAGE__sent" name = "sent" }  // 投递方已接受
+entity SM_MESSAGE__delivered: PState { id = "SM_MESSAGE__delivered" name = "delivered" }  // 确认送达（email provider / webhook 2xx）
+entity SM_MESSAGE__retrying: PState { id = "SM_MESSAGE__retrying" name = "retrying" }  // 可重试失败，等待退避
+entity SM_MESSAGE__failed: PState { id = "SM_MESSAGE__failed" name = "failed" }  // 重试耗尽或不可重试
+entity SM_MESSAGE__suppressed: PState { id = "SM_MESSAGE__suppressed" name = "suppressed" }  // email 命中抑制名单
+entity SM_MESSAGE__duplicate: PState { id = "SM_MESSAGE__duplicate" name = "duplicate" }  // 幂等重复，不投递
+entity SM_MESSAGE__quota_exceeded: PState { id = "SM_MESSAGE__quota_exceeded" name = "quota_exceeded" }  // 配额不足，不投递
+entity SM_MESSAGE__bounced: PState { id = "SM_MESSAGE__bounced" name = "bounced" }  // 邮件退信
+entity SM_MESSAGE__complained: PState { id = "SM_MESSAGE__complained" name = "complained" }  // 邮件投诉
+entity SM_MESSAGE: PStateMachine { id = "SM-MESSAGE" name = "Message 出站消息" field = "status" initial = "accepted" states = [SM_MESSAGE__accepted, SM_MESSAGE__reserved, SM_MESSAGE__sending, SM_MESSAGE__sent, SM_MESSAGE__delivered, SM_MESSAGE__retrying, SM_MESSAGE__failed, SM_MESSAGE__suppressed, SM_MESSAGE__duplicate, SM_MESSAGE__quota_exceeded, SM_MESSAGE__bounced, SM_MESSAGE__complained] }
+entity SM_WEBHOOK_DELIVERY__received: PState { id = "SM_WEBHOOK_DELIVERY__received" name = "received" }  // 请求已接收，等待验签/去重
+entity SM_WEBHOOK_DELIVERY__verified: PState { id = "SM_WEBHOOK_DELIVERY__verified" name = "verified" }  // 签名与时间窗通过
+entity SM_WEBHOOK_DELIVERY__rejected: PState { id = "SM_WEBHOOK_DELIVERY__rejected" name = "rejected" }  // 验签/限流/超限失败
+entity SM_WEBHOOK_DELIVERY__duplicate: PState { id = "SM_WEBHOOK_DELIVERY__duplicate" name = "duplicate" }  // 命中去重，返回原 delivery
+entity SM_WEBHOOK_DELIVERY__matched: PState { id = "SM_WEBHOOK_DELIVERY__matched" name = "matched" }  // 至少匹配一个触发器
+entity SM_WEBHOOK_DELIVERY__no_match: PState { id = "SM_WEBHOOK_DELIVERY__no_match" name = "no_match" }  // 无匹配；不是错误，可重放
+entity SM_WEBHOOK_DELIVERY__failed: PState { id = "SM_WEBHOOK_DELIVERY__failed" name = "failed" }  // 匹配后入队失败
+entity SM_WEBHOOK_DELIVERY: PStateMachine { id = "SM-WEBHOOK-DELIVERY" name = "WebhookDelivery 投递" field = "status" initial = "received" states = [SM_WEBHOOK_DELIVERY__received, SM_WEBHOOK_DELIVERY__verified, SM_WEBHOOK_DELIVERY__rejected, SM_WEBHOOK_DELIVERY__duplicate, SM_WEBHOOK_DELIVERY__matched, SM_WEBHOOK_DELIVERY__no_match, SM_WEBHOOK_DELIVERY__failed] }
+entity SM_CHANNEL__stopped: PState { id = "SM_CHANNEL__stopped" name = "stopped" }  // 插件未运行
+entity SM_CHANNEL__running: PState { id = "SM_CHANNEL__running" name = "running" }  // 插件已启动并心跳正常
+entity SM_CHANNEL__failed: PState { id = "SM_CHANNEL__failed" name = "failed" }  // 插件崩溃/版本不兼容
+entity SM_CHANNEL: PStateMachine { id = "SM-CHANNEL" name = "Channel 通道" field = "status" initial = "stopped" states = [SM_CHANNEL__stopped, SM_CHANNEL__running, SM_CHANNEL__failed] }
+entity SM_CHANNEL_BINDING__active: PState { id = "SM_CHANNEL_BINDING__active" name = "active" }  // 绑定生效
+entity SM_CHANNEL_BINDING__paused: PState { id = "SM_CHANNEL_BINDING__paused" name = "paused" }  // 暂停入站/出站
+entity SM_CHANNEL_BINDING__error: PState { id = "SM_CHANNEL_BINDING__error" name = "error" }  // 投递失败或平台错误
+entity SM_CHANNEL_BINDING: PStateMachine { id = "SM-CHANNEL-BINDING" name = "ChannelBinding 绑定" field = "status" initial = "active" states = [SM_CHANNEL_BINDING__active, SM_CHANNEL_BINDING__paused, SM_CHANNEL_BINDING__error] }
+entity SM_TRIGGER__active: PState { id = "SM_TRIGGER__active" name = "active" }  // enabled=true 且未 completed/expired
+entity SM_TRIGGER__disabled: PState { id = "SM_TRIGGER__disabled" name = "disabled" }  // enabled=false；可重新启用
+entity SM_TRIGGER__completed: PState { id = "SM_TRIGGER__completed" name = "completed" }  // one-shot 已执行或达到 max_runs
+entity SM_TRIGGER__expired: PState { id = "SM_TRIGGER__expired" name = "expired" }  // expires_at 已过
+entity SM_TRIGGER: PStateMachine { id = "SM-TRIGGER" name = "Trigger 派生状态" field = "enabled + state" initial = "active" states = [SM_TRIGGER__active, SM_TRIGGER__disabled, SM_TRIGGER__completed, SM_TRIGGER__expired] }
+entity SM_CONFIG_GENERATION__candidate: PState { id = "SM_CONFIG_GENERATION__candidate" name = "candidate" }  // 候选快照，尚未提交
+entity SM_CONFIG_GENERATION__applied: PState { id = "SM_CONFIG_GENERATION__applied" name = "applied" }  // 已原子提交并生效（或仅待回写）
+entity SM_CONFIG_GENERATION__rejected: PState { id = "SM_CONFIG_GENERATION__rejected" name = "rejected" }  // 解析/schema/引用校验失败，整份拒绝
+entity SM_CONFIG_GENERATION__conflict: PState { id = "SM_CONFIG_GENERATION__conflict" name = "conflict" }  // CAS 冲突，保留落败版本
+entity SM_CONFIG_GENERATION__writeback_pending: PState { id = "SM_CONFIG_GENERATION__writeback_pending" name = "writeback_pending" }  // DB 已提交但文件回写失败，重试中
+entity SM_CONFIG_GENERATION: PStateMachine { id = "SM-CONFIG-GENERATION" name = "配置代提交" field = "status" initial = "candidate" states = [SM_CONFIG_GENERATION__candidate, SM_CONFIG_GENERATION__applied, SM_CONFIG_GENERATION__rejected, SM_CONFIG_GENERATION__conflict, SM_CONFIG_GENERATION__writeback_pending] }
+entity SM_SUPERVISION_EPISODE__active: PState { id = "SM_SUPERVISION_EPISODE__active" name = "active" }  // 当前 episode 进行中，可评估/nudge
+entity SM_SUPERVISION_EPISODE__held: PState { id = "SM_SUPERVISION_EPISODE__held" name = "held" }  // 暂停自动决策
+entity SM_SUPERVISION_EPISODE__completed: PState { id = "SM_SUPERVISION_EPISODE__completed" name = "completed" }  // 显式完成声明已应用；不是会话终态
+entity SM_SUPERVISION_EPISODE: PStateMachine { id = "SM-SUPERVISION-EPISODE" name = "监督 episode" field = "episode" initial = "active" states = [SM_SUPERVISION_EPISODE__active, SM_SUPERVISION_EPISODE__held, SM_SUPERVISION_EPISODE__completed] }
+entity SM_WEBHOOK_ENDPOINT__active: PState { id = "SM_WEBHOOK_ENDPOINT__active" name = "active" }  // 接收请求
+entity SM_WEBHOOK_ENDPOINT__paused: PState { id = "SM_WEBHOOK_ENDPOINT__paused" name = "paused" }  // 暂停接收，可恢复
+entity SM_WEBHOOK_ENDPOINT__disabled: PState { id = "SM_WEBHOOK_ENDPOINT__disabled" name = "disabled" }  // 停用；不区分不存在/停用，统一 404
+entity SM_WEBHOOK_ENDPOINT: PStateMachine { id = "SM-WEBHOOK-ENDPOINT" name = "WebhookEndpoint" field = "status" initial = "active" states = [SM_WEBHOOK_ENDPOINT__active, SM_WEBHOOK_ENDPOINT__paused, SM_WEBHOOK_ENDPOINT__disabled] }
+entity SM_ANOMALY__detected: PState { id = "SM_ANOMALY__detected" name = "detected" }  // 阈值命中，已产生 anomaly.detected
+entity SM_ANOMALY__resolved: PState { id = "SM_ANOMALY__resolved" name = "resolved" }  // 后续回合恢复正常
+entity SM_ANOMALY: PStateMachine { id = "SM-ANOMALY" name = "Anomaly 异常" field = "resolved_at" initial = "detected" states = [SM_ANOMALY__detected, SM_ANOMALY__resolved] }
+entity SM_EVENT_SUBSCRIPTION__active: PState { id = "SM_EVENT_SUBSCRIPTION__active" name = "active" }  // 投递回调
+entity SM_EVENT_SUBSCRIPTION__paused: PState { id = "SM_EVENT_SUBSCRIPTION__paused" name = "paused" }  // 暂停投递
+entity SM_EVENT_SUBSCRIPTION__disabled: PState { id = "SM_EVENT_SUBSCRIPTION__disabled" name = "disabled" }  // 停用
+entity SM_EVENT_SUBSCRIPTION: PStateMachine { id = "SM-EVENT-SUBSCRIPTION" name = "EventSubscription" field = "status" initial = "active" states = [SM_EVENT_SUBSCRIPTION__active, SM_EVENT_SUBSCRIPTION__paused, SM_EVENT_SUBSCRIPTION__disabled] }
+entity SM_PLAYBOOK_RUN__queued: PState { id = "SM_PLAYBOOK_RUN__queued" name = "queued" }  // run 已创建，等待加载
+entity SM_PLAYBOOK_RUN__loading: PState { id = "SM_PLAYBOOK_RUN__loading" name = "loading" }  // 解析版本、校验 hash/环境、加载 Python
+entity SM_PLAYBOOK_RUN__running: PState { id = "SM_PLAYBOOK_RUN__running" name = "running" }  // Python run(args) 正在执行并派发 item
+entity SM_PLAYBOOK_RUN__completed: PState { id = "SM_PLAYBOOK_RUN__completed" name = "completed" }  // run 正常返回；不代表业务验收
+entity SM_PLAYBOOK_RUN__failed: PState { id = "SM_PLAYBOOK_RUN__failed" name = "failed" }  // 加载或运行失败；带类型化错误
+entity SM_PLAYBOOK_RUN__stopped: PState { id = "SM_PLAYBOOK_RUN__stopped" name = "stopped" }  // 被显式取消；已完成的 item 保留
+entity SM_PLAYBOOK_RUN__unsupported: PState { id = "SM_PLAYBOOK_RUN__unsupported" name = "unsupported" }  // 缺少 Python/运行时能力；零派发
+entity SM_PLAYBOOK_RUN: PStateMachine { id = "SM-PLAYBOOK-RUN" name = "Playbook 运行生命周期（设计提案）" field = "status" initial = "queued" states = [SM_PLAYBOOK_RUN__queued, SM_PLAYBOOK_RUN__loading, SM_PLAYBOOK_RUN__running, SM_PLAYBOOK_RUN__completed, SM_PLAYBOOK_RUN__failed, SM_PLAYBOOK_RUN__stopped, SM_PLAYBOOK_RUN__unsupported] }
+entity SM_PLAYBOOK_ITEM__pending: PState { id = "SM_PLAYBOOK_ITEM__pending" name = "pending" }  // 尚未派发
+entity SM_PLAYBOOK_ITEM__dispatched: PState { id = "SM_PLAYBOOK_ITEM__dispatched" name = "dispatched" }  // 已投递 turn，等待终态
+entity SM_PLAYBOOK_ITEM__succeeded: PState { id = "SM_PLAYBOOK_ITEM__succeeded" name = "succeeded" }  // 对应 turn 成功；不代表业务验收
+entity SM_PLAYBOOK_ITEM__failed: PState { id = "SM_PLAYBOOK_ITEM__failed" name = "failed" }  // 生命周期失败，可重试或进入 deadletter
+entity SM_PLAYBOOK_ITEM__waiting: PState { id = "SM_PLAYBOOK_ITEM__waiting" name = "waiting" }  // 等待人/审批；不自动批准
+entity SM_PLAYBOOK_ITEM__deadletter: PState { id = "SM_PLAYBOOK_ITEM__deadletter" name = "deadletter" }  // 未解决；run 结束仍保留
+entity SM_PLAYBOOK_ITEM: PStateMachine { id = "SM-PLAYBOOK-ITEM" name = "Playbook 工作项（设计提案）" field = "status" initial = "pending" states = [SM_PLAYBOOK_ITEM__pending, SM_PLAYBOOK_ITEM__dispatched, SM_PLAYBOOK_ITEM__succeeded, SM_PLAYBOOK_ITEM__failed, SM_PLAYBOOK_ITEM__waiting, SM_PLAYBOOK_ITEM__deadletter] }

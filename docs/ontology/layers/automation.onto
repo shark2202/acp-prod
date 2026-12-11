@@ -1,0 +1,166 @@
+// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
+// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+namespace acp
+
+// ── 静态本体：资源类 ──
+enum TriggerType { SCHEDULE, WEBHOOK, MANUAL }
+enum TriggerPayloadMode { JSON_BLOCK, TEMPLATE_ONLY, RAW }
+enum TriggerMisfirePolicy { SKIP, RUN_ONCE, RUN_ALL }
+enum TriggerRunStatus { QUEUED, INJECTED, SKIPPED, FAILED, COMPLETED }
+enum WebhookEndpointStatus { ACTIVE, PAUSED, DISABLED }
+enum WebhookDeliveryStatus { RECEIVED, VERIFIED, REJECTED, DUPLICATE, MATCHED, NO_MATCH, FAILED }
+enum PlaybookRuntime { PYTHON }
+enum PlaybookTargetPolicy { EXISTING_SESSIONS, CONFIGURED_AGENTS }
+enum PlaybookVersionStatus { INSTALLED, ENABLED, DISABLED, REVOKED }
+// 外部引用（完整定义在 acp.onto）
+type Agent {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type AgentSession {
+  id: string! @key
+}
+
+// 外部引用（完整定义在 acp.onto）
+type Turn {
+  id: string! @key
+}
+
+// automation · docs/03-domain-model.md §4 Trigger
+type Trigger {
+  id: string! @key
+  key: string!
+  name: string!
+  type_: TriggerType!
+  target: json!
+  schedule: json?
+  webhook_filter: json?
+  prompt_template: string!
+  payload_mode: TriggerPayloadMode!
+  enabled: bool!
+  misfire_policy: TriggerMisfirePolicy!
+  limits: json?
+  state: json?
+}
+
+// automation · docs/05-mechanisms.md §1.7; docs/11-prd.md FR-TR7
+type TriggerRun {
+  id: string! @key
+  trigger_id: string!
+  status: TriggerRunStatus!
+  scheduled_for: datetime?
+  catch_up: bool!
+  turn_id: string?
+  session_id: string?
+  error: string?
+  started_at: datetime!
+  finished_at: datetime?
+}
+
+// automation · docs/03-domain-model.md §4 WebhookEndpoint
+type WebhookEndpoint {
+  id: string! @key
+  name: string!
+  key: string!
+  secret: string!
+  allowed_methods: list<string>!
+  max_body_bytes: int!
+  signature_header: string!
+  timestamp_header: string!
+  dedup_window_seconds: int!
+  rate_limit: json?
+  ip_allowlist: list<string>?
+  status: WebhookEndpointStatus!
+}
+
+// automation · docs/03-domain-model.md §4 WebhookDelivery
+type WebhookDelivery {
+  id: string! @key
+  endpoint_id: string!
+  status: WebhookDeliveryStatus!
+  request: json!
+  signature_ok: bool!
+  matched_triggers: list<string>?
+  error: json?
+  received_at: datetime!
+}
+
+// 外部引用（完整定义在 acp.onto）
+type SecretRef {
+  id: string! @key
+}
+
+// automation · docs/reports/playbook-python-mcp-research-20261206.md
+type Playbook {
+  key: string!
+  name: string!
+  current_version: string!
+  runtime: PlaybookRuntime!
+  enabled: bool!
+  target_policy: PlaybookTargetPolicy!
+  created_by: string!
+  created_at: datetime!
+}
+
+// automation · docs/reports/playbook-python-mcp-research-20261206.md
+type PlaybookVersion {
+  key: string!
+  version: string!
+  source_sha256: string!
+  requirements_sha256: string?
+  runtime: string!
+  runtime_fingerprint: string?
+  status: PlaybookVersionStatus!
+  created_at: datetime!
+  approved_by: string?
+}
+
+// 外部引用（完整定义在 acp.onto）
+type PlaybookRun {
+  id: string! @key
+}
+
+// ── 静态本体：关系（from:to → src/dst） ──
+// R-AGENT-SESSION association · 一个 Agent 注册项可实例化多个会话；agent 一经绑定不可热切。
+relation instantiates: Agent -> AgentSession { src: 0..*, dst: 1..1 }
+
+// R-SESSION-TURN composition · 会话按 FIFO 执行回合；同一时刻最多一个 active turn。
+relation runs: AgentSession -> Turn { src: 0..*, dst: 1..1 }
+
+// R-SESSION-TRIGGER association · target.kind=session 的触发器向既有会话注入回合。
+relation schedules: AgentSession -> Trigger { src: 0..*, dst: 1..1 }
+
+// R-AGENT-TRIGGER association · target.kind=ephemeral 的触发器每次新建一次性会话。
+relation instantiates: Agent -> Trigger { src: 0..*, dst: 1..1 }
+
+// R-ENDPOINT-TRIGGER association · 一个入口按 endpoint+method+JSONPath 条件扇出到多个触发器。
+relation fans_out: WebhookEndpoint -> Trigger { src: 0..*, dst: 1..1 }
+
+// R-ENDPOINT-DELIVERY composition · 入口接收的每次请求持久化为投递记录。
+relation receives: WebhookEndpoint -> WebhookDelivery { src: 0..*, dst: 1..1 }
+
+// R-DELIVERY-TRIGGER association · 一次投递可匹配多个触发器；重放沿用 delivery_id。
+relation matches: WebhookDelivery -> Trigger { src: 0..*, dst: 0..* }
+
+// R-TRIGGER-RUN composition · 每次触发执行产生一条运行记录。
+relation executes: Trigger -> TriggerRun { src: 0..*, dst: 1..1 }
+
+// R-RUN-TURN reference · 运行注入一个回合；会话忙被 skip 时没有回合。
+relation injects: TriggerRun -> Turn { src: 0..*, dst: 0..1 }
+
+// R-RUN-SESSION reference · ephemeral 运行创建一次性会话；session 目标不创建。
+relation creates: TriggerRun -> AgentSession { src: 0..*, dst: 0..1 }
+
+// R-AGENT-SECRET reference · Agent 凭据经 secret_ref 注入，不进 argv/响应。
+relation authenticates: Agent -> SecretRef { src: 0..*, dst: 0..1 }
+
+// R-ENDPOINT-SECRET reference · 入口 secret 只写；轮换有双密钥 grace 窗口。
+relation verifies: WebhookEndpoint -> SecretRef { src: 0..1, dst: 0..1 }
+
+// R-PLAYBOOK-VERSION composition · 一个 Playbook 有多个不可变版本；current_version 只做启用指针。
+relation publishes: Playbook -> PlaybookVersion { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN reference · run 固定引用一个版本与源码 hash，后续版本不影响历史 run。
+relation executes: PlaybookVersion -> PlaybookRun { src: 0..*, dst: 1..1 }

@@ -1,7 +1,7 @@
 # ACP Prod — A0 architecture baseline gates.
 # Every target is a reproducible command (OPCTEAM.md 准则 1/4).
 
-.PHONY: a0 build vet fmt-check test deps migrate-check acceptance acceptance-list app-build app-test app-acceptance model model-check
+.PHONY: a0 build vet fmt-check test deps migrate-check acceptance acceptance-list app-build app-test app-acceptance model model-check ontology ontology-check
 
 # Full A0 gate: A0-1 (build/vet) + fmt + A0-2/A0-3 (deps) + A0-4/A0-5/A0-6 (tests).
 a0: build vet fmt-check deps test
@@ -53,3 +53,17 @@ model:
 
 model-check:
 	python3 modeling/build.py --check
+
+# YAML -> onto 模型 -> SVG。YAML 仍是唯一事实源；.onto 是生成物。
+ontology:
+	python3 modeling/onto_export.py
+	@if command -v onto >/dev/null; then \
+		for f in docs/ontology/*.onto docs/ontology/layers/*.onto; do onto validate "$$f" || exit 1; done; \
+		for f in docs/ontology/layers/*.onto; do onto render --view schema --out "$${f%.onto}.svg" "$$f" || exit 1; done; \
+		onto render --view instance --out docs/ontology/process.svg docs/ontology/process.onto; \
+		onto render --view instance --out docs/ontology/states.svg docs/ontology/states.onto; \
+	else echo "SKIP: onto not installed (docs/ontology/README.md)"; fi
+
+ontology-check:
+	python3 modeling/onto_export.py --check
+	@if command -v onto >/dev/null; then onto validate docs/ontology/acp.onto; else echo "SKIP: onto not installed"; fi
