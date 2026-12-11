@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="21470" height="318" viewBox="0 0 21470 318" font-family="Menlo,Consolas,monospace" font-size="11">
+<svg xmlns="http://www.w3.org/2000/svg" width="22933" height="318" viewBox="0 0 22933 318" font-family="Menlo,Consolas,monospace" font-size="11">
 <title>onto render | view=instance | format=svg | nodes=98 | edges=82 | layers=2</title>
 <desc>deterministic layered layout; element ids are derived from stable identifiers; no timestamps, no absolute paths, no random ids.</desc>
 <style>
@@ -25,1003 +25,1003 @@
 </marker>
 </defs>
 <g id="edges">
-<line id="e-e3f3aed2714e0570f4087a83474b9bf5" class="edge" x1="284" y1="152" x2="128" y2="208" marker-end="url(#arrow)" />
-<text id="e-e3f3aed2714e0570f4087a83474b9bf5-label" class="edge-label" x="206" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ANOMALY-&gt;acp:PState/SM_ANOMALY__detected]</text>
-<line id="e-2935386615bb12d9161a1e622e88660c" class="edge" x1="284" y1="152" x2="365" y2="208" marker-end="url(#arrow)" />
-<text id="e-2935386615bb12d9161a1e622e88660c-label" class="edge-label" x="324" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ANOMALY-&gt;acp:PState/SM_ANOMALY__resolved]</text>
-<line id="e-62eee19be9753664d40786df603a5d5d" class="edge" x1="832" y1="152" x2="606" y2="208" marker-end="url(#arrow)" />
-<text id="e-62eee19be9753664d40786df603a5d5d-label" class="edge-label" x="719" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__approved]</text>
-<line id="e-213f932f38b637b5bb929ce3765e58fa" class="edge" x1="832" y1="152" x2="853" y2="208" marker-end="url(#arrow)" />
-<text id="e-213f932f38b637b5bb929ce3765e58fa-label" class="edge-label" x="842" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__cancelled]</text>
-<line id="e-cf75709889a1ea4651f5431a09d4f4a3" class="edge" x1="832" y1="152" x2="1094" y2="208" marker-end="url(#arrow)" />
-<text id="e-cf75709889a1ea4651f5431a09d4f4a3-label" class="edge-label" x="963" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__denied]</text>
-<line id="e-5fffdfa8648f3ad9dc9b46ba6ce44312" class="edge" x1="832" y1="152" x2="1327" y2="208" marker-end="url(#arrow)" />
-<text id="e-5fffdfa8648f3ad9dc9b46ba6ce44312-label" class="edge-label" x="1079" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__expired]</text>
-<line id="e-26b9ea869e543a589579c69ce1c63a57" class="edge" x1="832" y1="152" x2="1564" y2="208" marker-end="url(#arrow)" />
-<text id="e-26b9ea869e543a589579c69ce1c63a57-label" class="edge-label" x="1198" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-APPROVAL-&gt;acp:PState/SM_APPROVAL__pending]</text>
-<line id="e-8ebdca6aae56eda6ce6d2b70c95be19d" class="edge" x1="1380" y1="152" x2="2624" y2="208" marker-end="url(#arrow)" />
-<text id="e-8ebdca6aae56eda6ce6d2b70c95be19d-label" class="edge-label" x="2002" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-&gt;acp:PState/SM_CHANNEL__failed]</text>
-<line id="e-c3b2b946f956f231c60f0e8c7968aa40" class="edge" x1="1380" y1="152" x2="2851" y2="208" marker-end="url(#arrow)" />
-<text id="e-c3b2b946f956f231c60f0e8c7968aa40-label" class="edge-label" x="2115" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-&gt;acp:PState/SM_CHANNEL__running]</text>
-<line id="e-1f5c9829f51672f82dc4e4ea4a9cc491" class="edge" x1="1380" y1="152" x2="3081" y2="208" marker-end="url(#arrow)" />
-<text id="e-1f5c9829f51672f82dc4e4ea4a9cc491-label" class="edge-label" x="2230" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-&gt;acp:PState/SM_CHANNEL__stopped]</text>
-<line id="e-9c124eb033ea9d860e535a030791e8ff" class="edge" x1="1928" y1="152" x2="1822" y2="208" marker-end="url(#arrow)" />
-<text id="e-9c124eb033ea9d860e535a030791e8ff-label" class="edge-label" x="1875" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-BINDING-&gt;acp:PState/SM_CHANNEL_BINDING__active]</text>
-<line id="e-a827a96abd26ee2b886a10179be9d000" class="edge" x1="1928" y1="152" x2="2098" y2="208" marker-end="url(#arrow)" />
-<text id="e-a827a96abd26ee2b886a10179be9d000-label" class="edge-label" x="2013" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-BINDING-&gt;acp:PState/SM_CHANNEL_BINDING__error]</text>
-<line id="e-4842e62e7f341718b0703ffc756aab85" class="edge" x1="1928" y1="152" x2="2373" y2="208" marker-end="url(#arrow)" />
-<text id="e-4842e62e7f341718b0703ffc756aab85-label" class="edge-label" x="2150" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CHANNEL-BINDING-&gt;acp:PState/SM_CHANNEL_BINDING__paused]</text>
-<line id="e-9e2cbe7546c8ab91778b0970ff2eec3c" class="edge" x1="2476" y1="152" x2="3346" y2="208" marker-end="url(#arrow)" />
-<text id="e-9e2cbe7546c8ab91778b0970ff2eec3c-label" class="edge-label" x="2911" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__applied]</text>
-<line id="e-f7e05f202f73406e1175bcbf0e6cae1b" class="edge" x1="2476" y1="152" x2="3653" y2="208" marker-end="url(#arrow)" />
-<text id="e-f7e05f202f73406e1175bcbf0e6cae1b-label" class="edge-label" x="3064" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__candidate]</text>
-<line id="e-ed874429ad4d4e205227aeb923fc3b4f" class="edge" x1="2476" y1="152" x2="3963" y2="208" marker-end="url(#arrow)" />
-<text id="e-ed874429ad4d4e205227aeb923fc3b4f-label" class="edge-label" x="3219" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__conflict]</text>
-<line id="e-bc835e2e74a40ff94ccb4cd82f428ca2" class="edge" x1="2476" y1="152" x2="4270" y2="208" marker-end="url(#arrow)" />
-<text id="e-bc835e2e74a40ff94ccb4cd82f428ca2-label" class="edge-label" x="3373" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__rejected]</text>
-<line id="e-4eaf199968345642bf6382edf2530dbb" class="edge" x1="2476" y1="152" x2="4609" y2="208" marker-end="url(#arrow)" />
-<text id="e-4eaf199968345642bf6382edf2530dbb-label" class="edge-label" x="3542" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-CONFIG-GENERATION-&gt;acp:PState/SM_CONFIG_GENERATION__writeback_pending]</text>
-<line id="e-a44e2716ed4d36ebe285edfcc01da834" class="edge" x1="3024" y1="152" x2="4944" y2="208" marker-end="url(#arrow)" />
-<text id="e-a44e2716ed4d36ebe285edfcc01da834-label" class="edge-label" x="3984" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__awaiting_reply]</text>
-<line id="e-8464218259892c167b8c4296ac3fe03f" class="edge" x1="3024" y1="152" x2="5226" y2="208" marker-end="url(#arrow)" />
-<text id="e-8464218259892c167b8c4296ac3fe03f-label" class="edge-label" x="4125" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__cancelled]</text>
-<line id="e-e2fa4ca968ea5df89a2b259ad1808141" class="edge" x1="3024" y1="152" x2="5484" y2="208" marker-end="url(#arrow)" />
-<text id="e-e2fa4ca968ea5df89a2b259ad1808141-label" class="edge-label" x="4254" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__expired]</text>
-<line id="e-f313293805c9ab37fb0fe8e5f0e00522" class="edge" x1="3024" y1="152" x2="5742" y2="208" marker-end="url(#arrow)" />
-<text id="e-f313293805c9ab37fb0fe8e5f0e00522-label" class="edge-label" x="4383" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__notifying]</text>
-<line id="e-75f6bd91703e3586cc662d41f4038d09" class="edge" x1="3024" y1="152" x2="5997" y2="208" marker-end="url(#arrow)" />
-<text id="e-75f6bd91703e3586cc662d41f4038d09-label" class="edge-label" x="4510" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__nudged]</text>
-<line id="e-87e8c0b8000b1092f22c837fbf711345" class="edge" x1="3024" y1="152" x2="6234" y2="208" marker-end="url(#arrow)" />
-<text id="e-87e8c0b8000b1092f22c837fbf711345-label" class="edge-label" x="4629" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__open]</text>
-<line id="e-c843c8fb5759d0d7e7c6c6d9ae5e8090" class="edge" x1="3024" y1="152" x2="6478" y2="208" marker-end="url(#arrow)" />
-<text id="e-c843c8fb5759d0d7e7c6c6d9ae5e8090-label" class="edge-label" x="4751" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-ESCALATION-&gt;acp:PState/SM_ESCALATION__resolved]</text>
-<line id="e-69e0968edf1c8d93488189eea4c8a480" class="edge" x1="3572" y1="152" x2="6757" y2="208" marker-end="url(#arrow)" />
-<text id="e-69e0968edf1c8d93488189eea4c8a480-label" class="edge-label" x="5164" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-EVENT-SUBSCRIPTION-&gt;acp:PState/SM_EVENT_SUBSCRIPTION__active]</text>
-<line id="e-0b84218fadc5f4a812963b878e0c2f83" class="edge" x1="3572" y1="152" x2="7064" y2="208" marker-end="url(#arrow)" />
-<text id="e-0b84218fadc5f4a812963b878e0c2f83-label" class="edge-label" x="5318" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-EVENT-SUBSCRIPTION-&gt;acp:PState/SM_EVENT_SUBSCRIPTION__disabled]</text>
-<line id="e-85ea1649573ec50101c0997c9c0763ba" class="edge" x1="3572" y1="152" x2="7371" y2="208" marker-end="url(#arrow)" />
-<text id="e-85ea1649573ec50101c0997c9c0763ba-label" class="edge-label" x="5471" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-EVENT-SUBSCRIPTION-&gt;acp:PState/SM_EVENT_SUBSCRIPTION__paused]</text>
-<line id="e-e804cc1b90546434e6358df650f1fa4f" class="edge" x1="4120" y1="152" x2="7639" y2="208" marker-end="url(#arrow)" />
-<text id="e-e804cc1b90546434e6358df650f1fa4f-label" class="edge-label" x="5879" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__accepted]</text>
-<line id="e-93a15263944542ce8b66391d9a0cf31f" class="edge" x1="4120" y1="152" x2="7873" y2="208" marker-end="url(#arrow)" />
-<text id="e-93a15263944542ce8b66391d9a0cf31f-label" class="edge-label" x="5996" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__bounced]</text>
-<line id="e-a338da5f4250599042df36c759c936ab" class="edge" x1="4120" y1="152" x2="8113" y2="208" marker-end="url(#arrow)" />
-<text id="e-a338da5f4250599042df36c759c936ab-label" class="edge-label" x="6116" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__complained]</text>
-<line id="e-620c011c03da7961c258a3522ef2bf9c" class="edge" x1="4120" y1="152" x2="8361" y2="208" marker-end="url(#arrow)" />
-<text id="e-620c011c03da7961c258a3522ef2bf9c-label" class="edge-label" x="6240" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__delivered]</text>
-<line id="e-89cce63f5d4a0155b368df17f30a9884" class="edge" x1="4120" y1="152" x2="8605" y2="208" marker-end="url(#arrow)" />
-<text id="e-89cce63f5d4a0155b368df17f30a9884-label" class="edge-label" x="6362" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__duplicate]</text>
-<line id="e-cbe50b5a5aa2b6c86dd3273df783dfcf" class="edge" x1="4120" y1="152" x2="8838" y2="208" marker-end="url(#arrow)" />
-<text id="e-cbe50b5a5aa2b6c86dd3273df783dfcf-label" class="edge-label" x="6479" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__failed]</text>
-<line id="e-071d1b5a754621b6a9092b6e1b2635f9" class="edge" x1="4120" y1="152" x2="9089" y2="208" marker-end="url(#arrow)" />
-<text id="e-071d1b5a754621b6a9092b6e1b2635f9-label" class="edge-label" x="6604" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__quota_exceeded]</text>
-<line id="e-70360ffe19fb32dd483226bdd41eb416" class="edge" x1="4120" y1="152" x2="9347" y2="208" marker-end="url(#arrow)" />
-<text id="e-70360ffe19fb32dd483226bdd41eb416-label" class="edge-label" x="6733" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__reserved]</text>
-<line id="e-f2f051938c291dde2bfe3d99d0a4a635" class="edge" x1="4120" y1="152" x2="9584" y2="208" marker-end="url(#arrow)" />
-<text id="e-f2f051938c291dde2bfe3d99d0a4a635-label" class="edge-label" x="6852" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__retrying]</text>
-<line id="e-c591bcb65864943978cf956d2352bf8c" class="edge" x1="4120" y1="152" x2="9818" y2="208" marker-end="url(#arrow)" />
-<text id="e-c591bcb65864943978cf956d2352bf8c-label" class="edge-label" x="6969" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__sending]</text>
-<line id="e-26eb36f28f7c30380af23902494bee0f" class="edge" x1="4120" y1="152" x2="10037" y2="208" marker-end="url(#arrow)" />
-<text id="e-26eb36f28f7c30380af23902494bee0f-label" class="edge-label" x="7078" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__sent]</text>
-<line id="e-34dd002a073fe62be41f57c8c3489f20" class="edge" x1="4120" y1="152" x2="10267" y2="208" marker-end="url(#arrow)" />
-<text id="e-34dd002a073fe62be41f57c8c3489f20-label" class="edge-label" x="7193" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-MESSAGE-&gt;acp:PState/SM_MESSAGE__suppressed]</text>
-<line id="e-d5f7fe9a9c85480f4ff8284df13aa82c" class="edge" x1="4668" y1="152" x2="10539" y2="208" marker-end="url(#arrow)" />
-<text id="e-d5f7fe9a9c85480f4ff8284df13aa82c-label" class="edge-label" x="7603" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__deadletter]</text>
-<line id="e-9854422b173a6fb7a28d644f71ed43bc" class="edge" x1="4668" y1="152" x2="10832" y2="208" marker-end="url(#arrow)" />
-<text id="e-9854422b173a6fb7a28d644f71ed43bc-label" class="edge-label" x="7750" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__dispatched]</text>
-<line id="e-d804f629c9734790f272f13735377c33" class="edge" x1="4668" y1="152" x2="11111" y2="208" marker-end="url(#arrow)" />
-<text id="e-d804f629c9734790f272f13735377c33-label" class="edge-label" x="7889" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__failed]</text>
-<line id="e-f3819134c45b889fbf264f937daac436" class="edge" x1="4668" y1="152" x2="11380" y2="208" marker-end="url(#arrow)" />
-<text id="e-f3819134c45b889fbf264f937daac436-label" class="edge-label" x="8024" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__pending]</text>
-<line id="e-ed42e9abcfa3696213d19f12fa816017" class="edge" x1="4668" y1="152" x2="11659" y2="208" marker-end="url(#arrow)" />
-<text id="e-ed42e9abcfa3696213d19f12fa816017-label" class="edge-label" x="8163" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__succeeded]</text>
-<line id="e-e64bbe92c839aa3d8403bc15a8b8635c" class="edge" x1="4668" y1="152" x2="11938" y2="208" marker-end="url(#arrow)" />
-<text id="e-e64bbe92c839aa3d8403bc15a8b8635c-label" class="edge-label" x="8303" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-ITEM-&gt;acp:PState/SM_PLAYBOOK_ITEM__waiting]</text>
-<line id="e-c72d4bf78bf3587554c29d7360ad66dc" class="edge" x1="5216" y1="152" x2="12213" y2="208" marker-end="url(#arrow)" />
-<text id="e-c72d4bf78bf3587554c29d7360ad66dc-label" class="edge-label" x="8714" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__completed]</text>
-<line id="e-2f51d081e38ecfd0523c712b0b1079cb" class="edge" x1="5216" y1="152" x2="12482" y2="208" marker-end="url(#arrow)" />
-<text id="e-2f51d081e38ecfd0523c712b0b1079cb-label" class="edge-label" x="8849" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__failed]</text>
-<line id="e-2c755cf17627140c4bd4153e14a2c9c9" class="edge" x1="5216" y1="152" x2="12743" y2="208" marker-end="url(#arrow)" />
-<text id="e-2c755cf17627140c4bd4153e14a2c9c9-label" class="edge-label" x="8979" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__loading]</text>
-<line id="e-d9588b1de42b8ceab8b58727b0638ad1" class="edge" x1="5216" y1="152" x2="13005" y2="208" marker-end="url(#arrow)" />
-<text id="e-d9588b1de42b8ceab8b58727b0638ad1-label" class="edge-label" x="9110" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__queued]</text>
-<line id="e-4cb3fff11dc88ab2cd13bf335e5453b3" class="edge" x1="5216" y1="152" x2="13266" y2="208" marker-end="url(#arrow)" />
-<text id="e-4cb3fff11dc88ab2cd13bf335e5453b3-label" class="edge-label" x="9241" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__running]</text>
-<line id="e-17c30b0abfa74eedaf8c18274243db3c" class="edge" x1="5216" y1="152" x2="13531" y2="208" marker-end="url(#arrow)" />
-<text id="e-17c30b0abfa74eedaf8c18274243db3c-label" class="edge-label" x="9373" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__stopped]</text>
-<line id="e-643df72242439300cd18ad3e6befd195" class="edge" x1="5216" y1="152" x2="13810" y2="208" marker-end="url(#arrow)" />
-<text id="e-643df72242439300cd18ad3e6befd195-label" class="edge-label" x="9513" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-PLAYBOOK-RUN-&gt;acp:PState/SM_PLAYBOOK_RUN__unsupported]</text>
-<line id="e-324a83ff0b1426ff5bfe701abd7d765c" class="edge" x1="5764" y1="152" x2="14068" y2="208" marker-end="url(#arrow)" />
-<text id="e-324a83ff0b1426ff5bfe701abd7d765c-label" class="edge-label" x="9916" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__closed]</text>
-<line id="e-4fb3f5618e78fc450ba51ae051105e9e" class="edge" x1="5764" y1="152" x2="14291" y2="208" marker-end="url(#arrow)" />
-<text id="e-4fb3f5618e78fc450ba51ae051105e9e-label" class="edge-label" x="10027" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__failed]</text>
-<line id="e-b349dd879f4041d3a161f84abfb122d4" class="edge" x1="5764" y1="152" x2="14507" y2="208" marker-end="url(#arrow)" />
-<text id="e-b349dd879f4041d3a161f84abfb122d4-label" class="edge-label" x="10135" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__idle]</text>
-<line id="e-f57938e15898309baa42b5e6c1b5690c" class="edge" x1="5764" y1="152" x2="14744" y2="208" marker-end="url(#arrow)" />
-<text id="e-f57938e15898309baa42b5e6c1b5690c-label" class="edge-label" x="10254" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__provisioning]</text>
-<line id="e-f4014a039162e3aa3010cc962bcfe41b" class="edge" x1="5764" y1="152" x2="14992" y2="208" marker-end="url(#arrow)" />
-<text id="e-f4014a039162e3aa3010cc962bcfe41b-label" class="edge-label" x="10378" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__running]</text>
-<line id="e-93e599b3e65fc6074e02f052623b4bae" class="edge" x1="5764" y1="152" x2="15229" y2="208" marker-end="url(#arrow)" />
-<text id="e-93e599b3e65fc6074e02f052623b4bae-label" class="edge-label" x="10496" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__suspended]</text>
-<line id="e-ea2b128e4706e6b0320a2dd7dbbccdb5" class="edge" x1="5764" y1="152" x2="15466" y2="208" marker-end="url(#arrow)" />
-<text id="e-ea2b128e4706e6b0320a2dd7dbbccdb5-label" class="edge-label" x="10615" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SESSION-&gt;acp:PState/SM_SESSION__waiting]</text>
-<line id="e-446d81631087be1e6fcec655462ba04d" class="edge" x1="6312" y1="152" x2="15734" y2="208" marker-end="url(#arrow)" />
-<text id="e-446d81631087be1e6fcec655462ba04d-label" class="edge-label" x="11023" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SUPERVISION-EPISODE-&gt;acp:PState/SM_SUPERVISION_EPISODE__active]</text>
-<line id="e-248f1833ff61727c25cfa89a59dff59d" class="edge" x1="6312" y1="152" x2="16052" y2="208" marker-end="url(#arrow)" />
-<text id="e-248f1833ff61727c25cfa89a59dff59d-label" class="edge-label" x="11182" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SUPERVISION-EPISODE-&gt;acp:PState/SM_SUPERVISION_EPISODE__completed]</text>
-<line id="e-9dc9184fd2b839f734c6e6fe378e7b7c" class="edge" x1="6312" y1="152" x2="16362" y2="208" marker-end="url(#arrow)" />
-<text id="e-9dc9184fd2b839f734c6e6fe378e7b7c-label" class="edge-label" x="11337" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-SUPERVISION-EPISODE-&gt;acp:PState/SM_SUPERVISION_EPISODE__held]</text>
-<line id="e-d7087d09333956b037f007b2168c1aa3" class="edge" x1="6860" y1="152" x2="16620" y2="208" marker-end="url(#arrow)" />
-<text id="e-d7087d09333956b037f007b2168c1aa3-label" class="edge-label" x="11740" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TRIGGER-&gt;acp:PState/SM_TRIGGER__active]</text>
-<line id="e-fc1767bc00b38c0c56432bc1a3471689" class="edge" x1="6860" y1="152" x2="16854" y2="208" marker-end="url(#arrow)" />
-<text id="e-fc1767bc00b38c0c56432bc1a3471689-label" class="edge-label" x="11857" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TRIGGER-&gt;acp:PState/SM_TRIGGER__completed]</text>
-<line id="e-68a4a57c4ecf114c5c7fe64bf9fff1e7" class="edge" x1="6860" y1="152" x2="17094" y2="208" marker-end="url(#arrow)" />
-<text id="e-68a4a57c4ecf114c5c7fe64bf9fff1e7-label" class="edge-label" x="11977" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TRIGGER-&gt;acp:PState/SM_TRIGGER__disabled]</text>
-<line id="e-5cd8a6b9d760da166252f4f9703e56d3" class="edge" x1="6860" y1="152" x2="17328" y2="208" marker-end="url(#arrow)" />
-<text id="e-5cd8a6b9d760da166252f4f9703e56d3-label" class="edge-label" x="12094" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TRIGGER-&gt;acp:PState/SM_TRIGGER__expired]</text>
-<line id="e-4eaed0002770fa9e7aed0c79cf49bfd3" class="edge" x1="7408" y1="152" x2="17554" y2="208" marker-end="url(#arrow)" />
-<text id="e-4eaed0002770fa9e7aed0c79cf49bfd3-label" class="edge-label" x="12481" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__cancelled]</text>
-<line id="e-bdfae83d2df639f187f4c7c3801b810a" class="edge" x1="7408" y1="152" x2="17767" y2="208" marker-end="url(#arrow)" />
-<text id="e-bdfae83d2df639f187f4c7c3801b810a-label" class="edge-label" x="12587" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__failed]</text>
-<line id="e-cdb91856c6c9ad3eff159955928f9cd1" class="edge" x1="7408" y1="152" x2="17969" y2="208" marker-end="url(#arrow)" />
-<text id="e-cdb91856c6c9ad3eff159955928f9cd1-label" class="edge-label" x="12688" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__queued]</text>
-<line id="e-f82221a24c68739a4e64bfbcc30a8e5f" class="edge" x1="7408" y1="152" x2="18174" y2="208" marker-end="url(#arrow)" />
-<text id="e-f82221a24c68739a4e64bfbcc30a8e5f-label" class="edge-label" x="12791" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__running]</text>
-<line id="e-a07ca6a669375421d872761ebd4e033c" class="edge" x1="7408" y1="152" x2="18390" y2="208" marker-end="url(#arrow)" />
-<text id="e-a07ca6a669375421d872761ebd4e033c-label" class="edge-label" x="12899" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-TURN-&gt;acp:PState/SM_TURN__succeeded]</text>
-<line id="e-55436298d80d10d5d083cc954e709634" class="edge" x1="7956" y1="152" x2="18655" y2="208" marker-end="url(#arrow)" />
-<text id="e-55436298d80d10d5d083cc954e709634-label" class="edge-label" x="13305" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__duplicate]</text>
-<line id="e-e851e5f12443a6a015ba7b76b3d36827" class="edge" x1="7956" y1="152" x2="18952" y2="208" marker-end="url(#arrow)" />
-<text id="e-e851e5f12443a6a015ba7b76b3d36827-label" class="edge-label" x="13454" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__failed]</text>
-<line id="e-19d0af314dae7600f9c0375afa973c15" class="edge" x1="7956" y1="152" x2="19241" y2="208" marker-end="url(#arrow)" />
-<text id="e-19d0af314dae7600f9c0375afa973c15-label" class="edge-label" x="13598" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__matched]</text>
-<line id="e-658d4a36ed771832ceb51eeea0d877a1" class="edge" x1="7956" y1="152" x2="19538" y2="208" marker-end="url(#arrow)" />
-<text id="e-658d4a36ed771832ceb51eeea0d877a1-label" class="edge-label" x="13747" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__no_match]</text>
-<line id="e-df20c23b367d532dafaa3aafa49abf06" class="edge" x1="7956" y1="152" x2="19838" y2="208" marker-end="url(#arrow)" />
-<text id="e-df20c23b367d532dafaa3aafa49abf06-label" class="edge-label" x="13897" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__received]</text>
-<line id="e-4709a32844640ee9035a97a54dc15a06" class="edge" x1="7956" y1="152" x2="20138" y2="208" marker-end="url(#arrow)" />
-<text id="e-4709a32844640ee9035a97a54dc15a06-label" class="edge-label" x="14047" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__rejected]</text>
-<line id="e-aa2e2b2e8586aca20db098ef48dadf71" class="edge" x1="7956" y1="152" x2="20438" y2="208" marker-end="url(#arrow)" />
-<text id="e-aa2e2b2e8586aca20db098ef48dadf71-label" class="edge-label" x="14197" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-DELIVERY-&gt;acp:PState/SM_WEBHOOK_DELIVERY__verified]</text>
-<line id="e-fe6ca68b7afd401a5f6aee1682062469" class="edge" x1="8504" y1="152" x2="20731" y2="208" marker-end="url(#arrow)" />
-<text id="e-fe6ca68b7afd401a5f6aee1682062469-label" class="edge-label" x="14617" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-ENDPOINT-&gt;acp:PState/SM_WEBHOOK_ENDPOINT__active]</text>
-<line id="e-417837a617f4a7b49e914669b354c533" class="edge" x1="8504" y1="152" x2="21024" y2="208" marker-end="url(#arrow)" />
-<text id="e-417837a617f4a7b49e914669b354c533-label" class="edge-label" x="14764" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-ENDPOINT-&gt;acp:PState/SM_WEBHOOK_ENDPOINT__disabled]</text>
-<line id="e-59083964938d006d34b885934e75c652" class="edge" x1="8504" y1="152" x2="21317" y2="208" marker-end="url(#arrow)" />
-<text id="e-59083964938d006d34b885934e75c652-label" class="edge-label" x="14910" y="180" text-anchor="middle">has_state [acp:has_state@acp:PStateMachine/SM-WEBHOOK-ENDPOINT-&gt;acp:PState/SM_WEBHOOK_ENDPOINT__paused]</text>
+<line id="e-e7ed753f3ab16582cf034c47ef2f8651" class="edge" x1="284" y1="152" x2="139" y2="208" marker-end="url(#arrow)" />
+<text id="e-e7ed753f3ab16582cf034c47ef2f8651-label" class="edge-label" x="211" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-ANOMALY-&gt;acp:状态/状态SMANOMALYdetected]</text>
+<line id="e-12bfcd45014681cdf9a2515cfa8b4902" class="edge" x1="284" y1="152" x2="397" y2="208" marker-end="url(#arrow)" />
+<text id="e-12bfcd45014681cdf9a2515cfa8b4902-label" class="edge-label" x="340" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-ANOMALY-&gt;acp:状态/状态SMANOMALYresolved]</text>
+<line id="e-5b7ece0c51a1e97c0b249eb153c0b50f" class="edge" x1="832" y1="152" x2="658" y2="208" marker-end="url(#arrow)" />
+<text id="e-5b7ece0c51a1e97c0b249eb153c0b50f-label" class="edge-label" x="745" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-APPROVAL-&gt;acp:状态/状态SMAPPROVALapproved]</text>
+<line id="e-05ceee803bbbf5530346e3afbecfbf62" class="edge" x1="832" y1="152" x2="927" y2="208" marker-end="url(#arrow)" />
+<text id="e-05ceee803bbbf5530346e3afbecfbf62-label" class="edge-label" x="879" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-APPROVAL-&gt;acp:状态/状态SMAPPROVALcancelled]</text>
+<line id="e-42201da18a9ceb0e02797ac92140700d" class="edge" x1="832" y1="152" x2="1188" y2="208" marker-end="url(#arrow)" />
+<text id="e-42201da18a9ceb0e02797ac92140700d-label" class="edge-label" x="1010" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-APPROVAL-&gt;acp:状态/状态SMAPPROVALdenied]</text>
+<line id="e-7b3e01c9c7912727e90bd3c4d493ddfa" class="edge" x1="832" y1="152" x2="1443" y2="208" marker-end="url(#arrow)" />
+<text id="e-7b3e01c9c7912727e90bd3c4d493ddfa-label" class="edge-label" x="1137" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-APPROVAL-&gt;acp:状态/状态SMAPPROVALexpired]</text>
+<line id="e-0c845b7c194e05009026390af6d0735d" class="edge" x1="832" y1="152" x2="1701" y2="208" marker-end="url(#arrow)" />
+<text id="e-0c845b7c194e05009026390af6d0735d-label" class="edge-label" x="1266" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-APPROVAL-&gt;acp:状态/状态SMAPPROVALpending]</text>
+<line id="e-1b9977dea2c48ab25a5330cf2cc0fc5b" class="edge" x1="1380" y1="152" x2="2824" y2="208" marker-end="url(#arrow)" />
+<text id="e-1b9977dea2c48ab25a5330cf2cc0fc5b-label" class="edge-label" x="2102" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CHANNEL-&gt;acp:状态/状态SMCHANNELfailed]</text>
+<line id="e-d547904a78d92053e96cb1332812304c" class="edge" x1="1380" y1="152" x2="3071" y2="208" marker-end="url(#arrow)" />
+<text id="e-d547904a78d92053e96cb1332812304c-label" class="edge-label" x="2225" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CHANNEL-&gt;acp:状态/状态SMCHANNELrunning]</text>
+<line id="e-e626bf10b04f022c41823f7975a8b847" class="edge" x1="1380" y1="152" x2="3322" y2="208" marker-end="url(#arrow)" />
+<text id="e-e626bf10b04f022c41823f7975a8b847-label" class="edge-label" x="2351" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CHANNEL-&gt;acp:状态/状态SMCHANNELstopped]</text>
+<line id="e-799fd57a217e6e3b50b84fc6a9c40bb6" class="edge" x1="1928" y1="152" x2="1976" y2="208" marker-end="url(#arrow)" />
+<text id="e-799fd57a217e6e3b50b84fc6a9c40bb6-label" class="edge-label" x="1952" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CHANNEL-BINDING-&gt;acp:状态/状态SMCHANNELBINDINGactive]</text>
+<line id="e-81267454e46a8dc05ebf39f338506bf7" class="edge" x1="1928" y1="152" x2="2266" y2="208" marker-end="url(#arrow)" />
+<text id="e-81267454e46a8dc05ebf39f338506bf7-label" class="edge-label" x="2097" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CHANNEL-BINDING-&gt;acp:状态/状态SMCHANNELBINDINGerror]</text>
+<line id="e-28761b551e4aa97dd56685d549e470bc" class="edge" x1="1928" y1="152" x2="2555" y2="208" marker-end="url(#arrow)" />
+<text id="e-28761b551e4aa97dd56685d549e470bc-label" class="edge-label" x="2241" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CHANNEL-BINDING-&gt;acp:状态/状态SMCHANNELBINDINGpaused]</text>
+<line id="e-fa41534a5ecf22ce16c4889cb174a767" class="edge" x1="2476" y1="152" x2="3605" y2="208" marker-end="url(#arrow)" />
+<text id="e-fa41534a5ecf22ce16c4889cb174a767-label" class="edge-label" x="3040" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CONFIG-GENERATION-&gt;acp:状态/状态SMCONFIGGENERATIONapplied]</text>
+<line id="e-a94a996c7caafe9993bce0f57b628de0" class="edge" x1="2476" y1="152" x2="3926" y2="208" marker-end="url(#arrow)" />
+<text id="e-a94a996c7caafe9993bce0f57b628de0-label" class="edge-label" x="3201" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CONFIG-GENERATION-&gt;acp:状态/状态SMCONFIGGENERATIONcandidate]</text>
+<line id="e-392a46bc5b9caa21145e00dc0070b7ae" class="edge" x1="2476" y1="152" x2="4250" y2="208" marker-end="url(#arrow)" />
+<text id="e-392a46bc5b9caa21145e00dc0070b7ae-label" class="edge-label" x="3363" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CONFIG-GENERATION-&gt;acp:状态/状态SMCONFIGGENERATIONconflict]</text>
+<line id="e-f96f5aed5e6bc6a813b8c3f11bcd8a9b" class="edge" x1="2476" y1="152" x2="4571" y2="208" marker-end="url(#arrow)" />
+<text id="e-f96f5aed5e6bc6a813b8c3f11bcd8a9b-label" class="edge-label" x="3523" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CONFIG-GENERATION-&gt;acp:状态/状态SMCONFIGGENERATIONrejected]</text>
+<line id="e-d08aea0253c56ca1acd0e01b1362885c" class="edge" x1="2476" y1="152" x2="4924" y2="208" marker-end="url(#arrow)" />
+<text id="e-d08aea0253c56ca1acd0e01b1362885c-label" class="edge-label" x="3700" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-CONFIG-GENERATION-&gt;acp:状态/状态SMCONFIGGENERATIONwriteback_pending]</text>
+<line id="e-437c2b896e7fe2f15107ed7fe15ce964" class="edge" x1="3024" y1="152" x2="5276" y2="208" marker-end="url(#arrow)" />
+<text id="e-437c2b896e7fe2f15107ed7fe15ce964-label" class="edge-label" x="4150" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-ESCALATION-&gt;acp:状态/状态SMESCALATIONawaiting_reply]</text>
+<line id="e-285e0169c2a05bf604832710b0c8d109" class="edge" x1="3024" y1="152" x2="5580" y2="208" marker-end="url(#arrow)" />
+<text id="e-285e0169c2a05bf604832710b0c8d109-label" class="edge-label" x="4302" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-ESCALATION-&gt;acp:状态/状态SMESCALATIONcancelled]</text>
+<line id="e-a85babb3953254584fa0fd18409ee44b" class="edge" x1="3024" y1="152" x2="5859" y2="208" marker-end="url(#arrow)" />
+<text id="e-a85babb3953254584fa0fd18409ee44b-label" class="edge-label" x="4441" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-ESCALATION-&gt;acp:状态/状态SMESCALATIONexpired]</text>
+<line id="e-528ccced3f50b9995ad535948df2b372" class="edge" x1="3024" y1="152" x2="6138" y2="208" marker-end="url(#arrow)" />
+<text id="e-528ccced3f50b9995ad535948df2b372-label" class="edge-label" x="4581" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-ESCALATION-&gt;acp:状态/状态SMESCALATIONnotifying]</text>
+<line id="e-70e351c9f0d8fca6aaa2cf15d4f8e2ab" class="edge" x1="3024" y1="152" x2="6413" y2="208" marker-end="url(#arrow)" />
+<text id="e-70e351c9f0d8fca6aaa2cf15d4f8e2ab-label" class="edge-label" x="4718" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-ESCALATION-&gt;acp:状态/状态SMESCALATIONnudged]</text>
+<line id="e-91ffe748b396142442b19617fb124f15" class="edge" x1="3024" y1="152" x2="6671" y2="208" marker-end="url(#arrow)" />
+<text id="e-91ffe748b396142442b19617fb124f15-label" class="edge-label" x="4847" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-ESCALATION-&gt;acp:状态/状态SMESCALATIONopen]</text>
+<line id="e-3aa9f64b29b28397ae79f6fd2131d182" class="edge" x1="3024" y1="152" x2="6936" y2="208" marker-end="url(#arrow)" />
+<text id="e-3aa9f64b29b28397ae79f6fd2131d182-label" class="edge-label" x="4980" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-ESCALATION-&gt;acp:状态/状态SMESCALATIONresolved]</text>
+<line id="e-18dbc5bf7ed0103215660f51c277ee1d" class="edge" x1="3572" y1="152" x2="7233" y2="208" marker-end="url(#arrow)" />
+<text id="e-18dbc5bf7ed0103215660f51c277ee1d-label" class="edge-label" x="5402" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-EVENT-SUBSCRIPTION-&gt;acp:状态/状态SMEVENTSUBSCRIPTIONactive]</text>
+<line id="e-bf1ad4c6fbc0b51dae72159741161a5a" class="edge" x1="3572" y1="152" x2="7554" y2="208" marker-end="url(#arrow)" />
+<text id="e-bf1ad4c6fbc0b51dae72159741161a5a-label" class="edge-label" x="5563" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-EVENT-SUBSCRIPTION-&gt;acp:状态/状态SMEVENTSUBSCRIPTIONdisabled]</text>
+<line id="e-de69a5a5aa4bd0688cb44d3b844640a7" class="edge" x1="3572" y1="152" x2="7875" y2="208" marker-end="url(#arrow)" />
+<text id="e-de69a5a5aa4bd0688cb44d3b844640a7-label" class="edge-label" x="5723" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-EVENT-SUBSCRIPTION-&gt;acp:状态/状态SMEVENTSUBSCRIPTIONpaused]</text>
+<line id="e-8bbb4a076e46f1781f14874eb703af09" class="edge" x1="4120" y1="152" x2="8161" y2="208" marker-end="url(#arrow)" />
+<text id="e-8bbb4a076e46f1781f14874eb703af09-label" class="edge-label" x="6140" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEaccepted]</text>
+<line id="e-e46a8b74769d456ca1dbe783bc81cdc3" class="edge" x1="4120" y1="152" x2="8415" y2="208" marker-end="url(#arrow)" />
+<text id="e-e46a8b74769d456ca1dbe783bc81cdc3-label" class="edge-label" x="6267" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEbounced]</text>
+<line id="e-5cee4338e81dad66834871ae5f3eae4f" class="edge" x1="4120" y1="152" x2="8677" y2="208" marker-end="url(#arrow)" />
+<text id="e-5cee4338e81dad66834871ae5f3eae4f-label" class="edge-label" x="6398" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEcomplained]</text>
+<line id="e-7b24a42d4d129565556e4a2bdd7b0c2a" class="edge" x1="4120" y1="152" x2="8945" y2="208" marker-end="url(#arrow)" />
+<text id="e-7b24a42d4d129565556e4a2bdd7b0c2a-label" class="edge-label" x="6532" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEdelivered]</text>
+<line id="e-2ac066035ea6bf5f3c783356b8192b88" class="edge" x1="4120" y1="152" x2="9210" y2="208" marker-end="url(#arrow)" />
+<text id="e-2ac066035ea6bf5f3c783356b8192b88-label" class="edge-label" x="6665" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEduplicate]</text>
+<line id="e-03fc1d65cd211d4cb7b059abd7d9901d" class="edge" x1="4120" y1="152" x2="9465" y2="208" marker-end="url(#arrow)" />
+<text id="e-03fc1d65cd211d4cb7b059abd7d9901d-label" class="edge-label" x="6792" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEfailed]</text>
+<line id="e-c39be75ea9a3515cc856d0ff471b2e2d" class="edge" x1="4120" y1="152" x2="9737" y2="208" marker-end="url(#arrow)" />
+<text id="e-c39be75ea9a3515cc856d0ff471b2e2d-label" class="edge-label" x="6928" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEquota_exceeded]</text>
+<line id="e-282b50337170822903e8f50143bcdb40" class="edge" x1="4120" y1="152" x2="10016" y2="208" marker-end="url(#arrow)" />
+<text id="e-282b50337170822903e8f50143bcdb40-label" class="edge-label" x="7068" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEreserved]</text>
+<line id="e-7899813fe9de4c00917c374aab2302b9" class="edge" x1="4120" y1="152" x2="10274" y2="208" marker-end="url(#arrow)" />
+<text id="e-7899813fe9de4c00917c374aab2302b9-label" class="edge-label" x="7197" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEretrying]</text>
+<line id="e-d333c78a4de8fb2d22d5bd9248e0dbc2" class="edge" x1="4120" y1="152" x2="10528" y2="208" marker-end="url(#arrow)" />
+<text id="e-d333c78a4de8fb2d22d5bd9248e0dbc2-label" class="edge-label" x="7324" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEsending]</text>
+<line id="e-281bdbc4bd14427a26f9ddfcbe5ce00b" class="edge" x1="4120" y1="152" x2="10769" y2="208" marker-end="url(#arrow)" />
+<text id="e-281bdbc4bd14427a26f9ddfcbe5ce00b-label" class="edge-label" x="7444" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEsent]</text>
+<line id="e-04b67c01c4253f3f9586dcc47d1aa95a" class="edge" x1="4120" y1="152" x2="11020" y2="208" marker-end="url(#arrow)" />
+<text id="e-04b67c01c4253f3f9586dcc47d1aa95a-label" class="edge-label" x="7570" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-MESSAGE-&gt;acp:状态/状态SMMESSAGEsuppressed]</text>
+<line id="e-d21f591951816c58d24789cc4c2b173f" class="edge" x1="4668" y1="152" x2="11309" y2="208" marker-end="url(#arrow)" />
+<text id="e-d21f591951816c58d24789cc4c2b173f-label" class="edge-label" x="7988" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-ITEM-&gt;acp:状态/状态SMPLAYBOOKITEMdeadletter]</text>
+<line id="e-c8f45f53e3b513843836427d637bb5bb" class="edge" x1="4668" y1="152" x2="11616" y2="208" marker-end="url(#arrow)" />
+<text id="e-c8f45f53e3b513843836427d637bb5bb-label" class="edge-label" x="8142" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-ITEM-&gt;acp:状态/状态SMPLAYBOOKITEMdispatched]</text>
+<line id="e-7b3523d4f93c2ad73bda515103d5d2f8" class="edge" x1="4668" y1="152" x2="11909" y2="208" marker-end="url(#arrow)" />
+<text id="e-7b3523d4f93c2ad73bda515103d5d2f8-label" class="edge-label" x="8288" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-ITEM-&gt;acp:状态/状态SMPLAYBOOKITEMfailed]</text>
+<line id="e-f8147155a4810b76402f88c62e32599b" class="edge" x1="4668" y1="152" x2="12192" y2="208" marker-end="url(#arrow)" />
+<text id="e-f8147155a4810b76402f88c62e32599b-label" class="edge-label" x="8430" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-ITEM-&gt;acp:状态/状态SMPLAYBOOKITEMpending]</text>
+<line id="e-dc275e2b88513583b40333f2b11dd4fa" class="edge" x1="4668" y1="152" x2="12485" y2="208" marker-end="url(#arrow)" />
+<text id="e-dc275e2b88513583b40333f2b11dd4fa-label" class="edge-label" x="8576" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-ITEM-&gt;acp:状态/状态SMPLAYBOOKITEMsucceeded]</text>
+<line id="e-e5ef05e92e5b38acd614219222a7fec1" class="edge" x1="4668" y1="152" x2="12778" y2="208" marker-end="url(#arrow)" />
+<text id="e-e5ef05e92e5b38acd614219222a7fec1-label" class="edge-label" x="8723" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-ITEM-&gt;acp:状态/状态SMPLAYBOOKITEMwaiting]</text>
+<line id="e-fdfcfebe3e939456d153c6a6bd616a9b" class="edge" x1="5216" y1="152" x2="13067" y2="208" marker-end="url(#arrow)" />
+<text id="e-fdfcfebe3e939456d153c6a6bd616a9b-label" class="edge-label" x="9141" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-RUN-&gt;acp:状态/状态SMPLAYBOOKRUNcompleted]</text>
+<line id="e-1fcbe7f0c7df643910e71ecb6195e25a" class="edge" x1="5216" y1="152" x2="13350" y2="208" marker-end="url(#arrow)" />
+<text id="e-1fcbe7f0c7df643910e71ecb6195e25a-label" class="edge-label" x="9283" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-RUN-&gt;acp:状态/状态SMPLAYBOOKRUNfailed]</text>
+<line id="e-96cc077257fcf1cfe5ea2c9341f48bb6" class="edge" x1="5216" y1="152" x2="13625" y2="208" marker-end="url(#arrow)" />
+<text id="e-96cc077257fcf1cfe5ea2c9341f48bb6-label" class="edge-label" x="9420" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-RUN-&gt;acp:状态/状态SMPLAYBOOKRUNloading]</text>
+<line id="e-384686e2a44bb3eb90d448d72f822460" class="edge" x1="5216" y1="152" x2="13901" y2="208" marker-end="url(#arrow)" />
+<text id="e-384686e2a44bb3eb90d448d72f822460-label" class="edge-label" x="9558" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-RUN-&gt;acp:状态/状态SMPLAYBOOKRUNqueued]</text>
+<line id="e-40574cdc6e9834912bacd14d713644b4" class="edge" x1="5216" y1="152" x2="14176" y2="208" marker-end="url(#arrow)" />
+<text id="e-40574cdc6e9834912bacd14d713644b4-label" class="edge-label" x="9696" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-RUN-&gt;acp:状态/状态SMPLAYBOOKRUNrunning]</text>
+<line id="e-a25dc73c1e812beaa75351a66f445f67" class="edge" x1="5216" y1="152" x2="14455" y2="208" marker-end="url(#arrow)" />
+<text id="e-a25dc73c1e812beaa75351a66f445f67-label" class="edge-label" x="9835" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-RUN-&gt;acp:状态/状态SMPLAYBOOKRUNstopped]</text>
+<line id="e-d3b79cc2a919ee5f7c99f06d32ee3b5e" class="edge" x1="5216" y1="152" x2="14748" y2="208" marker-end="url(#arrow)" />
+<text id="e-d3b79cc2a919ee5f7c99f06d32ee3b5e-label" class="edge-label" x="9982" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-PLAYBOOK-RUN-&gt;acp:状态/状态SMPLAYBOOKRUNunsupported]</text>
+<line id="e-154f7dc1c6aa6da546f5befa108cbfd8" class="edge" x1="5764" y1="152" x2="15024" y2="208" marker-end="url(#arrow)" />
+<text id="e-154f7dc1c6aa6da546f5befa108cbfd8-label" class="edge-label" x="10394" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SESSION-&gt;acp:状态/状态SMSESSIONclosed]</text>
+<line id="e-5655b97fe40bd901e3c735db42f9881c" class="edge" x1="5764" y1="152" x2="15268" y2="208" marker-end="url(#arrow)" />
+<text id="e-5655b97fe40bd901e3c735db42f9881c-label" class="edge-label" x="10516" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SESSION-&gt;acp:状态/状态SMSESSIONfailed]</text>
+<line id="e-3b416e8b127468258cd76a41aea20798" class="edge" x1="5764" y1="152" x2="15505" y2="208" marker-end="url(#arrow)" />
+<text id="e-3b416e8b127468258cd76a41aea20798-label" class="edge-label" x="10634" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SESSION-&gt;acp:状态/状态SMSESSIONidle]</text>
+<line id="e-5996753a04269a47fb8b485f9eb19946" class="edge" x1="5764" y1="152" x2="15763" y2="208" marker-end="url(#arrow)" />
+<text id="e-5996753a04269a47fb8b485f9eb19946-label" class="edge-label" x="10763" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SESSION-&gt;acp:状态/状态SMSESSIONprovisioning]</text>
+<line id="e-b36215354e782a7c8791487b0b8fb177" class="edge" x1="5764" y1="152" x2="16031" y2="208" marker-end="url(#arrow)" />
+<text id="e-b36215354e782a7c8791487b0b8fb177-label" class="edge-label" x="10897" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SESSION-&gt;acp:状态/状态SMSESSIONrunning]</text>
+<line id="e-8b99e8e10f0081dbe45b568c7a0f1a48" class="edge" x1="5764" y1="152" x2="16289" y2="208" marker-end="url(#arrow)" />
+<text id="e-8b99e8e10f0081dbe45b568c7a0f1a48-label" class="edge-label" x="11026" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SESSION-&gt;acp:状态/状态SMSESSIONsuspended]</text>
+<line id="e-0b99bf3bf3cfec429fc3623f01513999" class="edge" x1="5764" y1="152" x2="16547" y2="208" marker-end="url(#arrow)" />
+<text id="e-0b99bf3bf3cfec429fc3623f01513999-label" class="edge-label" x="11155" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SESSION-&gt;acp:状态/状态SMSESSIONwaiting]</text>
+<line id="e-4d2cc87ecaa5e063df6699321e206100" class="edge" x1="6312" y1="152" x2="16833" y2="208" marker-end="url(#arrow)" />
+<text id="e-4d2cc87ecaa5e063df6699321e206100-label" class="edge-label" x="11572" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SUPERVISION-EPISODE-&gt;acp:状态/状态SMSUPERVISIONEPISODEactive]</text>
+<line id="e-0950a878a471843bd0f6eb1aeac419ae" class="edge" x1="6312" y1="152" x2="17165" y2="208" marker-end="url(#arrow)" />
+<text id="e-0950a878a471843bd0f6eb1aeac419ae-label" class="edge-label" x="11738" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SUPERVISION-EPISODE-&gt;acp:状态/状态SMSUPERVISIONEPISODEcompleted]</text>
+<line id="e-49d041b8dbc3deeafb33dd2ad65411d1" class="edge" x1="6312" y1="152" x2="17489" y2="208" marker-end="url(#arrow)" />
+<text id="e-49d041b8dbc3deeafb33dd2ad65411d1-label" class="edge-label" x="11900" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-SUPERVISION-EPISODE-&gt;acp:状态/状态SMSUPERVISIONEPISODEheld]</text>
+<line id="e-8e7c6bcb710188980b7e67e4b96ba3bd" class="edge" x1="6860" y1="152" x2="17765" y2="208" marker-end="url(#arrow)" />
+<text id="e-8e7c6bcb710188980b7e67e4b96ba3bd-label" class="edge-label" x="12312" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-TRIGGER-&gt;acp:状态/状态SMTRIGGERactive]</text>
+<line id="e-29284213f00461b2e257fee0bd13dfc1" class="edge" x1="6860" y1="152" x2="18019" y2="208" marker-end="url(#arrow)" />
+<text id="e-29284213f00461b2e257fee0bd13dfc1-label" class="edge-label" x="12439" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-TRIGGER-&gt;acp:状态/状态SMTRIGGERcompleted]</text>
+<line id="e-958fd2f8ad7febd410403b1aee014d91" class="edge" x1="6860" y1="152" x2="18281" y2="208" marker-end="url(#arrow)" />
+<text id="e-958fd2f8ad7febd410403b1aee014d91-label" class="edge-label" x="12570" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-TRIGGER-&gt;acp:状态/状态SMTRIGGERdisabled]</text>
+<line id="e-a47e6bbba8ee92502ffdbd5328ebf1db" class="edge" x1="6860" y1="152" x2="18535" y2="208" marker-end="url(#arrow)" />
+<text id="e-a47e6bbba8ee92502ffdbd5328ebf1db-label" class="edge-label" x="12697" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-TRIGGER-&gt;acp:状态/状态SMTRIGGERexpired]</text>
+<line id="e-3aebbf2334d595525d17b75c35d110b1" class="edge" x1="7408" y1="152" x2="18783" y2="208" marker-end="url(#arrow)" />
+<text id="e-3aebbf2334d595525d17b75c35d110b1-label" class="edge-label" x="13095" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-TURN-&gt;acp:状态/状态SMTURNcancelled]</text>
+<line id="e-a60b52843c173b230f700a6b5ae14d16" class="edge" x1="7408" y1="152" x2="19016" y2="208" marker-end="url(#arrow)" />
+<text id="e-a60b52843c173b230f700a6b5ae14d16-label" class="edge-label" x="13212" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-TURN-&gt;acp:状态/状态SMTURNfailed]</text>
+<line id="e-cb9bc457c7cc94424b7c361d453194ff" class="edge" x1="7408" y1="152" x2="19239" y2="208" marker-end="url(#arrow)" />
+<text id="e-cb9bc457c7cc94424b7c361d453194ff-label" class="edge-label" x="13323" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-TURN-&gt;acp:状态/状态SMTURNqueued]</text>
+<line id="e-48f1186a6b23ad465260dc4c6d9603cd" class="edge" x1="7408" y1="152" x2="19466" y2="208" marker-end="url(#arrow)" />
+<text id="e-48f1186a6b23ad465260dc4c6d9603cd-label" class="edge-label" x="13437" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-TURN-&gt;acp:状态/状态SMTURNrunning]</text>
+<line id="e-9230b5fa8d55df1ff30f5dc93d652100" class="edge" x1="7408" y1="152" x2="19703" y2="208" marker-end="url(#arrow)" />
+<text id="e-9230b5fa8d55df1ff30f5dc93d652100-label" class="edge-label" x="13555" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-TURN-&gt;acp:状态/状态SMTURNsucceeded]</text>
+<line id="e-e463b289c019fd389353c9c85ebee279" class="edge" x1="7956" y1="152" x2="19985" y2="208" marker-end="url(#arrow)" />
+<text id="e-e463b289c019fd389353c9c85ebee279-label" class="edge-label" x="13970" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-DELIVERY-&gt;acp:状态/状态SMWEBHOOKDELIVERYduplicate]</text>
+<line id="e-ce84143395add5bb2c12fb5f9c281fc4" class="edge" x1="7956" y1="152" x2="20296" y2="208" marker-end="url(#arrow)" />
+<text id="e-ce84143395add5bb2c12fb5f9c281fc4-label" class="edge-label" x="14126" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-DELIVERY-&gt;acp:状态/状态SMWEBHOOKDELIVERYfailed]</text>
+<line id="e-483bf824982917f9939bef01df3564d4" class="edge" x1="7956" y1="152" x2="20599" y2="208" marker-end="url(#arrow)" />
+<text id="e-483bf824982917f9939bef01df3564d4-label" class="edge-label" x="14277" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-DELIVERY-&gt;acp:状态/状态SMWEBHOOKDELIVERYmatched]</text>
+<line id="e-0634c7cb3f861d055d6056e3bf7a5746" class="edge" x1="7956" y1="152" x2="20910" y2="208" marker-end="url(#arrow)" />
+<text id="e-0634c7cb3f861d055d6056e3bf7a5746-label" class="edge-label" x="14433" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-DELIVERY-&gt;acp:状态/状态SMWEBHOOKDELIVERYno_match]</text>
+<line id="e-71a98602190f7ed2fa64ecfee3469299" class="edge" x1="7956" y1="152" x2="21224" y2="208" marker-end="url(#arrow)" />
+<text id="e-71a98602190f7ed2fa64ecfee3469299-label" class="edge-label" x="14590" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-DELIVERY-&gt;acp:状态/状态SMWEBHOOKDELIVERYreceived]</text>
+<line id="e-c8c63dc11275791240229ddd48c25d95" class="edge" x1="7956" y1="152" x2="21538" y2="208" marker-end="url(#arrow)" />
+<text id="e-c8c63dc11275791240229ddd48c25d95-label" class="edge-label" x="14747" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-DELIVERY-&gt;acp:状态/状态SMWEBHOOKDELIVERYrejected]</text>
+<line id="e-3784419a329843f5f935cc952a10cd16" class="edge" x1="7956" y1="152" x2="21852" y2="208" marker-end="url(#arrow)" />
+<text id="e-3784419a329843f5f935cc952a10cd16-label" class="edge-label" x="14904" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-DELIVERY-&gt;acp:状态/状态SMWEBHOOKDELIVERYverified]</text>
+<line id="e-e33f9f98f72494a5ee703bf965af2b76" class="edge" x1="8504" y1="152" x2="22159" y2="208" marker-end="url(#arrow)" />
+<text id="e-e33f9f98f72494a5ee703bf965af2b76-label" class="edge-label" x="15331" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-ENDPOINT-&gt;acp:状态/状态SMWEBHOOKENDPOINTactive]</text>
+<line id="e-bfa47da03d63088f436615a495683030" class="edge" x1="8504" y1="152" x2="22466" y2="208" marker-end="url(#arrow)" />
+<text id="e-bfa47da03d63088f436615a495683030-label" class="edge-label" x="15485" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-ENDPOINT-&gt;acp:状态/状态SMWEBHOOKENDPOINTdisabled]</text>
+<line id="e-65f6a17924950d1e3d83b0547e8fc199" class="edge" x1="8504" y1="152" x2="22773" y2="208" marker-end="url(#arrow)" />
+<text id="e-65f6a17924950d1e3d83b0547e8fc199-label" class="edge-label" x="15638" y="180" text-anchor="middle">含状态 [acp:含状态@acp:状态机/SM-WEBHOOK-ENDPOINT-&gt;acp:状态/状态SMWEBHOOKENDPOINTpaused]</text>
 </g>
 <g id="nodes">
-<g id="n-7d4ae5ee7807645a15bd6e6d2f48f1d9" class="node node-entity kind-entity">
-<rect x="24" y="208" width="209" height="86" rx="4" />
-<text class="node-label" x="34" y="226">PState/SM_ANOMALY__detected</text>
-<text class="node-detail" x="34" y="240">type: acp:PState</text>
-<text class="node-detail" x="34" y="254">key: SM_ANOMALY__detected</text>
-<text class="node-detail" x="34" y="268">id = &quot;SM_ANOMALY__detected&quot;</text>
-<text class="node-detail" x="34" y="282">name = &quot;detected&quot;</text>
-</g>
-<g id="n-b4d9bff3c02858bc2c5fe11165318767" class="node node-entity kind-entity">
-<rect x="261" y="208" width="209" height="86" rx="4" />
-<text class="node-label" x="271" y="226">PState/SM_ANOMALY__resolved</text>
-<text class="node-detail" x="271" y="240">type: acp:PState</text>
-<text class="node-detail" x="271" y="254">key: SM_ANOMALY__resolved</text>
-<text class="node-detail" x="271" y="268">id = &quot;SM_ANOMALY__resolved&quot;</text>
-<text class="node-detail" x="271" y="282">name = &quot;resolved&quot;</text>
-</g>
-<g id="n-119ff7a12fe89e77e3d387e05fd1a1c6" class="node node-entity kind-entity">
-<rect x="498" y="208" width="216" height="86" rx="4" />
-<text class="node-label" x="508" y="226">PState/SM_APPROVAL__approved</text>
-<text class="node-detail" x="508" y="240">type: acp:PState</text>
-<text class="node-detail" x="508" y="254">key: SM_APPROVAL__approved</text>
-<text class="node-detail" x="508" y="268">id = &quot;SM_APPROVAL__approved&quot;</text>
-<text class="node-detail" x="508" y="282">name = &quot;approved&quot;</text>
-</g>
-<g id="n-8c76ec9e75de58db2d36930a5b17c810" class="node node-entity kind-entity">
-<rect x="742" y="208" width="223" height="86" rx="4" />
-<text class="node-label" x="752" y="226">PState/SM_APPROVAL__cancelled</text>
-<text class="node-detail" x="752" y="240">type: acp:PState</text>
-<text class="node-detail" x="752" y="254">key: SM_APPROVAL__cancelled</text>
-<text class="node-detail" x="752" y="268">id = &quot;SM_APPROVAL__cancelled&quot;</text>
-<text class="node-detail" x="752" y="282">name = &quot;cancelled&quot;</text>
-</g>
-<g id="n-7f6906963ec7ac7bae488574787beefa" class="node node-entity kind-entity">
-<rect x="993" y="208" width="202" height="86" rx="4" />
-<text class="node-label" x="1003" y="226">PState/SM_APPROVAL__denied</text>
-<text class="node-detail" x="1003" y="240">type: acp:PState</text>
-<text class="node-detail" x="1003" y="254">key: SM_APPROVAL__denied</text>
-<text class="node-detail" x="1003" y="268">id = &quot;SM_APPROVAL__denied&quot;</text>
-<text class="node-detail" x="1003" y="282">name = &quot;denied&quot;</text>
-</g>
-<g id="n-a016b445df0ec4590e56dd7c946ae6ce" class="node node-entity kind-entity">
-<rect x="1223" y="208" width="209" height="86" rx="4" />
-<text class="node-label" x="1233" y="226">PState/SM_APPROVAL__expired</text>
-<text class="node-detail" x="1233" y="240">type: acp:PState</text>
-<text class="node-detail" x="1233" y="254">key: SM_APPROVAL__expired</text>
-<text class="node-detail" x="1233" y="268">id = &quot;SM_APPROVAL__expired&quot;</text>
-<text class="node-detail" x="1233" y="282">name = &quot;expired&quot;</text>
-</g>
-<g id="n-d664293163819ed389548c6d97f2fc08" class="node node-entity kind-entity">
-<rect x="1460" y="208" width="209" height="86" rx="4" />
-<text class="node-label" x="1470" y="226">PState/SM_APPROVAL__pending</text>
-<text class="node-detail" x="1470" y="240">type: acp:PState</text>
-<text class="node-detail" x="1470" y="254">key: SM_APPROVAL__pending</text>
-<text class="node-detail" x="1470" y="268">id = &quot;SM_APPROVAL__pending&quot;</text>
-<text class="node-detail" x="1470" y="282">name = &quot;pending&quot;</text>
-</g>
-<g id="n-5c94629c6b1e571a04b49737ee02621d" class="node node-entity kind-entity">
-<rect x="1697" y="208" width="251" height="86" rx="4" />
-<text class="node-label" x="1707" y="226">PState/SM_CHANNEL_BINDING__active</text>
-<text class="node-detail" x="1707" y="240">type: acp:PState</text>
-<text class="node-detail" x="1707" y="254">key: SM_CHANNEL_BINDING__active</text>
-<text class="node-detail" x="1707" y="268">id = &quot;SM_CHANNEL_BINDING__active&quot;</text>
-<text class="node-detail" x="1707" y="282">name = &quot;active&quot;</text>
-</g>
-<g id="n-02a67d15111d05d68cda99d6392bd1db" class="node node-entity kind-entity">
-<rect x="1976" y="208" width="244" height="86" rx="4" />
-<text class="node-label" x="1986" y="226">PState/SM_CHANNEL_BINDING__error</text>
-<text class="node-detail" x="1986" y="240">type: acp:PState</text>
-<text class="node-detail" x="1986" y="254">key: SM_CHANNEL_BINDING__error</text>
-<text class="node-detail" x="1986" y="268">id = &quot;SM_CHANNEL_BINDING__error&quot;</text>
-<text class="node-detail" x="1986" y="282">name = &quot;error&quot;</text>
-</g>
-<g id="n-c4e9bd5d0c4010d2edf3ed719589384d" class="node node-entity kind-entity">
-<rect x="2248" y="208" width="251" height="86" rx="4" />
-<text class="node-label" x="2258" y="226">PState/SM_CHANNEL_BINDING__paused</text>
-<text class="node-detail" x="2258" y="240">type: acp:PState</text>
-<text class="node-detail" x="2258" y="254">key: SM_CHANNEL_BINDING__paused</text>
-<text class="node-detail" x="2258" y="268">id = &quot;SM_CHANNEL_BINDING__paused&quot;</text>
-<text class="node-detail" x="2258" y="282">name = &quot;paused&quot;</text>
-</g>
-<g id="n-33d2a6c196163de7d06223b3a3e5b6a8" class="node node-entity kind-entity">
-<rect x="2527" y="208" width="195" height="86" rx="4" />
-<text class="node-label" x="2537" y="226">PState/SM_CHANNEL__failed</text>
-<text class="node-detail" x="2537" y="240">type: acp:PState</text>
-<text class="node-detail" x="2537" y="254">key: SM_CHANNEL__failed</text>
-<text class="node-detail" x="2537" y="268">id = &quot;SM_CHANNEL__failed&quot;</text>
-<text class="node-detail" x="2537" y="282">name = &quot;failed&quot;</text>
-</g>
-<g id="n-3c3e8d76077210957282e409fc59cdc0" class="node node-entity kind-entity">
-<rect x="2750" y="208" width="202" height="86" rx="4" />
-<text class="node-label" x="2760" y="226">PState/SM_CHANNEL__running</text>
-<text class="node-detail" x="2760" y="240">type: acp:PState</text>
-<text class="node-detail" x="2760" y="254">key: SM_CHANNEL__running</text>
-<text class="node-detail" x="2760" y="268">id = &quot;SM_CHANNEL__running&quot;</text>
-<text class="node-detail" x="2760" y="282">name = &quot;running&quot;</text>
-</g>
-<g id="n-2fecea37eefc0ccb28607b7540a6b58a" class="node node-entity kind-entity">
-<rect x="2980" y="208" width="202" height="86" rx="4" />
-<text class="node-label" x="2990" y="226">PState/SM_CHANNEL__stopped</text>
-<text class="node-detail" x="2990" y="240">type: acp:PState</text>
-<text class="node-detail" x="2990" y="254">key: SM_CHANNEL__stopped</text>
-<text class="node-detail" x="2990" y="268">id = &quot;SM_CHANNEL__stopped&quot;</text>
-<text class="node-detail" x="2990" y="282">name = &quot;stopped&quot;</text>
-</g>
-<g id="n-45c268225a78b1952d2ba8a2a9c432e8" class="node node-entity kind-entity">
-<rect x="3210" y="208" width="272" height="86" rx="4" />
-<text class="node-label" x="3220" y="226">PState/SM_CONFIG_GENERATION__applied</text>
-<text class="node-detail" x="3220" y="240">type: acp:PState</text>
-<text class="node-detail" x="3220" y="254">key: SM_CONFIG_GENERATION__applied</text>
-<text class="node-detail" x="3220" y="268">id = &quot;SM_CONFIG_GENERATION__applied&quot;</text>
-<text class="node-detail" x="3220" y="282">name = &quot;applied&quot;</text>
-</g>
-<g id="n-41e87a2a7b3209cd1d598a42e64413a0" class="node node-entity kind-entity">
-<rect x="3510" y="208" width="286" height="86" rx="4" />
-<text class="node-label" x="3520" y="226">PState/SM_CONFIG_GENERATION__candidate</text>
-<text class="node-detail" x="3520" y="240">type: acp:PState</text>
-<text class="node-detail" x="3520" y="254">key: SM_CONFIG_GENERATION__candidate</text>
-<text class="node-detail" x="3520" y="268">id = &quot;SM_CONFIG_GENERATION__candidate&quot;</text>
-<text class="node-detail" x="3520" y="282">name = &quot;candidate&quot;</text>
-</g>
-<g id="n-b978e9a1922c4e221796fbb71764794d" class="node node-entity kind-entity">
-<rect x="3824" y="208" width="279" height="86" rx="4" />
-<text class="node-label" x="3834" y="226">PState/SM_CONFIG_GENERATION__conflict</text>
-<text class="node-detail" x="3834" y="240">type: acp:PState</text>
-<text class="node-detail" x="3834" y="254">key: SM_CONFIG_GENERATION__conflict</text>
-<text class="node-detail" x="3834" y="268">id = &quot;SM_CONFIG_GENERATION__conflict&quot;</text>
-<text class="node-detail" x="3834" y="282">name = &quot;conflict&quot;</text>
-</g>
-<g id="n-2c45a87bbda068d2338b2813e239185d" class="node node-entity kind-entity">
-<rect x="4131" y="208" width="279" height="86" rx="4" />
-<text class="node-label" x="4141" y="226">PState/SM_CONFIG_GENERATION__rejected</text>
-<text class="node-detail" x="4141" y="240">type: acp:PState</text>
-<text class="node-detail" x="4141" y="254">key: SM_CONFIG_GENERATION__rejected</text>
-<text class="node-detail" x="4141" y="268">id = &quot;SM_CONFIG_GENERATION__rejected&quot;</text>
-<text class="node-detail" x="4141" y="282">name = &quot;rejected&quot;</text>
-</g>
-<g id="n-abcdb835e05e592c6638e572e8ab43ed" class="node node-entity kind-entity">
-<rect x="4438" y="208" width="342" height="86" rx="4" />
-<text class="node-label" x="4448" y="226">PState/SM_CONFIG_GENERATION__writeback_pending</text>
-<text class="node-detail" x="4448" y="240">type: acp:PState</text>
-<text class="node-detail" x="4448" y="254">key: SM_CONFIG_GENERATION__writeback_pending</text>
-<text class="node-detail" x="4448" y="268">id = &quot;SM_CONFIG_GENERATION__writeback_pending&quot;</text>
-<text class="node-detail" x="4448" y="282">name = &quot;writeback_pending&quot;</text>
-</g>
-<g id="n-4f682fc66f460ec3ac49f8643ba862c2" class="node node-entity kind-entity">
-<rect x="4808" y="208" width="272" height="86" rx="4" />
-<text class="node-label" x="4818" y="226">PState/SM_ESCALATION__awaiting_reply</text>
-<text class="node-detail" x="4818" y="240">type: acp:PState</text>
-<text class="node-detail" x="4818" y="254">key: SM_ESCALATION__awaiting_reply</text>
-<text class="node-detail" x="4818" y="268">id = &quot;SM_ESCALATION__awaiting_reply&quot;</text>
-<text class="node-detail" x="4818" y="282">name = &quot;awaiting_reply&quot;</text>
-</g>
-<g id="n-f16227c11b03875df6455369fa686cc2" class="node node-entity kind-entity">
-<rect x="5108" y="208" width="237" height="86" rx="4" />
-<text class="node-label" x="5118" y="226">PState/SM_ESCALATION__cancelled</text>
-<text class="node-detail" x="5118" y="240">type: acp:PState</text>
-<text class="node-detail" x="5118" y="254">key: SM_ESCALATION__cancelled</text>
-<text class="node-detail" x="5118" y="268">id = &quot;SM_ESCALATION__cancelled&quot;</text>
-<text class="node-detail" x="5118" y="282">name = &quot;cancelled&quot;</text>
-</g>
-<g id="n-be597258856d584ba56f1962cbe1b970" class="node node-entity kind-entity">
-<rect x="5373" y="208" width="223" height="86" rx="4" />
-<text class="node-label" x="5383" y="226">PState/SM_ESCALATION__expired</text>
-<text class="node-detail" x="5383" y="240">type: acp:PState</text>
-<text class="node-detail" x="5383" y="254">key: SM_ESCALATION__expired</text>
-<text class="node-detail" x="5383" y="268">id = &quot;SM_ESCALATION__expired&quot;</text>
-<text class="node-detail" x="5383" y="282">name = &quot;expired&quot;</text>
-</g>
-<g id="n-d726e8dbf1160d91dbe272295cdea03a" class="node node-entity kind-entity">
-<rect x="5624" y="208" width="237" height="86" rx="4" />
-<text class="node-label" x="5634" y="226">PState/SM_ESCALATION__notifying</text>
-<text class="node-detail" x="5634" y="240">type: acp:PState</text>
-<text class="node-detail" x="5634" y="254">key: SM_ESCALATION__notifying</text>
-<text class="node-detail" x="5634" y="268">id = &quot;SM_ESCALATION__notifying&quot;</text>
-<text class="node-detail" x="5634" y="282">name = &quot;notifying&quot;</text>
-</g>
-<g id="n-969a5c094451142f5c0040fd3568413a" class="node node-entity kind-entity">
-<rect x="5889" y="208" width="216" height="86" rx="4" />
-<text class="node-label" x="5899" y="226">PState/SM_ESCALATION__nudged</text>
-<text class="node-detail" x="5899" y="240">type: acp:PState</text>
-<text class="node-detail" x="5899" y="254">key: SM_ESCALATION__nudged</text>
-<text class="node-detail" x="5899" y="268">id = &quot;SM_ESCALATION__nudged&quot;</text>
-<text class="node-detail" x="5899" y="282">name = &quot;nudged&quot;</text>
-</g>
-<g id="n-6a791c5e30636da2748e6167318e0347" class="node node-entity kind-entity">
-<rect x="6133" y="208" width="202" height="86" rx="4" />
-<text class="node-label" x="6143" y="226">PState/SM_ESCALATION__open</text>
-<text class="node-detail" x="6143" y="240">type: acp:PState</text>
-<text class="node-detail" x="6143" y="254">key: SM_ESCALATION__open</text>
-<text class="node-detail" x="6143" y="268">id = &quot;SM_ESCALATION__open&quot;</text>
-<text class="node-detail" x="6143" y="282">name = &quot;open&quot;</text>
-</g>
-<g id="n-e296b6509f800a8af0802ecc6f052203" class="node node-entity kind-entity">
-<rect x="6363" y="208" width="230" height="86" rx="4" />
-<text class="node-label" x="6373" y="226">PState/SM_ESCALATION__resolved</text>
-<text class="node-detail" x="6373" y="240">type: acp:PState</text>
-<text class="node-detail" x="6373" y="254">key: SM_ESCALATION__resolved</text>
-<text class="node-detail" x="6373" y="268">id = &quot;SM_ESCALATION__resolved&quot;</text>
-<text class="node-detail" x="6373" y="282">name = &quot;resolved&quot;</text>
-</g>
-<g id="n-170fb610abb2504558d3a8fc53ab90fc" class="node node-entity kind-entity">
-<rect x="6621" y="208" width="272" height="86" rx="4" />
-<text class="node-label" x="6631" y="226">PState/SM_EVENT_SUBSCRIPTION__active</text>
-<text class="node-detail" x="6631" y="240">type: acp:PState</text>
-<text class="node-detail" x="6631" y="254">key: SM_EVENT_SUBSCRIPTION__active</text>
-<text class="node-detail" x="6631" y="268">id = &quot;SM_EVENT_SUBSCRIPTION__active&quot;</text>
-<text class="node-detail" x="6631" y="282">name = &quot;active&quot;</text>
-</g>
-<g id="n-e4da461163078d7b3c124c3561543f42" class="node node-entity kind-entity">
-<rect x="6921" y="208" width="286" height="86" rx="4" />
-<text class="node-label" x="6931" y="226">PState/SM_EVENT_SUBSCRIPTION__disabled</text>
-<text class="node-detail" x="6931" y="240">type: acp:PState</text>
-<text class="node-detail" x="6931" y="254">key: SM_EVENT_SUBSCRIPTION__disabled</text>
-<text class="node-detail" x="6931" y="268">id = &quot;SM_EVENT_SUBSCRIPTION__disabled&quot;</text>
-<text class="node-detail" x="6931" y="282">name = &quot;disabled&quot;</text>
-</g>
-<g id="n-ed3588e7cc7133e5e457a3050eeab548" class="node node-entity kind-entity">
-<rect x="7235" y="208" width="272" height="86" rx="4" />
-<text class="node-label" x="7245" y="226">PState/SM_EVENT_SUBSCRIPTION__paused</text>
-<text class="node-detail" x="7245" y="240">type: acp:PState</text>
-<text class="node-detail" x="7245" y="254">key: SM_EVENT_SUBSCRIPTION__paused</text>
-<text class="node-detail" x="7245" y="268">id = &quot;SM_EVENT_SUBSCRIPTION__paused&quot;</text>
-<text class="node-detail" x="7245" y="282">name = &quot;paused&quot;</text>
-</g>
-<g id="n-dd1aee0af8b518d7473d9f56b4e4cf10" class="node node-entity kind-entity">
-<rect x="7535" y="208" width="209" height="86" rx="4" />
-<text class="node-label" x="7545" y="226">PState/SM_MESSAGE__accepted</text>
-<text class="node-detail" x="7545" y="240">type: acp:PState</text>
-<text class="node-detail" x="7545" y="254">key: SM_MESSAGE__accepted</text>
-<text class="node-detail" x="7545" y="268">id = &quot;SM_MESSAGE__accepted&quot;</text>
-<text class="node-detail" x="7545" y="282">name = &quot;accepted&quot;</text>
-</g>
-<g id="n-2b2942bd293295067dcf55edca574f4b" class="node node-entity kind-entity">
-<rect x="7772" y="208" width="202" height="86" rx="4" />
-<text class="node-label" x="7782" y="226">PState/SM_MESSAGE__bounced</text>
-<text class="node-detail" x="7782" y="240">type: acp:PState</text>
-<text class="node-detail" x="7782" y="254">key: SM_MESSAGE__bounced</text>
-<text class="node-detail" x="7782" y="268">id = &quot;SM_MESSAGE__bounced&quot;</text>
-<text class="node-detail" x="7782" y="282">name = &quot;bounced&quot;</text>
-</g>
-<g id="n-bf8c5afe57d03a48ca3f4aabbfa2f42b" class="node node-entity kind-entity">
-<rect x="8002" y="208" width="223" height="86" rx="4" />
-<text class="node-label" x="8012" y="226">PState/SM_MESSAGE__complained</text>
-<text class="node-detail" x="8012" y="240">type: acp:PState</text>
-<text class="node-detail" x="8012" y="254">key: SM_MESSAGE__complained</text>
-<text class="node-detail" x="8012" y="268">id = &quot;SM_MESSAGE__complained&quot;</text>
-<text class="node-detail" x="8012" y="282">name = &quot;complained&quot;</text>
-</g>
-<g id="n-a20c80acb829dc1a51edbcb2013037df" class="node node-entity kind-entity">
-<rect x="8253" y="208" width="216" height="86" rx="4" />
-<text class="node-label" x="8263" y="226">PState/SM_MESSAGE__delivered</text>
-<text class="node-detail" x="8263" y="240">type: acp:PState</text>
-<text class="node-detail" x="8263" y="254">key: SM_MESSAGE__delivered</text>
-<text class="node-detail" x="8263" y="268">id = &quot;SM_MESSAGE__delivered&quot;</text>
-<text class="node-detail" x="8263" y="282">name = &quot;delivered&quot;</text>
-</g>
-<g id="n-e7b9a767747b2be7b6b135e05c6d28a6" class="node node-entity kind-entity">
-<rect x="8497" y="208" width="216" height="86" rx="4" />
-<text class="node-label" x="8507" y="226">PState/SM_MESSAGE__duplicate</text>
-<text class="node-detail" x="8507" y="240">type: acp:PState</text>
-<text class="node-detail" x="8507" y="254">key: SM_MESSAGE__duplicate</text>
-<text class="node-detail" x="8507" y="268">id = &quot;SM_MESSAGE__duplicate&quot;</text>
-<text class="node-detail" x="8507" y="282">name = &quot;duplicate&quot;</text>
-</g>
-<g id="n-92009cbac5fe7a47f9f7d552f201b424" class="node node-entity kind-entity">
-<rect x="8741" y="208" width="195" height="86" rx="4" />
-<text class="node-label" x="8751" y="226">PState/SM_MESSAGE__failed</text>
-<text class="node-detail" x="8751" y="240">type: acp:PState</text>
-<text class="node-detail" x="8751" y="254">key: SM_MESSAGE__failed</text>
-<text class="node-detail" x="8751" y="268">id = &quot;SM_MESSAGE__failed&quot;</text>
-<text class="node-detail" x="8751" y="282">name = &quot;failed&quot;</text>
-</g>
-<g id="n-58f534323a882cf672530599adeacd19" class="node node-entity kind-entity">
-<rect x="8964" y="208" width="251" height="86" rx="4" />
-<text class="node-label" x="8974" y="226">PState/SM_MESSAGE__quota_exceeded</text>
-<text class="node-detail" x="8974" y="240">type: acp:PState</text>
-<text class="node-detail" x="8974" y="254">key: SM_MESSAGE__quota_exceeded</text>
-<text class="node-detail" x="8974" y="268">id = &quot;SM_MESSAGE__quota_exceeded&quot;</text>
-<text class="node-detail" x="8974" y="282">name = &quot;quota_exceeded&quot;</text>
-</g>
-<g id="n-c0ccd12567bda07adf83526a7d3f158d" class="node node-entity kind-entity">
-<rect x="9243" y="208" width="209" height="86" rx="4" />
-<text class="node-label" x="9253" y="226">PState/SM_MESSAGE__reserved</text>
-<text class="node-detail" x="9253" y="240">type: acp:PState</text>
-<text class="node-detail" x="9253" y="254">key: SM_MESSAGE__reserved</text>
-<text class="node-detail" x="9253" y="268">id = &quot;SM_MESSAGE__reserved&quot;</text>
-<text class="node-detail" x="9253" y="282">name = &quot;reserved&quot;</text>
-</g>
-<g id="n-92a5d3c02ab1a66c59ac95e172e5e0d7" class="node node-entity kind-entity">
-<rect x="9480" y="208" width="209" height="86" rx="4" />
-<text class="node-label" x="9490" y="226">PState/SM_MESSAGE__retrying</text>
-<text class="node-detail" x="9490" y="240">type: acp:PState</text>
-<text class="node-detail" x="9490" y="254">key: SM_MESSAGE__retrying</text>
-<text class="node-detail" x="9490" y="268">id = &quot;SM_MESSAGE__retrying&quot;</text>
-<text class="node-detail" x="9490" y="282">name = &quot;retrying&quot;</text>
-</g>
-<g id="n-6c77de0be991373ce5000c73d4550ed9" class="node node-entity kind-entity">
-<rect x="9717" y="208" width="202" height="86" rx="4" />
-<text class="node-label" x="9727" y="226">PState/SM_MESSAGE__sending</text>
-<text class="node-detail" x="9727" y="240">type: acp:PState</text>
-<text class="node-detail" x="9727" y="254">key: SM_MESSAGE__sending</text>
-<text class="node-detail" x="9727" y="268">id = &quot;SM_MESSAGE__sending&quot;</text>
-<text class="node-detail" x="9727" y="282">name = &quot;sending&quot;</text>
-</g>
-<g id="n-cf7eabbc91e5090c8ad4e27dda24336f" class="node node-entity kind-entity">
-<rect x="9947" y="208" width="181" height="86" rx="4" />
-<text class="node-label" x="9957" y="226">PState/SM_MESSAGE__sent</text>
-<text class="node-detail" x="9957" y="240">type: acp:PState</text>
-<text class="node-detail" x="9957" y="254">key: SM_MESSAGE__sent</text>
-<text class="node-detail" x="9957" y="268">id = &quot;SM_MESSAGE__sent&quot;</text>
-<text class="node-detail" x="9957" y="282">name = &quot;sent&quot;</text>
-</g>
-<g id="n-c460e94ab1988800c1be95215b9868a7" class="node node-entity kind-entity">
-<rect x="10156" y="208" width="223" height="86" rx="4" />
-<text class="node-label" x="10166" y="226">PState/SM_MESSAGE__suppressed</text>
-<text class="node-detail" x="10166" y="240">type: acp:PState</text>
-<text class="node-detail" x="10166" y="254">key: SM_MESSAGE__suppressed</text>
-<text class="node-detail" x="10166" y="268">id = &quot;SM_MESSAGE__suppressed&quot;</text>
-<text class="node-detail" x="10166" y="282">name = &quot;suppressed&quot;</text>
-</g>
-<g id="n-4c9d53524f16b8a49e9faa0321463303" class="node node-entity kind-entity">
-<rect x="10407" y="208" width="265" height="86" rx="4" />
-<text class="node-label" x="10417" y="226">PState/SM_PLAYBOOK_ITEM__deadletter</text>
-<text class="node-detail" x="10417" y="240">type: acp:PState</text>
-<text class="node-detail" x="10417" y="254">key: SM_PLAYBOOK_ITEM__deadletter</text>
-<text class="node-detail" x="10417" y="268">id = &quot;SM_PLAYBOOK_ITEM__deadletter&quot;</text>
-<text class="node-detail" x="10417" y="282">name = &quot;deadletter&quot;</text>
-</g>
-<g id="n-e481819c9a705b0942481a0cb9e9ef1a" class="node node-entity kind-entity">
-<rect x="10700" y="208" width="265" height="86" rx="4" />
-<text class="node-label" x="10710" y="226">PState/SM_PLAYBOOK_ITEM__dispatched</text>
-<text class="node-detail" x="10710" y="240">type: acp:PState</text>
-<text class="node-detail" x="10710" y="254">key: SM_PLAYBOOK_ITEM__dispatched</text>
-<text class="node-detail" x="10710" y="268">id = &quot;SM_PLAYBOOK_ITEM__dispatched&quot;</text>
-<text class="node-detail" x="10710" y="282">name = &quot;dispatched&quot;</text>
-</g>
-<g id="n-8ca73644f15b8eff75ed26f9414760c4" class="node node-entity kind-entity">
-<rect x="10993" y="208" width="237" height="86" rx="4" />
-<text class="node-label" x="11003" y="226">PState/SM_PLAYBOOK_ITEM__failed</text>
-<text class="node-detail" x="11003" y="240">type: acp:PState</text>
-<text class="node-detail" x="11003" y="254">key: SM_PLAYBOOK_ITEM__failed</text>
-<text class="node-detail" x="11003" y="268">id = &quot;SM_PLAYBOOK_ITEM__failed&quot;</text>
-<text class="node-detail" x="11003" y="282">name = &quot;failed&quot;</text>
-</g>
-<g id="n-6772614203724b01886a9e5cbf7a280c" class="node node-entity kind-entity">
-<rect x="11258" y="208" width="244" height="86" rx="4" />
-<text class="node-label" x="11268" y="226">PState/SM_PLAYBOOK_ITEM__pending</text>
-<text class="node-detail" x="11268" y="240">type: acp:PState</text>
-<text class="node-detail" x="11268" y="254">key: SM_PLAYBOOK_ITEM__pending</text>
-<text class="node-detail" x="11268" y="268">id = &quot;SM_PLAYBOOK_ITEM__pending&quot;</text>
-<text class="node-detail" x="11268" y="282">name = &quot;pending&quot;</text>
-</g>
-<g id="n-fc15a244a2820c73e7790aad10958482" class="node node-entity kind-entity">
-<rect x="11530" y="208" width="258" height="86" rx="4" />
-<text class="node-label" x="11540" y="226">PState/SM_PLAYBOOK_ITEM__succeeded</text>
-<text class="node-detail" x="11540" y="240">type: acp:PState</text>
-<text class="node-detail" x="11540" y="254">key: SM_PLAYBOOK_ITEM__succeeded</text>
-<text class="node-detail" x="11540" y="268">id = &quot;SM_PLAYBOOK_ITEM__succeeded&quot;</text>
-<text class="node-detail" x="11540" y="282">name = &quot;succeeded&quot;</text>
-</g>
-<g id="n-0520c33ba597b1c5a2bd485a704cba98" class="node node-entity kind-entity">
-<rect x="11816" y="208" width="244" height="86" rx="4" />
-<text class="node-label" x="11826" y="226">PState/SM_PLAYBOOK_ITEM__waiting</text>
-<text class="node-detail" x="11826" y="240">type: acp:PState</text>
-<text class="node-detail" x="11826" y="254">key: SM_PLAYBOOK_ITEM__waiting</text>
-<text class="node-detail" x="11826" y="268">id = &quot;SM_PLAYBOOK_ITEM__waiting&quot;</text>
-<text class="node-detail" x="11826" y="282">name = &quot;waiting&quot;</text>
-</g>
-<g id="n-e4dbef0ad10ea5b3f7acaeb9f466e354" class="node node-entity kind-entity">
-<rect x="12088" y="208" width="251" height="86" rx="4" />
-<text class="node-label" x="12098" y="226">PState/SM_PLAYBOOK_RUN__completed</text>
-<text class="node-detail" x="12098" y="240">type: acp:PState</text>
-<text class="node-detail" x="12098" y="254">key: SM_PLAYBOOK_RUN__completed</text>
-<text class="node-detail" x="12098" y="268">id = &quot;SM_PLAYBOOK_RUN__completed&quot;</text>
-<text class="node-detail" x="12098" y="282">name = &quot;completed&quot;</text>
-</g>
-<g id="n-cf0152d85e776c7f256c3b4d20edc1c6" class="node node-entity kind-entity">
-<rect x="12367" y="208" width="230" height="86" rx="4" />
-<text class="node-label" x="12377" y="226">PState/SM_PLAYBOOK_RUN__failed</text>
-<text class="node-detail" x="12377" y="240">type: acp:PState</text>
-<text class="node-detail" x="12377" y="254">key: SM_PLAYBOOK_RUN__failed</text>
-<text class="node-detail" x="12377" y="268">id = &quot;SM_PLAYBOOK_RUN__failed&quot;</text>
-<text class="node-detail" x="12377" y="282">name = &quot;failed&quot;</text>
-</g>
-<g id="n-f043dd4e4dc2edf203c39c9ad3c1c98d" class="node node-entity kind-entity">
-<rect x="12625" y="208" width="237" height="86" rx="4" />
-<text class="node-label" x="12635" y="226">PState/SM_PLAYBOOK_RUN__loading</text>
-<text class="node-detail" x="12635" y="240">type: acp:PState</text>
-<text class="node-detail" x="12635" y="254">key: SM_PLAYBOOK_RUN__loading</text>
-<text class="node-detail" x="12635" y="268">id = &quot;SM_PLAYBOOK_RUN__loading&quot;</text>
-<text class="node-detail" x="12635" y="282">name = &quot;loading&quot;</text>
-</g>
-<g id="n-1b91c454c3ba1b577eb7dc51a3b82dba" class="node node-entity kind-entity">
-<rect x="12890" y="208" width="230" height="86" rx="4" />
-<text class="node-label" x="12900" y="226">PState/SM_PLAYBOOK_RUN__queued</text>
-<text class="node-detail" x="12900" y="240">type: acp:PState</text>
-<text class="node-detail" x="12900" y="254">key: SM_PLAYBOOK_RUN__queued</text>
-<text class="node-detail" x="12900" y="268">id = &quot;SM_PLAYBOOK_RUN__queued&quot;</text>
-<text class="node-detail" x="12900" y="282">name = &quot;queued&quot;</text>
-</g>
-<g id="n-25c334404c0ab9dd35b47e85891dc50a" class="node node-entity kind-entity">
-<rect x="13148" y="208" width="237" height="86" rx="4" />
-<text class="node-label" x="13158" y="226">PState/SM_PLAYBOOK_RUN__running</text>
-<text class="node-detail" x="13158" y="240">type: acp:PState</text>
-<text class="node-detail" x="13158" y="254">key: SM_PLAYBOOK_RUN__running</text>
-<text class="node-detail" x="13158" y="268">id = &quot;SM_PLAYBOOK_RUN__running&quot;</text>
-<text class="node-detail" x="13158" y="282">name = &quot;running&quot;</text>
-</g>
-<g id="n-33cf8a78ec6e576364832f6638ce9780" class="node node-entity kind-entity">
-<rect x="13413" y="208" width="237" height="86" rx="4" />
-<text class="node-label" x="13423" y="226">PState/SM_PLAYBOOK_RUN__stopped</text>
-<text class="node-detail" x="13423" y="240">type: acp:PState</text>
-<text class="node-detail" x="13423" y="254">key: SM_PLAYBOOK_RUN__stopped</text>
-<text class="node-detail" x="13423" y="268">id = &quot;SM_PLAYBOOK_RUN__stopped&quot;</text>
-<text class="node-detail" x="13423" y="282">name = &quot;stopped&quot;</text>
-</g>
-<g id="n-da364e766ad1319169225c044a3b2bc2" class="node node-entity kind-entity">
-<rect x="13678" y="208" width="265" height="86" rx="4" />
-<text class="node-label" x="13688" y="226">PState/SM_PLAYBOOK_RUN__unsupported</text>
-<text class="node-detail" x="13688" y="240">type: acp:PState</text>
-<text class="node-detail" x="13688" y="254">key: SM_PLAYBOOK_RUN__unsupported</text>
-<text class="node-detail" x="13688" y="268">id = &quot;SM_PLAYBOOK_RUN__unsupported&quot;</text>
-<text class="node-detail" x="13688" y="282">name = &quot;unsupported&quot;</text>
-</g>
-<g id="n-7ccbbbae2d494b39dddf59721cccd05e" class="node node-entity kind-entity">
-<rect x="13971" y="208" width="195" height="86" rx="4" />
-<text class="node-label" x="13981" y="226">PState/SM_SESSION__closed</text>
-<text class="node-detail" x="13981" y="240">type: acp:PState</text>
-<text class="node-detail" x="13981" y="254">key: SM_SESSION__closed</text>
-<text class="node-detail" x="13981" y="268">id = &quot;SM_SESSION__closed&quot;</text>
-<text class="node-detail" x="13981" y="282">name = &quot;closed&quot;</text>
-</g>
-<g id="n-5f363caefd80d6086a3c58e2252a9583" class="node node-entity kind-entity">
-<rect x="14194" y="208" width="195" height="86" rx="4" />
-<text class="node-label" x="14204" y="226">PState/SM_SESSION__failed</text>
-<text class="node-detail" x="14204" y="240">type: acp:PState</text>
-<text class="node-detail" x="14204" y="254">key: SM_SESSION__failed</text>
-<text class="node-detail" x="14204" y="268">id = &quot;SM_SESSION__failed&quot;</text>
-<text class="node-detail" x="14204" y="282">name = &quot;failed&quot;</text>
-</g>
-<g id="n-e1f0e77426c1091fd255bcfc9421b9c4" class="node node-entity kind-entity">
-<rect x="14417" y="208" width="181" height="86" rx="4" />
-<text class="node-label" x="14427" y="226">PState/SM_SESSION__idle</text>
-<text class="node-detail" x="14427" y="240">type: acp:PState</text>
-<text class="node-detail" x="14427" y="254">key: SM_SESSION__idle</text>
-<text class="node-detail" x="14427" y="268">id = &quot;SM_SESSION__idle&quot;</text>
-<text class="node-detail" x="14427" y="282">name = &quot;idle&quot;</text>
-</g>
-<g id="n-872d869adf9ae9bc63bca67d9ced978b" class="node node-entity kind-entity">
-<rect x="14626" y="208" width="237" height="86" rx="4" />
-<text class="node-label" x="14636" y="226">PState/SM_SESSION__provisioning</text>
-<text class="node-detail" x="14636" y="240">type: acp:PState</text>
-<text class="node-detail" x="14636" y="254">key: SM_SESSION__provisioning</text>
-<text class="node-detail" x="14636" y="268">id = &quot;SM_SESSION__provisioning&quot;</text>
-<text class="node-detail" x="14636" y="282">name = &quot;provisioning&quot;</text>
-</g>
-<g id="n-6256d4f73d440da0b4daefb1d43c4cf1" class="node node-entity kind-entity">
-<rect x="14891" y="208" width="202" height="86" rx="4" />
-<text class="node-label" x="14901" y="226">PState/SM_SESSION__running</text>
-<text class="node-detail" x="14901" y="240">type: acp:PState</text>
-<text class="node-detail" x="14901" y="254">key: SM_SESSION__running</text>
-<text class="node-detail" x="14901" y="268">id = &quot;SM_SESSION__running&quot;</text>
-<text class="node-detail" x="14901" y="282">name = &quot;running&quot;</text>
-</g>
-<g id="n-5af6fad33abe70fecce6e33530a35a3f" class="node node-entity kind-entity">
-<rect x="15121" y="208" width="216" height="86" rx="4" />
-<text class="node-label" x="15131" y="226">PState/SM_SESSION__suspended</text>
-<text class="node-detail" x="15131" y="240">type: acp:PState</text>
-<text class="node-detail" x="15131" y="254">key: SM_SESSION__suspended</text>
-<text class="node-detail" x="15131" y="268">id = &quot;SM_SESSION__suspended&quot;</text>
-<text class="node-detail" x="15131" y="282">name = &quot;suspended&quot;</text>
-</g>
-<g id="n-513b71630f7cc954efb3b68757402d31" class="node node-entity kind-entity">
-<rect x="15365" y="208" width="202" height="86" rx="4" />
-<text class="node-label" x="15375" y="226">PState/SM_SESSION__waiting</text>
-<text class="node-detail" x="15375" y="240">type: acp:PState</text>
-<text class="node-detail" x="15375" y="254">key: SM_SESSION__waiting</text>
-<text class="node-detail" x="15375" y="268">id = &quot;SM_SESSION__waiting&quot;</text>
-<text class="node-detail" x="15375" y="282">name = &quot;waiting&quot;</text>
-</g>
-<g id="n-64f809ab309dfc72867623bce0f58889" class="node node-entity kind-entity">
-<rect x="15595" y="208" width="279" height="86" rx="4" />
-<text class="node-label" x="15605" y="226">PState/SM_SUPERVISION_EPISODE__active</text>
-<text class="node-detail" x="15605" y="240">type: acp:PState</text>
-<text class="node-detail" x="15605" y="254">key: SM_SUPERVISION_EPISODE__active</text>
-<text class="node-detail" x="15605" y="268">id = &quot;SM_SUPERVISION_EPISODE__active&quot;</text>
-<text class="node-detail" x="15605" y="282">name = &quot;active&quot;</text>
-</g>
-<g id="n-92a3fd45a487de410d1f98191e72bc30" class="node node-entity kind-entity">
-<rect x="15902" y="208" width="300" height="86" rx="4" />
-<text class="node-label" x="15912" y="226">PState/SM_SUPERVISION_EPISODE__completed</text>
-<text class="node-detail" x="15912" y="240">type: acp:PState</text>
-<text class="node-detail" x="15912" y="254">key: SM_SUPERVISION_EPISODE__completed</text>
-<text class="node-detail" x="15912" y="268">id = &quot;SM_SUPERVISION_EPISODE__completed&quot;</text>
-<text class="node-detail" x="15912" y="282">name = &quot;completed&quot;</text>
-</g>
-<g id="n-1fb911842e1ffe472859a71372b86288" class="node node-entity kind-entity">
-<rect x="16230" y="208" width="265" height="86" rx="4" />
-<text class="node-label" x="16240" y="226">PState/SM_SUPERVISION_EPISODE__held</text>
-<text class="node-detail" x="16240" y="240">type: acp:PState</text>
-<text class="node-detail" x="16240" y="254">key: SM_SUPERVISION_EPISODE__held</text>
-<text class="node-detail" x="16240" y="268">id = &quot;SM_SUPERVISION_EPISODE__held&quot;</text>
-<text class="node-detail" x="16240" y="282">name = &quot;held&quot;</text>
-</g>
-<g id="n-908cdacdd58c43e715f615ad4e58c2e4" class="node node-entity kind-entity">
-<rect x="16523" y="208" width="195" height="86" rx="4" />
-<text class="node-label" x="16533" y="226">PState/SM_TRIGGER__active</text>
-<text class="node-detail" x="16533" y="240">type: acp:PState</text>
-<text class="node-detail" x="16533" y="254">key: SM_TRIGGER__active</text>
-<text class="node-detail" x="16533" y="268">id = &quot;SM_TRIGGER__active&quot;</text>
-<text class="node-detail" x="16533" y="282">name = &quot;active&quot;</text>
-</g>
-<g id="n-c145400077417cfa38a40a4a6a480a97" class="node node-entity kind-entity">
-<rect x="16746" y="208" width="216" height="86" rx="4" />
-<text class="node-label" x="16756" y="226">PState/SM_TRIGGER__completed</text>
-<text class="node-detail" x="16756" y="240">type: acp:PState</text>
-<text class="node-detail" x="16756" y="254">key: SM_TRIGGER__completed</text>
-<text class="node-detail" x="16756" y="268">id = &quot;SM_TRIGGER__completed&quot;</text>
-<text class="node-detail" x="16756" y="282">name = &quot;completed&quot;</text>
-</g>
-<g id="n-34af16ed8226fa4d4e18e8f3676aee1a" class="node node-entity kind-entity">
-<rect x="16990" y="208" width="209" height="86" rx="4" />
-<text class="node-label" x="17000" y="226">PState/SM_TRIGGER__disabled</text>
-<text class="node-detail" x="17000" y="240">type: acp:PState</text>
-<text class="node-detail" x="17000" y="254">key: SM_TRIGGER__disabled</text>
-<text class="node-detail" x="17000" y="268">id = &quot;SM_TRIGGER__disabled&quot;</text>
-<text class="node-detail" x="17000" y="282">name = &quot;disabled&quot;</text>
-</g>
-<g id="n-2e4f17654e640a0a24b1e4e3cec531e3" class="node node-entity kind-entity">
-<rect x="17227" y="208" width="202" height="86" rx="4" />
-<text class="node-label" x="17237" y="226">PState/SM_TRIGGER__expired</text>
-<text class="node-detail" x="17237" y="240">type: acp:PState</text>
-<text class="node-detail" x="17237" y="254">key: SM_TRIGGER__expired</text>
-<text class="node-detail" x="17237" y="268">id = &quot;SM_TRIGGER__expired&quot;</text>
-<text class="node-detail" x="17237" y="282">name = &quot;expired&quot;</text>
-</g>
-<g id="n-2410860757b37cb769908162b5432c24" class="node node-entity kind-entity">
-<rect x="17457" y="208" width="195" height="86" rx="4" />
-<text class="node-label" x="17467" y="226">PState/SM_TURN__cancelled</text>
-<text class="node-detail" x="17467" y="240">type: acp:PState</text>
-<text class="node-detail" x="17467" y="254">key: SM_TURN__cancelled</text>
-<text class="node-detail" x="17467" y="268">id = &quot;SM_TURN__cancelled&quot;</text>
-<text class="node-detail" x="17467" y="282">name = &quot;cancelled&quot;</text>
-</g>
-<g id="n-370626b2bc1d0b719b7d327d8d3b8e7c" class="node node-entity kind-entity">
-<rect x="17680" y="208" width="174" height="86" rx="4" />
-<text class="node-label" x="17690" y="226">PState/SM_TURN__failed</text>
-<text class="node-detail" x="17690" y="240">type: acp:PState</text>
-<text class="node-detail" x="17690" y="254">key: SM_TURN__failed</text>
-<text class="node-detail" x="17690" y="268">id = &quot;SM_TURN__failed&quot;</text>
-<text class="node-detail" x="17690" y="282">name = &quot;failed&quot;</text>
-</g>
-<g id="n-cf8d3c5cc500af152750200bfe61135c" class="node node-entity kind-entity">
-<rect x="17882" y="208" width="174" height="86" rx="4" />
-<text class="node-label" x="17892" y="226">PState/SM_TURN__queued</text>
-<text class="node-detail" x="17892" y="240">type: acp:PState</text>
-<text class="node-detail" x="17892" y="254">key: SM_TURN__queued</text>
-<text class="node-detail" x="17892" y="268">id = &quot;SM_TURN__queued&quot;</text>
-<text class="node-detail" x="17892" y="282">name = &quot;queued&quot;</text>
-</g>
-<g id="n-0bbd9c4260fe2a0be2de044b5f1d35c4" class="node node-entity kind-entity">
-<rect x="18084" y="208" width="181" height="86" rx="4" />
-<text class="node-label" x="18094" y="226">PState/SM_TURN__running</text>
-<text class="node-detail" x="18094" y="240">type: acp:PState</text>
-<text class="node-detail" x="18094" y="254">key: SM_TURN__running</text>
-<text class="node-detail" x="18094" y="268">id = &quot;SM_TURN__running&quot;</text>
-<text class="node-detail" x="18094" y="282">name = &quot;running&quot;</text>
-</g>
-<g id="n-5417fc3f5e852991c1034394c9ad5cea" class="node node-entity kind-entity">
-<rect x="18293" y="208" width="195" height="86" rx="4" />
-<text class="node-label" x="18303" y="226">PState/SM_TURN__succeeded</text>
-<text class="node-detail" x="18303" y="240">type: acp:PState</text>
-<text class="node-detail" x="18303" y="254">key: SM_TURN__succeeded</text>
-<text class="node-detail" x="18303" y="268">id = &quot;SM_TURN__succeeded&quot;</text>
-<text class="node-detail" x="18303" y="282">name = &quot;succeeded&quot;</text>
-</g>
-<g id="n-4afaecd5321f79c6396eb043b1c67629" class="node node-entity kind-entity">
-<rect x="18516" y="208" width="279" height="86" rx="4" />
-<text class="node-label" x="18526" y="226">PState/SM_WEBHOOK_DELIVERY__duplicate</text>
-<text class="node-detail" x="18526" y="240">type: acp:PState</text>
-<text class="node-detail" x="18526" y="254">key: SM_WEBHOOK_DELIVERY__duplicate</text>
-<text class="node-detail" x="18526" y="268">id = &quot;SM_WEBHOOK_DELIVERY__duplicate&quot;</text>
-<text class="node-detail" x="18526" y="282">name = &quot;duplicate&quot;</text>
-</g>
-<g id="n-d26aa42058a720c43bf787aace774b8d" class="node node-entity kind-entity">
-<rect x="18823" y="208" width="258" height="86" rx="4" />
-<text class="node-label" x="18833" y="226">PState/SM_WEBHOOK_DELIVERY__failed</text>
-<text class="node-detail" x="18833" y="240">type: acp:PState</text>
-<text class="node-detail" x="18833" y="254">key: SM_WEBHOOK_DELIVERY__failed</text>
-<text class="node-detail" x="18833" y="268">id = &quot;SM_WEBHOOK_DELIVERY__failed&quot;</text>
-<text class="node-detail" x="18833" y="282">name = &quot;failed&quot;</text>
-</g>
-<g id="n-a487286f6efc83c797416c2513796f40" class="node node-entity kind-entity">
-<rect x="19109" y="208" width="265" height="86" rx="4" />
-<text class="node-label" x="19119" y="226">PState/SM_WEBHOOK_DELIVERY__matched</text>
-<text class="node-detail" x="19119" y="240">type: acp:PState</text>
-<text class="node-detail" x="19119" y="254">key: SM_WEBHOOK_DELIVERY__matched</text>
-<text class="node-detail" x="19119" y="268">id = &quot;SM_WEBHOOK_DELIVERY__matched&quot;</text>
-<text class="node-detail" x="19119" y="282">name = &quot;matched&quot;</text>
-</g>
-<g id="n-4ef1eac668559978fb8e187df7d70309" class="node node-entity kind-entity">
-<rect x="19402" y="208" width="272" height="86" rx="4" />
-<text class="node-label" x="19412" y="226">PState/SM_WEBHOOK_DELIVERY__no_match</text>
-<text class="node-detail" x="19412" y="240">type: acp:PState</text>
-<text class="node-detail" x="19412" y="254">key: SM_WEBHOOK_DELIVERY__no_match</text>
-<text class="node-detail" x="19412" y="268">id = &quot;SM_WEBHOOK_DELIVERY__no_match&quot;</text>
-<text class="node-detail" x="19412" y="282">name = &quot;no_match&quot;</text>
-</g>
-<g id="n-b7b2e76a03c2f5e239446be7b56fc5e3" class="node node-entity kind-entity">
-<rect x="19702" y="208" width="272" height="86" rx="4" />
-<text class="node-label" x="19712" y="226">PState/SM_WEBHOOK_DELIVERY__received</text>
-<text class="node-detail" x="19712" y="240">type: acp:PState</text>
-<text class="node-detail" x="19712" y="254">key: SM_WEBHOOK_DELIVERY__received</text>
-<text class="node-detail" x="19712" y="268">id = &quot;SM_WEBHOOK_DELIVERY__received&quot;</text>
-<text class="node-detail" x="19712" y="282">name = &quot;received&quot;</text>
-</g>
-<g id="n-d88dd258964d7b37054fcbc00ad0e03a" class="node node-entity kind-entity">
-<rect x="20002" y="208" width="272" height="86" rx="4" />
-<text class="node-label" x="20012" y="226">PState/SM_WEBHOOK_DELIVERY__rejected</text>
-<text class="node-detail" x="20012" y="240">type: acp:PState</text>
-<text class="node-detail" x="20012" y="254">key: SM_WEBHOOK_DELIVERY__rejected</text>
-<text class="node-detail" x="20012" y="268">id = &quot;SM_WEBHOOK_DELIVERY__rejected&quot;</text>
-<text class="node-detail" x="20012" y="282">name = &quot;rejected&quot;</text>
-</g>
-<g id="n-3e2e7dc7afe063d56f18a1b5e4f78c4c" class="node node-entity kind-entity">
-<rect x="20302" y="208" width="272" height="86" rx="4" />
-<text class="node-label" x="20312" y="226">PState/SM_WEBHOOK_DELIVERY__verified</text>
-<text class="node-detail" x="20312" y="240">type: acp:PState</text>
-<text class="node-detail" x="20312" y="254">key: SM_WEBHOOK_DELIVERY__verified</text>
-<text class="node-detail" x="20312" y="268">id = &quot;SM_WEBHOOK_DELIVERY__verified&quot;</text>
-<text class="node-detail" x="20312" y="282">name = &quot;verified&quot;</text>
-</g>
-<g id="n-c9bbf2d1051e4d6abe84a5c0efef1ba7" class="node node-entity kind-entity">
-<rect x="20602" y="208" width="258" height="86" rx="4" />
-<text class="node-label" x="20612" y="226">PState/SM_WEBHOOK_ENDPOINT__active</text>
-<text class="node-detail" x="20612" y="240">type: acp:PState</text>
-<text class="node-detail" x="20612" y="254">key: SM_WEBHOOK_ENDPOINT__active</text>
-<text class="node-detail" x="20612" y="268">id = &quot;SM_WEBHOOK_ENDPOINT__active&quot;</text>
-<text class="node-detail" x="20612" y="282">name = &quot;active&quot;</text>
-</g>
-<g id="n-d5f8a7ef55f4772818da328abfedf70d" class="node node-entity kind-entity">
-<rect x="20888" y="208" width="272" height="86" rx="4" />
-<text class="node-label" x="20898" y="226">PState/SM_WEBHOOK_ENDPOINT__disabled</text>
-<text class="node-detail" x="20898" y="240">type: acp:PState</text>
-<text class="node-detail" x="20898" y="254">key: SM_WEBHOOK_ENDPOINT__disabled</text>
-<text class="node-detail" x="20898" y="268">id = &quot;SM_WEBHOOK_ENDPOINT__disabled&quot;</text>
-<text class="node-detail" x="20898" y="282">name = &quot;disabled&quot;</text>
-</g>
-<g id="n-301580a61dd661422b105b41c5fc8313" class="node node-entity kind-entity">
-<rect x="21188" y="208" width="258" height="86" rx="4" />
-<text class="node-label" x="21198" y="226">PState/SM_WEBHOOK_ENDPOINT__paused</text>
-<text class="node-detail" x="21198" y="240">type: acp:PState</text>
-<text class="node-detail" x="21198" y="254">key: SM_WEBHOOK_ENDPOINT__paused</text>
-<text class="node-detail" x="21198" y="268">id = &quot;SM_WEBHOOK_ENDPOINT__paused&quot;</text>
-<text class="node-detail" x="21198" y="282">name = &quot;paused&quot;</text>
-</g>
-<g id="n-1d4754fd1f9cbea54becccb9beb796c4" class="node node-entity kind-entity">
+<g id="n-ef2443a7eec94d46660ec323164b919b" class="node node-entity kind-entity">
+<rect x="24" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="34" y="226">状态/状态SMANOMALYdetected</text>
+<text class="node-detail" x="34" y="240">type: acp:状态</text>
+<text class="node-detail" x="34" y="254">key: 状态SMANOMALYdetected</text>
+<text class="node-detail" x="34" y="268">名称 = &quot;detected&quot;</text>
+<text class="node-detail" x="34" y="282">编号 = &quot;状态SMANOMALYdetected&quot;</text>
+</g>
+<g id="n-b919e36025e4aed0e914b09aeb4aef1d" class="node node-entity kind-entity">
+<rect x="282" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="292" y="226">状态/状态SMANOMALYresolved</text>
+<text class="node-detail" x="292" y="240">type: acp:状态</text>
+<text class="node-detail" x="292" y="254">key: 状态SMANOMALYresolved</text>
+<text class="node-detail" x="292" y="268">名称 = &quot;resolved&quot;</text>
+<text class="node-detail" x="292" y="282">编号 = &quot;状态SMANOMALYresolved&quot;</text>
+</g>
+<g id="n-ee3714763a55945b80f7cabb71edcea0" class="node node-entity kind-entity">
+<rect x="540" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="550" y="226">状态/状态SMAPPROVALapproved</text>
+<text class="node-detail" x="550" y="240">type: acp:状态</text>
+<text class="node-detail" x="550" y="254">key: 状态SMAPPROVALapproved</text>
+<text class="node-detail" x="550" y="268">名称 = &quot;approved&quot;</text>
+<text class="node-detail" x="550" y="282">编号 = &quot;状态SMAPPROVALapproved&quot;</text>
+</g>
+<g id="n-3b4991e5809283673141e682a92357ae" class="node node-entity kind-entity">
+<rect x="805" y="208" width="244" height="86" rx="4" />
+<text class="node-label" x="815" y="226">状态/状态SMAPPROVALcancelled</text>
+<text class="node-detail" x="815" y="240">type: acp:状态</text>
+<text class="node-detail" x="815" y="254">key: 状态SMAPPROVALcancelled</text>
+<text class="node-detail" x="815" y="268">名称 = &quot;cancelled&quot;</text>
+<text class="node-detail" x="815" y="282">编号 = &quot;状态SMAPPROVALcancelled&quot;</text>
+</g>
+<g id="n-140c619fb1b4aa67d99de93ddd4fd624" class="node node-entity kind-entity">
+<rect x="1077" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="1087" y="226">状态/状态SMAPPROVALdenied</text>
+<text class="node-detail" x="1087" y="240">type: acp:状态</text>
+<text class="node-detail" x="1087" y="254">key: 状态SMAPPROVALdenied</text>
+<text class="node-detail" x="1087" y="268">名称 = &quot;denied&quot;</text>
+<text class="node-detail" x="1087" y="282">编号 = &quot;状态SMAPPROVALdenied&quot;</text>
+</g>
+<g id="n-aaa8d6308db7e0bd7c7402fd4d604294" class="node node-entity kind-entity">
+<rect x="1328" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="1338" y="226">状态/状态SMAPPROVALexpired</text>
+<text class="node-detail" x="1338" y="240">type: acp:状态</text>
+<text class="node-detail" x="1338" y="254">key: 状态SMAPPROVALexpired</text>
+<text class="node-detail" x="1338" y="268">名称 = &quot;expired&quot;</text>
+<text class="node-detail" x="1338" y="282">编号 = &quot;状态SMAPPROVALexpired&quot;</text>
+</g>
+<g id="n-c2f53888135345d702cb6063d78dae1e" class="node node-entity kind-entity">
+<rect x="1586" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="1596" y="226">状态/状态SMAPPROVALpending</text>
+<text class="node-detail" x="1596" y="240">type: acp:状态</text>
+<text class="node-detail" x="1596" y="254">key: 状态SMAPPROVALpending</text>
+<text class="node-detail" x="1596" y="268">名称 = &quot;pending&quot;</text>
+<text class="node-detail" x="1596" y="282">编号 = &quot;状态SMAPPROVALpending&quot;</text>
+</g>
+<g id="n-b6cf84d8e6164e7d1589a323dcd98bd2" class="node node-entity kind-entity">
+<rect x="1844" y="208" width="265" height="86" rx="4" />
+<text class="node-label" x="1854" y="226">状态/状态SMCHANNELBINDINGactive</text>
+<text class="node-detail" x="1854" y="240">type: acp:状态</text>
+<text class="node-detail" x="1854" y="254">key: 状态SMCHANNELBINDINGactive</text>
+<text class="node-detail" x="1854" y="268">名称 = &quot;active&quot;</text>
+<text class="node-detail" x="1854" y="282">编号 = &quot;状态SMCHANNELBINDINGactive&quot;</text>
+</g>
+<g id="n-2421ccf0b27418bbf86a270f4f6a51de" class="node node-entity kind-entity">
+<rect x="2137" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="2147" y="226">状态/状态SMCHANNELBINDINGerror</text>
+<text class="node-detail" x="2147" y="240">type: acp:状态</text>
+<text class="node-detail" x="2147" y="254">key: 状态SMCHANNELBINDINGerror</text>
+<text class="node-detail" x="2147" y="268">名称 = &quot;error&quot;</text>
+<text class="node-detail" x="2147" y="282">编号 = &quot;状态SMCHANNELBINDINGerror&quot;</text>
+</g>
+<g id="n-9754e368c0768cad0cf0e58e9605683a" class="node node-entity kind-entity">
+<rect x="2423" y="208" width="265" height="86" rx="4" />
+<text class="node-label" x="2433" y="226">状态/状态SMCHANNELBINDINGpaused</text>
+<text class="node-detail" x="2433" y="240">type: acp:状态</text>
+<text class="node-detail" x="2433" y="254">key: 状态SMCHANNELBINDINGpaused</text>
+<text class="node-detail" x="2433" y="268">名称 = &quot;paused&quot;</text>
+<text class="node-detail" x="2433" y="282">编号 = &quot;状态SMCHANNELBINDINGpaused&quot;</text>
+</g>
+<g id="n-62d69c08aa89af6f79f7daca46df9182" class="node node-entity kind-entity">
+<rect x="2716" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="2726" y="226">状态/状态SMCHANNELfailed</text>
+<text class="node-detail" x="2726" y="240">type: acp:状态</text>
+<text class="node-detail" x="2726" y="254">key: 状态SMCHANNELfailed</text>
+<text class="node-detail" x="2726" y="268">名称 = &quot;failed&quot;</text>
+<text class="node-detail" x="2726" y="282">编号 = &quot;状态SMCHANNELfailed&quot;</text>
+</g>
+<g id="n-50968c691fa49f6db8af2874dbf6ca66" class="node node-entity kind-entity">
+<rect x="2960" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="2970" y="226">状态/状态SMCHANNELrunning</text>
+<text class="node-detail" x="2970" y="240">type: acp:状态</text>
+<text class="node-detail" x="2970" y="254">key: 状态SMCHANNELrunning</text>
+<text class="node-detail" x="2970" y="268">名称 = &quot;running&quot;</text>
+<text class="node-detail" x="2970" y="282">编号 = &quot;状态SMCHANNELrunning&quot;</text>
+</g>
+<g id="n-21bc1f59df8f3ab339a07cac62e34b54" class="node node-entity kind-entity">
+<rect x="3211" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="3221" y="226">状态/状态SMCHANNELstopped</text>
+<text class="node-detail" x="3221" y="240">type: acp:状态</text>
+<text class="node-detail" x="3221" y="254">key: 状态SMCHANNELstopped</text>
+<text class="node-detail" x="3221" y="268">名称 = &quot;stopped&quot;</text>
+<text class="node-detail" x="3221" y="282">编号 = &quot;状态SMCHANNELstopped&quot;</text>
+</g>
+<g id="n-06a6f1c1f9b4ada8fd3fb1f4bfd9d221" class="node node-entity kind-entity">
+<rect x="3462" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="3472" y="226">状态/状态SMCONFIGGENERATIONapplied</text>
+<text class="node-detail" x="3472" y="240">type: acp:状态</text>
+<text class="node-detail" x="3472" y="254">key: 状态SMCONFIGGENERATIONapplied</text>
+<text class="node-detail" x="3472" y="268">名称 = &quot;applied&quot;</text>
+<text class="node-detail" x="3472" y="282">编号 = &quot;状态SMCONFIGGENERATIONapplied&quot;</text>
+</g>
+<g id="n-275abc51b7a8c260838dbea08ebd67b9" class="node node-entity kind-entity">
+<rect x="3776" y="208" width="300" height="86" rx="4" />
+<text class="node-label" x="3786" y="226">状态/状态SMCONFIGGENERATIONcandidate</text>
+<text class="node-detail" x="3786" y="240">type: acp:状态</text>
+<text class="node-detail" x="3786" y="254">key: 状态SMCONFIGGENERATIONcandidate</text>
+<text class="node-detail" x="3786" y="268">名称 = &quot;candidate&quot;</text>
+<text class="node-detail" x="3786" y="282">编号 = &quot;状态SMCONFIGGENERATIONcandidate&quot;</text>
+</g>
+<g id="n-8f26517385987c0d50fa2a84f6575ce6" class="node node-entity kind-entity">
+<rect x="4104" y="208" width="293" height="86" rx="4" />
+<text class="node-label" x="4114" y="226">状态/状态SMCONFIGGENERATIONconflict</text>
+<text class="node-detail" x="4114" y="240">type: acp:状态</text>
+<text class="node-detail" x="4114" y="254">key: 状态SMCONFIGGENERATIONconflict</text>
+<text class="node-detail" x="4114" y="268">名称 = &quot;conflict&quot;</text>
+<text class="node-detail" x="4114" y="282">编号 = &quot;状态SMCONFIGGENERATIONconflict&quot;</text>
+</g>
+<g id="n-6ea24add798d131dd95ced6d7ddcd3a6" class="node node-entity kind-entity">
+<rect x="4425" y="208" width="293" height="86" rx="4" />
+<text class="node-label" x="4435" y="226">状态/状态SMCONFIGGENERATIONrejected</text>
+<text class="node-detail" x="4435" y="240">type: acp:状态</text>
+<text class="node-detail" x="4435" y="254">key: 状态SMCONFIGGENERATIONrejected</text>
+<text class="node-detail" x="4435" y="268">名称 = &quot;rejected&quot;</text>
+<text class="node-detail" x="4435" y="282">编号 = &quot;状态SMCONFIGGENERATIONrejected&quot;</text>
+</g>
+<g id="n-5c9c031ff12063ad14b6752005b780f8" class="node node-entity kind-entity">
+<rect x="4746" y="208" width="356" height="86" rx="4" />
+<text class="node-label" x="4756" y="226">状态/状态SMCONFIGGENERATIONwriteback_pending</text>
+<text class="node-detail" x="4756" y="240">type: acp:状态</text>
+<text class="node-detail" x="4756" y="254">key: 状态SMCONFIGGENERATIONwriteback_pending</text>
+<text class="node-detail" x="4756" y="268">名称 = &quot;writeback_pending&quot;</text>
+<text class="node-detail" x="4756" y="282">编号 = &quot;状态SMCONFIGGENERATIONwriteback_pending&quot;</text>
+</g>
+<g id="n-477566c62850b363fff320936842f65c" class="node node-entity kind-entity">
+<rect x="5130" y="208" width="293" height="86" rx="4" />
+<text class="node-label" x="5140" y="226">状态/状态SMESCALATIONawaiting_reply</text>
+<text class="node-detail" x="5140" y="240">type: acp:状态</text>
+<text class="node-detail" x="5140" y="254">key: 状态SMESCALATIONawaiting_reply</text>
+<text class="node-detail" x="5140" y="268">名称 = &quot;awaiting_reply&quot;</text>
+<text class="node-detail" x="5140" y="282">编号 = &quot;状态SMESCALATIONawaiting_reply&quot;</text>
+</g>
+<g id="n-26d9abb0ad8a9f3d0edcaafa8d209c18" class="node node-entity kind-entity">
+<rect x="5451" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="5461" y="226">状态/状态SMESCALATIONcancelled</text>
+<text class="node-detail" x="5461" y="240">type: acp:状态</text>
+<text class="node-detail" x="5461" y="254">key: 状态SMESCALATIONcancelled</text>
+<text class="node-detail" x="5461" y="268">名称 = &quot;cancelled&quot;</text>
+<text class="node-detail" x="5461" y="282">编号 = &quot;状态SMESCALATIONcancelled&quot;</text>
+</g>
+<g id="n-ff6da783b4a0622b7ae2e6e543ae1686" class="node node-entity kind-entity">
+<rect x="5737" y="208" width="244" height="86" rx="4" />
+<text class="node-label" x="5747" y="226">状态/状态SMESCALATIONexpired</text>
+<text class="node-detail" x="5747" y="240">type: acp:状态</text>
+<text class="node-detail" x="5747" y="254">key: 状态SMESCALATIONexpired</text>
+<text class="node-detail" x="5747" y="268">名称 = &quot;expired&quot;</text>
+<text class="node-detail" x="5747" y="282">编号 = &quot;状态SMESCALATIONexpired&quot;</text>
+</g>
+<g id="n-bb819748d30788713a7ff42a798ea968" class="node node-entity kind-entity">
+<rect x="6009" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="6019" y="226">状态/状态SMESCALATIONnotifying</text>
+<text class="node-detail" x="6019" y="240">type: acp:状态</text>
+<text class="node-detail" x="6019" y="254">key: 状态SMESCALATIONnotifying</text>
+<text class="node-detail" x="6019" y="268">名称 = &quot;notifying&quot;</text>
+<text class="node-detail" x="6019" y="282">编号 = &quot;状态SMESCALATIONnotifying&quot;</text>
+</g>
+<g id="n-8d7c82062a28608fdef5ab7acedbea08" class="node node-entity kind-entity">
+<rect x="6295" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="6305" y="226">状态/状态SMESCALATIONnudged</text>
+<text class="node-detail" x="6305" y="240">type: acp:状态</text>
+<text class="node-detail" x="6305" y="254">key: 状态SMESCALATIONnudged</text>
+<text class="node-detail" x="6305" y="268">名称 = &quot;nudged&quot;</text>
+<text class="node-detail" x="6305" y="282">编号 = &quot;状态SMESCALATIONnudged&quot;</text>
+</g>
+<g id="n-fd9d402d88b36602bb0a749243f25c45" class="node node-entity kind-entity">
+<rect x="6560" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="6570" y="226">状态/状态SMESCALATIONopen</text>
+<text class="node-detail" x="6570" y="240">type: acp:状态</text>
+<text class="node-detail" x="6570" y="254">key: 状态SMESCALATIONopen</text>
+<text class="node-detail" x="6570" y="268">名称 = &quot;open&quot;</text>
+<text class="node-detail" x="6570" y="282">编号 = &quot;状态SMESCALATIONopen&quot;</text>
+</g>
+<g id="n-fc14043483cfdbea6d08aaf1ed4f3049" class="node node-entity kind-entity">
+<rect x="6811" y="208" width="251" height="86" rx="4" />
+<text class="node-label" x="6821" y="226">状态/状态SMESCALATIONresolved</text>
+<text class="node-detail" x="6821" y="240">type: acp:状态</text>
+<text class="node-detail" x="6821" y="254">key: 状态SMESCALATIONresolved</text>
+<text class="node-detail" x="6821" y="268">名称 = &quot;resolved&quot;</text>
+<text class="node-detail" x="6821" y="282">编号 = &quot;状态SMESCALATIONresolved&quot;</text>
+</g>
+<g id="n-25703e5a222ea7cec7058aa9379d658f" class="node node-entity kind-entity">
+<rect x="7090" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="7100" y="226">状态/状态SMEVENTSUBSCRIPTIONactive</text>
+<text class="node-detail" x="7100" y="240">type: acp:状态</text>
+<text class="node-detail" x="7100" y="254">key: 状态SMEVENTSUBSCRIPTIONactive</text>
+<text class="node-detail" x="7100" y="268">名称 = &quot;active&quot;</text>
+<text class="node-detail" x="7100" y="282">编号 = &quot;状态SMEVENTSUBSCRIPTIONactive&quot;</text>
+</g>
+<g id="n-74834858837ca404fac413942b349a45" class="node node-entity kind-entity">
+<rect x="7404" y="208" width="300" height="86" rx="4" />
+<text class="node-label" x="7414" y="226">状态/状态SMEVENTSUBSCRIPTIONdisabled</text>
+<text class="node-detail" x="7414" y="240">type: acp:状态</text>
+<text class="node-detail" x="7414" y="254">key: 状态SMEVENTSUBSCRIPTIONdisabled</text>
+<text class="node-detail" x="7414" y="268">名称 = &quot;disabled&quot;</text>
+<text class="node-detail" x="7414" y="282">编号 = &quot;状态SMEVENTSUBSCRIPTIONdisabled&quot;</text>
+</g>
+<g id="n-b6a6f91bfc0b6416bdbbf02a5bcde5cb" class="node node-entity kind-entity">
+<rect x="7732" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="7742" y="226">状态/状态SMEVENTSUBSCRIPTIONpaused</text>
+<text class="node-detail" x="7742" y="240">type: acp:状态</text>
+<text class="node-detail" x="7742" y="254">key: 状态SMEVENTSUBSCRIPTIONpaused</text>
+<text class="node-detail" x="7742" y="268">名称 = &quot;paused&quot;</text>
+<text class="node-detail" x="7742" y="282">编号 = &quot;状态SMEVENTSUBSCRIPTIONpaused&quot;</text>
+</g>
+<g id="n-300918645d31523f26078ba42a317fe6" class="node node-entity kind-entity">
+<rect x="8046" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="8056" y="226">状态/状态SMMESSAGEaccepted</text>
+<text class="node-detail" x="8056" y="240">type: acp:状态</text>
+<text class="node-detail" x="8056" y="254">key: 状态SMMESSAGEaccepted</text>
+<text class="node-detail" x="8056" y="268">名称 = &quot;accepted&quot;</text>
+<text class="node-detail" x="8056" y="282">编号 = &quot;状态SMMESSAGEaccepted&quot;</text>
+</g>
+<g id="n-88862550ccbda79ec7fb1a7ba187bc5d" class="node node-entity kind-entity">
+<rect x="8304" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="8314" y="226">状态/状态SMMESSAGEbounced</text>
+<text class="node-detail" x="8314" y="240">type: acp:状态</text>
+<text class="node-detail" x="8314" y="254">key: 状态SMMESSAGEbounced</text>
+<text class="node-detail" x="8314" y="268">名称 = &quot;bounced&quot;</text>
+<text class="node-detail" x="8314" y="282">编号 = &quot;状态SMMESSAGEbounced&quot;</text>
+</g>
+<g id="n-0c8cf9acc2fc6220d7c9f1a44294c3f5" class="node node-entity kind-entity">
+<rect x="8555" y="208" width="244" height="86" rx="4" />
+<text class="node-label" x="8565" y="226">状态/状态SMMESSAGEcomplained</text>
+<text class="node-detail" x="8565" y="240">type: acp:状态</text>
+<text class="node-detail" x="8565" y="254">key: 状态SMMESSAGEcomplained</text>
+<text class="node-detail" x="8565" y="268">名称 = &quot;complained&quot;</text>
+<text class="node-detail" x="8565" y="282">编号 = &quot;状态SMMESSAGEcomplained&quot;</text>
+</g>
+<g id="n-fbeba3d76db489123f12ad1550044951" class="node node-entity kind-entity">
+<rect x="8827" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="8837" y="226">状态/状态SMMESSAGEdelivered</text>
+<text class="node-detail" x="8837" y="240">type: acp:状态</text>
+<text class="node-detail" x="8837" y="254">key: 状态SMMESSAGEdelivered</text>
+<text class="node-detail" x="8837" y="268">名称 = &quot;delivered&quot;</text>
+<text class="node-detail" x="8837" y="282">编号 = &quot;状态SMMESSAGEdelivered&quot;</text>
+</g>
+<g id="n-53731c1c0638f99fbbe30c65fadee844" class="node node-entity kind-entity">
+<rect x="9092" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="9102" y="226">状态/状态SMMESSAGEduplicate</text>
+<text class="node-detail" x="9102" y="240">type: acp:状态</text>
+<text class="node-detail" x="9102" y="254">key: 状态SMMESSAGEduplicate</text>
+<text class="node-detail" x="9102" y="268">名称 = &quot;duplicate&quot;</text>
+<text class="node-detail" x="9102" y="282">编号 = &quot;状态SMMESSAGEduplicate&quot;</text>
+</g>
+<g id="n-db522a4ecbad4e2face71a3ba38d77be" class="node node-entity kind-entity">
+<rect x="9357" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="9367" y="226">状态/状态SMMESSAGEfailed</text>
+<text class="node-detail" x="9367" y="240">type: acp:状态</text>
+<text class="node-detail" x="9367" y="254">key: 状态SMMESSAGEfailed</text>
+<text class="node-detail" x="9367" y="268">名称 = &quot;failed&quot;</text>
+<text class="node-detail" x="9367" y="282">编号 = &quot;状态SMMESSAGEfailed&quot;</text>
+</g>
+<g id="n-3e459d4b4040ccee537a3f999ef54e6b" class="node node-entity kind-entity">
+<rect x="9601" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="9611" y="226">状态/状态SMMESSAGEquota_exceeded</text>
+<text class="node-detail" x="9611" y="240">type: acp:状态</text>
+<text class="node-detail" x="9611" y="254">key: 状态SMMESSAGEquota_exceeded</text>
+<text class="node-detail" x="9611" y="268">名称 = &quot;quota_exceeded&quot;</text>
+<text class="node-detail" x="9611" y="282">编号 = &quot;状态SMMESSAGEquota_exceeded&quot;</text>
+</g>
+<g id="n-4d38d70324721062913468b5393ddc23" class="node node-entity kind-entity">
+<rect x="9901" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="9911" y="226">状态/状态SMMESSAGEreserved</text>
+<text class="node-detail" x="9911" y="240">type: acp:状态</text>
+<text class="node-detail" x="9911" y="254">key: 状态SMMESSAGEreserved</text>
+<text class="node-detail" x="9911" y="268">名称 = &quot;reserved&quot;</text>
+<text class="node-detail" x="9911" y="282">编号 = &quot;状态SMMESSAGEreserved&quot;</text>
+</g>
+<g id="n-a2547e990bb1e544e831317efbc0753d" class="node node-entity kind-entity">
+<rect x="10159" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="10169" y="226">状态/状态SMMESSAGEretrying</text>
+<text class="node-detail" x="10169" y="240">type: acp:状态</text>
+<text class="node-detail" x="10169" y="254">key: 状态SMMESSAGEretrying</text>
+<text class="node-detail" x="10169" y="268">名称 = &quot;retrying&quot;</text>
+<text class="node-detail" x="10169" y="282">编号 = &quot;状态SMMESSAGEretrying&quot;</text>
+</g>
+<g id="n-c8e6eabe5a5e6184c3ae273215ea8b2b" class="node node-entity kind-entity">
+<rect x="10417" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="10427" y="226">状态/状态SMMESSAGEsending</text>
+<text class="node-detail" x="10427" y="240">type: acp:状态</text>
+<text class="node-detail" x="10427" y="254">key: 状态SMMESSAGEsending</text>
+<text class="node-detail" x="10427" y="268">名称 = &quot;sending&quot;</text>
+<text class="node-detail" x="10427" y="282">编号 = &quot;状态SMMESSAGEsending&quot;</text>
+</g>
+<g id="n-b54123d90eb98ca465ec2104bf492c45" class="node node-entity kind-entity">
+<rect x="10668" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="10678" y="226">状态/状态SMMESSAGEsent</text>
+<text class="node-detail" x="10678" y="240">type: acp:状态</text>
+<text class="node-detail" x="10678" y="254">key: 状态SMMESSAGEsent</text>
+<text class="node-detail" x="10678" y="268">名称 = &quot;sent&quot;</text>
+<text class="node-detail" x="10678" y="282">编号 = &quot;状态SMMESSAGEsent&quot;</text>
+</g>
+<g id="n-0f69dfc6cbe45328c8da42d824ade6cd" class="node node-entity kind-entity">
+<rect x="10898" y="208" width="244" height="86" rx="4" />
+<text class="node-label" x="10908" y="226">状态/状态SMMESSAGEsuppressed</text>
+<text class="node-detail" x="10908" y="240">type: acp:状态</text>
+<text class="node-detail" x="10908" y="254">key: 状态SMMESSAGEsuppressed</text>
+<text class="node-detail" x="10908" y="268">名称 = &quot;suppressed&quot;</text>
+<text class="node-detail" x="10908" y="282">编号 = &quot;状态SMMESSAGEsuppressed&quot;</text>
+</g>
+<g id="n-9692baa2a3934249e0bf75a360e49626" class="node node-entity kind-entity">
+<rect x="11170" y="208" width="279" height="86" rx="4" />
+<text class="node-label" x="11180" y="226">状态/状态SMPLAYBOOKITEMdeadletter</text>
+<text class="node-detail" x="11180" y="240">type: acp:状态</text>
+<text class="node-detail" x="11180" y="254">key: 状态SMPLAYBOOKITEMdeadletter</text>
+<text class="node-detail" x="11180" y="268">名称 = &quot;deadletter&quot;</text>
+<text class="node-detail" x="11180" y="282">编号 = &quot;状态SMPLAYBOOKITEMdeadletter&quot;</text>
+</g>
+<g id="n-9601999b2b04ad6c7032c10dec34db67" class="node node-entity kind-entity">
+<rect x="11477" y="208" width="279" height="86" rx="4" />
+<text class="node-label" x="11487" y="226">状态/状态SMPLAYBOOKITEMdispatched</text>
+<text class="node-detail" x="11487" y="240">type: acp:状态</text>
+<text class="node-detail" x="11487" y="254">key: 状态SMPLAYBOOKITEMdispatched</text>
+<text class="node-detail" x="11487" y="268">名称 = &quot;dispatched&quot;</text>
+<text class="node-detail" x="11487" y="282">编号 = &quot;状态SMPLAYBOOKITEMdispatched&quot;</text>
+</g>
+<g id="n-6ebf5bfccfb9be7a98b6f1aebc1b0859" class="node node-entity kind-entity">
+<rect x="11784" y="208" width="251" height="86" rx="4" />
+<text class="node-label" x="11794" y="226">状态/状态SMPLAYBOOKITEMfailed</text>
+<text class="node-detail" x="11794" y="240">type: acp:状态</text>
+<text class="node-detail" x="11794" y="254">key: 状态SMPLAYBOOKITEMfailed</text>
+<text class="node-detail" x="11794" y="268">名称 = &quot;failed&quot;</text>
+<text class="node-detail" x="11794" y="282">编号 = &quot;状态SMPLAYBOOKITEMfailed&quot;</text>
+</g>
+<g id="n-85174f5593304a4ea1dd1b42c6065d0f" class="node node-entity kind-entity">
+<rect x="12063" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="12073" y="226">状态/状态SMPLAYBOOKITEMpending</text>
+<text class="node-detail" x="12073" y="240">type: acp:状态</text>
+<text class="node-detail" x="12073" y="254">key: 状态SMPLAYBOOKITEMpending</text>
+<text class="node-detail" x="12073" y="268">名称 = &quot;pending&quot;</text>
+<text class="node-detail" x="12073" y="282">编号 = &quot;状态SMPLAYBOOKITEMpending&quot;</text>
+</g>
+<g id="n-5a260751b1e7121c32e8f5522b2207e9" class="node node-entity kind-entity">
+<rect x="12349" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="12359" y="226">状态/状态SMPLAYBOOKITEMsucceeded</text>
+<text class="node-detail" x="12359" y="240">type: acp:状态</text>
+<text class="node-detail" x="12359" y="254">key: 状态SMPLAYBOOKITEMsucceeded</text>
+<text class="node-detail" x="12359" y="268">名称 = &quot;succeeded&quot;</text>
+<text class="node-detail" x="12359" y="282">编号 = &quot;状态SMPLAYBOOKITEMsucceeded&quot;</text>
+</g>
+<g id="n-a224e9cf1f2555ba7ea7dea1430d9f8b" class="node node-entity kind-entity">
+<rect x="12649" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="12659" y="226">状态/状态SMPLAYBOOKITEMwaiting</text>
+<text class="node-detail" x="12659" y="240">type: acp:状态</text>
+<text class="node-detail" x="12659" y="254">key: 状态SMPLAYBOOKITEMwaiting</text>
+<text class="node-detail" x="12659" y="268">名称 = &quot;waiting&quot;</text>
+<text class="node-detail" x="12659" y="282">编号 = &quot;状态SMPLAYBOOKITEMwaiting&quot;</text>
+</g>
+<g id="n-bef39dde4fc6f1825688775321c4181d" class="node node-entity kind-entity">
+<rect x="12935" y="208" width="265" height="86" rx="4" />
+<text class="node-label" x="12945" y="226">状态/状态SMPLAYBOOKRUNcompleted</text>
+<text class="node-detail" x="12945" y="240">type: acp:状态</text>
+<text class="node-detail" x="12945" y="254">key: 状态SMPLAYBOOKRUNcompleted</text>
+<text class="node-detail" x="12945" y="268">名称 = &quot;completed&quot;</text>
+<text class="node-detail" x="12945" y="282">编号 = &quot;状态SMPLAYBOOKRUNcompleted&quot;</text>
+</g>
+<g id="n-a6f06513f3d6f844b22ebd830e890439" class="node node-entity kind-entity">
+<rect x="13228" y="208" width="244" height="86" rx="4" />
+<text class="node-label" x="13238" y="226">状态/状态SMPLAYBOOKRUNfailed</text>
+<text class="node-detail" x="13238" y="240">type: acp:状态</text>
+<text class="node-detail" x="13238" y="254">key: 状态SMPLAYBOOKRUNfailed</text>
+<text class="node-detail" x="13238" y="268">名称 = &quot;failed&quot;</text>
+<text class="node-detail" x="13238" y="282">编号 = &quot;状态SMPLAYBOOKRUNfailed&quot;</text>
+</g>
+<g id="n-1310921c32e73207eb3664cda9d52ce0" class="node node-entity kind-entity">
+<rect x="13500" y="208" width="251" height="86" rx="4" />
+<text class="node-label" x="13510" y="226">状态/状态SMPLAYBOOKRUNloading</text>
+<text class="node-detail" x="13510" y="240">type: acp:状态</text>
+<text class="node-detail" x="13510" y="254">key: 状态SMPLAYBOOKRUNloading</text>
+<text class="node-detail" x="13510" y="268">名称 = &quot;loading&quot;</text>
+<text class="node-detail" x="13510" y="282">编号 = &quot;状态SMPLAYBOOKRUNloading&quot;</text>
+</g>
+<g id="n-0e251fd4926daea410d6ec5ecf48089d" class="node node-entity kind-entity">
+<rect x="13779" y="208" width="244" height="86" rx="4" />
+<text class="node-label" x="13789" y="226">状态/状态SMPLAYBOOKRUNqueued</text>
+<text class="node-detail" x="13789" y="240">type: acp:状态</text>
+<text class="node-detail" x="13789" y="254">key: 状态SMPLAYBOOKRUNqueued</text>
+<text class="node-detail" x="13789" y="268">名称 = &quot;queued&quot;</text>
+<text class="node-detail" x="13789" y="282">编号 = &quot;状态SMPLAYBOOKRUNqueued&quot;</text>
+</g>
+<g id="n-d4de02658ed074bc8326feee68480f43" class="node node-entity kind-entity">
+<rect x="14051" y="208" width="251" height="86" rx="4" />
+<text class="node-label" x="14061" y="226">状态/状态SMPLAYBOOKRUNrunning</text>
+<text class="node-detail" x="14061" y="240">type: acp:状态</text>
+<text class="node-detail" x="14061" y="254">key: 状态SMPLAYBOOKRUNrunning</text>
+<text class="node-detail" x="14061" y="268">名称 = &quot;running&quot;</text>
+<text class="node-detail" x="14061" y="282">编号 = &quot;状态SMPLAYBOOKRUNrunning&quot;</text>
+</g>
+<g id="n-2a07e59ff0a5393e6171a4ef6cc42005" class="node node-entity kind-entity">
+<rect x="14330" y="208" width="251" height="86" rx="4" />
+<text class="node-label" x="14340" y="226">状态/状态SMPLAYBOOKRUNstopped</text>
+<text class="node-detail" x="14340" y="240">type: acp:状态</text>
+<text class="node-detail" x="14340" y="254">key: 状态SMPLAYBOOKRUNstopped</text>
+<text class="node-detail" x="14340" y="268">名称 = &quot;stopped&quot;</text>
+<text class="node-detail" x="14340" y="282">编号 = &quot;状态SMPLAYBOOKRUNstopped&quot;</text>
+</g>
+<g id="n-486a1367577c8620731bffdd32ce77c3" class="node node-entity kind-entity">
+<rect x="14609" y="208" width="279" height="86" rx="4" />
+<text class="node-label" x="14619" y="226">状态/状态SMPLAYBOOKRUNunsupported</text>
+<text class="node-detail" x="14619" y="240">type: acp:状态</text>
+<text class="node-detail" x="14619" y="254">key: 状态SMPLAYBOOKRUNunsupported</text>
+<text class="node-detail" x="14619" y="268">名称 = &quot;unsupported&quot;</text>
+<text class="node-detail" x="14619" y="282">编号 = &quot;状态SMPLAYBOOKRUNunsupported&quot;</text>
+</g>
+<g id="n-59afda5e49806c09bbcdb3b4c21171c0" class="node node-entity kind-entity">
+<rect x="14916" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="14926" y="226">状态/状态SMSESSIONclosed</text>
+<text class="node-detail" x="14926" y="240">type: acp:状态</text>
+<text class="node-detail" x="14926" y="254">key: 状态SMSESSIONclosed</text>
+<text class="node-detail" x="14926" y="268">名称 = &quot;closed&quot;</text>
+<text class="node-detail" x="14926" y="282">编号 = &quot;状态SMSESSIONclosed&quot;</text>
+</g>
+<g id="n-4ebd3b5fb48d6d78ef8fbb0936b63c75" class="node node-entity kind-entity">
+<rect x="15160" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="15170" y="226">状态/状态SMSESSIONfailed</text>
+<text class="node-detail" x="15170" y="240">type: acp:状态</text>
+<text class="node-detail" x="15170" y="254">key: 状态SMSESSIONfailed</text>
+<text class="node-detail" x="15170" y="268">名称 = &quot;failed&quot;</text>
+<text class="node-detail" x="15170" y="282">编号 = &quot;状态SMSESSIONfailed&quot;</text>
+</g>
+<g id="n-6aa749df322980cf753ea625a9ee3372" class="node node-entity kind-entity">
+<rect x="15404" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="15414" y="226">状态/状态SMSESSIONidle</text>
+<text class="node-detail" x="15414" y="240">type: acp:状态</text>
+<text class="node-detail" x="15414" y="254">key: 状态SMSESSIONidle</text>
+<text class="node-detail" x="15414" y="268">名称 = &quot;idle&quot;</text>
+<text class="node-detail" x="15414" y="282">编号 = &quot;状态SMSESSIONidle&quot;</text>
+</g>
+<g id="n-dddacb7388d7ac6c5239062a9e6d95c9" class="node node-entity kind-entity">
+<rect x="15634" y="208" width="258" height="86" rx="4" />
+<text class="node-label" x="15644" y="226">状态/状态SMSESSIONprovisioning</text>
+<text class="node-detail" x="15644" y="240">type: acp:状态</text>
+<text class="node-detail" x="15644" y="254">key: 状态SMSESSIONprovisioning</text>
+<text class="node-detail" x="15644" y="268">名称 = &quot;provisioning&quot;</text>
+<text class="node-detail" x="15644" y="282">编号 = &quot;状态SMSESSIONprovisioning&quot;</text>
+</g>
+<g id="n-6388bc01beef3730a45d2eb58e675cdf" class="node node-entity kind-entity">
+<rect x="15920" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="15930" y="226">状态/状态SMSESSIONrunning</text>
+<text class="node-detail" x="15930" y="240">type: acp:状态</text>
+<text class="node-detail" x="15930" y="254">key: 状态SMSESSIONrunning</text>
+<text class="node-detail" x="15930" y="268">名称 = &quot;running&quot;</text>
+<text class="node-detail" x="15930" y="282">编号 = &quot;状态SMSESSIONrunning&quot;</text>
+</g>
+<g id="n-7ed88a0ba52b220eae3422f2c565258d" class="node node-entity kind-entity">
+<rect x="16171" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="16181" y="226">状态/状态SMSESSIONsuspended</text>
+<text class="node-detail" x="16181" y="240">type: acp:状态</text>
+<text class="node-detail" x="16181" y="254">key: 状态SMSESSIONsuspended</text>
+<text class="node-detail" x="16181" y="268">名称 = &quot;suspended&quot;</text>
+<text class="node-detail" x="16181" y="282">编号 = &quot;状态SMSESSIONsuspended&quot;</text>
+</g>
+<g id="n-6a97152db4888de4fed7dc7d79aff85f" class="node node-entity kind-entity">
+<rect x="16436" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="16446" y="226">状态/状态SMSESSIONwaiting</text>
+<text class="node-detail" x="16446" y="240">type: acp:状态</text>
+<text class="node-detail" x="16446" y="254">key: 状态SMSESSIONwaiting</text>
+<text class="node-detail" x="16446" y="268">名称 = &quot;waiting&quot;</text>
+<text class="node-detail" x="16446" y="282">编号 = &quot;状态SMSESSIONwaiting&quot;</text>
+</g>
+<g id="n-b30b623996a155c1d5b7bba97f66adee" class="node node-entity kind-entity">
+<rect x="16687" y="208" width="293" height="86" rx="4" />
+<text class="node-label" x="16697" y="226">状态/状态SMSUPERVISIONEPISODEactive</text>
+<text class="node-detail" x="16697" y="240">type: acp:状态</text>
+<text class="node-detail" x="16697" y="254">key: 状态SMSUPERVISIONEPISODEactive</text>
+<text class="node-detail" x="16697" y="268">名称 = &quot;active&quot;</text>
+<text class="node-detail" x="16697" y="282">编号 = &quot;状态SMSUPERVISIONEPISODEactive&quot;</text>
+</g>
+<g id="n-b83706ee6ba345f85c4a74b5811e7e55" class="node node-entity kind-entity">
+<rect x="17008" y="208" width="314" height="86" rx="4" />
+<text class="node-label" x="17018" y="226">状态/状态SMSUPERVISIONEPISODEcompleted</text>
+<text class="node-detail" x="17018" y="240">type: acp:状态</text>
+<text class="node-detail" x="17018" y="254">key: 状态SMSUPERVISIONEPISODEcompleted</text>
+<text class="node-detail" x="17018" y="268">名称 = &quot;completed&quot;</text>
+<text class="node-detail" x="17018" y="282">编号 = &quot;状态SMSUPERVISIONEPISODEcompleted&quot;</text>
+</g>
+<g id="n-6acec29e6f364a103fe4812975c0c863" class="node node-entity kind-entity">
+<rect x="17350" y="208" width="279" height="86" rx="4" />
+<text class="node-label" x="17360" y="226">状态/状态SMSUPERVISIONEPISODEheld</text>
+<text class="node-detail" x="17360" y="240">type: acp:状态</text>
+<text class="node-detail" x="17360" y="254">key: 状态SMSUPERVISIONEPISODEheld</text>
+<text class="node-detail" x="17360" y="268">名称 = &quot;held&quot;</text>
+<text class="node-detail" x="17360" y="282">编号 = &quot;状态SMSUPERVISIONEPISODEheld&quot;</text>
+</g>
+<g id="n-400915066cd6c98379a490c442b59602" class="node node-entity kind-entity">
+<rect x="17657" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="17667" y="226">状态/状态SMTRIGGERactive</text>
+<text class="node-detail" x="17667" y="240">type: acp:状态</text>
+<text class="node-detail" x="17667" y="254">key: 状态SMTRIGGERactive</text>
+<text class="node-detail" x="17667" y="268">名称 = &quot;active&quot;</text>
+<text class="node-detail" x="17667" y="282">编号 = &quot;状态SMTRIGGERactive&quot;</text>
+</g>
+<g id="n-666c9b141a3da49e503b831a41ccdb31" class="node node-entity kind-entity">
+<rect x="17901" y="208" width="237" height="86" rx="4" />
+<text class="node-label" x="17911" y="226">状态/状态SMTRIGGERcompleted</text>
+<text class="node-detail" x="17911" y="240">type: acp:状态</text>
+<text class="node-detail" x="17911" y="254">key: 状态SMTRIGGERcompleted</text>
+<text class="node-detail" x="17911" y="268">名称 = &quot;completed&quot;</text>
+<text class="node-detail" x="17911" y="282">编号 = &quot;状态SMTRIGGERcompleted&quot;</text>
+</g>
+<g id="n-ffcb6e0ac739de31582ceb35eb5a2a10" class="node node-entity kind-entity">
+<rect x="18166" y="208" width="230" height="86" rx="4" />
+<text class="node-label" x="18176" y="226">状态/状态SMTRIGGERdisabled</text>
+<text class="node-detail" x="18176" y="240">type: acp:状态</text>
+<text class="node-detail" x="18176" y="254">key: 状态SMTRIGGERdisabled</text>
+<text class="node-detail" x="18176" y="268">名称 = &quot;disabled&quot;</text>
+<text class="node-detail" x="18176" y="282">编号 = &quot;状态SMTRIGGERdisabled&quot;</text>
+</g>
+<g id="n-5519cd5413c52bee3fedbfaacc849d99" class="node node-entity kind-entity">
+<rect x="18424" y="208" width="223" height="86" rx="4" />
+<text class="node-label" x="18434" y="226">状态/状态SMTRIGGERexpired</text>
+<text class="node-detail" x="18434" y="240">type: acp:状态</text>
+<text class="node-detail" x="18434" y="254">key: 状态SMTRIGGERexpired</text>
+<text class="node-detail" x="18434" y="268">名称 = &quot;expired&quot;</text>
+<text class="node-detail" x="18434" y="282">编号 = &quot;状态SMTRIGGERexpired&quot;</text>
+</g>
+<g id="n-a91ea5b5e8ec15e77b7506bb47b759a2" class="node node-entity kind-entity">
+<rect x="18675" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="18685" y="226">状态/状态SMTURNcancelled</text>
+<text class="node-detail" x="18685" y="240">type: acp:状态</text>
+<text class="node-detail" x="18685" y="254">key: 状态SMTURNcancelled</text>
+<text class="node-detail" x="18685" y="268">名称 = &quot;cancelled&quot;</text>
+<text class="node-detail" x="18685" y="282">编号 = &quot;状态SMTURNcancelled&quot;</text>
+</g>
+<g id="n-4703fb2a8308d0c161dbdd80beb8e616" class="node node-entity kind-entity">
+<rect x="18919" y="208" width="195" height="86" rx="4" />
+<text class="node-label" x="18929" y="226">状态/状态SMTURNfailed</text>
+<text class="node-detail" x="18929" y="240">type: acp:状态</text>
+<text class="node-detail" x="18929" y="254">key: 状态SMTURNfailed</text>
+<text class="node-detail" x="18929" y="268">名称 = &quot;failed&quot;</text>
+<text class="node-detail" x="18929" y="282">编号 = &quot;状态SMTURNfailed&quot;</text>
+</g>
+<g id="n-186eb4185b197c05ad169d50ddc9a56a" class="node node-entity kind-entity">
+<rect x="19142" y="208" width="195" height="86" rx="4" />
+<text class="node-label" x="19152" y="226">状态/状态SMTURNqueued</text>
+<text class="node-detail" x="19152" y="240">type: acp:状态</text>
+<text class="node-detail" x="19152" y="254">key: 状态SMTURNqueued</text>
+<text class="node-detail" x="19152" y="268">名称 = &quot;queued&quot;</text>
+<text class="node-detail" x="19152" y="282">编号 = &quot;状态SMTURNqueued&quot;</text>
+</g>
+<g id="n-3b6d31e322067efbcf02ee547d032ffa" class="node node-entity kind-entity">
+<rect x="19365" y="208" width="202" height="86" rx="4" />
+<text class="node-label" x="19375" y="226">状态/状态SMTURNrunning</text>
+<text class="node-detail" x="19375" y="240">type: acp:状态</text>
+<text class="node-detail" x="19375" y="254">key: 状态SMTURNrunning</text>
+<text class="node-detail" x="19375" y="268">名称 = &quot;running&quot;</text>
+<text class="node-detail" x="19375" y="282">编号 = &quot;状态SMTURNrunning&quot;</text>
+</g>
+<g id="n-0357b75ed7a223819752664912a2d310" class="node node-entity kind-entity">
+<rect x="19595" y="208" width="216" height="86" rx="4" />
+<text class="node-label" x="19605" y="226">状态/状态SMTURNsucceeded</text>
+<text class="node-detail" x="19605" y="240">type: acp:状态</text>
+<text class="node-detail" x="19605" y="254">key: 状态SMTURNsucceeded</text>
+<text class="node-detail" x="19605" y="268">名称 = &quot;succeeded&quot;</text>
+<text class="node-detail" x="19605" y="282">编号 = &quot;状态SMTURNsucceeded&quot;</text>
+</g>
+<g id="n-fccfad7f542033d12b5245f760818ece" class="node node-entity kind-entity">
+<rect x="19839" y="208" width="293" height="86" rx="4" />
+<text class="node-label" x="19849" y="226">状态/状态SMWEBHOOKDELIVERYduplicate</text>
+<text class="node-detail" x="19849" y="240">type: acp:状态</text>
+<text class="node-detail" x="19849" y="254">key: 状态SMWEBHOOKDELIVERYduplicate</text>
+<text class="node-detail" x="19849" y="268">名称 = &quot;duplicate&quot;</text>
+<text class="node-detail" x="19849" y="282">编号 = &quot;状态SMWEBHOOKDELIVERYduplicate&quot;</text>
+</g>
+<g id="n-3e54ef748291ca05d5f5d5efb5c4041c" class="node node-entity kind-entity">
+<rect x="20160" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="20170" y="226">状态/状态SMWEBHOOKDELIVERYfailed</text>
+<text class="node-detail" x="20170" y="240">type: acp:状态</text>
+<text class="node-detail" x="20170" y="254">key: 状态SMWEBHOOKDELIVERYfailed</text>
+<text class="node-detail" x="20170" y="268">名称 = &quot;failed&quot;</text>
+<text class="node-detail" x="20170" y="282">编号 = &quot;状态SMWEBHOOKDELIVERYfailed&quot;</text>
+</g>
+<g id="n-50ee333a77e17408696d07e438d4418f" class="node node-entity kind-entity">
+<rect x="20460" y="208" width="279" height="86" rx="4" />
+<text class="node-label" x="20470" y="226">状态/状态SMWEBHOOKDELIVERYmatched</text>
+<text class="node-detail" x="20470" y="240">type: acp:状态</text>
+<text class="node-detail" x="20470" y="254">key: 状态SMWEBHOOKDELIVERYmatched</text>
+<text class="node-detail" x="20470" y="268">名称 = &quot;matched&quot;</text>
+<text class="node-detail" x="20470" y="282">编号 = &quot;状态SMWEBHOOKDELIVERYmatched&quot;</text>
+</g>
+<g id="n-a2ca38f950d46451e2b1828835495d00" class="node node-entity kind-entity">
+<rect x="20767" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="20777" y="226">状态/状态SMWEBHOOKDELIVERYno_match</text>
+<text class="node-detail" x="20777" y="240">type: acp:状态</text>
+<text class="node-detail" x="20777" y="254">key: 状态SMWEBHOOKDELIVERYno_match</text>
+<text class="node-detail" x="20777" y="268">名称 = &quot;no_match&quot;</text>
+<text class="node-detail" x="20777" y="282">编号 = &quot;状态SMWEBHOOKDELIVERYno_match&quot;</text>
+</g>
+<g id="n-dc854273bf6cb9ab487535ccc9b46c8a" class="node node-entity kind-entity">
+<rect x="21081" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="21091" y="226">状态/状态SMWEBHOOKDELIVERYreceived</text>
+<text class="node-detail" x="21091" y="240">type: acp:状态</text>
+<text class="node-detail" x="21091" y="254">key: 状态SMWEBHOOKDELIVERYreceived</text>
+<text class="node-detail" x="21091" y="268">名称 = &quot;received&quot;</text>
+<text class="node-detail" x="21091" y="282">编号 = &quot;状态SMWEBHOOKDELIVERYreceived&quot;</text>
+</g>
+<g id="n-cbc6f7e02cbf1d429d3e0aeb3ba85a9f" class="node node-entity kind-entity">
+<rect x="21395" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="21405" y="226">状态/状态SMWEBHOOKDELIVERYrejected</text>
+<text class="node-detail" x="21405" y="240">type: acp:状态</text>
+<text class="node-detail" x="21405" y="254">key: 状态SMWEBHOOKDELIVERYrejected</text>
+<text class="node-detail" x="21405" y="268">名称 = &quot;rejected&quot;</text>
+<text class="node-detail" x="21405" y="282">编号 = &quot;状态SMWEBHOOKDELIVERYrejected&quot;</text>
+</g>
+<g id="n-910d597d781b70449dbe51e3c247492d" class="node node-entity kind-entity">
+<rect x="21709" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="21719" y="226">状态/状态SMWEBHOOKDELIVERYverified</text>
+<text class="node-detail" x="21719" y="240">type: acp:状态</text>
+<text class="node-detail" x="21719" y="254">key: 状态SMWEBHOOKDELIVERYverified</text>
+<text class="node-detail" x="21719" y="268">名称 = &quot;verified&quot;</text>
+<text class="node-detail" x="21719" y="282">编号 = &quot;状态SMWEBHOOKDELIVERYverified&quot;</text>
+</g>
+<g id="n-b3b1b1ccb03f722b107c8cb3f116f4a6" class="node node-entity kind-entity">
+<rect x="22023" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="22033" y="226">状态/状态SMWEBHOOKENDPOINTactive</text>
+<text class="node-detail" x="22033" y="240">type: acp:状态</text>
+<text class="node-detail" x="22033" y="254">key: 状态SMWEBHOOKENDPOINTactive</text>
+<text class="node-detail" x="22033" y="268">名称 = &quot;active&quot;</text>
+<text class="node-detail" x="22033" y="282">编号 = &quot;状态SMWEBHOOKENDPOINTactive&quot;</text>
+</g>
+<g id="n-f239aab69163e3c9941e8e99c5c0af4c" class="node node-entity kind-entity">
+<rect x="22323" y="208" width="286" height="86" rx="4" />
+<text class="node-label" x="22333" y="226">状态/状态SMWEBHOOKENDPOINTdisabled</text>
+<text class="node-detail" x="22333" y="240">type: acp:状态</text>
+<text class="node-detail" x="22333" y="254">key: 状态SMWEBHOOKENDPOINTdisabled</text>
+<text class="node-detail" x="22333" y="268">名称 = &quot;disabled&quot;</text>
+<text class="node-detail" x="22333" y="282">编号 = &quot;状态SMWEBHOOKENDPOINTdisabled&quot;</text>
+</g>
+<g id="n-fc40102be3e194b700caaa8957c45b7e" class="node node-entity kind-entity">
+<rect x="22637" y="208" width="272" height="86" rx="4" />
+<text class="node-label" x="22647" y="226">状态/状态SMWEBHOOKENDPOINTpaused</text>
+<text class="node-detail" x="22647" y="240">type: acp:状态</text>
+<text class="node-detail" x="22647" y="254">key: 状态SMWEBHOOKENDPOINTpaused</text>
+<text class="node-detail" x="22647" y="268">名称 = &quot;paused&quot;</text>
+<text class="node-detail" x="22647" y="282">编号 = &quot;状态SMWEBHOOKENDPOINTpaused&quot;</text>
+</g>
+<g id="n-26a9ac95ef693f695e7c7de31c6fa5dc" class="node node-entity kind-entity">
 <rect x="24" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="34" y="42">PStateMachine/SM-ANOMALY</text>
-<text class="node-detail" x="34" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="34" y="42">状态机/SM-ANOMALY</text>
+<text class="node-detail" x="34" y="56">type: acp:状态机</text>
 <text class="node-detail" x="34" y="70">key: SM-ANOMALY</text>
-<text class="node-detail" x="34" y="84">field = &quot;resolved_at&quot;</text>
-<text class="node-detail" x="34" y="98">id = &quot;SM-ANOMALY&quot;</text>
-<text class="node-detail" x="34" y="112">initial = &quot;detected&quot;</text>
-<text class="node-detail" x="34" y="126">name = &quot;Anomaly 异常&quot;</text>
-<text class="node-detail" x="34" y="140">states = [&quot;acp:PState/SM_ANOMALY__detected&quot;,&quot;acp:PState/SM_ANOMALY__resolved&quot;]</text>
+<text class="node-detail" x="34" y="84">初始状态 = &quot;detected&quot;</text>
+<text class="node-detail" x="34" y="98">名称 = &quot;Anomaly 异常&quot;</text>
+<text class="node-detail" x="34" y="112">字段 = &quot;resolved_at&quot;</text>
+<text class="node-detail" x="34" y="126">状态列表 = [&quot;acp:状态/状态SMANOMALYdetected&quot;,&quot;acp:状态/状态SMANOMALYresolved&quot;]</text>
+<text class="node-detail" x="34" y="140">编号 = &quot;SM-ANOMALY&quot;</text>
 </g>
-<g id="n-f99c73ee52c7e4876d78159772ba2198" class="node node-entity kind-entity">
+<g id="n-9123d45bc1d3100bbb0005e025eca7f0" class="node node-entity kind-entity">
 <rect x="572" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="582" y="42">PStateMachine/SM-APPROVAL</text>
-<text class="node-detail" x="582" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="582" y="42">状态机/SM-APPROVAL</text>
+<text class="node-detail" x="582" y="56">type: acp:状态机</text>
 <text class="node-detail" x="582" y="70">key: SM-APPROVAL</text>
-<text class="node-detail" x="582" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="582" y="98">id = &quot;SM-APPROVAL&quot;</text>
-<text class="node-detail" x="582" y="112">initial = &quot;pending&quot;</text>
-<text class="node-detail" x="582" y="126">name = &quot;Approval 审批&quot;</text>
-<text class="node-detail" x="582" y="140">states = [&quot;acp:PState/SM_APPROVAL__pending&quot;,&quot;acp:PState/SM_APPROVAL__approved&quot;,&quot;acp:PState/SM_APPROVAL__denied&quot;,&quot;acp:PState/SM_APPROVAL__expired&quot;,&quot;acp:PState/SM_APPROVAL__cancelled&quot;]</text>
+<text class="node-detail" x="582" y="84">初始状态 = &quot;pending&quot;</text>
+<text class="node-detail" x="582" y="98">名称 = &quot;Approval 审批&quot;</text>
+<text class="node-detail" x="582" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="582" y="126">状态列表 = [&quot;acp:状态/状态SMAPPROVALpending&quot;,&quot;acp:状态/状态SMAPPROVALapproved&quot;,&quot;acp:状态/状态SMAPPROVALdenied&quot;,&quot;acp:状态/状态SMAPPROVALexpired&quot;,&quot;acp:状态/状态SMAPPROVALcancelled&quot;]</text>
+<text class="node-detail" x="582" y="140">编号 = &quot;SM-APPROVAL&quot;</text>
 </g>
-<g id="n-7a1bf1fbcd59adef86282c59c6463e5a" class="node node-entity kind-entity">
+<g id="n-6e98b7bcfd0c0493fe5c46a7baeacea2" class="node node-entity kind-entity">
 <rect x="1120" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="1130" y="42">PStateMachine/SM-CHANNEL</text>
-<text class="node-detail" x="1130" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="1130" y="42">状态机/SM-CHANNEL</text>
+<text class="node-detail" x="1130" y="56">type: acp:状态机</text>
 <text class="node-detail" x="1130" y="70">key: SM-CHANNEL</text>
-<text class="node-detail" x="1130" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="1130" y="98">id = &quot;SM-CHANNEL&quot;</text>
-<text class="node-detail" x="1130" y="112">initial = &quot;stopped&quot;</text>
-<text class="node-detail" x="1130" y="126">name = &quot;Channel 通道&quot;</text>
-<text class="node-detail" x="1130" y="140">states = [&quot;acp:PState/SM_CHANNEL__stopped&quot;,&quot;acp:PState/SM_CHANNEL__running&quot;,&quot;acp:PState/SM_CHANNEL__failed&quot;]</text>
+<text class="node-detail" x="1130" y="84">初始状态 = &quot;stopped&quot;</text>
+<text class="node-detail" x="1130" y="98">名称 = &quot;Channel 通道&quot;</text>
+<text class="node-detail" x="1130" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="1130" y="126">状态列表 = [&quot;acp:状态/状态SMCHANNELstopped&quot;,&quot;acp:状态/状态SMCHANNELrunning&quot;,&quot;acp:状态/状态SMCHANNELfailed&quot;]</text>
+<text class="node-detail" x="1130" y="140">编号 = &quot;SM-CHANNEL&quot;</text>
 </g>
-<g id="n-3d0cf09e890c547bf53ad345eb514d32" class="node node-entity kind-entity">
+<g id="n-1c7a7bdec80be5e7cbb3e553bd3b43aa" class="node node-entity kind-entity">
 <rect x="1668" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="1678" y="42">PStateMachine/SM-CHANNEL-BINDING</text>
-<text class="node-detail" x="1678" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="1678" y="42">状态机/SM-CHANNEL-BINDING</text>
+<text class="node-detail" x="1678" y="56">type: acp:状态机</text>
 <text class="node-detail" x="1678" y="70">key: SM-CHANNEL-BINDING</text>
-<text class="node-detail" x="1678" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="1678" y="98">id = &quot;SM-CHANNEL-BINDING&quot;</text>
-<text class="node-detail" x="1678" y="112">initial = &quot;active&quot;</text>
-<text class="node-detail" x="1678" y="126">name = &quot;ChannelBinding 绑定&quot;</text>
-<text class="node-detail" x="1678" y="140">states = [&quot;acp:PState/SM_CHANNEL_BINDING__active&quot;,&quot;acp:PState/SM_CHANNEL_BINDING__paused&quot;,&quot;acp:PState/SM_CHANNEL_BINDING__error&quot;]</text>
+<text class="node-detail" x="1678" y="84">初始状态 = &quot;active&quot;</text>
+<text class="node-detail" x="1678" y="98">名称 = &quot;ChannelBinding 绑定&quot;</text>
+<text class="node-detail" x="1678" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="1678" y="126">状态列表 = [&quot;acp:状态/状态SMCHANNELBINDINGactive&quot;,&quot;acp:状态/状态SMCHANNELBINDINGpaused&quot;,&quot;acp:状态/状态SMCHANNELBINDINGerror&quot;]</text>
+<text class="node-detail" x="1678" y="140">编号 = &quot;SM-CHANNEL-BINDING&quot;</text>
 </g>
-<g id="n-77df52d91a1fbb87c6a56e18469434b2" class="node node-entity kind-entity">
+<g id="n-55f4cc3b9877998b640cfd61bcfaf19a" class="node node-entity kind-entity">
 <rect x="2216" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="2226" y="42">PStateMachine/SM-CONFIG-GENERATION</text>
-<text class="node-detail" x="2226" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="2226" y="42">状态机/SM-CONFIG-GENERATION</text>
+<text class="node-detail" x="2226" y="56">type: acp:状态机</text>
 <text class="node-detail" x="2226" y="70">key: SM-CONFIG-GENERATION</text>
-<text class="node-detail" x="2226" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="2226" y="98">id = &quot;SM-CONFIG-GENERATION&quot;</text>
-<text class="node-detail" x="2226" y="112">initial = &quot;candidate&quot;</text>
-<text class="node-detail" x="2226" y="126">name = &quot;配置代提交&quot;</text>
-<text class="node-detail" x="2226" y="140">states = [&quot;acp:PState/SM_CONFIG_GENERATION__candidate&quot;,&quot;acp:PState/SM_CONFIG_GENERATION__applied&quot;,&quot;acp:PState/SM_CONFIG_GENERATION__rejected&quot;,&quot;acp:PState/SM_CONFIG_GENERATION__conflict&quot;,&quot;acp:PState/SM_CONFIG_GENERATION__writeback_pending&quot;]</text>
+<text class="node-detail" x="2226" y="84">初始状态 = &quot;candidate&quot;</text>
+<text class="node-detail" x="2226" y="98">名称 = &quot;配置代提交&quot;</text>
+<text class="node-detail" x="2226" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="2226" y="126">状态列表 = [&quot;acp:状态/状态SMCONFIGGENERATIONcandidate&quot;,&quot;acp:状态/状态SMCONFIGGENERATIONapplied&quot;,&quot;acp:状态/状态SMCONFIGGENERATIONrejected&quot;,&quot;acp:状态/状态SMCONFIGGENERATIONconflict&quot;,&quot;acp:状态/状态SMCONFIGGENERATIONwriteback_pending&quot;]</text>
+<text class="node-detail" x="2226" y="140">编号 = &quot;SM-CONFIG-GENERATION&quot;</text>
 </g>
-<g id="n-cceae2b02ed04fc19dd16521488863b6" class="node node-entity kind-entity">
+<g id="n-ad5ba865d0be5de51651433c918efd4e" class="node node-entity kind-entity">
 <rect x="2764" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="2774" y="42">PStateMachine/SM-ESCALATION</text>
-<text class="node-detail" x="2774" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="2774" y="42">状态机/SM-ESCALATION</text>
+<text class="node-detail" x="2774" y="56">type: acp:状态机</text>
 <text class="node-detail" x="2774" y="70">key: SM-ESCALATION</text>
-<text class="node-detail" x="2774" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="2774" y="98">id = &quot;SM-ESCALATION&quot;</text>
-<text class="node-detail" x="2774" y="112">initial = &quot;open&quot;</text>
-<text class="node-detail" x="2774" y="126">name = &quot;Escalation 升级生命周期&quot;</text>
-<text class="node-detail" x="2774" y="140">states = [&quot;acp:PState/SM_ESCALATION__open&quot;,&quot;acp:PState/SM_ESCALATION__notifying&quot;,&quot;acp:PState/SM_ESCALATION__awaiting_reply&quot;,&quot;acp:PState/SM_ESCALATION__nudged&quot;,&quot;acp:PState/SM_ESCALATION__resolved&quot;,&quot;acp:PState/SM_ESCALATION__expired&quot;,&quot;acp:PState/SM_ESCALATION__cancelled&quot;]</text>
+<text class="node-detail" x="2774" y="84">初始状态 = &quot;open&quot;</text>
+<text class="node-detail" x="2774" y="98">名称 = &quot;Escalation 升级生命周期&quot;</text>
+<text class="node-detail" x="2774" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="2774" y="126">状态列表 = [&quot;acp:状态/状态SMESCALATIONopen&quot;,&quot;acp:状态/状态SMESCALATIONnotifying&quot;,&quot;acp:状态/状态SMESCALATIONawaiting_reply&quot;,&quot;acp:状态/状态SMESCALATIONnudged&quot;,&quot;acp:状态/状态SMESCALATIONresolved&quot;,&quot;acp:状态/状态SMESCALATIONexpired&quot;,&quot;acp:状态/状态SMESCALATIONcancelled&quot;]</text>
+<text class="node-detail" x="2774" y="140">编号 = &quot;SM-ESCALATION&quot;</text>
 </g>
-<g id="n-308b7be44d7e436e3d19379454dc6a0d" class="node node-entity kind-entity">
+<g id="n-62ba463e9263d9dadaf83bc358253b85" class="node node-entity kind-entity">
 <rect x="3312" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="3322" y="42">PStateMachine/SM-EVENT-SUBSCRIPTION</text>
-<text class="node-detail" x="3322" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="3322" y="42">状态机/SM-EVENT-SUBSCRIPTION</text>
+<text class="node-detail" x="3322" y="56">type: acp:状态机</text>
 <text class="node-detail" x="3322" y="70">key: SM-EVENT-SUBSCRIPTION</text>
-<text class="node-detail" x="3322" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="3322" y="98">id = &quot;SM-EVENT-SUBSCRIPTION&quot;</text>
-<text class="node-detail" x="3322" y="112">initial = &quot;active&quot;</text>
-<text class="node-detail" x="3322" y="126">name = &quot;EventSubscription&quot;</text>
-<text class="node-detail" x="3322" y="140">states = [&quot;acp:PState/SM_EVENT_SUBSCRIPTION__active&quot;,&quot;acp:PState/SM_EVENT_SUBSCRIPTION__paused&quot;,&quot;acp:PState/SM_EVENT_SUBSCRIPTION__disabled&quot;]</text>
+<text class="node-detail" x="3322" y="84">初始状态 = &quot;active&quot;</text>
+<text class="node-detail" x="3322" y="98">名称 = &quot;EventSubscription&quot;</text>
+<text class="node-detail" x="3322" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="3322" y="126">状态列表 = [&quot;acp:状态/状态SMEVENTSUBSCRIPTIONactive&quot;,&quot;acp:状态/状态SMEVENTSUBSCRIPTIONpaused&quot;,&quot;acp:状态/状态SMEVENTSUBSCRIPTIONdisabled&quot;]</text>
+<text class="node-detail" x="3322" y="140">编号 = &quot;SM-EVENT-SUBSCRIPTION&quot;</text>
 </g>
-<g id="n-41d6ba425fce540bcb5efc26dd7c82ba" class="node node-entity kind-entity">
+<g id="n-efe0a1cb596aa6cf3a5609ded8ced872" class="node node-entity kind-entity">
 <rect x="3860" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="3870" y="42">PStateMachine/SM-MESSAGE</text>
-<text class="node-detail" x="3870" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="3870" y="42">状态机/SM-MESSAGE</text>
+<text class="node-detail" x="3870" y="56">type: acp:状态机</text>
 <text class="node-detail" x="3870" y="70">key: SM-MESSAGE</text>
-<text class="node-detail" x="3870" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="3870" y="98">id = &quot;SM-MESSAGE&quot;</text>
-<text class="node-detail" x="3870" y="112">initial = &quot;accepted&quot;</text>
-<text class="node-detail" x="3870" y="126">name = &quot;Message 出站消息&quot;</text>
-<text class="node-detail" x="3870" y="140">states = [&quot;acp:PState/SM_MESSAGE__accepted&quot;,&quot;acp:PState/SM_MESSAGE__reserved&quot;,&quot;acp:PState/SM_MESSAGE__sending&quot;,&quot;acp:PState/SM_MESSAGE__sent&quot;,&quot;acp:PState/SM_MESSAGE__delivered&quot;,&quot;acp:PState/SM_MESSAGE__retrying&quot;,&quot;acp:PState/SM_MESSAGE__failed&quot;,&quot;acp:PState/SM_MESSAGE__suppressed&quot;,&quot;acp:PState/SM_MESSAGE__duplicate&quot;,&quot;acp:PState/SM_MESSAGE__quota_exceeded&quot;,&quot;acp:PState/SM_MESSAGE__bounced&quot;,&quot;acp:PState/SM_MESSAGE__complained&quot;]</text>
+<text class="node-detail" x="3870" y="84">初始状态 = &quot;accepted&quot;</text>
+<text class="node-detail" x="3870" y="98">名称 = &quot;Message 出站消息&quot;</text>
+<text class="node-detail" x="3870" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="3870" y="126">状态列表 = [&quot;acp:状态/状态SMMESSAGEaccepted&quot;,&quot;acp:状态/状态SMMESSAGEreserved&quot;,&quot;acp:状态/状态SMMESSAGEsending&quot;,&quot;acp:状态/状态SMMESSAGEsent&quot;,&quot;acp:状态/状态SMMESSAGEdelivered&quot;,&quot;acp:状态/状态SMMESSAGEretrying&quot;,&quot;acp:状态/状态SMMESSAGEfailed&quot;,&quot;acp:状态/状态SMMESSAGEsuppressed&quot;,&quot;acp:状态/状态SMMESSAGEduplicate&quot;,&quot;acp:状态/状态SMMESSAGEquota_exceeded&quot;,&quot;acp:状态/状态SMMESSAGEbounced&quot;,&quot;acp:状态/状态SMMESSAGEcomplained&quot;]</text>
+<text class="node-detail" x="3870" y="140">编号 = &quot;SM-MESSAGE&quot;</text>
 </g>
-<g id="n-b7d319f0fd5c0d39ca20b52facf8b854" class="node node-entity kind-entity">
+<g id="n-5adec99fec88a1a5639ee0ab88f01a5c" class="node node-entity kind-entity">
 <rect x="4408" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="4418" y="42">PStateMachine/SM-PLAYBOOK-ITEM</text>
-<text class="node-detail" x="4418" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="4418" y="42">状态机/SM-PLAYBOOK-ITEM</text>
+<text class="node-detail" x="4418" y="56">type: acp:状态机</text>
 <text class="node-detail" x="4418" y="70">key: SM-PLAYBOOK-ITEM</text>
-<text class="node-detail" x="4418" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="4418" y="98">id = &quot;SM-PLAYBOOK-ITEM&quot;</text>
-<text class="node-detail" x="4418" y="112">initial = &quot;pending&quot;</text>
-<text class="node-detail" x="4418" y="126">name = &quot;Playbook 工作项（设计提案）&quot;</text>
-<text class="node-detail" x="4418" y="140">states = [&quot;acp:PState/SM_PLAYBOOK_ITEM__pending&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__dispatched&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__succeeded&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__failed&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__waiting&quot;,&quot;acp:PState/SM_PLAYBOOK_ITEM__deadletter&quot;]</text>
+<text class="node-detail" x="4418" y="84">初始状态 = &quot;pending&quot;</text>
+<text class="node-detail" x="4418" y="98">名称 = &quot;Playbook 工作项（设计提案）&quot;</text>
+<text class="node-detail" x="4418" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="4418" y="126">状态列表 = [&quot;acp:状态/状态SMPLAYBOOKITEMpending&quot;,&quot;acp:状态/状态SMPLAYBOOKITEMdispatched&quot;,&quot;acp:状态/状态SMPLAYBOOKITEMsucceeded&quot;,&quot;acp:状态/状态SMPLAYBOOKITEMfailed&quot;,&quot;acp:状态/状态SMPLAYBOOKITEMwaiting&quot;,&quot;acp:状态/状态SMPLAYBOOKITEMdeadletter&quot;]</text>
+<text class="node-detail" x="4418" y="140">编号 = &quot;SM-PLAYBOOK-ITEM&quot;</text>
 </g>
-<g id="n-826f301e133d54631cb10322f0917c74" class="node node-entity kind-entity">
+<g id="n-23b6e96063d3803f3d8beb2098d7469c" class="node node-entity kind-entity">
 <rect x="4956" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="4966" y="42">PStateMachine/SM-PLAYBOOK-RUN</text>
-<text class="node-detail" x="4966" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="4966" y="42">状态机/SM-PLAYBOOK-RUN</text>
+<text class="node-detail" x="4966" y="56">type: acp:状态机</text>
 <text class="node-detail" x="4966" y="70">key: SM-PLAYBOOK-RUN</text>
-<text class="node-detail" x="4966" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="4966" y="98">id = &quot;SM-PLAYBOOK-RUN&quot;</text>
-<text class="node-detail" x="4966" y="112">initial = &quot;queued&quot;</text>
-<text class="node-detail" x="4966" y="126">name = &quot;Playbook 运行生命周期（设计提案）&quot;</text>
-<text class="node-detail" x="4966" y="140">states = [&quot;acp:PState/SM_PLAYBOOK_RUN__queued&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__loading&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__running&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__completed&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__failed&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__stopped&quot;,&quot;acp:PState/SM_PLAYBOOK_RUN__unsupported&quot;]</text>
+<text class="node-detail" x="4966" y="84">初始状态 = &quot;queued&quot;</text>
+<text class="node-detail" x="4966" y="98">名称 = &quot;Playbook 运行生命周期（设计提案）&quot;</text>
+<text class="node-detail" x="4966" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="4966" y="126">状态列表 = [&quot;acp:状态/状态SMPLAYBOOKRUNqueued&quot;,&quot;acp:状态/状态SMPLAYBOOKRUNloading&quot;,&quot;acp:状态/状态SMPLAYBOOKRUNrunning&quot;,&quot;acp:状态/状态SMPLAYBOOKRUNcompleted&quot;,&quot;acp:状态/状态SMPLAYBOOKRUNfailed&quot;,&quot;acp:状态/状态SMPLAYBOOKRUNstopped&quot;,&quot;acp:状态/状态SMPLAYBOOKRUNunsupported&quot;]</text>
+<text class="node-detail" x="4966" y="140">编号 = &quot;SM-PLAYBOOK-RUN&quot;</text>
 </g>
-<g id="n-e066138dbde35b28fc98d2b7b66acbfd" class="node node-entity kind-entity">
+<g id="n-911fed9ba42623a47eb453cc4ab4d2b5" class="node node-entity kind-entity">
 <rect x="5504" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="5514" y="42">PStateMachine/SM-SESSION</text>
-<text class="node-detail" x="5514" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="5514" y="42">状态机/SM-SESSION</text>
+<text class="node-detail" x="5514" y="56">type: acp:状态机</text>
 <text class="node-detail" x="5514" y="70">key: SM-SESSION</text>
-<text class="node-detail" x="5514" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="5514" y="98">id = &quot;SM-SESSION&quot;</text>
-<text class="node-detail" x="5514" y="112">initial = &quot;provisioning&quot;</text>
-<text class="node-detail" x="5514" y="126">name = &quot;AgentSession 生命周期&quot;</text>
-<text class="node-detail" x="5514" y="140">states = [&quot;acp:PState/SM_SESSION__provisioning&quot;,&quot;acp:PState/SM_SESSION__idle&quot;,&quot;acp:PState/SM_SESSION__running&quot;,&quot;acp:PState/SM_SESSION__waiting&quot;,&quot;acp:PState/SM_SESSION__suspended&quot;,&quot;acp:PState/SM_SESSION__failed&quot;,&quot;acp:PState/SM_SESSION__closed&quot;]</text>
+<text class="node-detail" x="5514" y="84">初始状态 = &quot;provisioning&quot;</text>
+<text class="node-detail" x="5514" y="98">名称 = &quot;AgentSession 生命周期&quot;</text>
+<text class="node-detail" x="5514" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="5514" y="126">状态列表 = [&quot;acp:状态/状态SMSESSIONprovisioning&quot;,&quot;acp:状态/状态SMSESSIONidle&quot;,&quot;acp:状态/状态SMSESSIONrunning&quot;,&quot;acp:状态/状态SMSESSIONwaiting&quot;,&quot;acp:状态/状态SMSESSIONsuspended&quot;,&quot;acp:状态/状态SMSESSIONfailed&quot;,&quot;acp:状态/状态SMSESSIONclosed&quot;]</text>
+<text class="node-detail" x="5514" y="140">编号 = &quot;SM-SESSION&quot;</text>
 </g>
-<g id="n-2c047a4706513afff6ae045ec7761df6" class="node node-entity kind-entity">
+<g id="n-b1d868103bc402330e2a6c08d213940e" class="node node-entity kind-entity">
 <rect x="6052" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="6062" y="42">PStateMachine/SM-SUPERVISION-EPISODE</text>
-<text class="node-detail" x="6062" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="6062" y="42">状态机/SM-SUPERVISION-EPISODE</text>
+<text class="node-detail" x="6062" y="56">type: acp:状态机</text>
 <text class="node-detail" x="6062" y="70">key: SM-SUPERVISION-EPISODE</text>
-<text class="node-detail" x="6062" y="84">field = &quot;episode&quot;</text>
-<text class="node-detail" x="6062" y="98">id = &quot;SM-SUPERVISION-EPISODE&quot;</text>
-<text class="node-detail" x="6062" y="112">initial = &quot;active&quot;</text>
-<text class="node-detail" x="6062" y="126">name = &quot;监督 episode&quot;</text>
-<text class="node-detail" x="6062" y="140">states = [&quot;acp:PState/SM_SUPERVISION_EPISODE__active&quot;,&quot;acp:PState/SM_SUPERVISION_EPISODE__held&quot;,&quot;acp:PState/SM_SUPERVISION_EPISODE__completed&quot;]</text>
+<text class="node-detail" x="6062" y="84">初始状态 = &quot;active&quot;</text>
+<text class="node-detail" x="6062" y="98">名称 = &quot;监督 episode&quot;</text>
+<text class="node-detail" x="6062" y="112">字段 = &quot;episode&quot;</text>
+<text class="node-detail" x="6062" y="126">状态列表 = [&quot;acp:状态/状态SMSUPERVISIONEPISODEactive&quot;,&quot;acp:状态/状态SMSUPERVISIONEPISODEheld&quot;,&quot;acp:状态/状态SMSUPERVISIONEPISODEcompleted&quot;]</text>
+<text class="node-detail" x="6062" y="140">编号 = &quot;SM-SUPERVISION-EPISODE&quot;</text>
 </g>
-<g id="n-f17f80e92688ecb0a5c2a2fea439f1dd" class="node node-entity kind-entity">
+<g id="n-7caa7322c45c0ad4db749c3cb4d587b5" class="node node-entity kind-entity">
 <rect x="6600" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="6610" y="42">PStateMachine/SM-TRIGGER</text>
-<text class="node-detail" x="6610" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="6610" y="42">状态机/SM-TRIGGER</text>
+<text class="node-detail" x="6610" y="56">type: acp:状态机</text>
 <text class="node-detail" x="6610" y="70">key: SM-TRIGGER</text>
-<text class="node-detail" x="6610" y="84">field = &quot;enabled + state&quot;</text>
-<text class="node-detail" x="6610" y="98">id = &quot;SM-TRIGGER&quot;</text>
-<text class="node-detail" x="6610" y="112">initial = &quot;active&quot;</text>
-<text class="node-detail" x="6610" y="126">name = &quot;Trigger 派生状态&quot;</text>
-<text class="node-detail" x="6610" y="140">states = [&quot;acp:PState/SM_TRIGGER__active&quot;,&quot;acp:PState/SM_TRIGGER__disabled&quot;,&quot;acp:PState/SM_TRIGGER__completed&quot;,&quot;acp:PState/SM_TRIGGER__expired&quot;]</text>
+<text class="node-detail" x="6610" y="84">初始状态 = &quot;active&quot;</text>
+<text class="node-detail" x="6610" y="98">名称 = &quot;Trigger 派生状态&quot;</text>
+<text class="node-detail" x="6610" y="112">字段 = &quot;enabled + state&quot;</text>
+<text class="node-detail" x="6610" y="126">状态列表 = [&quot;acp:状态/状态SMTRIGGERactive&quot;,&quot;acp:状态/状态SMTRIGGERdisabled&quot;,&quot;acp:状态/状态SMTRIGGERcompleted&quot;,&quot;acp:状态/状态SMTRIGGERexpired&quot;]</text>
+<text class="node-detail" x="6610" y="140">编号 = &quot;SM-TRIGGER&quot;</text>
 </g>
-<g id="n-f803aedd6494dd33fa6fe84a94b4f058" class="node node-entity kind-entity">
+<g id="n-2c73f7a166abadb7a71314c599cbe0c0" class="node node-entity kind-entity">
 <rect x="7148" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="7158" y="42">PStateMachine/SM-TURN</text>
-<text class="node-detail" x="7158" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="7158" y="42">状态机/SM-TURN</text>
+<text class="node-detail" x="7158" y="56">type: acp:状态机</text>
 <text class="node-detail" x="7158" y="70">key: SM-TURN</text>
-<text class="node-detail" x="7158" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="7158" y="98">id = &quot;SM-TURN&quot;</text>
-<text class="node-detail" x="7158" y="112">initial = &quot;queued&quot;</text>
-<text class="node-detail" x="7158" y="126">name = &quot;Turn 回合&quot;</text>
-<text class="node-detail" x="7158" y="140">states = [&quot;acp:PState/SM_TURN__queued&quot;,&quot;acp:PState/SM_TURN__running&quot;,&quot;acp:PState/SM_TURN__succeeded&quot;,&quot;acp:PState/SM_TURN__failed&quot;,&quot;acp:PState/SM_TURN__cancelled&quot;]</text>
+<text class="node-detail" x="7158" y="84">初始状态 = &quot;queued&quot;</text>
+<text class="node-detail" x="7158" y="98">名称 = &quot;Turn 回合&quot;</text>
+<text class="node-detail" x="7158" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="7158" y="126">状态列表 = [&quot;acp:状态/状态SMTURNqueued&quot;,&quot;acp:状态/状态SMTURNrunning&quot;,&quot;acp:状态/状态SMTURNsucceeded&quot;,&quot;acp:状态/状态SMTURNfailed&quot;,&quot;acp:状态/状态SMTURNcancelled&quot;]</text>
+<text class="node-detail" x="7158" y="140">编号 = &quot;SM-TURN&quot;</text>
 </g>
-<g id="n-022f1fd5cdb070b0969c4405c47be993" class="node node-entity kind-entity">
+<g id="n-d2274933556ef8ccac1ed403bb3a410b" class="node node-entity kind-entity">
 <rect x="7696" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="7706" y="42">PStateMachine/SM-WEBHOOK-DELIVERY</text>
-<text class="node-detail" x="7706" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="7706" y="42">状态机/SM-WEBHOOK-DELIVERY</text>
+<text class="node-detail" x="7706" y="56">type: acp:状态机</text>
 <text class="node-detail" x="7706" y="70">key: SM-WEBHOOK-DELIVERY</text>
-<text class="node-detail" x="7706" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="7706" y="98">id = &quot;SM-WEBHOOK-DELIVERY&quot;</text>
-<text class="node-detail" x="7706" y="112">initial = &quot;received&quot;</text>
-<text class="node-detail" x="7706" y="126">name = &quot;WebhookDelivery 投递&quot;</text>
-<text class="node-detail" x="7706" y="140">states = [&quot;acp:PState/SM_WEBHOOK_DELIVERY__received&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__verified&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__rejected&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__duplicate&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__matched&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__no_match&quot;,&quot;acp:PState/SM_WEBHOOK_DELIVERY__failed&quot;]</text>
+<text class="node-detail" x="7706" y="84">初始状态 = &quot;received&quot;</text>
+<text class="node-detail" x="7706" y="98">名称 = &quot;WebhookDelivery 投递&quot;</text>
+<text class="node-detail" x="7706" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="7706" y="126">状态列表 = [&quot;acp:状态/状态SMWEBHOOKDELIVERYreceived&quot;,&quot;acp:状态/状态SMWEBHOOKDELIVERYverified&quot;,&quot;acp:状态/状态SMWEBHOOKDELIVERYrejected&quot;,&quot;acp:状态/状态SMWEBHOOKDELIVERYduplicate&quot;,&quot;acp:状态/状态SMWEBHOOKDELIVERYmatched&quot;,&quot;acp:状态/状态SMWEBHOOKDELIVERYno_match&quot;,&quot;acp:状态/状态SMWEBHOOKDELIVERYfailed&quot;]</text>
+<text class="node-detail" x="7706" y="140">编号 = &quot;SM-WEBHOOK-DELIVERY&quot;</text>
 </g>
-<g id="n-76766fc6601696e9cd5611097eefd15e" class="node node-entity kind-entity">
+<g id="n-c2091e46a19ec3cd81f27fa900ecb486" class="node node-entity kind-entity">
 <rect x="8244" y="24" width="520" height="128" rx="4" />
-<text class="node-label" x="8254" y="42">PStateMachine/SM-WEBHOOK-ENDPOINT</text>
-<text class="node-detail" x="8254" y="56">type: acp:PStateMachine</text>
+<text class="node-label" x="8254" y="42">状态机/SM-WEBHOOK-ENDPOINT</text>
+<text class="node-detail" x="8254" y="56">type: acp:状态机</text>
 <text class="node-detail" x="8254" y="70">key: SM-WEBHOOK-ENDPOINT</text>
-<text class="node-detail" x="8254" y="84">field = &quot;status&quot;</text>
-<text class="node-detail" x="8254" y="98">id = &quot;SM-WEBHOOK-ENDPOINT&quot;</text>
-<text class="node-detail" x="8254" y="112">initial = &quot;active&quot;</text>
-<text class="node-detail" x="8254" y="126">name = &quot;WebhookEndpoint&quot;</text>
-<text class="node-detail" x="8254" y="140">states = [&quot;acp:PState/SM_WEBHOOK_ENDPOINT__active&quot;,&quot;acp:PState/SM_WEBHOOK_ENDPOINT__paused&quot;,&quot;acp:PState/SM_WEBHOOK_ENDPOINT__disabled&quot;]</text>
+<text class="node-detail" x="8254" y="84">初始状态 = &quot;active&quot;</text>
+<text class="node-detail" x="8254" y="98">名称 = &quot;WebhookEndpoint&quot;</text>
+<text class="node-detail" x="8254" y="112">字段 = &quot;status&quot;</text>
+<text class="node-detail" x="8254" y="126">状态列表 = [&quot;acp:状态/状态SMWEBHOOKENDPOINTactive&quot;,&quot;acp:状态/状态SMWEBHOOKENDPOINTpaused&quot;,&quot;acp:状态/状态SMWEBHOOKENDPOINTdisabled&quot;]</text>
+<text class="node-detail" x="8254" y="140">编号 = &quot;SM-WEBHOOK-ENDPOINT&quot;</text>
 </g>
 </g>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="16079" height="518" viewBox="0 0 16079 518" font-family="Menlo,Consolas,monospace" font-size="11">
+<svg xmlns="http://www.w3.org/2000/svg" width="13503" height="518" viewBox="0 0 13503 518" font-family="Menlo,Consolas,monospace" font-size="11">
 <title>onto render | view=schema | format=svg | nodes=70 | edges=69 | layers=4</title>
 <desc>deterministic layered layout; element ids are derived from stable identifiers; no timestamps, no absolute paths, no random ids.</desc>
 <style>
@@ -25,620 +25,620 @@
 </marker>
 </defs>
 <g id="edges">
-<line id="e-05b00d467bf47afa68c0c78eac9bd52f" class="edge" x1="83" y1="238" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-05b00d467bf47afa68c0c78eac9bd52f-label" class="edge-label" x="83" y="266" text-anchor="middle">acp:detects 0..*-&gt;1..1</text>
-<line id="e-d692161ca0e0dc7b63241d45dcc069b8" class="edge" x1="83" y1="238" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-d692161ca0e0dc7b63241d45dcc069b8-label" class="edge-label" x="156" y="266" text-anchor="middle">acp:requests 0..*-&gt;1..1</text>
-<line id="e-bdd7e08e6da2a9eff968fad5615d92ee" class="edge" x1="83" y1="238" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-bdd7e08e6da2a9eff968fad5615d92ee-label" class="edge-label" x="229" y="266" text-anchor="middle">acp:opens 0..*-&gt;1..1</text>
-<line id="e-4929133c51bacc3c13cf665aa028cf0f" class="edge" x1="83" y1="238" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-4929133c51bacc3c13cf665aa028cf0f-label" class="edge-label" x="307" y="266" text-anchor="middle">acp:supervises 0..1-&gt;0..1</text>
-<line id="e-13a65e4cc9ea34cada8ccc55342c94d5" class="edge" x1="83" y1="238" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-13a65e4cc9ea34cada8ccc55342c94d5-label" class="edge-label" x="389" y="266" text-anchor="middle">acp:tracks 0..1-&gt;0..1</text>
-<line id="e-0428b9d91ba54f73295f1e20985bafc8" class="edge" x1="375" y1="366" x2="111" y2="422" marker-end="url(#arrow)" />
-<text id="e-0428b9d91ba54f73295f1e20985bafc8-label" class="edge-label" x="243" y="394" text-anchor="middle">acp:notifies 0..*-&gt;1..1</text>
-<line id="e-5c12b6d5744a11ce9ed9d9895e447185" class="edge" x1="531" y1="366" x2="285" y2="422" marker-end="url(#arrow)" />
-<text id="e-5c12b6d5744a11ce9ed9d9895e447185-label" class="edge-label" x="408" y="394" text-anchor="middle">acp:selects_notifier 0..*-&gt;0..*</text>
-<line id="e-719f4316764762be444d10d2d4d89057" class="edge" x1="114" y1="110" x2="83" y2="166" marker-end="url(#arrow)" />
-<text id="e-719f4316764762be444d10d2d4d89057-label" class="edge-label" x="98" y="138" text-anchor="middle">declared_in</text>
-<line id="e-8897073afa7a4994ed511704f8054899" class="edge" x1="379" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-8897073afa7a4994ed511704f8054899-label" class="edge-label" x="231" y="195" text-anchor="middle">declared_in</text>
-<line id="e-cc5bb88a7bf02acbeba9d48dede506fe" class="edge" x1="627" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-cc5bb88a7bf02acbeba9d48dede506fe-label" class="edge-label" x="355" y="188" text-anchor="middle">declared_in</text>
-<line id="e-aed36ff25d0326ca9c2698a0f576488f" class="edge" x1="804" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-aed36ff25d0326ca9c2698a0f576488f-label" class="edge-label" x="443" y="195" text-anchor="middle">declared_in</text>
-<line id="e-8f7a8f5ea2d624898b725ba416bce0e4" class="edge" x1="982" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-8f7a8f5ea2d624898b725ba416bce0e4-label" class="edge-label" x="532" y="202" text-anchor="middle">declared_in</text>
-<line id="e-987b9e4a2bd2e528a9a534dc07071035" class="edge" x1="1236" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-987b9e4a2bd2e528a9a534dc07071035-label" class="edge-label" x="659" y="202" text-anchor="middle">declared_in</text>
-<line id="e-3de7059b41b45ebfd9e552388141bd9a" class="edge" x1="1494" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-3de7059b41b45ebfd9e552388141bd9a-label" class="edge-label" x="788" y="188" text-anchor="middle">declared_in</text>
-<line id="e-bdceba53efae582eee85fa1524cbbe1b" class="edge" x1="1672" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-bdceba53efae582eee85fa1524cbbe1b-label" class="edge-label" x="877" y="195" text-anchor="middle">declared_in</text>
-<line id="e-8b16295fc2652bcdfc11592ca9bf1960" class="edge" x1="1846" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-8b16295fc2652bcdfc11592ca9bf1960-label" class="edge-label" x="964" y="188" text-anchor="middle">declared_in</text>
-<line id="e-159aff882748981dd3e7a7aa3d1d8728" class="edge" x1="2023" y1="82" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-159aff882748981dd3e7a7aa3d1d8728-label" class="edge-label" x="1126" y="188" text-anchor="middle">declared_in</text>
-<line id="e-cf86d7cc60a016d79fc5e71700eb3fd8" class="edge" x1="2204" y1="82" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-cf86d7cc60a016d79fc5e71700eb3fd8-label" class="edge-label" x="1216" y="188" text-anchor="middle">declared_in</text>
-<line id="e-25307ef54fad1af62e517a920ddd4a89" class="edge" x1="2385" y1="96" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-25307ef54fad1af62e517a920ddd4a89-label" class="edge-label" x="1307" y="195" text-anchor="middle">declared_in</text>
-<line id="e-4c189a605bee80d5c4be20fb9023e99a" class="edge" x1="2566" y1="110" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-4c189a605bee80d5c4be20fb9023e99a-label" class="edge-label" x="1397" y="202" text-anchor="middle">declared_in</text>
-<line id="e-52c2df6793a8ada45186b615fae74e4b" class="edge" x1="2873" y1="110" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-52c2df6793a8ada45186b615fae74e4b-label" class="edge-label" x="1551" y="202" text-anchor="middle">declared_in</text>
-<line id="e-8401ed0cc47164036835ae0c4db74d4c" class="edge" x1="3180" y1="96" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-8401ed0cc47164036835ae0c4db74d4c-label" class="edge-label" x="1704" y="195" text-anchor="middle">declared_in</text>
-<line id="e-ae971d5dca648f120a9908cfe381f7dd" class="edge" x1="3361" y1="96" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-ae971d5dca648f120a9908cfe381f7dd-label" class="edge-label" x="1795" y="195" text-anchor="middle">declared_in</text>
-<line id="e-5eeebcd5b0276d61184a80c8c8a9597e" class="edge" x1="3640" y1="110" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-5eeebcd5b0276d61184a80c8c8a9597e-label" class="edge-label" x="1934" y="202" text-anchor="middle">declared_in</text>
-<line id="e-5f8409d117a754d02c693f09561de95f" class="edge" x1="3919" y1="82" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-5f8409d117a754d02c693f09561de95f-label" class="edge-label" x="2074" y="188" text-anchor="middle">declared_in</text>
-<line id="e-dbeda1a20344d5e07551efde4d06cccf" class="edge" x1="4107" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-dbeda1a20344d5e07551efde4d06cccf-label" class="edge-label" x="2241" y="195" text-anchor="middle">declared_in</text>
-<line id="e-8a69ffd08a614b65ebeec5272f6c8bba" class="edge" x1="4302" y1="110" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-8a69ffd08a614b65ebeec5272f6c8bba-label" class="edge-label" x="2338" y="202" text-anchor="middle">declared_in</text>
-<line id="e-17e42058c8d5d849fcd0c50f1792cc1a" class="edge" x1="4592" y1="110" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-17e42058c8d5d849fcd0c50f1792cc1a-label" class="edge-label" x="2483" y="202" text-anchor="middle">declared_in</text>
-<line id="e-e758c5385142aca4b60f1bc3d683972f" class="edge" x1="4892" y1="82" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-e758c5385142aca4b60f1bc3d683972f-label" class="edge-label" x="2633" y="188" text-anchor="middle">declared_in</text>
-<line id="e-5880ab4be402cf1f29c8d7c25a73f234" class="edge" x1="5097" y1="82" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-5880ab4be402cf1f29c8d7c25a73f234-label" class="edge-label" x="2736" y="188" text-anchor="middle">declared_in</text>
-<line id="e-64486b0750b62e0a02d9a07369947499" class="edge" x1="5292" y1="82" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-64486b0750b62e0a02d9a07369947499-label" class="edge-label" x="2833" y="188" text-anchor="middle">declared_in</text>
-<line id="e-ab33bb2b0dc99f2de216d6ecfe4bc34e" class="edge" x1="5487" y1="82" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-ab33bb2b0dc99f2de216d6ecfe4bc34e-label" class="edge-label" x="2931" y="188" text-anchor="middle">declared_in</text>
-<line id="e-e1e33813acc285884c6be5b33cfdd9b3" class="edge" x1="5794" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-e1e33813acc285884c6be5b33cfdd9b3-label" class="edge-label" x="3084" y="195" text-anchor="middle">declared_in</text>
-<line id="e-39818fd011477e23d7d88b2a885a2258" class="edge" x1="6105" y1="82" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-39818fd011477e23d7d88b2a885a2258-label" class="edge-label" x="3240" y="188" text-anchor="middle">declared_in</text>
-<line id="e-065164ec620365bed20ef7876955d57d" class="edge" x1="6303" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-065164ec620365bed20ef7876955d57d-label" class="edge-label" x="3339" y="195" text-anchor="middle">declared_in</text>
-<line id="e-e1e216593c882791b5fdfec27a003482" class="edge" x1="6666" y1="110" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-e1e216593c882791b5fdfec27a003482-label" class="edge-label" x="3520" y="202" text-anchor="middle">declared_in</text>
-<line id="e-0236de269f1f32ac22bb95a15f0f2b57" class="edge" x1="7029" y1="82" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-0236de269f1f32ac22bb95a15f0f2b57-label" class="edge-label" x="3702" y="188" text-anchor="middle">declared_in</text>
-<line id="e-cabb1547a0ed4bd6de3dcf67d5cd4d2d" class="edge" x1="7224" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
-<text id="e-cabb1547a0ed4bd6de3dcf67d5cd4d2d-label" class="edge-label" x="3799" y="195" text-anchor="middle">declared_in</text>
-<line id="e-b67a4fc0218123aae6aff3dae54dc45d" class="edge" x1="7461" y1="96" x2="111" y2="422" marker-end="url(#arrow)" />
-<text id="e-b67a4fc0218123aae6aff3dae54dc45d-label" class="edge-label" x="3786" y="259" text-anchor="middle">declared_in</text>
-<line id="e-c9087c615ecf22956bb4ec8230877672" class="edge" x1="7740" y1="82" x2="111" y2="422" marker-end="url(#arrow)" />
-<text id="e-c9087c615ecf22956bb4ec8230877672-label" class="edge-label" x="3925" y="252" text-anchor="middle">declared_in</text>
-<line id="e-014f624a1221dbf0fda5c4f377e0e68f" class="edge" x1="8030" y1="96" x2="111" y2="422" marker-end="url(#arrow)" />
-<text id="e-014f624a1221dbf0fda5c4f377e0e68f-label" class="edge-label" x="4070" y="259" text-anchor="middle">declared_in</text>
-<line id="e-a4308b11cd090ef352621572276ad964" class="edge" x1="8319" y1="110" x2="111" y2="422" marker-end="url(#arrow)" />
-<text id="e-a4308b11cd090ef352621572276ad964-label" class="edge-label" x="4215" y="266" text-anchor="middle">declared_in</text>
-<line id="e-a119a7241ab672a6c328cd8966acc389" class="edge" x1="8630" y1="82" x2="111" y2="422" marker-end="url(#arrow)" />
-<text id="e-a119a7241ab672a6c328cd8966acc389-label" class="edge-label" x="4370" y="252" text-anchor="middle">declared_in</text>
-<line id="e-5c5d41410a19d1214c3e6f38f46e3c4e" class="edge" x1="8972" y1="110" x2="111" y2="422" marker-end="url(#arrow)" />
-<text id="e-5c5d41410a19d1214c3e6f38f46e3c4e-label" class="edge-label" x="4541" y="266" text-anchor="middle">declared_in</text>
-<line id="e-db5445ca25b99ebc0b8dbd1d49102ffb" class="edge" x1="9282" y1="82" x2="111" y2="422" marker-end="url(#arrow)" />
-<text id="e-db5445ca25b99ebc0b8dbd1d49102ffb-label" class="edge-label" x="4696" y="252" text-anchor="middle">declared_in</text>
-<line id="e-ee5912ffede0561f04c8f072864f3860" class="edge" x1="9572" y1="82" x2="111" y2="422" marker-end="url(#arrow)" />
-<text id="e-ee5912ffede0561f04c8f072864f3860-label" class="edge-label" x="4841" y="252" text-anchor="middle">declared_in</text>
-<line id="e-42e4213fb6c31f2984ffa30393b1cbde" class="edge" x1="9805" y1="110" x2="285" y2="422" marker-end="url(#arrow)" />
-<text id="e-42e4213fb6c31f2984ffa30393b1cbde-label" class="edge-label" x="5045" y="266" text-anchor="middle">declared_in</text>
-<line id="e-baaa520030a73b54b0ea324d81dece43" class="edge" x1="10056" y1="96" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-baaa520030a73b54b0ea324d81dece43-label" class="edge-label" x="5293" y="195" text-anchor="middle">declared_in</text>
-<line id="e-bf714899ce65699d297ee4b3b14c5362" class="edge" x1="10374" y1="96" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-bf714899ce65699d297ee4b3b14c5362-label" class="edge-label" x="5452" y="195" text-anchor="middle">declared_in</text>
-<line id="e-38643c56f45d5b1ea43800681d3fc2d1" class="edge" x1="10667" y1="82" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-38643c56f45d5b1ea43800681d3fc2d1-label" class="edge-label" x="5599" y="188" text-anchor="middle">declared_in</text>
-<line id="e-36be959b954417af3670b23892c922e8" class="edge" x1="10974" y1="96" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-36be959b954417af3670b23892c922e8-label" class="edge-label" x="5752" y="195" text-anchor="middle">declared_in</text>
-<line id="e-d6bd6ffdb8089660e292b24119f735b7" class="edge" x1="11260" y1="96" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-d6bd6ffdb8089660e292b24119f735b7-label" class="edge-label" x="5895" y="195" text-anchor="middle">declared_in</text>
-<line id="e-436c0f2884740c291d6e377979d484c6" class="edge" x1="11553" y1="96" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-436c0f2884740c291d6e377979d484c6-label" class="edge-label" x="6042" y="195" text-anchor="middle">declared_in</text>
-<line id="e-c376e52e31c2bfda2a703d8382759cc5" class="edge" x1="11846" y1="96" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-c376e52e31c2bfda2a703d8382759cc5-label" class="edge-label" x="6188" y="195" text-anchor="middle">declared_in</text>
-<line id="e-fd1bb1ea2bdd49db184f588d19cbddfc" class="edge" x1="12090" y1="96" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-fd1bb1ea2bdd49db184f588d19cbddfc-label" class="edge-label" x="6310" y="195" text-anchor="middle">declared_in</text>
-<line id="e-01e736ae7f8d2e1c1c23cabdd9b6b4bb" class="edge" x1="12341" y1="96" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-01e736ae7f8d2e1c1c23cabdd9b6b4bb-label" class="edge-label" x="6436" y="195" text-anchor="middle">declared_in</text>
-<line id="e-2540fb4c8dfbde65c2bfc44c919c36ba" class="edge" x1="12599" y1="82" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-2540fb4c8dfbde65c2bfc44c919c36ba-label" class="edge-label" x="6565" y="188" text-anchor="middle">declared_in</text>
-<line id="e-82e646341805ff3fb0282686748d0e98" class="edge" x1="12853" y1="82" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-82e646341805ff3fb0282686748d0e98-label" class="edge-label" x="6692" y="188" text-anchor="middle">declared_in</text>
-<line id="e-b64f6a1fe77399ae048f6341f8f35201" class="edge" x1="13129" y1="82" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-b64f6a1fe77399ae048f6341f8f35201-label" class="edge-label" x="6830" y="188" text-anchor="middle">declared_in</text>
-<line id="e-69cfaa56e34878ed221ab5a04b2a1712" class="edge" x1="13422" y1="82" x2="531" y2="294" marker-end="url(#arrow)" />
-<text id="e-69cfaa56e34878ed221ab5a04b2a1712-label" class="edge-label" x="6976" y="188" text-anchor="middle">declared_in</text>
-<line id="e-e5168a1d06ff40d3eeead5132d0d00c4" class="edge" x1="13690" y1="82" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-e5168a1d06ff40d3eeead5132d0d00c4-label" class="edge-label" x="7192" y="188" text-anchor="middle">declared_in</text>
-<line id="e-ab1175c5333e9c3cb9eb7e015938c79b" class="edge" x1="13983" y1="96" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-ab1175c5333e9c3cb9eb7e015938c79b-label" class="edge-label" x="7339" y="195" text-anchor="middle">declared_in</text>
-<line id="e-a77080e80513d99183fde8740576028e" class="edge" x1="14325" y1="82" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-a77080e80513d99183fde8740576028e-label" class="edge-label" x="7510" y="188" text-anchor="middle">declared_in</text>
-<line id="e-418b03a905c4721277a52284a82214dd" class="edge" x1="14646" y1="82" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-418b03a905c4721277a52284a82214dd-label" class="edge-label" x="7670" y="188" text-anchor="middle">declared_in</text>
-<line id="e-5b3ed1b5a1b7c02f11e48cee6bb40c48" class="edge" x1="14911" y1="82" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-5b3ed1b5a1b7c02f11e48cee6bb40c48-label" class="edge-label" x="7803" y="188" text-anchor="middle">declared_in</text>
-<line id="e-730cae92ce2df3888e28e31419ead1ef" class="edge" x1="15148" y1="96" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-730cae92ce2df3888e28e31419ead1ef-label" class="edge-label" x="7921" y="195" text-anchor="middle">declared_in</text>
-<line id="e-e3f184b3dad9121db3c5c9d0a8590fd2" class="edge" x1="15410" y1="82" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-e3f184b3dad9121db3c5c9d0a8590fd2-label" class="edge-label" x="8052" y="188" text-anchor="middle">declared_in</text>
-<line id="e-23596590703e1ef9944d2361f52e15c2" class="edge" x1="15689" y1="82" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-23596590703e1ef9944d2361f52e15c2-label" class="edge-label" x="8192" y="188" text-anchor="middle">declared_in</text>
-<line id="e-6e45941acba5a3c4099d041e967c4c1f" class="edge" x1="15947" y1="96" x2="695" y2="294" marker-end="url(#arrow)" />
-<text id="e-6e45941acba5a3c4099d041e967c4c1f-label" class="edge-label" x="8321" y="195" text-anchor="middle">declared_in</text>
+<line id="e-a72c5aadff6274ce11e3958dbcf27355" class="edge" x1="83" y1="366" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-a72c5aadff6274ce11e3958dbcf27355-label" class="edge-label" x="83" y="394" text-anchor="middle">acp:通知 0..*-&gt;1..1</text>
+<line id="e-dab230e346d5705f603597ab918ac2f4" class="edge" x1="83" y1="238" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-dab230e346d5705f603597ab918ac2f4-label" class="edge-label" x="83" y="266" text-anchor="middle">acp:打开 0..*-&gt;1..1</text>
+<line id="e-a4e62af15215402f5096d647c5fc01c4" class="edge" x1="83" y1="238" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-a4e62af15215402f5096d647c5fc01c4-label" class="edge-label" x="156" y="266" text-anchor="middle">acp:请求 0..*-&gt;1..1</text>
+<line id="e-ea295349b72b3c35a9c053b59b17c5c4" class="edge" x1="83" y1="238" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-ea295349b72b3c35a9c053b59b17c5c4-label" class="edge-label" x="229" y="266" text-anchor="middle">acp:检测出 0..*-&gt;1..1</text>
+<line id="e-0389cce118994614f5e772ce202c6abb" class="edge" x1="83" y1="238" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-0389cce118994614f5e772ce202c6abb-label" class="edge-label" x="302" y="266" text-anchor="middle">acp:监督 0..1-&gt;0..1</text>
+<line id="e-b747be48e072522d37cf3d1414ead7c2" class="edge" x1="83" y1="238" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-b747be48e072522d37cf3d1414ead7c2-label" class="edge-label" x="375" y="266" text-anchor="middle">acp:跟踪 0..1-&gt;0..1</text>
+<line id="e-6024791e3755f666773c9e6d40504667" class="edge" x1="521" y1="366" x2="229" y2="422" marker-end="url(#arrow)" />
+<text id="e-6024791e3755f666773c9e6d40504667-label" class="edge-label" x="375" y="394" text-anchor="middle">acp:选择通知器 0..*-&gt;0..*</text>
+<line id="e-719f4316764762be444d10d2d4d89057" class="edge" x1="97" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-719f4316764762be444d10d2d4d89057-label" class="edge-label" x="90" y="195" text-anchor="middle">declared_in</text>
+<line id="e-df597c274e418903e2fba981a16fb3b2" class="edge" x1="264" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-df597c274e418903e2fba981a16fb3b2-label" class="edge-label" x="173" y="202" text-anchor="middle">declared_in</text>
+<line id="e-18a57730b645809c0b253eb19a318525" class="edge" x1="536" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-18a57730b645809c0b253eb19a318525-label" class="edge-label" x="309" y="202" text-anchor="middle">declared_in</text>
+<line id="e-3c5269ebc1c74a718d0aaac3e2e37ad0" class="edge" x1="815" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-3c5269ebc1c74a718d0aaac3e2e37ad0-label" class="edge-label" x="449" y="188" text-anchor="middle">declared_in</text>
+<line id="e-31e179afc468e3220cd5cde0e3d646d3" class="edge" x1="982" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-31e179afc468e3220cd5cde0e3d646d3-label" class="edge-label" x="532" y="188" text-anchor="middle">declared_in</text>
+<line id="e-e724d0aa6a5a9bc76ea3bbe3e7d4588e" class="edge" x1="1142" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-e724d0aa6a5a9bc76ea3bbe3e7d4588e-label" class="edge-label" x="612" y="188" text-anchor="middle">declared_in</text>
+<line id="e-215b7bba29bd7d80121b0845b3b46381" class="edge" x1="1298" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-215b7bba29bd7d80121b0845b3b46381-label" class="edge-label" x="690" y="188" text-anchor="middle">declared_in</text>
+<line id="e-4bfc5e5b2dcc7cd516cc256bfcddf12c" class="edge" x1="1584" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-4bfc5e5b2dcc7cd516cc256bfcddf12c-label" class="edge-label" x="833" y="195" text-anchor="middle">declared_in</text>
+<line id="e-8a494db1ed40f5e6d51942b2f37d499f" class="edge" x1="1881" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-8a494db1ed40f5e6d51942b2f37d499f-label" class="edge-label" x="982" y="188" text-anchor="middle">declared_in</text>
+<line id="e-d09d79e6b46ad88be2552f8ac2c915fa" class="edge" x1="2048" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-d09d79e6b46ad88be2552f8ac2c915fa-label" class="edge-label" x="1065" y="195" text-anchor="middle">declared_in</text>
+<line id="e-8eb4c06113f039f1c1df6b1563d9fbea" class="edge" x1="2393" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-8eb4c06113f039f1c1df6b1563d9fbea-label" class="edge-label" x="1238" y="202" text-anchor="middle">declared_in</text>
+<line id="e-6b07cda6086e701cbb148c6c4318590f" class="edge" x1="2739" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-6b07cda6086e701cbb148c6c4318590f-label" class="edge-label" x="1411" y="188" text-anchor="middle">declared_in</text>
+<line id="e-31bbd29ca06a7883b802e64511505e48" class="edge" x1="2906" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-31bbd29ca06a7883b802e64511505e48-label" class="edge-label" x="1494" y="195" text-anchor="middle">declared_in</text>
+<line id="e-8bac81b3d6a4d36557f9260b7c7b4ef6" class="edge" x1="3083" y1="96" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-8bac81b3d6a4d36557f9260b7c7b4ef6-label" class="edge-label" x="1583" y="259" text-anchor="middle">declared_in</text>
+<line id="e-103110c941d747ae5c6accb6b7f35e8d" class="edge" x1="3264" y1="82" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-103110c941d747ae5c6accb6b7f35e8d-label" class="edge-label" x="1673" y="252" text-anchor="middle">declared_in</text>
+<line id="e-90495c1093dd4e3f3e2770e3ec73d61c" class="edge" x1="3456" y1="96" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-90495c1093dd4e3f3e2770e3ec73d61c-label" class="edge-label" x="1769" y="259" text-anchor="middle">declared_in</text>
+<line id="e-eaddf4bf7dfbd4a88bbc948be2a184d3" class="edge" x1="3647" y1="110" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-eaddf4bf7dfbd4a88bbc948be2a184d3-label" class="edge-label" x="1865" y="266" text-anchor="middle">declared_in</text>
+<line id="e-e1dce5d3f4ff140901e99d4cef11c432" class="edge" x1="3860" y1="82" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-e1dce5d3f4ff140901e99d4cef11c432-label" class="edge-label" x="1971" y="252" text-anchor="middle">declared_in</text>
+<line id="e-7b73ca79e573fcf2ea7bd5addf2a5149" class="edge" x1="4097" y1="110" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-7b73ca79e573fcf2ea7bd5addf2a5149-label" class="edge-label" x="2090" y="266" text-anchor="middle">declared_in</text>
+<line id="e-8003cf0314b95b939839dfdb689060e8" class="edge" x1="4302" y1="82" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-8003cf0314b95b939839dfdb689060e8-label" class="edge-label" x="2192" y="252" text-anchor="middle">declared_in</text>
+<line id="e-a2ba3a8936b253cff0158a5898bf40c8" class="edge" x1="4494" y1="82" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-a2ba3a8936b253cff0158a5898bf40c8-label" class="edge-label" x="2288" y="252" text-anchor="middle">declared_in</text>
+<line id="e-15dc36b71e96e293e2135c16b61e9e70" class="edge" x1="4682" y1="82" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-15dc36b71e96e293e2135c16b61e9e70-label" class="edge-label" x="2455" y="188" text-anchor="middle">declared_in</text>
+<line id="e-7f78c1c59a449ee0f3bea075722348a3" class="edge" x1="4849" y1="82" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-7f78c1c59a449ee0f3bea075722348a3-label" class="edge-label" x="2539" y="188" text-anchor="middle">declared_in</text>
+<line id="e-cc1082a950a99ab1f88432f012fedfb2" class="edge" x1="5016" y1="96" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-cc1082a950a99ab1f88432f012fedfb2-label" class="edge-label" x="2622" y="195" text-anchor="middle">declared_in</text>
+<line id="e-2482129a7a2b55465fc2ed4e6b1439f5" class="edge" x1="5183" y1="110" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-2482129a7a2b55465fc2ed4e6b1439f5-label" class="edge-label" x="2706" y="202" text-anchor="middle">declared_in</text>
+<line id="e-2f59263fedb8c2a78afb4b80f7b50c44" class="edge" x1="5479" y1="110" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-2f59263fedb8c2a78afb4b80f7b50c44-label" class="edge-label" x="2854" y="202" text-anchor="middle">declared_in</text>
+<line id="e-6f8bc71cf99827b45eec28086d1e4677" class="edge" x1="5772" y1="96" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-6f8bc71cf99827b45eec28086d1e4677-label" class="edge-label" x="3000" y="195" text-anchor="middle">declared_in</text>
+<line id="e-cdfc4d147037e6e532b9556922f47296" class="edge" x1="5929" y1="96" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-cdfc4d147037e6e532b9556922f47296-label" class="edge-label" x="3079" y="195" text-anchor="middle">declared_in</text>
+<line id="e-ef47b5c04d8582eab8a89f8f556b5169" class="edge" x1="6197" y1="110" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-ef47b5c04d8582eab8a89f8f556b5169-label" class="edge-label" x="3213" y="202" text-anchor="middle">declared_in</text>
+<line id="e-d9f0b2cfc70cff9bccc5029a6942e9b8" class="edge" x1="6466" y1="82" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-d9f0b2cfc70cff9bccc5029a6942e9b8-label" class="edge-label" x="3347" y="188" text-anchor="middle">declared_in</text>
+<line id="e-cabb1547a0ed4bd6de3dcf67d5cd4d2d" class="edge" x1="6636" y1="110" x2="83" y2="166" marker-end="url(#arrow)" />
+<text id="e-cabb1547a0ed4bd6de3dcf67d5cd4d2d-label" class="edge-label" x="3359" y="138" text-anchor="middle">declared_in</text>
+<line id="e-b67a4fc0218123aae6aff3dae54dc45d" class="edge" x1="6887" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-b67a4fc0218123aae6aff3dae54dc45d-label" class="edge-label" x="3631" y="195" text-anchor="middle">declared_in</text>
+<line id="e-c9087c615ecf22956bb4ec8230877672" class="edge" x1="7124" y1="82" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-c9087c615ecf22956bb4ec8230877672-label" class="edge-label" x="3749" y="188" text-anchor="middle">declared_in</text>
+<line id="e-014f624a1221dbf0fda5c4f377e0e68f" class="edge" x1="7288" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-014f624a1221dbf0fda5c4f377e0e68f-label" class="edge-label" x="3831" y="195" text-anchor="middle">declared_in</text>
+<line id="e-a4308b11cd090ef352621572276ad964" class="edge" x1="7455" y1="110" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-a4308b11cd090ef352621572276ad964-label" class="edge-label" x="3915" y="202" text-anchor="middle">declared_in</text>
+<line id="e-a119a7241ab672a6c328cd8966acc389" class="edge" x1="7702" y1="110" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-a119a7241ab672a6c328cd8966acc389-label" class="edge-label" x="4038" y="202" text-anchor="middle">declared_in</text>
+<line id="e-5c5d41410a19d1214c3e6f38f46e3c4e" class="edge" x1="7957" y1="82" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-5c5d41410a19d1214c3e6f38f46e3c4e-label" class="edge-label" x="4166" y="188" text-anchor="middle">declared_in</text>
+<line id="e-db5445ca25b99ebc0b8dbd1d49102ffb" class="edge" x1="8124" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-db5445ca25b99ebc0b8dbd1d49102ffb-label" class="edge-label" x="4249" y="195" text-anchor="middle">declared_in</text>
+<line id="e-ee5912ffede0561f04c8f072864f3860" class="edge" x1="8284" y1="82" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-ee5912ffede0561f04c8f072864f3860-label" class="edge-label" x="4329" y="188" text-anchor="middle">declared_in</text>
+<line id="e-42e4213fb6c31f2984ffa30393b1cbde" class="edge" x1="8454" y1="110" x2="229" y2="422" marker-end="url(#arrow)" />
+<text id="e-42e4213fb6c31f2984ffa30393b1cbde-label" class="edge-label" x="4341" y="266" text-anchor="middle">declared_in</text>
+<line id="e-baaa520030a73b54b0ea324d81dece43" class="edge" x1="8681" y1="96" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-baaa520030a73b54b0ea324d81dece43-label" class="edge-label" x="4601" y="195" text-anchor="middle">declared_in</text>
+<line id="e-bf714899ce65699d297ee4b3b14c5362" class="edge" x1="8935" y1="96" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-bf714899ce65699d297ee4b3b14c5362-label" class="edge-label" x="4728" y="195" text-anchor="middle">declared_in</text>
+<line id="e-38643c56f45d5b1ea43800681d3fc2d1" class="edge" x1="9165" y1="82" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-38643c56f45d5b1ea43800681d3fc2d1-label" class="edge-label" x="4843" y="188" text-anchor="middle">declared_in</text>
+<line id="e-36be959b954417af3670b23892c922e8" class="edge" x1="9409" y1="96" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-36be959b954417af3670b23892c922e8-label" class="edge-label" x="4965" y="195" text-anchor="middle">declared_in</text>
+<line id="e-d6bd6ffdb8089660e292b24119f735b7" class="edge" x1="9632" y1="96" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-d6bd6ffdb8089660e292b24119f735b7-label" class="edge-label" x="5076" y="195" text-anchor="middle">declared_in</text>
+<line id="e-436c0f2884740c291d6e377979d484c6" class="edge" x1="9862" y1="96" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-436c0f2884740c291d6e377979d484c6-label" class="edge-label" x="5191" y="195" text-anchor="middle">declared_in</text>
+<line id="e-c376e52e31c2bfda2a703d8382759cc5" class="edge" x1="10092" y1="96" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-c376e52e31c2bfda2a703d8382759cc5-label" class="edge-label" x="5306" y="195" text-anchor="middle">declared_in</text>
+<line id="e-fd1bb1ea2bdd49db184f588d19cbddfc" class="edge" x1="10273" y1="96" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-fd1bb1ea2bdd49db184f588d19cbddfc-label" class="edge-label" x="5397" y="195" text-anchor="middle">declared_in</text>
+<line id="e-01e736ae7f8d2e1c1c23cabdd9b6b4bb" class="edge" x1="10461" y1="96" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-01e736ae7f8d2e1c1c23cabdd9b6b4bb-label" class="edge-label" x="5491" y="195" text-anchor="middle">declared_in</text>
+<line id="e-2540fb4c8dfbde65c2bfc44c919c36ba" class="edge" x1="10656" y1="82" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-2540fb4c8dfbde65c2bfc44c919c36ba-label" class="edge-label" x="5588" y="188" text-anchor="middle">declared_in</text>
+<line id="e-82e646341805ff3fb0282686748d0e98" class="edge" x1="10848" y1="82" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-82e646341805ff3fb0282686748d0e98-label" class="edge-label" x="5684" y="188" text-anchor="middle">declared_in</text>
+<line id="e-b64f6a1fe77399ae048f6341f8f35201" class="edge" x1="11060" y1="82" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-b64f6a1fe77399ae048f6341f8f35201-label" class="edge-label" x="5790" y="188" text-anchor="middle">declared_in</text>
+<line id="e-69cfaa56e34878ed221ab5a04b2a1712" class="edge" x1="11290" y1="82" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-69cfaa56e34878ed221ab5a04b2a1712-label" class="edge-label" x="5905" y="188" text-anchor="middle">declared_in</text>
+<line id="e-e5168a1d06ff40d3eeead5132d0d00c4" class="edge" x1="11506" y1="82" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-e5168a1d06ff40d3eeead5132d0d00c4-label" class="edge-label" x="6086" y="188" text-anchor="middle">declared_in</text>
+<line id="e-ab1175c5333e9c3cb9eb7e015938c79b" class="edge" x1="11740" y1="96" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-ab1175c5333e9c3cb9eb7e015938c79b-label" class="edge-label" x="6203" y="195" text-anchor="middle">declared_in</text>
+<line id="e-a77080e80513d99183fde8740576028e" class="edge" x1="12022" y1="82" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-a77080e80513d99183fde8740576028e-label" class="edge-label" x="6344" y="188" text-anchor="middle">declared_in</text>
+<line id="e-418b03a905c4721277a52284a82214dd" class="edge" x1="12301" y1="82" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-418b03a905c4721277a52284a82214dd-label" class="edge-label" x="6484" y="188" text-anchor="middle">declared_in</text>
+<line id="e-5b3ed1b5a1b7c02f11e48cee6bb40c48" class="edge" x1="12524" y1="82" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-5b3ed1b5a1b7c02f11e48cee6bb40c48-label" class="edge-label" x="6595" y="188" text-anchor="middle">declared_in</text>
+<line id="e-730cae92ce2df3888e28e31419ead1ef" class="edge" x1="12719" y1="96" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-730cae92ce2df3888e28e31419ead1ef-label" class="edge-label" x="6693" y="195" text-anchor="middle">declared_in</text>
+<line id="e-e3f184b3dad9121db3c5c9d0a8590fd2" class="edge" x1="12939" y1="82" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-e3f184b3dad9121db3c5c9d0a8590fd2-label" class="edge-label" x="6803" y="188" text-anchor="middle">declared_in</text>
+<line id="e-23596590703e1ef9944d2361f52e15c2" class="edge" x1="13176" y1="82" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-23596590703e1ef9944d2361f52e15c2-label" class="edge-label" x="6921" y="188" text-anchor="middle">declared_in</text>
+<line id="e-6e45941acba5a3c4099d041e967c4c1f" class="edge" x1="13392" y1="96" x2="667" y2="294" marker-end="url(#arrow)" />
+<text id="e-6e45941acba5a3c4099d041e967c4c1f-label" class="edge-label" x="7029" y="195" text-anchor="middle">declared_in</text>
 </g>
 <g id="nodes">
-<g id="n-3a95d2bcfcb03a03782b6869f30a09de" class="node node-property kind-property">
-<rect x="24" y="24" width="181" height="86" rx="4" />
-<text class="node-label" x="34" y="42">AgentSession.id</text>
-<text class="node-detail" x="34" y="56">datatype: string</text>
-<text class="node-detail" x="34" y="70">owner: acp:AgentSession</text>
+<g id="n-8064540fb82124ead1ad64864ed25607" class="node node-property kind-property">
+<rect x="24" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="34" y="42">升级.created_at</text>
+<text class="node-detail" x="34" y="56">datatype: datetime</text>
+<text class="node-detail" x="34" y="70">owner: acp:升级</text>
 <text class="node-detail" x="34" y="84">required: true</text>
-<text class="node-detail" x="34" y="98">unique: true</text>
 </g>
-<g id="n-56f22a9cd9ce0a1c3b6036f17cb9414b" class="node node-property kind-property">
-<rect x="233" y="24" width="293" height="72" rx="4" />
-<text class="node-label" x="243" y="42">Anomaly.action</text>
-<text class="node-detail" x="243" y="56">datatype: acp:AnomalyAction</text>
-<text class="node-detail" x="243" y="70">owner: acp:Anomaly</text>
-<text class="node-detail" x="243" y="84">enum: NOTIFY|CANCEL|NUDGE|ESCALATE|NONE</text>
+<g id="n-9c00cc48a27200e35498fa35cc284ed2" class="node node-property kind-property">
+<rect x="198" y="24" width="132" height="86" rx="4" />
+<text class="node-label" x="208" y="42">升级.id</text>
+<text class="node-detail" x="208" y="56">datatype: string</text>
+<text class="node-detail" x="208" y="70">owner: acp:升级</text>
+<text class="node-detail" x="208" y="84">required: true</text>
+<text class="node-detail" x="208" y="98">unique: true</text>
 </g>
-<g id="n-d04f570c0db82c77a71a273a9c6e55d8" class="node node-property kind-property">
-<rect x="554" y="24" width="146" height="58" rx="4" />
-<text class="node-label" x="564" y="42">Anomaly.detail</text>
-<text class="node-detail" x="564" y="56">datatype: json</text>
-<text class="node-detail" x="564" y="70">owner: acp:Anomaly</text>
+<g id="n-cc662f84059ccbb082cd79e52b1543b5" class="node node-property kind-property">
+<rect x="358" y="24" width="356" height="86" rx="4" />
+<text class="node-label" x="368" y="42">升级.kind</text>
+<text class="node-detail" x="368" y="56">datatype: acp:升级种类</text>
+<text class="node-detail" x="368" y="70">owner: acp:升级</text>
+<text class="node-detail" x="368" y="84">required: true</text>
+<text class="node-detail" x="368" y="98">enum: BLOCKER|HEARTBEAT|LOOP|QUESTION|PERMISSION</text>
 </g>
-<g id="n-72d178255d4f7158606cb7a4da9fa3d5" class="node node-property kind-property">
-<rect x="728" y="24" width="153" height="72" rx="4" />
-<text class="node-label" x="738" y="42">Anomaly.detected_at</text>
-<text class="node-detail" x="738" y="56">datatype: datetime</text>
-<text class="node-detail" x="738" y="70">owner: acp:Anomaly</text>
-<text class="node-detail" x="738" y="84">required: true</text>
+<g id="n-bb3734df17ea5a9227645a1b90c76d49" class="node node-property kind-property">
+<rect x="742" y="24" width="146" height="58" rx="4" />
+<text class="node-label" x="752" y="42">升级.notifications</text>
+<text class="node-detail" x="752" y="56">datatype: json</text>
+<text class="node-detail" x="752" y="70">owner: acp:升级</text>
 </g>
-<g id="n-42b736ae65d5ffcb9e655c36281ad26c" class="node node-property kind-property">
-<rect x="909" y="24" width="146" height="86" rx="4" />
-<text class="node-label" x="919" y="42">Anomaly.id</text>
-<text class="node-detail" x="919" y="56">datatype: string</text>
-<text class="node-detail" x="919" y="70">owner: acp:Anomaly</text>
-<text class="node-detail" x="919" y="84">required: true</text>
-<text class="node-detail" x="919" y="98">unique: true</text>
+<g id="n-b02b8372a41a3dfe671c3c9eff93503b" class="node node-property kind-property">
+<rect x="916" y="24" width="132" height="58" rx="4" />
+<text class="node-label" x="926" y="42">升级.question</text>
+<text class="node-detail" x="926" y="56">datatype: string</text>
+<text class="node-detail" x="926" y="70">owner: acp:升级</text>
 </g>
-<g id="n-72917cda4711b1780947497eef7baaf7" class="node node-property kind-property">
-<rect x="1083" y="24" width="307" height="86" rx="4" />
-<text class="node-label" x="1093" y="42">Anomaly.kind</text>
-<text class="node-detail" x="1093" y="56">datatype: acp:AnomalyKind</text>
-<text class="node-detail" x="1093" y="70">owner: acp:Anomaly</text>
-<text class="node-detail" x="1093" y="84">required: true</text>
-<text class="node-detail" x="1093" y="98">enum: RESPONSE_TIMEOUT|RESPONSE_DUPLICATE</text>
+<g id="n-c90a65200bb8237a7ffca4dc706f1b6b" class="node node-property kind-property">
+<rect x="1076" y="24" width="132" height="58" rx="4" />
+<text class="node-label" x="1086" y="42">升级.reason</text>
+<text class="node-detail" x="1086" y="56">datatype: string</text>
+<text class="node-detail" x="1086" y="70">owner: acp:升级</text>
 </g>
-<g id="n-38c1b50efbd45aae9a965d3e0da40b07" class="node node-property kind-property">
-<rect x="1418" y="24" width="153" height="58" rx="4" />
-<text class="node-label" x="1428" y="42">Anomaly.resolved_at</text>
-<text class="node-detail" x="1428" y="56">datatype: datetime</text>
-<text class="node-detail" x="1428" y="70">owner: acp:Anomaly</text>
+<g id="n-b40c1de001e7f6e22fb47839dd3a10b9" class="node node-property kind-property">
+<rect x="1236" y="24" width="125" height="58" rx="4" />
+<text class="node-label" x="1246" y="42">升级.reply</text>
+<text class="node-detail" x="1246" y="56">datatype: json</text>
+<text class="node-detail" x="1246" y="70">owner: acp:升级</text>
 </g>
-<g id="n-cf0f66f6e6152aa269da7ad826b57691" class="node node-property kind-property">
-<rect x="1599" y="24" width="146" height="72" rx="4" />
-<text class="node-label" x="1609" y="42">Anomaly.session_id</text>
-<text class="node-detail" x="1609" y="56">datatype: string</text>
-<text class="node-detail" x="1609" y="70">owner: acp:Anomaly</text>
-<text class="node-detail" x="1609" y="84">required: true</text>
+<g id="n-3fb5fda1d67c307c0d36e63a510adbed" class="node node-property kind-property">
+<rect x="1389" y="24" width="391" height="72" rx="4" />
+<text class="node-label" x="1399" y="42">升级.resolution</text>
+<text class="node-detail" x="1399" y="56">datatype: acp:升级处理结论</text>
+<text class="node-detail" x="1399" y="70">owner: acp:升级</text>
+<text class="node-detail" x="1399" y="84">enum: COMPLETED|SUPERSEDED|EXPIRED|CANCELLED|RESOLVED</text>
 </g>
-<g id="n-c3684e891bb6233b3d22ff984667a636" class="node node-property kind-property">
-<rect x="1773" y="24" width="146" height="58" rx="4" />
-<text class="node-label" x="1783" y="42">Anomaly.turn_id</text>
-<text class="node-detail" x="1783" y="56">datatype: string</text>
-<text class="node-detail" x="1783" y="70">owner: acp:Anomaly</text>
+<g id="n-462d88d3092de9b602ba8a077e2b430d" class="node node-property kind-property">
+<rect x="1808" y="24" width="146" height="58" rx="4" />
+<text class="node-label" x="1818" y="42">升级.resolved_at</text>
+<text class="node-detail" x="1818" y="56">datatype: datetime</text>
+<text class="node-detail" x="1818" y="70">owner: acp:升级</text>
 </g>
-<g id="n-39fa80308910520e42e110b0dc5652f3" class="node node-property kind-property">
-<rect x="1947" y="24" width="153" height="58" rx="4" />
-<text class="node-label" x="1957" y="42">Approval.decided_at</text>
-<text class="node-detail" x="1957" y="56">datatype: datetime</text>
-<text class="node-detail" x="1957" y="70">owner: acp:Approval</text>
+<g id="n-96fab614f377671a15c05fe256fc6cef" class="node node-property kind-property">
+<rect x="1982" y="24" width="132" height="72" rx="4" />
+<text class="node-label" x="1992" y="42">升级.session_id</text>
+<text class="node-detail" x="1992" y="56">datatype: string</text>
+<text class="node-detail" x="1992" y="70">owner: acp:升级</text>
+<text class="node-detail" x="1992" y="84">required: true</text>
 </g>
-<g id="n-39f77530890e098642d71bb0dc4e111f" class="node node-property kind-property">
-<rect x="2128" y="24" width="153" height="58" rx="4" />
-<text class="node-label" x="2138" y="42">Approval.decided_by</text>
-<text class="node-detail" x="2138" y="56">datatype: string</text>
-<text class="node-detail" x="2138" y="70">owner: acp:Approval</text>
+<g id="n-8ed836df95bf2be0fe27031d0c879de9" class="node node-property kind-property">
+<rect x="2142" y="24" width="503" height="86" rx="4" />
+<text class="node-label" x="2152" y="42">升级.status</text>
+<text class="node-detail" x="2152" y="56">datatype: acp:升级状态</text>
+<text class="node-detail" x="2152" y="70">owner: acp:升级</text>
+<text class="node-detail" x="2152" y="84">required: true</text>
+<text class="node-detail" x="2152" y="98">enum: OPEN|NOTIFYING|AWAITING_REPLY|NUDGED|RESOLVED|EXPIRED|CANCELLED</text>
 </g>
-<g id="n-ec7af694a262382aac2b13ec33707123" class="node node-property kind-property">
-<rect x="2309" y="24" width="153" height="72" rx="4" />
-<text class="node-label" x="2319" y="42">Approval.expires_at</text>
-<text class="node-detail" x="2319" y="56">datatype: datetime</text>
-<text class="node-detail" x="2319" y="70">owner: acp:Approval</text>
-<text class="node-detail" x="2319" y="84">required: true</text>
+<g id="n-ba7907359ae11f2b921cb06585bff7b4" class="node node-property kind-property">
+<rect x="2673" y="24" width="132" height="58" rx="4" />
+<text class="node-label" x="2683" y="42">升级.token</text>
+<text class="node-detail" x="2683" y="56">datatype: string</text>
+<text class="node-detail" x="2683" y="70">owner: acp:升级</text>
 </g>
-<g id="n-01d94ff27d4518978d001d48c6d84a4e" class="node node-property kind-property">
-<rect x="2490" y="24" width="153" height="86" rx="4" />
-<text class="node-label" x="2500" y="42">Approval.id</text>
-<text class="node-detail" x="2500" y="56">datatype: string</text>
-<text class="node-detail" x="2500" y="70">owner: acp:Approval</text>
-<text class="node-detail" x="2500" y="84">required: true</text>
-<text class="node-detail" x="2500" y="98">unique: true</text>
+<g id="n-1c7e916f862406a775f53033de99d8c6" class="node node-property kind-property">
+<rect x="2833" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="2843" y="42">升级.updated_at</text>
+<text class="node-detail" x="2843" y="56">datatype: datetime</text>
+<text class="node-detail" x="2843" y="70">owner: acp:升级</text>
+<text class="node-detail" x="2843" y="84">required: true</text>
 </g>
-<g id="n-c961e0679744ebdc7250e9984278f829" class="node node-property kind-property">
-<rect x="2671" y="24" width="405" height="86" rx="4" />
-<text class="node-label" x="2681" y="42">Approval.kind</text>
-<text class="node-detail" x="2681" y="56">datatype: acp:ApprovalKind</text>
-<text class="node-detail" x="2681" y="70">owner: acp:Approval</text>
-<text class="node-detail" x="2681" y="84">required: true</text>
-<text class="node-detail" x="2681" y="98">enum: PERMISSION|ESCALATION_DECISION|DESTRUCTIVE_ACTION</text>
+<g id="n-f3ac7566a2dc4647ccbd9130bbfd8b84" class="node node-property kind-property">
+<rect x="3007" y="24" width="153" height="72" rx="4" />
+<text class="node-label" x="3017" y="42">升级通知.channel</text>
+<text class="node-detail" x="3017" y="56">datatype: string</text>
+<text class="node-detail" x="3017" y="70">owner: acp:升级通知</text>
+<text class="node-detail" x="3017" y="84">required: true</text>
 </g>
-<g id="n-94f9d2b40176dd375a44841e9ada5e5c" class="node node-property kind-property">
-<rect x="3104" y="24" width="153" height="72" rx="4" />
-<text class="node-label" x="3114" y="42">Approval.request</text>
-<text class="node-detail" x="3114" y="56">datatype: json</text>
-<text class="node-detail" x="3114" y="70">owner: acp:Approval</text>
-<text class="node-detail" x="3114" y="84">required: true</text>
+<g id="n-4d25d32ae1d01182758c2b96a863ed11" class="node node-property kind-property">
+<rect x="3188" y="24" width="153" height="58" rx="4" />
+<text class="node-label" x="3198" y="42">升级通知.error</text>
+<text class="node-detail" x="3198" y="56">datatype: string</text>
+<text class="node-detail" x="3198" y="70">owner: acp:升级通知</text>
 </g>
-<g id="n-a32f0fb7d4e3075ebc8d04b259571e4b" class="node node-property kind-property">
-<rect x="3285" y="24" width="153" height="72" rx="4" />
-<text class="node-label" x="3295" y="42">Approval.session_id</text>
-<text class="node-detail" x="3295" y="56">datatype: string</text>
-<text class="node-detail" x="3295" y="70">owner: acp:Approval</text>
-<text class="node-detail" x="3295" y="84">required: true</text>
+<g id="n-9bc79b9dc792652f9a60569bca6c2d10" class="node node-property kind-property">
+<rect x="3369" y="24" width="174" height="72" rx="4" />
+<text class="node-label" x="3379" y="42">升级通知.escalation_id</text>
+<text class="node-detail" x="3379" y="56">datatype: string</text>
+<text class="node-detail" x="3379" y="70">owner: acp:升级通知</text>
+<text class="node-detail" x="3379" y="84">required: true</text>
 </g>
-<g id="n-d157e74e54259ee44a58b71e2b45d795" class="node node-property kind-property">
-<rect x="3466" y="24" width="349" height="86" rx="4" />
-<text class="node-label" x="3476" y="42">Approval.status</text>
-<text class="node-detail" x="3476" y="56">datatype: acp:ApprovalStatus</text>
-<text class="node-detail" x="3476" y="70">owner: acp:Approval</text>
-<text class="node-detail" x="3476" y="84">required: true</text>
-<text class="node-detail" x="3476" y="98">enum: PENDING|APPROVED|DENIED|EXPIRED|CANCELLED</text>
+<g id="n-c96fe37c9f8970991084b6be12c6f520" class="node node-property kind-property">
+<rect x="3571" y="24" width="153" height="86" rx="4" />
+<text class="node-label" x="3581" y="42">升级通知.id</text>
+<text class="node-detail" x="3581" y="56">datatype: string</text>
+<text class="node-detail" x="3581" y="70">owner: acp:升级通知</text>
+<text class="node-detail" x="3581" y="84">required: true</text>
+<text class="node-detail" x="3581" y="98">unique: true</text>
 </g>
-<g id="n-ee499f473679bbffdb085ed2e56bccf0" class="node node-property kind-property">
-<rect x="3843" y="24" width="153" height="58" rx="4" />
-<text class="node-label" x="3853" y="42">Approval.turn_id</text>
-<text class="node-detail" x="3853" y="56">datatype: string</text>
-<text class="node-detail" x="3853" y="70">owner: acp:Approval</text>
+<g id="n-48bc2440bbc633178f822f5bbed2c7e8" class="node node-property kind-property">
+<rect x="3752" y="24" width="216" height="58" rx="4" />
+<text class="node-label" x="3762" y="42">升级通知.provider_message_id</text>
+<text class="node-detail" x="3762" y="56">datatype: string</text>
+<text class="node-detail" x="3762" y="70">owner: acp:升级通知</text>
 </g>
-<g id="n-bb637c2e5dc4c070a720f15c50732d29" class="node node-property kind-property">
-<rect x="4024" y="24" width="167" height="72" rx="4" />
-<text class="node-label" x="4034" y="42">Escalation.created_at</text>
-<text class="node-detail" x="4034" y="56">datatype: datetime</text>
-<text class="node-detail" x="4034" y="70">owner: acp:Escalation</text>
-<text class="node-detail" x="4034" y="84">required: true</text>
+<g id="n-e90e930e6eeb2d5e1dfacc1e551b428f" class="node node-property kind-property">
+<rect x="3996" y="24" width="202" height="86" rx="4" />
+<text class="node-label" x="4006" y="42">升级通知.status</text>
+<text class="node-detail" x="4006" y="56">datatype: acp:升级通知状态</text>
+<text class="node-detail" x="4006" y="70">owner: acp:升级通知</text>
+<text class="node-detail" x="4006" y="84">required: true</text>
+<text class="node-detail" x="4006" y="98">enum: PENDING|SENT|FAILED</text>
 </g>
-<g id="n-6eabfb6226d175fd142a74986239ebb0" class="node node-property kind-property">
-<rect x="4219" y="24" width="167" height="86" rx="4" />
-<text class="node-label" x="4229" y="42">Escalation.id</text>
-<text class="node-detail" x="4229" y="56">datatype: string</text>
-<text class="node-detail" x="4229" y="70">owner: acp:Escalation</text>
-<text class="node-detail" x="4229" y="84">required: true</text>
-<text class="node-detail" x="4229" y="98">unique: true</text>
+<g id="n-049e6f676562acbd701847113a474748" class="node node-property kind-property">
+<rect x="4226" y="24" width="153" height="58" rx="4" />
+<text class="node-label" x="4236" y="42">升级通知.target</text>
+<text class="node-detail" x="4236" y="56">datatype: string</text>
+<text class="node-detail" x="4236" y="70">owner: acp:升级通知</text>
 </g>
-<g id="n-8be787d8d49e5ee2f1166706c6adc573" class="node node-property kind-property">
-<rect x="4414" y="24" width="356" height="86" rx="4" />
-<text class="node-label" x="4424" y="42">Escalation.kind</text>
-<text class="node-detail" x="4424" y="56">datatype: acp:EscalationKind</text>
-<text class="node-detail" x="4424" y="70">owner: acp:Escalation</text>
-<text class="node-detail" x="4424" y="84">required: true</text>
-<text class="node-detail" x="4424" y="98">enum: BLOCKER|HEARTBEAT|LOOP|QUESTION|PERMISSION</text>
+<g id="n-a61af071baea8be8070163e5cfa9ce5b" class="node node-property kind-property">
+<rect x="4407" y="24" width="174" height="58" rx="4" />
+<text class="node-label" x="4417" y="42">升级通知.thread_anchor</text>
+<text class="node-detail" x="4417" y="56">datatype: string</text>
+<text class="node-detail" x="4417" y="70">owner: acp:升级通知</text>
 </g>
-<g id="n-d72150c1e2b1e38421aab7a6ada513bf" class="node node-property kind-property">
-<rect x="4798" y="24" width="188" height="58" rx="4" />
-<text class="node-label" x="4808" y="42">Escalation.notifications</text>
-<text class="node-detail" x="4808" y="56">datatype: json</text>
-<text class="node-detail" x="4808" y="70">owner: acp:Escalation</text>
+<g id="n-f7aaf2a8f4dc89b9a3f6b84600429160" class="node node-property kind-property">
+<rect x="4609" y="24" width="146" height="58" rx="4" />
+<text class="node-label" x="4619" y="42">审批.decided_at</text>
+<text class="node-detail" x="4619" y="56">datatype: datetime</text>
+<text class="node-detail" x="4619" y="70">owner: acp:审批</text>
 </g>
-<g id="n-5435d178b78eb6dc304a4db8f59441f5" class="node node-property kind-property">
-<rect x="5014" y="24" width="167" height="58" rx="4" />
-<text class="node-label" x="5024" y="42">Escalation.question</text>
-<text class="node-detail" x="5024" y="56">datatype: string</text>
-<text class="node-detail" x="5024" y="70">owner: acp:Escalation</text>
+<g id="n-f7adf5a8f4dec4a9a400c546004afbfc" class="node node-property kind-property">
+<rect x="4783" y="24" width="132" height="58" rx="4" />
+<text class="node-label" x="4793" y="42">审批.decided_by</text>
+<text class="node-detail" x="4793" y="56">datatype: string</text>
+<text class="node-detail" x="4793" y="70">owner: acp:审批</text>
 </g>
-<g id="n-0fb7eefa2cec6dfc7d50824caaaf4229" class="node node-property kind-property">
-<rect x="5209" y="24" width="167" height="58" rx="4" />
-<text class="node-label" x="5219" y="42">Escalation.reason</text>
-<text class="node-detail" x="5219" y="56">datatype: string</text>
-<text class="node-detail" x="5219" y="70">owner: acp:Escalation</text>
+<g id="n-7e76bd231ab1e5dd441ca08a7459cb20" class="node node-property kind-property">
+<rect x="4943" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="4953" y="42">审批.expires_at</text>
+<text class="node-detail" x="4953" y="56">datatype: datetime</text>
+<text class="node-detail" x="4953" y="70">owner: acp:审批</text>
+<text class="node-detail" x="4953" y="84">required: true</text>
 </g>
-<g id="n-392e045e79ffe8a4ba78d1c0e80def77" class="node node-property kind-property">
-<rect x="5404" y="24" width="167" height="58" rx="4" />
-<text class="node-label" x="5414" y="42">Escalation.reply</text>
-<text class="node-detail" x="5414" y="56">datatype: json</text>
-<text class="node-detail" x="5414" y="70">owner: acp:Escalation</text>
+<g id="n-a903d269d686f1a4325d02b85ad6e4e9" class="node node-property kind-property">
+<rect x="5117" y="24" width="132" height="86" rx="4" />
+<text class="node-label" x="5127" y="42">审批.id</text>
+<text class="node-detail" x="5127" y="56">datatype: string</text>
+<text class="node-detail" x="5127" y="70">owner: acp:审批</text>
+<text class="node-detail" x="5127" y="84">required: true</text>
+<text class="node-detail" x="5127" y="98">unique: true</text>
 </g>
-<g id="n-d5a035a70faee3c21c7fcdad34a693df" class="node node-property kind-property">
-<rect x="5599" y="24" width="391" height="72" rx="4" />
-<text class="node-label" x="5609" y="42">Escalation.resolution</text>
-<text class="node-detail" x="5609" y="56">datatype: acp:EscalationResolution</text>
-<text class="node-detail" x="5609" y="70">owner: acp:Escalation</text>
-<text class="node-detail" x="5609" y="84">enum: COMPLETED|SUPERSEDED|EXPIRED|CANCELLED|RESOLVED</text>
+<g id="n-bf9de84c98c2a48f71d144cdc7ea5136" class="node node-property kind-property">
+<rect x="5277" y="24" width="405" height="86" rx="4" />
+<text class="node-label" x="5287" y="42">审批.kind</text>
+<text class="node-detail" x="5287" y="56">datatype: acp:审批种类</text>
+<text class="node-detail" x="5287" y="70">owner: acp:审批</text>
+<text class="node-detail" x="5287" y="84">required: true</text>
+<text class="node-detail" x="5287" y="98">enum: PERMISSION|ESCALATION_DECISION|DESTRUCTIVE_ACTION</text>
 </g>
-<g id="n-432d8aadc690cba81000e00c460c8f1b" class="node node-property kind-property">
-<rect x="6018" y="24" width="174" height="58" rx="4" />
-<text class="node-label" x="6028" y="42">Escalation.resolved_at</text>
-<text class="node-detail" x="6028" y="56">datatype: datetime</text>
-<text class="node-detail" x="6028" y="70">owner: acp:Escalation</text>
+<g id="n-072ec22d9010f12633d1f07c5f6355bd" class="node node-property kind-property">
+<rect x="5710" y="24" width="125" height="72" rx="4" />
+<text class="node-label" x="5720" y="42">审批.request</text>
+<text class="node-detail" x="5720" y="56">datatype: json</text>
+<text class="node-detail" x="5720" y="70">owner: acp:审批</text>
+<text class="node-detail" x="5720" y="84">required: true</text>
 </g>
-<g id="n-f5f7b8de2e0ba78cb9520d43e95291f5" class="node node-property kind-property">
-<rect x="6220" y="24" width="167" height="72" rx="4" />
-<text class="node-label" x="6230" y="42">Escalation.session_id</text>
-<text class="node-detail" x="6230" y="56">datatype: string</text>
-<text class="node-detail" x="6230" y="70">owner: acp:Escalation</text>
-<text class="node-detail" x="6230" y="84">required: true</text>
+<g id="n-0354a3b62f33ae29fc6a3ac25e7cd318" class="node node-property kind-property">
+<rect x="5863" y="24" width="132" height="72" rx="4" />
+<text class="node-label" x="5873" y="42">审批.session_id</text>
+<text class="node-detail" x="5873" y="56">datatype: string</text>
+<text class="node-detail" x="5873" y="70">owner: acp:审批</text>
+<text class="node-detail" x="5873" y="84">required: true</text>
 </g>
-<g id="n-eecda495d9c904c2f185dd4545741dbf" class="node node-property kind-property">
-<rect x="6415" y="24" width="503" height="86" rx="4" />
-<text class="node-label" x="6425" y="42">Escalation.status</text>
-<text class="node-detail" x="6425" y="56">datatype: acp:EscalationStatus</text>
-<text class="node-detail" x="6425" y="70">owner: acp:Escalation</text>
-<text class="node-detail" x="6425" y="84">required: true</text>
-<text class="node-detail" x="6425" y="98">enum: OPEN|NOTIFYING|AWAITING_REPLY|NUDGED|RESOLVED|EXPIRED|CANCELLED</text>
+<g id="n-54e823f8551e385314264d0d0d8e680e" class="node node-property kind-property">
+<rect x="6023" y="24" width="349" height="86" rx="4" />
+<text class="node-label" x="6033" y="42">审批.status</text>
+<text class="node-detail" x="6033" y="56">datatype: acp:审批状态</text>
+<text class="node-detail" x="6033" y="70">owner: acp:审批</text>
+<text class="node-detail" x="6033" y="84">required: true</text>
+<text class="node-detail" x="6033" y="98">enum: PENDING|APPROVED|DENIED|EXPIRED|CANCELLED</text>
 </g>
-<g id="n-4877a492dbcd91b552ecc36423d59d82" class="node node-property kind-property">
-<rect x="6946" y="24" width="167" height="58" rx="4" />
-<text class="node-label" x="6956" y="42">Escalation.token</text>
-<text class="node-detail" x="6956" y="56">datatype: string</text>
-<text class="node-detail" x="6956" y="70">owner: acp:Escalation</text>
+<g id="n-21cff92bad43497ef145f30e90fad2c1" class="node node-property kind-property">
+<rect x="6400" y="24" width="132" height="58" rx="4" />
+<text class="node-label" x="6410" y="42">审批.turn_id</text>
+<text class="node-detail" x="6410" y="56">datatype: string</text>
+<text class="node-detail" x="6410" y="70">owner: acp:审批</text>
 </g>
-<g id="n-474c2133b30f59a5ba245455a65b87b0" class="node node-property kind-property">
-<rect x="7141" y="24" width="167" height="72" rx="4" />
-<text class="node-label" x="7151" y="42">Escalation.updated_at</text>
-<text class="node-detail" x="7151" y="56">datatype: datetime</text>
-<text class="node-detail" x="7151" y="70">owner: acp:Escalation</text>
-<text class="node-detail" x="7151" y="84">required: true</text>
+<g id="n-3d85a4d4261d072740061c268c32b776" class="node node-property kind-property">
+<rect x="6560" y="24" width="153" height="86" rx="4" />
+<text class="node-label" x="6570" y="42">常驻会话.编号</text>
+<text class="node-detail" x="6570" y="56">datatype: string</text>
+<text class="node-detail" x="6570" y="70">owner: acp:常驻会话</text>
+<text class="node-detail" x="6570" y="84">required: true</text>
+<text class="node-detail" x="6570" y="98">unique: true</text>
 </g>
-<g id="n-988feb1599d2dcb81ad20d8be6d8d1a7" class="node node-property kind-property">
-<rect x="7336" y="24" width="251" height="72" rx="4" />
-<text class="node-label" x="7346" y="42">EscalationNotification.channel</text>
-<text class="node-detail" x="7346" y="56">datatype: string</text>
-<text class="node-detail" x="7346" y="70">owner: acp:EscalationNotification</text>
-<text class="node-detail" x="7346" y="84">required: true</text>
+<g id="n-cb11fa0d1d479c291ac21308a48243c0" class="node node-property kind-property">
+<rect x="6741" y="24" width="293" height="72" rx="4" />
+<text class="node-label" x="6751" y="42">异常.action</text>
+<text class="node-detail" x="6751" y="56">datatype: acp:异常动作</text>
+<text class="node-detail" x="6751" y="70">owner: acp:异常</text>
+<text class="node-detail" x="6751" y="84">enum: NOTIFY|CANCEL|NUDGE|ESCALATE|NONE</text>
 </g>
-<g id="n-31e88d0473c0a87504b367aae8dd41e2" class="node node-property kind-property">
-<rect x="7615" y="24" width="251" height="58" rx="4" />
-<text class="node-label" x="7625" y="42">EscalationNotification.error</text>
-<text class="node-detail" x="7625" y="56">datatype: string</text>
-<text class="node-detail" x="7625" y="70">owner: acp:EscalationNotification</text>
+<g id="n-e984d6a23cf48a7ac1d9bca02c7e18e3" class="node node-property kind-property">
+<rect x="7062" y="24" width="125" height="58" rx="4" />
+<text class="node-label" x="7072" y="42">异常.detail</text>
+<text class="node-detail" x="7072" y="56">datatype: json</text>
+<text class="node-detail" x="7072" y="70">owner: acp:异常</text>
 </g>
-<g id="n-9e20fb56dd62133c13be934ca741404f" class="node node-property kind-property">
-<rect x="7894" y="24" width="272" height="72" rx="4" />
-<text class="node-label" x="7904" y="42">EscalationNotification.escalation_id</text>
-<text class="node-detail" x="7904" y="56">datatype: string</text>
-<text class="node-detail" x="7904" y="70">owner: acp:EscalationNotification</text>
-<text class="node-detail" x="7904" y="84">required: true</text>
+<g id="n-5cd9a97dee390cf37d75c684da16ff54" class="node node-property kind-property">
+<rect x="7215" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="7225" y="42">异常.detected_at</text>
+<text class="node-detail" x="7225" y="56">datatype: datetime</text>
+<text class="node-detail" x="7225" y="70">owner: acp:异常</text>
+<text class="node-detail" x="7225" y="84">required: true</text>
 </g>
-<g id="n-a1150cc3c110dee4f5ce4fd590362479" class="node node-property kind-property">
-<rect x="8194" y="24" width="251" height="86" rx="4" />
-<text class="node-label" x="8204" y="42">EscalationNotification.id</text>
-<text class="node-detail" x="8204" y="56">datatype: string</text>
-<text class="node-detail" x="8204" y="70">owner: acp:EscalationNotification</text>
-<text class="node-detail" x="8204" y="84">required: true</text>
-<text class="node-detail" x="8204" y="98">unique: true</text>
+<g id="n-2b32f30b17ec78e65605a066e38ee2ff" class="node node-property kind-property">
+<rect x="7389" y="24" width="132" height="86" rx="4" />
+<text class="node-label" x="7399" y="42">异常.id</text>
+<text class="node-detail" x="7399" y="56">datatype: string</text>
+<text class="node-detail" x="7399" y="70">owner: acp:异常</text>
+<text class="node-detail" x="7399" y="84">required: true</text>
+<text class="node-detail" x="7399" y="98">unique: true</text>
 </g>
-<g id="n-243a7777ea956c948290fde31a4ea977" class="node node-property kind-property">
-<rect x="8473" y="24" width="314" height="58" rx="4" />
-<text class="node-label" x="8483" y="42">EscalationNotification.provider_message_id</text>
-<text class="node-detail" x="8483" y="56">datatype: string</text>
-<text class="node-detail" x="8483" y="70">owner: acp:EscalationNotification</text>
+<g id="n-5006b5c9b6139861ed1a664f000f6964" class="node node-property kind-property">
+<rect x="7549" y="24" width="307" height="86" rx="4" />
+<text class="node-label" x="7559" y="42">异常.kind</text>
+<text class="node-detail" x="7559" y="56">datatype: acp:异常种类</text>
+<text class="node-detail" x="7559" y="70">owner: acp:异常</text>
+<text class="node-detail" x="7559" y="84">required: true</text>
+<text class="node-detail" x="7559" y="98">enum: RESPONSE_TIMEOUT|RESPONSE_DUPLICATE</text>
 </g>
-<g id="n-9050b60b0d72aa93df38889a6d37f63e" class="node node-property kind-property">
-<rect x="8815" y="24" width="314" height="86" rx="4" />
-<text class="node-label" x="8825" y="42">EscalationNotification.status</text>
-<text class="node-detail" x="8825" y="56">datatype: acp:EscalationNotificationStatus</text>
-<text class="node-detail" x="8825" y="70">owner: acp:EscalationNotification</text>
-<text class="node-detail" x="8825" y="84">required: true</text>
-<text class="node-detail" x="8825" y="98">enum: PENDING|SENT|FAILED</text>
+<g id="n-4731f562de6b01714da8e3c0da746b32" class="node node-property kind-property">
+<rect x="7884" y="24" width="146" height="58" rx="4" />
+<text class="node-label" x="7894" y="42">异常.resolved_at</text>
+<text class="node-detail" x="7894" y="56">datatype: datetime</text>
+<text class="node-detail" x="7894" y="70">owner: acp:异常</text>
 </g>
-<g id="n-b21084f45e16df044dd297cbd0d5149d" class="node node-property kind-property">
-<rect x="9157" y="24" width="251" height="58" rx="4" />
-<text class="node-label" x="9167" y="42">EscalationNotification.target</text>
-<text class="node-detail" x="9167" y="56">datatype: string</text>
-<text class="node-detail" x="9167" y="70">owner: acp:EscalationNotification</text>
+<g id="n-d560b9c5075707a389b5bf764cd68986" class="node node-property kind-property">
+<rect x="8058" y="24" width="132" height="72" rx="4" />
+<text class="node-label" x="8068" y="42">异常.session_id</text>
+<text class="node-detail" x="8068" y="56">datatype: string</text>
+<text class="node-detail" x="8068" y="70">owner: acp:异常</text>
+<text class="node-detail" x="8068" y="84">required: true</text>
 </g>
-<g id="n-c2f5d31f3e1e028f808bddf1d33b5d08" class="node node-property kind-property">
-<rect x="9436" y="24" width="272" height="58" rx="4" />
-<text class="node-label" x="9446" y="42">EscalationNotification.thread_anchor</text>
-<text class="node-detail" x="9446" y="56">datatype: string</text>
-<text class="node-detail" x="9446" y="70">owner: acp:EscalationNotification</text>
+<g id="n-2543d779a550cc98d447015d1674cbf7" class="node node-property kind-property">
+<rect x="8218" y="24" width="132" height="58" rx="4" />
+<text class="node-label" x="8228" y="42">异常.turn_id</text>
+<text class="node-detail" x="8228" y="56">datatype: string</text>
+<text class="node-detail" x="8228" y="70">owner: acp:异常</text>
 </g>
-<g id="n-129639e5ccfc42879974e8264239a3a6" class="node node-property kind-property">
-<rect x="9736" y="24" width="139" height="86" rx="4" />
-<text class="node-label" x="9746" y="42">Plugin.id</text>
-<text class="node-detail" x="9746" y="56">datatype: string</text>
-<text class="node-detail" x="9746" y="70">owner: acp:Plugin</text>
-<text class="node-detail" x="9746" y="84">required: true</text>
-<text class="node-detail" x="9746" y="98">unique: true</text>
+<g id="n-87a8564e87bb26b32b022faeb3194712" class="node node-property kind-property">
+<rect x="8378" y="24" width="153" height="86" rx="4" />
+<text class="node-label" x="8388" y="42">模块插件.编号</text>
+<text class="node-detail" x="8388" y="56">datatype: string</text>
+<text class="node-detail" x="8388" y="70">owner: acp:模块插件</text>
+<text class="node-detail" x="8388" y="84">required: true</text>
+<text class="node-detail" x="8388" y="98">unique: true</text>
 </g>
-<g id="n-cb8e7d24c460231be2b86e8ad4f8b9ba" class="node node-property kind-property">
-<rect x="9903" y="24" width="307" height="72" rx="4" />
-<text class="node-label" x="9913" y="42">SupervisionPolicy.allow_resume_from_reply</text>
-<text class="node-detail" x="9913" y="56">datatype: bool</text>
-<text class="node-detail" x="9913" y="70">owner: acp:SupervisionPolicy</text>
-<text class="node-detail" x="9913" y="84">required: true</text>
+<g id="n-27e8a8b6bde777df3dfa899a4d4f80c8" class="node node-property kind-property">
+<rect x="8559" y="24" width="244" height="72" rx="4" />
+<text class="node-label" x="8569" y="42">监督策略.allow_resume_from_reply</text>
+<text class="node-detail" x="8569" y="56">datatype: bool</text>
+<text class="node-detail" x="8569" y="70">owner: acp:监督策略</text>
+<text class="node-detail" x="8569" y="84">required: true</text>
 </g>
-<g id="n-0cce4b54edf01bad1cc962debb67d5ee" class="node node-property kind-property">
-<rect x="10238" y="24" width="272" height="72" rx="4" />
-<text class="node-label" x="10248" y="42">SupervisionPolicy.classifier_enabled</text>
-<text class="node-detail" x="10248" y="56">datatype: bool</text>
-<text class="node-detail" x="10248" y="70">owner: acp:SupervisionPolicy</text>
-<text class="node-detail" x="10248" y="84">required: true</text>
+<g id="n-979744dcffb40f0158605d806503ce54" class="node node-property kind-property">
+<rect x="8831" y="24" width="209" height="72" rx="4" />
+<text class="node-label" x="8841" y="42">监督策略.classifier_enabled</text>
+<text class="node-detail" x="8841" y="56">datatype: bool</text>
+<text class="node-detail" x="8841" y="70">owner: acp:监督策略</text>
+<text class="node-detail" x="8841" y="84">required: true</text>
 </g>
-<g id="n-bf9206bde9ad09a93a8746dc3ced490a" class="node node-property kind-property">
-<rect x="10538" y="24" width="258" height="58" rx="4" />
-<text class="node-label" x="10548" y="42">SupervisionPolicy.classifier_model</text>
-<text class="node-detail" x="10548" y="56">datatype: string</text>
-<text class="node-detail" x="10548" y="70">owner: acp:SupervisionPolicy</text>
+<g id="n-2891eceaf6830e8d0f428ac6e5d062ec" class="node node-property kind-property">
+<rect x="9068" y="24" width="195" height="58" rx="4" />
+<text class="node-label" x="9078" y="42">监督策略.classifier_model</text>
+<text class="node-detail" x="9078" y="56">datatype: string</text>
+<text class="node-detail" x="9078" y="70">owner: acp:监督策略</text>
 </g>
-<g id="n-0f3c82bae14829f378e40ae8048e5e30" class="node node-property kind-property">
-<rect x="10824" y="24" width="300" height="72" rx="4" />
-<text class="node-label" x="10834" y="42">SupervisionPolicy.classify_after_seconds</text>
-<text class="node-detail" x="10834" y="56">datatype: int</text>
-<text class="node-detail" x="10834" y="70">owner: acp:SupervisionPolicy</text>
-<text class="node-detail" x="10834" y="84">required: true</text>
+<g id="n-07e8e8772746230780aa92fbfa435182" class="node node-property kind-property">
+<rect x="9291" y="24" width="237" height="72" rx="4" />
+<text class="node-label" x="9301" y="42">监督策略.classify_after_seconds</text>
+<text class="node-detail" x="9301" y="56">datatype: int</text>
+<text class="node-detail" x="9301" y="70">owner: acp:监督策略</text>
+<text class="node-detail" x="9301" y="84">required: true</text>
 </g>
-<g id="n-2f70d9c42f60ec07c2e7128b3515d4ea" class="node node-property kind-property">
-<rect x="11152" y="24" width="216" height="72" rx="4" />
-<text class="node-label" x="11162" y="42">SupervisionPolicy.enabled</text>
-<text class="node-detail" x="11162" y="56">datatype: bool</text>
-<text class="node-detail" x="11162" y="70">owner: acp:SupervisionPolicy</text>
-<text class="node-detail" x="11162" y="84">required: true</text>
+<g id="n-c8835feb54fe0d637c5bcce6177e1eec" class="node node-property kind-property">
+<rect x="9556" y="24" width="153" height="72" rx="4" />
+<text class="node-label" x="9566" y="42">监督策略.enabled</text>
+<text class="node-detail" x="9566" y="56">datatype: bool</text>
+<text class="node-detail" x="9566" y="70">owner: acp:监督策略</text>
+<text class="node-detail" x="9566" y="84">required: true</text>
 </g>
-<g id="n-04f71859b15311af2929660b870b7be8" class="node node-property kind-property">
-<rect x="11396" y="24" width="314" height="72" rx="4" />
-<text class="node-label" x="11406" y="42">SupervisionPolicy.escalate_on_hard_blocker</text>
-<text class="node-detail" x="11406" y="56">datatype: bool</text>
-<text class="node-detail" x="11406" y="70">owner: acp:SupervisionPolicy</text>
-<text class="node-detail" x="11406" y="84">required: true</text>
+<g id="n-8744fed9dc8aab33f9b7943f5e079ed2" class="node node-property kind-property">
+<rect x="9737" y="24" width="251" height="72" rx="4" />
+<text class="node-label" x="9747" y="42">监督策略.escalate_on_hard_blocker</text>
+<text class="node-detail" x="9747" y="56">datatype: bool</text>
+<text class="node-detail" x="9747" y="70">owner: acp:监督策略</text>
+<text class="node-detail" x="9747" y="84">required: true</text>
 </g>
-<g id="n-a58836d511be6c1d20ce679cb0e55722" class="node node-property kind-property">
-<rect x="11738" y="24" width="216" height="72" rx="4" />
-<text class="node-label" x="11748" y="42">SupervisionPolicy.max_nudges</text>
-<text class="node-detail" x="11748" y="56">datatype: int</text>
-<text class="node-detail" x="11748" y="70">owner: acp:SupervisionPolicy</text>
-<text class="node-detail" x="11748" y="84">required: true</text>
+<g id="n-64668f1ae28c8ea1eaaa685e1bab9bc0" class="node node-property kind-property">
+<rect x="10016" y="24" width="153" height="72" rx="4" />
+<text class="node-label" x="10026" y="42">监督策略.max_nudges</text>
+<text class="node-detail" x="10026" y="56">datatype: int</text>
+<text class="node-detail" x="10026" y="70">owner: acp:监督策略</text>
+<text class="node-detail" x="10026" y="84">required: true</text>
 </g>
-<g id="n-4c05b7d60a523c5f007b20d945fbcf5e" class="node node-property kind-property">
-<rect x="11982" y="24" width="216" height="72" rx="4" />
-<text class="node-label" x="11992" y="42">SupervisionPolicy.modules</text>
-<text class="node-detail" x="11992" y="56">datatype: json</text>
-<text class="node-detail" x="11992" y="70">owner: acp:SupervisionPolicy</text>
-<text class="node-detail" x="11992" y="84">required: true</text>
+<g id="n-15be71ed5c54ce236840c3377e189f40" class="node node-property kind-property">
+<rect x="10197" y="24" width="153" height="72" rx="4" />
+<text class="node-label" x="10207" y="42">监督策略.modules</text>
+<text class="node-detail" x="10207" y="56">datatype: json</text>
+<text class="node-detail" x="10207" y="70">owner: acp:监督策略</text>
+<text class="node-detail" x="10207" y="84">required: true</text>
 </g>
-<g id="n-54512316b517be50d9b0fb0e17eae3a7" class="node node-property kind-property">
-<rect x="12226" y="24" width="230" height="72" rx="4" />
-<text class="node-label" x="12236" y="42">SupervisionPolicy.notify_order</text>
-<text class="node-detail" x="12236" y="56">datatype: list</text>
-<text class="node-detail" x="12236" y="70">owner: acp:SupervisionPolicy</text>
-<text class="node-detail" x="12236" y="84">required: true</text>
+<g id="n-c32948f28da86a2c65252ccc674ba049" class="node node-property kind-property">
+<rect x="10378" y="24" width="167" height="72" rx="4" />
+<text class="node-label" x="10388" y="42">监督策略.notify_order</text>
+<text class="node-detail" x="10388" y="56">datatype: list</text>
+<text class="node-detail" x="10388" y="70">owner: acp:监督策略</text>
+<text class="node-detail" x="10388" y="84">required: true</text>
 </g>
-<g id="n-294f70f2094084eef288f2010d5bf825" class="node node-property kind-property">
-<rect x="12484" y="24" width="230" height="58" rx="4" />
-<text class="node-label" x="12494" y="42">SupervisionPolicy.nudge_append</text>
-<text class="node-detail" x="12494" y="56">datatype: string</text>
-<text class="node-detail" x="12494" y="70">owner: acp:SupervisionPolicy</text>
+<g id="n-68dd2c7d6c89c3025fb4cb76f022e16b" class="node node-property kind-property">
+<rect x="10573" y="24" width="167" height="58" rx="4" />
+<text class="node-label" x="10583" y="42">监督策略.nudge_append</text>
+<text class="node-detail" x="10583" y="56">datatype: string</text>
+<text class="node-detail" x="10583" y="70">owner: acp:监督策略</text>
 </g>
-<g id="n-1144a30edf7f81dad20731aa08999bbb" class="node node-property kind-property">
-<rect x="12742" y="24" width="223" height="58" rx="4" />
-<text class="node-label" x="12752" y="42">SupervisionPolicy.quiet_hours</text>
-<text class="node-detail" x="12752" y="56">datatype: json</text>
-<text class="node-detail" x="12752" y="70">owner: acp:SupervisionPolicy</text>
+<g id="n-d9db8568026805de55e9da6e9c80e6ad" class="node node-property kind-property">
+<rect x="10768" y="24" width="160" height="58" rx="4" />
+<text class="node-label" x="10778" y="42">监督策略.quiet_hours</text>
+<text class="node-detail" x="10778" y="56">datatype: json</text>
+<text class="node-detail" x="10778" y="70">owner: acp:监督策略</text>
 </g>
-<g id="n-91e096b445a171c72d1c1fb5b4e94c90" class="node node-property kind-property">
-<rect x="12993" y="24" width="272" height="58" rx="4" />
-<text class="node-label" x="13003" y="42">SupervisionPolicy.response_duplicate</text>
-<text class="node-detail" x="13003" y="56">datatype: json</text>
-<text class="node-detail" x="13003" y="70">owner: acp:SupervisionPolicy</text>
+<g id="n-64c509153c600b6358f70f48ce4e6872" class="node node-property kind-property">
+<rect x="10956" y="24" width="209" height="58" rx="4" />
+<text class="node-label" x="10966" y="42">监督策略.response_duplicate</text>
+<text class="node-detail" x="10966" y="56">datatype: json</text>
+<text class="node-detail" x="10966" y="70">owner: acp:监督策略</text>
 </g>
-<g id="n-6cb116993c2f2c11299a6037842ebf62" class="node node-property kind-property">
-<rect x="13293" y="24" width="258" height="58" rx="4" />
-<text class="node-label" x="13303" y="42">SupervisionPolicy.response_timeout</text>
-<text class="node-detail" x="13303" y="56">datatype: json</text>
-<text class="node-detail" x="13303" y="70">owner: acp:SupervisionPolicy</text>
+<g id="n-a53a995b3082a405a81dbc9efeb272bc" class="node node-property kind-property">
+<rect x="11193" y="24" width="195" height="58" rx="4" />
+<text class="node-label" x="11203" y="42">监督策略.response_timeout</text>
+<text class="node-detail" x="11203" y="56">datatype: json</text>
+<text class="node-detail" x="11203" y="70">owner: acp:监督策略</text>
 </g>
-<g id="n-db611dc2075e4e6086ebebed4d369831" class="node node-property kind-property">
-<rect x="13579" y="24" width="223" height="58" rx="4" />
-<text class="node-label" x="13589" y="42">SupervisionState.completed_at</text>
-<text class="node-detail" x="13589" y="56">datatype: datetime</text>
-<text class="node-detail" x="13589" y="70">owner: acp:SupervisionState</text>
+<g id="n-e697876fd98813f73058d447b133d3f4" class="node node-property kind-property">
+<rect x="11416" y="24" width="181" height="58" rx="4" />
+<text class="node-label" x="11426" y="42">监督运行态.completed_at</text>
+<text class="node-detail" x="11426" y="56">datatype: datetime</text>
+<text class="node-detail" x="11426" y="70">owner: acp:监督运行态</text>
 </g>
-<g id="n-db6b2ac20766b8fc86efdeed4d3a6af1" class="node node-property kind-property">
-<rect x="13830" y="24" width="307" height="72" rx="4" />
-<text class="node-label" x="13840" y="42">SupervisionState.completed_by</text>
-<text class="node-detail" x="13840" y="56">datatype: acp:SupervisionStateCompletedBy</text>
-<text class="node-detail" x="13840" y="70">owner: acp:SupervisionState</text>
-<text class="node-detail" x="13840" y="84">enum: AGENT|HUMAN</text>
+<g id="n-e68d7a6fd97fa95b3062c947b13c15c8" class="node node-property kind-property">
+<rect x="11625" y="24" width="230" height="72" rx="4" />
+<text class="node-label" x="11635" y="42">监督运行态.completed_by</text>
+<text class="node-detail" x="11635" y="56">datatype: acp:监督运行态完成方</text>
+<text class="node-detail" x="11635" y="70">owner: acp:监督运行态</text>
+<text class="node-detail" x="11635" y="84">enum: AGENT|HUMAN</text>
 </g>
-<g id="n-65d69bc4ce220ee33a36cbf9ab18354a" class="node node-property kind-property">
-<rect x="14165" y="24" width="321" height="58" rx="4" />
-<text class="node-label" x="14175" y="42">SupervisionState.completion_pending_turn_id</text>
-<text class="node-detail" x="14175" y="56">datatype: string</text>
-<text class="node-detail" x="14175" y="70">owner: acp:SupervisionState</text>
+<g id="n-769cc35fa38feb44186e9f87a7d0e427" class="node node-property kind-property">
+<rect x="11883" y="24" width="279" height="58" rx="4" />
+<text class="node-label" x="11893" y="42">监督运行态.completion_pending_turn_id</text>
+<text class="node-detail" x="11893" y="56">datatype: string</text>
+<text class="node-detail" x="11893" y="70">owner: acp:监督运行态</text>
 </g>
-<g id="n-651a6c2b36770f9ece3d0a59ce3798f7" class="node node-property kind-property">
-<rect x="14514" y="24" width="265" height="58" rx="4" />
-<text class="node-label" x="14524" y="42">SupervisionState.completion_summary</text>
-<text class="node-detail" x="14524" y="56">datatype: string</text>
-<text class="node-detail" x="14524" y="70">owner: acp:SupervisionState</text>
+<g id="n-751d397a5a52b33d78d59ee3651efba2" class="node node-property kind-property">
+<rect x="12190" y="24" width="223" height="58" rx="4" />
+<text class="node-label" x="12200" y="42">监督运行态.completion_summary</text>
+<text class="node-detail" x="12200" y="56">datatype: string</text>
+<text class="node-detail" x="12200" y="70">owner: acp:监督运行态</text>
 </g>
-<g id="n-2b33fefb99b239406fe982929f8b5429" class="node node-property kind-property">
-<rect x="14807" y="24" width="209" height="58" rx="4" />
-<text class="node-label" x="14817" y="42">SupervisionState.episode_id</text>
-<text class="node-detail" x="14817" y="56">datatype: string</text>
-<text class="node-detail" x="14817" y="70">owner: acp:SupervisionState</text>
+<g id="n-055276b75bf1558ff8c8cd6a24c198bc" class="node node-property kind-property">
+<rect x="12441" y="24" width="167" height="58" rx="4" />
+<text class="node-label" x="12451" y="42">监督运行态.episode_id</text>
+<text class="node-detail" x="12451" y="56">datatype: string</text>
+<text class="node-detail" x="12451" y="70">owner: acp:监督运行态</text>
 </g>
-<g id="n-a74fea7cb586f3e81e5bc32e76e1203d" class="node node-property kind-property">
-<rect x="15044" y="24" width="209" height="72" rx="4" />
-<text class="node-label" x="15054" y="42">SupervisionState.held</text>
-<text class="node-detail" x="15054" y="56">datatype: bool</text>
-<text class="node-detail" x="15054" y="70">owner: acp:SupervisionState</text>
-<text class="node-detail" x="15054" y="84">required: true</text>
+<g id="n-0c7d29a80470d70f23ab2224e555c5ec" class="node node-property kind-property">
+<rect x="12636" y="24" width="167" height="72" rx="4" />
+<text class="node-label" x="12646" y="42">监督运行态.held</text>
+<text class="node-detail" x="12646" y="56">datatype: bool</text>
+<text class="node-detail" x="12646" y="70">owner: acp:监督运行态</text>
+<text class="node-detail" x="12646" y="84">required: true</text>
 </g>
-<g id="n-7d6cf1839c358113d8216982612f7e4c" class="node node-property kind-property">
-<rect x="15281" y="24" width="258" height="58" rx="4" />
-<text class="node-label" x="15291" y="42">SupervisionState.last_evaluated_at</text>
-<text class="node-detail" x="15291" y="56">datatype: datetime</text>
-<text class="node-detail" x="15291" y="70">owner: acp:SupervisionState</text>
+<g id="n-48a9111cc61174f257590b222335d327" class="node node-property kind-property">
+<rect x="12831" y="24" width="216" height="58" rx="4" />
+<text class="node-label" x="12841" y="42">监督运行态.last_evaluated_at</text>
+<text class="node-detail" x="12841" y="56">datatype: datetime</text>
+<text class="node-detail" x="12841" y="70">owner: acp:监督运行态</text>
 </g>
-<g id="n-5364ef98c9954e281730413530448abb" class="node node-property kind-property">
-<rect x="15567" y="24" width="244" height="58" rx="4" />
-<text class="node-label" x="15577" y="42">SupervisionState.last_report_sig</text>
-<text class="node-detail" x="15577" y="56">datatype: string</text>
-<text class="node-detail" x="15577" y="70">owner: acp:SupervisionState</text>
+<g id="n-80b1f9ae58c7964963dab0a2c5b657ac" class="node node-property kind-property">
+<rect x="13075" y="24" width="202" height="58" rx="4" />
+<text class="node-label" x="13085" y="42">监督运行态.last_report_sig</text>
+<text class="node-detail" x="13085" y="56">datatype: string</text>
+<text class="node-detail" x="13085" y="70">owner: acp:监督运行态</text>
 </g>
-<g id="n-51105c422eb233ba089da8df24429dfd" class="node node-property kind-property">
-<rect x="15839" y="24" width="216" height="72" rx="4" />
-<text class="node-label" x="15849" y="42">SupervisionState.nudge_count</text>
-<text class="node-detail" x="15849" y="56">datatype: int</text>
-<text class="node-detail" x="15849" y="70">owner: acp:SupervisionState</text>
-<text class="node-detail" x="15849" y="84">required: true</text>
+<g id="n-0ed4269a99be9efb1d203b81310f4e6e" class="node node-property kind-property">
+<rect x="13305" y="24" width="174" height="72" rx="4" />
+<text class="node-label" x="13315" y="42">监督运行态.nudge_count</text>
+<text class="node-detail" x="13315" y="56">datatype: int</text>
+<text class="node-detail" x="13315" y="70">owner: acp:监督运行态</text>
+<text class="node-detail" x="13315" y="84">required: true</text>
 </g>
-<g id="n-1cfa35c75e3a41759ff54ea7abec5e18" class="node node-type kind-type">
-<rect x="24" y="166" width="118" height="72" rx="4" />
-<text class="node-label" x="34" y="184">AgentSession</text>
-<text class="node-detail" x="34" y="198">kind: entity</text>
-<text class="node-detail" x="34" y="212">properties: 1</text>
-<text class="node-detail" x="34" y="226">constraints: 0</text>
-</g>
-<g id="n-02cc371ba1e6ffc30aee6221f453b300" class="node node-type kind-type">
+<g id="n-d1b1600f0e452885a87edb2a7bdf7498" class="node node-type kind-type">
 <rect x="24" y="294" width="118" height="72" rx="4" />
-<text class="node-label" x="34" y="312">Anomaly</text>
+<text class="node-label" x="34" y="312">升级</text>
 <text class="node-detail" x="34" y="326">kind: entity</text>
-<text class="node-detail" x="34" y="340">properties: 8</text>
+<text class="node-detail" x="34" y="340">properties: 13</text>
 <text class="node-detail" x="34" y="354">constraints: 0</text>
 </g>
-<g id="n-63fb09acb060e6f55ab33c0f47eceed4" class="node node-type kind-type">
-<rect x="170" y="294" width="118" height="72" rx="4" />
-<text class="node-label" x="180" y="312">Approval</text>
-<text class="node-detail" x="180" y="326">kind: entity</text>
-<text class="node-detail" x="180" y="340">properties: 9</text>
-<text class="node-detail" x="180" y="354">constraints: 0</text>
-</g>
-<g id="n-940ea99540ebfd035ddba3392b437342" class="node node-type kind-type">
-<rect x="316" y="294" width="118" height="72" rx="4" />
-<text class="node-label" x="326" y="312">Escalation</text>
-<text class="node-detail" x="326" y="326">kind: entity</text>
-<text class="node-detail" x="326" y="340">properties: 13</text>
-<text class="node-detail" x="326" y="354">constraints: 0</text>
-</g>
-<g id="n-0ae5c6db8f57f29cbf32fa280c3a02a1" class="node node-type kind-type">
-<rect x="24" y="422" width="174" height="72" rx="4" />
-<text class="node-label" x="34" y="440">EscalationNotification</text>
+<g id="n-f8910def6dc827bf72f6d2e02a433a6e" class="node node-type kind-type">
+<rect x="24" y="422" width="118" height="72" rx="4" />
+<text class="node-label" x="34" y="440">升级通知</text>
 <text class="node-detail" x="34" y="454">kind: entity</text>
 <text class="node-detail" x="34" y="468">properties: 8</text>
 <text class="node-detail" x="34" y="482">constraints: 0</text>
 </g>
-<g id="n-4bfbea7fae6e8ee91188f0d258f8ea2c" class="node node-type kind-type">
-<rect x="226" y="422" width="118" height="72" rx="4" />
-<text class="node-label" x="236" y="440">Plugin</text>
-<text class="node-detail" x="236" y="454">kind: entity</text>
-<text class="node-detail" x="236" y="468">properties: 1</text>
-<text class="node-detail" x="236" y="482">constraints: 0</text>
+<g id="n-4bdd0d3f0afde77c61da409afbfd2459" class="node node-type kind-type">
+<rect x="170" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="180" y="312">审批</text>
+<text class="node-detail" x="180" y="326">kind: entity</text>
+<text class="node-detail" x="180" y="340">properties: 9</text>
+<text class="node-detail" x="180" y="354">constraints: 0</text>
 </g>
-<g id="n-10233a12503343134bf11ae36a3f264c" class="node node-type kind-type">
-<rect x="462" y="294" width="139" height="72" rx="4" />
-<text class="node-label" x="472" y="312">SupervisionPolicy</text>
+<g id="n-d80697b5d4ed6c5e56178b4b7ce71b9f" class="node node-type kind-type">
+<rect x="24" y="166" width="118" height="72" rx="4" />
+<text class="node-label" x="34" y="184">常驻会话</text>
+<text class="node-detail" x="34" y="198">kind: entity</text>
+<text class="node-detail" x="34" y="212">properties: 1</text>
+<text class="node-detail" x="34" y="226">constraints: 0</text>
+</g>
+<g id="n-1f7fbe274a4e3e0ea3ba9d2b9b9792bb" class="node node-type kind-type">
+<rect x="316" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="326" y="312">异常</text>
+<text class="node-detail" x="326" y="326">kind: entity</text>
+<text class="node-detail" x="326" y="340">properties: 8</text>
+<text class="node-detail" x="326" y="354">constraints: 0</text>
+</g>
+<g id="n-86d323759a19a74a1b6ff583a9d885b3" class="node node-type kind-type">
+<rect x="170" y="422" width="118" height="72" rx="4" />
+<text class="node-label" x="180" y="440">模块插件</text>
+<text class="node-detail" x="180" y="454">kind: entity</text>
+<text class="node-detail" x="180" y="468">properties: 1</text>
+<text class="node-detail" x="180" y="482">constraints: 0</text>
+</g>
+<g id="n-0be02f188df582993d2591f9b65936d0" class="node node-type kind-type">
+<rect x="462" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="472" y="312">监督策略</text>
 <text class="node-detail" x="472" y="326">kind: entity</text>
 <text class="node-detail" x="472" y="340">properties: 13</text>
 <text class="node-detail" x="472" y="354">constraints: 0</text>
 </g>
-<g id="n-7cb402b22b9d133ab046b57e0aa0e61f" class="node node-type kind-type">
-<rect x="629" y="294" width="132" height="72" rx="4" />
-<text class="node-label" x="639" y="312">SupervisionState</text>
-<text class="node-detail" x="639" y="326">kind: entity</text>
-<text class="node-detail" x="639" y="340">properties: 9</text>
-<text class="node-detail" x="639" y="354">constraints: 0</text>
+<g id="n-2fcc90bf6ccb7db5d0c9105470e96a42" class="node node-type kind-type">
+<rect x="608" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="618" y="312">监督运行态</text>
+<text class="node-detail" x="618" y="326">kind: entity</text>
+<text class="node-detail" x="618" y="340">properties: 9</text>
+<text class="node-detail" x="618" y="354">constraints: 0</text>
 </g>
 </g>
 </svg>

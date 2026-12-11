@@ -1,50 +1,51 @@
-// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 生成文件，勿手改：python3 modeling/onto_export.py
 // 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
-// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+// 命名：类型/关系/枚举/实体/过程/状态用中文；类属性名保留 API 契约字段名
+// 校验：make ontology-check；渲染：make ontology
 namespace acp
 
 // ── 静态本体：资源类 ──
-enum SenderType { EMAIL, WEBHOOK }
-enum SenderStatus { ACTIVE, VERIFIED, FAILED, DISABLED }
-enum SenderPoolType { EMAIL, WEBHOOK }
-enum SenderPoolPolicy { ROUND_ROBIN, WEIGHTED, LEAST_USED }
-enum MessageKind { EMAIL, WEBHOOK }
-enum MessageStatus { ACCEPTED, RESERVED, SENDING, SENT, DELIVERED, RETRYING, FAILED, SUPPRESSED, DUPLICATE, QUOTA_EXCEEDED, BOUNCED, COMPLAINED }
-enum SuppressionReason { HARD_BOUNCE, COMPLAINT, MANUAL, UNSUBSCRIBE }
-// 外部引用（完整定义在 acp.onto）
-type AgentSession {
-  id: string! @key
+enum 发件器类型 { EMAIL, WEBHOOK }
+enum 发件器状态 { ACTIVE, VERIFIED, FAILED, DISABLED }
+enum 发件器池类型 { EMAIL, WEBHOOK }
+enum 发件器池策略 { ROUND_ROBIN, WEIGHTED, LEAST_USED }
+enum 出站消息种类 { EMAIL, WEBHOOK }
+enum 出站消息状态 { ACCEPTED, RESERVED, SENDING, SENT, DELIVERED, RETRYING, FAILED, SUPPRESSED, DUPLICATE, QUOTA_EXCEEDED, BOUNCED, COMPLAINED }
+enum 抑制项原因 { HARD_BOUNCE, COMPLAINT, MANUAL, UNSUBSCRIBE }
+// 外部引用（完整定义在 acp.onto）：AgentSession
+type 常驻会话 {
+  编号: string! @key
 }
 
-// delivery · docs/03-domain-model.md §5 Sender
-type Sender {
+// delivery · Sender · docs/03-domain-model.md §5 Sender
+type 发件器 {
   id: string! @key
-  type_: SenderType!
+  type_: 发件器类型!
   name: string!
   enabled: bool!
   daily_limit: int!
   spec: json!
-  status: SenderStatus!
+  status: 发件器状态!
   last_error: string?
 }
 
-// delivery · docs/03-domain-model.md §5 SenderPool
-type SenderPool {
+// delivery · SenderPool · docs/03-domain-model.md §5 SenderPool
+type 发件器池 {
   id: string! @key
-  type_: SenderPoolType!
+  type_: 发件器池类型!
   sender_ids: list<string>!
-  policy: SenderPoolPolicy!
+  policy: 发件器池策略!
   weights: json?
   fallback_sender_id: string?
 }
 
-// delivery · docs/03-domain-model.md §5 Message
-type Message {
+// delivery · Message · docs/03-domain-model.md §5 Message
+type 出站消息 {
   id: string! @key
-  kind: MessageKind!
+  kind: 出站消息种类!
   sender_id: string?
   pool_id: string?
-  status: MessageStatus!
+  status: 出站消息状态!
   target: json!
   conversation_token: string?
   provider_message_id: string?
@@ -55,34 +56,34 @@ type Message {
   updated_at: datetime!
 }
 
-// delivery · docs/03-domain-model.md §5 Suppression
-type Suppression {
+// delivery · Suppression · docs/03-domain-model.md §5 Suppression
+type 抑制项 {
   address: string!
-  reason: SuppressionReason!
+  reason: 抑制项原因!
   created_at: datetime!
   source: string!
 }
 
-// 外部引用（完整定义在 acp.onto）
-type SecretRef {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：SecretRef
+type 密钥引用 {
+  编号: string! @key
 }
 
 // ── 静态本体：关系（from:to → src/dst） ──
 // R-POOL-SENDER aggregation · 池包含多个同类型 Sender；不能混 email 与 webhook。
-relation contains: SenderPool -> Sender { src: 0..*, dst: 0..* }
+relation 包含: 发件器池 -> 发件器 { src: 0..*, dst: 0..* }
 
 // R-SENDER-MESSAGE association · Sender 承担消息投递；kind 必须等于 sender.type。
-relation emits: Sender -> Message { src: 0..*, dst: 1..1 }
+relation 发出: 发件器 -> 出站消息 { src: 0..*, dst: 1..1 }
 
 // R-POOL-MESSAGE association · 池按策略分摊额度并选出发送 Sender。
-relation allocates: SenderPool -> Message { src: 0..*, dst: 1..1 }
+relation 分配: 发件器池 -> 出站消息 { src: 0..*, dst: 1..1 }
 
 // R-MSG-SESSION reference · email 回复经 conversation_token 路由回会话；第三方平台看不到内部 session_id。
-relation routes_reply: Message -> AgentSession { src: 0..1, dst: 0..* }
+relation 回复路由到: 出站消息 -> 常驻会话 { src: 0..1, dst: 0..* }
 
 // R-MSG-SUPPRESSION reference · email 目标发送前检查抑制名单；webhook 不适用。
-relation checks: Message -> Suppression { src: 0..1, dst: 0..* }
+relation 检查: 出站消息 -> 抑制项 { src: 0..1, dst: 0..* }
 
 // R-SENDER-SECRET reference · Sender 的凭据/签名密钥只存引用。
-relation authenticates: Sender -> SecretRef { src: 0..*, dst: 0..1 }
+relation 认证为: 发件器 -> 密钥引用 { src: 0..*, dst: 0..1 }

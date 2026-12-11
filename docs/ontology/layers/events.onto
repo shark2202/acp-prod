@@ -1,32 +1,33 @@
-// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 生成文件，勿手改：python3 modeling/onto_export.py
 // 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
-// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+// 命名：类型/关系/枚举/实体/过程/状态用中文；类属性名保留 API 契约字段名
+// 校验：make ontology-check；渲染：make ontology
 namespace acp
 
 // ── 静态本体：资源类 ──
-enum EventSubscriptionStatus { ACTIVE, PAUSED, DISABLED }
-// 外部引用（完整定义在 acp.onto）
-type Workspace {
-  id: string! @key
+enum 事件订阅状态 { ACTIVE, PAUSED, DISABLED }
+// 外部引用（完整定义在 acp.onto）：Workspace
+type 工作区 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type Environment {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：Environment
+type 环境 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type AgentSession {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：AgentSession
+type 常驻会话 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type Turn {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：Turn
+type 回合 {
+  编号: string! @key
 }
 
-// events · docs/03-domain-model.md §8 Event
-type Event {
+// events · Event · docs/03-domain-model.md §8 Event
+type 事件 {
   id: string! @key
   seq: int!
   workspace_id: string!
@@ -39,52 +40,52 @@ type Event {
   trace_id: string!
 }
 
-// events · docs/03-domain-model.md §8 EventSubscription
-type EventSubscription {
+// events · EventSubscription · docs/03-domain-model.md §8 EventSubscription
+type 事件订阅 {
   id: string! @key
   url: string!
   event_types: list<string>!
   secret: string!
-  status: EventSubscriptionStatus!
+  status: 事件订阅状态!
   failure_count: int?
   last_error: string?
 }
 
-// 外部引用（完整定义在 acp.onto）
-type SecretRef {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：SecretRef
+type 密钥引用 {
+  编号: string! @key
 }
 
 // ── 静态本体：关系（from:to → src/dst） ──
 // R-WS-ENV composition · 一个工作区可有多个环境；环境随工作区删除而失效。
-relation has: Workspace -> Environment { src: 0..*, dst: 1..1 }
+relation 拥有: 工作区 -> 环境 { src: 0..*, dst: 1..1 }
 
 // R-ENV-SECRET association · 每个环境独立密钥命名空间；引用不跨环境解析。
-relation namespaces: Environment -> SecretRef { src: 0..*, dst: 1..1 }
+relation 归属命名空间: 环境 -> 密钥引用 { src: 0..*, dst: 1..1 }
 
 // R-WS-SESSION composition · 工作区拥有常驻会话。
-relation owns: Workspace -> AgentSession { src: 0..*, dst: 1..1 }
+relation 归属: 工作区 -> 常驻会话 { src: 0..*, dst: 1..1 }
 
 // R-ENV-SESSION association · 会话只在所属环境节点运行，永不跨环境迁移。
-relation isolates: Environment -> AgentSession { src: 0..*, dst: 1..1 }
+relation 隔离: 环境 -> 常驻会话 { src: 0..*, dst: 1..1 }
 
 // R-SESSION-TURN composition · 会话按 FIFO 执行回合；同一时刻最多一个 active turn。
-relation runs: AgentSession -> Turn { src: 0..*, dst: 1..1 }
+relation 运行: 常驻会话 -> 回合 { src: 0..*, dst: 1..1 }
 
 // R-SUB-SECRET reference · 回调订阅签名密钥只存引用，响应只回引用。
-relation signs: EventSubscription -> SecretRef { src: 0..1, dst: 0..1 }
+relation 签名: 事件订阅 -> 密钥引用 { src: 0..1, dst: 0..1 }
 
 // R-WS-SUB composition · 工作区配置客户回调订阅。
-relation configures: Workspace -> EventSubscription { src: 0..*, dst: 1..1 }
+relation 配置: 工作区 -> 事件订阅 { src: 0..*, dst: 1..1 }
 
 // R-WS-EVENT composition · 事件按 workspace 单调 seq。
-relation emits: Workspace -> Event { src: 0..*, dst: 1..1 }
+relation 发出: 工作区 -> 事件 { src: 0..*, dst: 1..1 }
 
 // R-ENV-EVENT association · 事件按环境隔离。
-relation scopes: Environment -> Event { src: 0..*, dst: 1..1 }
+relation 限定范围: 环境 -> 事件 { src: 0..*, dst: 1..1 }
 
 // R-SESSION-EVENT association · 会话内事件子序列连续；跨会话不保证顺序。
-relation streams: AgentSession -> Event { src: 0..*, dst: 1..1 }
+relation 流式传输: 常驻会话 -> 事件 { src: 0..*, dst: 1..1 }
 
 // R-TURN-EVENT association · 回合增量与终态事件。
-relation streams: Turn -> Event { src: 0..*, dst: 1..1 }
+relation 流式传输: 回合 -> 事件 { src: 0..*, dst: 1..1 }

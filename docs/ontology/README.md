@@ -22,18 +22,38 @@ modeling/ontology/process/{processes,state-machines}.yaml
 | `states.onto` + `states.svg` | 状态机：16 个机器 → 状态 → 迁移 | 98 实体 / 82 关系 |
 | `index.html` | 一页嵌入全部 SVG（可滚动/缩放），生成物 | 14 张图 |
 
+## 命名规则：实体全中文
+
+| 模型元素 | 语言 | 例子 |
+| --- | --- | --- |
+| 类型（实体） | 中文，取自 YAML 的 `classes[].name` | `工作区`、`常驻会话`、`监督策略` |
+| 关系 | 中文动词（46 个英文 label 的词典） | `relation 拥有: 工作区 -> 环境` |
+| 枚举类型 | 中文类名 + 中文属性名词 | `enum 工作区计费计划 { FREE, PRO, ENTERPRISE }` |
+| 实体 id | 中文前缀 + 稳定编号 | `不变量K1`、`过程PSESSION`、`步骤PSESSIONS1`、`状态SMSESSIONidle` |
+| 过程 / 状态机 | 中文类型名 | `过程`、`步骤`、`事件定义`、`状态机`、`状态`、`迁移` |
+| 类属性名 | **保留 API 契约字段名** | `workspace_id`、`created_at`、`status` |
+
+两条硬规则：
+
+1. 属性名不翻译：它们是契约字段，翻译后无法和 `docs/04-api-contract.md` 对账；枚举值同理
+   （`FREE/PRO/ENTERPRISE` 对应 API 的 `free/pro/enterprise`）。
+2. 与产品类撞名时过程侧类型加「定义」后缀：YAML 里已有 `事件` 类，过程本体的事件类型因此叫
+   `事件定义`（否则两个 `type 事件` 会互相覆盖，`onto validate` 会报字段缺失）。
+
 ## 映射规则（`modeling/onto_export.py`）
 
 | YAML | onto |
 | --- | --- |
+| `classes[].id` + `classes[].name` | `type <中文名> {`（英文 id 写在类型上方的注释里便于对账） |
 | `classes[].attributes[]`（string/int/decimal/bool/object/array<...>） | `string/int/decimal/bool/json/list<...>` |
-| `attributes[].type: enum` + `enum: [...]` | `enum <Class><Attr> { ... }` |
+| `attributes[].type: enum` + `enum: [...]` | `enum <中文类名><中文属性名> { ... }` |
 | `attributes[].required` | `!` / `?` |
 | `attributes[].name: id` | `@key` |
+| `relations[].label` | 中文关系名（`REL_ZH` 词典） |
 | `relations[].cardinality` `1:N` / `1:0..1` / `1:1` / `N:1` / `N:M` | `src`（源端实例数）/ `dst`（目标端实例数） |
-| `processes[].steps[]` + `next` | `PProcess → PStep → PEvent`，`follows`、`emits` |
-| `state-machines[].states/transitions` | `PStateMachine → PState`，`PTransition → PState` |
-| `invariants[]` | `PInvariant` 实体（`statement`/`scope`/`requirements` 可查询） |
+| `processes[].steps[]` + `next` | `过程 → 步骤 → 事件定义`，关系 `包含步骤` / `后续` / `发出事件` |
+| `state-machines[].states/transitions` | `状态机 → 状态`，`迁移` 的 `目标` 指向状态 |
+| `invariants[]` | `不变量` 实体（`陈述` / `适用范围` / `关联需求` 可查询） |
 
 保留字（`type`、`state` 等）作字段名时加 `_` 后缀；`Event` 与产品类 `Event` 冲突，过程侧类型统一加 `P` 前缀。
 

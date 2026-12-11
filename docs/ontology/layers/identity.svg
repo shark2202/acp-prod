@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="6260" height="774" viewBox="0 0 6260 774" font-family="Menlo,Consolas,monospace" font-size="11">
+<svg xmlns="http://www.w3.org/2000/svg" width="6036" height="774" viewBox="0 0 6036 774" font-family="Menlo,Consolas,monospace" font-size="11">
 <title>onto render | view=schema | format=svg | nodes=45 | edges=47 | layers=6</title>
 <desc>deterministic layered layout; element ids are derived from stable identifiers; no timestamps, no absolute paths, no random ids.</desc>
 <style>
@@ -25,426 +25,426 @@
 </marker>
 </defs>
 <g id="edges">
-<line id="e-ca681216713b18b9996e1c70cadd1cba" class="edge" x1="83" y1="494" x2="83" y2="550" marker-end="url(#arrow)" />
-<text id="e-ca681216713b18b9996e1c70cadd1cba-label" class="edge-label" x="83" y="522" text-anchor="middle">acp:instantiates 0..*-&gt;1..1</text>
-<line id="e-a661aeaadfa047b316114d5f2826d4d6" class="edge" x1="83" y1="622" x2="83" y2="678" marker-end="url(#arrow)" />
-<text id="e-a661aeaadfa047b316114d5f2826d4d6-label" class="edge-label" x="83" y="650" text-anchor="middle">acp:injects 0..*-&gt;1..1</text>
-<line id="e-fb4fa7a122b851ac50b9aa6633f80639" class="edge" x1="83" y1="238" x2="229" y2="422" marker-end="url(#arrow)" />
-<text id="e-fb4fa7a122b851ac50b9aa6633f80639-label" class="edge-label" x="156" y="330" text-anchor="middle">acp:authenticates 0..*-&gt;0..1</text>
-<line id="e-cbb447f5ea8021e19de00d107ac33852" class="edge" x1="229" y1="366" x2="83" y2="422" marker-end="url(#arrow)" />
-<text id="e-cbb447f5ea8021e19de00d107ac33852-label" class="edge-label" x="156" y="394" text-anchor="middle">acp:scopes 0..*-&gt;1..1</text>
-<line id="e-0c74a698769f3e85c36872c4f4f5b09e" class="edge" x1="229" y1="366" x2="83" y2="550" marker-end="url(#arrow)" />
-<text id="e-0c74a698769f3e85c36872c4f4f5b09e-label" class="edge-label" x="156" y="458" text-anchor="middle">acp:isolates 0..*-&gt;1..1</text>
-<line id="e-f9e6f2c76962e40c5c6dc9766b9a0bf3" class="edge" x1="229" y1="366" x2="229" y2="422" marker-end="url(#arrow)" />
-<text id="e-f9e6f2c76962e40c5c6dc9766b9a0bf3-label" class="edge-label" x="229" y="394" text-anchor="middle">acp:namespaces 0..*-&gt;1..1</text>
-<line id="e-674700f62e1e6f7bd99da5414cdf95fe" class="edge" x1="385" y1="366" x2="229" y2="422" marker-end="url(#arrow)" />
-<text id="e-674700f62e1e6f7bd99da5414cdf95fe-label" class="edge-label" x="307" y="394" text-anchor="middle">acp:signs 0..1-&gt;0..1</text>
-<line id="e-658f2125cf22388afc7e45b75ff1ad37" class="edge" x1="375" y1="238" x2="542" y2="294" marker-end="url(#arrow)" />
-<text id="e-658f2125cf22388afc7e45b75ff1ad37-label" class="edge-label" x="458" y="266" text-anchor="middle">acp:joins 0..*-&gt;1..1</text>
-<line id="e-5dc911fcf7f7e61ff873901cea9eaba4" class="edge" x1="524" y1="238" x2="229" y2="422" marker-end="url(#arrow)" />
-<text id="e-5dc911fcf7f7e61ff873901cea9eaba4-label" class="edge-label" x="376" y="330" text-anchor="middle">acp:verifies 0..1-&gt;0..1</text>
-<line id="e-931d22462a82435eea21c9f2d4fe3dbd" class="edge" x1="674" y1="238" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-931d22462a82435eea21c9f2d4fe3dbd-label" class="edge-label" x="378" y="266" text-anchor="middle">acp:issues 0..*-&gt;1..1</text>
-<line id="e-0023e2079508e867f206dc703734643e" class="edge" x1="674" y1="238" x2="83" y2="422" marker-end="url(#arrow)" />
-<text id="e-0023e2079508e867f206dc703734643e-label" class="edge-label" x="378" y="330" text-anchor="middle">acp:registers 0..*-&gt;1..1</text>
-<line id="e-fa25e3db32e61463b86e0284689b0ce0" class="edge" x1="674" y1="238" x2="83" y2="550" marker-end="url(#arrow)" />
-<text id="e-fa25e3db32e61463b86e0284689b0ce0-label" class="edge-label" x="378" y="394" text-anchor="middle">acp:owns 0..*-&gt;1..1</text>
-<line id="e-14c306237e91d26c758eb7e36b9f38b5" class="edge" x1="674" y1="238" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-14c306237e91d26c758eb7e36b9f38b5-label" class="edge-label" x="451" y="266" text-anchor="middle">acp:has 0..*-&gt;1..1</text>
-<line id="e-5cb2481c0cf9974e929bdbbcbe09b0c9" class="edge" x1="674" y1="238" x2="385" y2="294" marker-end="url(#arrow)" />
-<text id="e-5cb2481c0cf9974e929bdbbcbe09b0c9-label" class="edge-label" x="529" y="266" text-anchor="middle">acp:configures 0..*-&gt;1..1</text>
-<line id="e-334612221f9536e6509219f8a024113f" class="edge" x1="674" y1="238" x2="542" y2="294" marker-end="url(#arrow)" />
-<text id="e-334612221f9536e6509219f8a024113f-label" class="edge-label" x="608" y="266" text-anchor="middle">acp:members 0..*-&gt;1..1</text>
-<line id="e-d2e1bbc26a9af0bb463680f2cfffed72" class="edge" x1="107" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-d2e1bbc26a9af0bb463680f2cfffed72-label" class="edge-label" x="95" y="195" text-anchor="middle">declared_in</text>
-<line id="e-778f5ffc7b35eb66d046133fd9967697" class="edge" x1="292" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-778f5ffc7b35eb66d046133fd9967697-label" class="edge-label" x="187" y="188" text-anchor="middle">declared_in</text>
-<line id="e-3dde4824e5a367c90b0e08c0c498d090" class="edge" x1="462" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-3dde4824e5a367c90b0e08c0c498d090-label" class="edge-label" x="272" y="195" text-anchor="middle">declared_in</text>
-<line id="e-df012ff15e6f492436b013883da17065" class="edge" x1="629" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-df012ff15e6f492436b013883da17065-label" class="edge-label" x="356" y="202" text-anchor="middle">declared_in</text>
-<line id="e-510f575a2f00b68718ee5b22980c5176" class="edge" x1="803" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-510f575a2f00b68718ee5b22980c5176-label" class="edge-label" x="443" y="188" text-anchor="middle">declared_in</text>
-<line id="e-236d3cb2e2736c62b3ada7c780c2898b" class="edge" x1="977" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-236d3cb2e2736c62b3ada7c780c2898b-label" class="edge-label" x="530" y="195" text-anchor="middle">declared_in</text>
-<line id="e-00cecde8c847b5159298f6879fbe2f74" class="edge" x1="1144" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
-<text id="e-00cecde8c847b5159298f6879fbe2f74-label" class="edge-label" x="613" y="195" text-anchor="middle">declared_in</text>
-<line id="e-78f38bba693ec37ffebeb87d3ae0dbf2" class="edge" x1="1308" y1="110" x2="83" y2="422" marker-end="url(#arrow)" />
-<text id="e-78f38bba693ec37ffebeb87d3ae0dbf2-label" class="edge-label" x="695" y="266" text-anchor="middle">declared_in</text>
-<line id="e-0c7031a07bd09bd5a85cd2d399ad9be8" class="edge" x1="1492" y1="110" x2="83" y2="550" marker-end="url(#arrow)" />
-<text id="e-0c7031a07bd09bd5a85cd2d399ad9be8-label" class="edge-label" x="787" y="330" text-anchor="middle">declared_in</text>
-<line id="e-ac373f377f29a3e3385caa935d5e06b2" class="edge" x1="1684" y1="110" x2="83" y2="166" marker-end="url(#arrow)" />
-<text id="e-ac373f377f29a3e3385caa935d5e06b2-label" class="edge-label" x="883" y="138" text-anchor="middle">declared_in</text>
-<line id="e-57d09e7820a6e250d617134123853fd3" class="edge" x1="1872" y1="110" x2="229" y2="294" marker-end="url(#arrow)" />
-<text id="e-57d09e7820a6e250d617134123853fd3-label" class="edge-label" x="1050" y="202" text-anchor="middle">declared_in</text>
-<line id="e-a5a5ddf0817ee4fe2c7e7667f02d84ed" class="edge" x1="2095" y1="110" x2="385" y2="294" marker-end="url(#arrow)" />
-<text id="e-a5a5ddf0817ee4fe2c7e7667f02d84ed-label" class="edge-label" x="1240" y="202" text-anchor="middle">declared_in</text>
-<line id="e-2ccc4b6b6c0ca130f99da334055a7d7f" class="edge" x1="2307" y1="82" x2="83" y2="678" marker-end="url(#arrow)" />
-<text id="e-2ccc4b6b6c0ca130f99da334055a7d7f-label" class="edge-label" x="1195" y="380" text-anchor="middle">declared_in</text>
-<line id="e-a1656d750279b129b29b1973bee1da6e" class="edge" x1="2488" y1="110" x2="83" y2="678" marker-end="url(#arrow)" />
-<text id="e-a1656d750279b129b29b1973bee1da6e-label" class="edge-label" x="1285" y="394" text-anchor="middle">declared_in</text>
-<line id="e-95f7bf2913d62936c02749deb506fa41" class="edge" x1="2732" y1="110" x2="83" y2="678" marker-end="url(#arrow)" />
-<text id="e-95f7bf2913d62936c02749deb506fa41-label" class="edge-label" x="1407" y="394" text-anchor="middle">declared_in</text>
-<line id="e-30a99d156babb5274c09867a65757ae8" class="edge" x1="2976" y1="96" x2="83" y2="678" marker-end="url(#arrow)" />
-<text id="e-30a99d156babb5274c09867a65757ae8-label" class="edge-label" x="1529" y="387" text-anchor="middle">declared_in</text>
-<line id="e-1611cbb02a140b6cd87db0980edcb0f3" class="edge" x1="3157" y1="96" x2="83" y2="678" marker-end="url(#arrow)" />
-<text id="e-1611cbb02a140b6cd87db0980edcb0f3-label" class="edge-label" x="1620" y="387" text-anchor="middle">declared_in</text>
-<line id="e-7519a39692cfe7754c7aa25da8ba8de2" class="edge" x1="3370" y1="110" x2="83" y2="678" marker-end="url(#arrow)" />
-<text id="e-7519a39692cfe7754c7aa25da8ba8de2-label" class="edge-label" x="1726" y="394" text-anchor="middle">declared_in</text>
-<line id="e-8f6b08d0216d6fa230ab8d5bf935c9b5" class="edge" x1="3582" y1="96" x2="83" y2="678" marker-end="url(#arrow)" />
-<text id="e-8f6b08d0216d6fa230ab8d5bf935c9b5-label" class="edge-label" x="1832" y="387" text-anchor="middle">declared_in</text>
-<line id="e-b53001962f246844572767132173259b" class="edge" x1="3770" y1="96" x2="542" y2="294" marker-end="url(#arrow)" />
-<text id="e-b53001962f246844572767132173259b-label" class="edge-label" x="2156" y="195" text-anchor="middle">declared_in</text>
-<line id="e-98bc045b198784581ff1a17c2ab16afb" class="edge" x1="4007" y1="110" x2="542" y2="294" marker-end="url(#arrow)" />
-<text id="e-98bc045b198784581ff1a17c2ab16afb-label" class="edge-label" x="2274" y="202" text-anchor="middle">declared_in</text>
-<line id="e-8e4bb52280f94fedcc80e9cd776550ee" class="edge" x1="4244" y1="96" x2="542" y2="294" marker-end="url(#arrow)" />
-<text id="e-8e4bb52280f94fedcc80e9cd776550ee-label" class="edge-label" x="2393" y="195" text-anchor="middle">declared_in</text>
-<line id="e-e11cca8b810cabde20ace01830fd7c3d" class="edge" x1="4446" y1="96" x2="542" y2="294" marker-end="url(#arrow)" />
-<text id="e-e11cca8b810cabde20ace01830fd7c3d-label" class="edge-label" x="2494" y="195" text-anchor="middle">declared_in</text>
-<line id="e-5d56c3a447ac2e7fe001bf4df25ad7d4" class="edge" x1="4645" y1="82" x2="229" y2="422" marker-end="url(#arrow)" />
-<text id="e-5d56c3a447ac2e7fe001bf4df25ad7d4-label" class="edge-label" x="2437" y="252" text-anchor="middle">declared_in</text>
-<line id="e-151ccaaa7eb34470c8cca033b85e4ecb" class="edge" x1="4833" y1="96" x2="229" y2="422" marker-end="url(#arrow)" />
-<text id="e-151ccaaa7eb34470c8cca033b85e4ecb-label" class="edge-label" x="2531" y="259" text-anchor="middle">declared_in</text>
-<line id="e-3dd137f8cfb8f5d9b27a46b35629ccea" class="edge" x1="5052" y1="110" x2="229" y2="422" marker-end="url(#arrow)" />
-<text id="e-3dd137f8cfb8f5d9b27a46b35629ccea-label" class="edge-label" x="2640" y="266" text-anchor="middle">declared_in</text>
-<line id="e-935dde5e97886541b46f6790efea62c2" class="edge" x1="5261" y1="110" x2="229" y2="166" marker-end="url(#arrow)" />
-<text id="e-935dde5e97886541b46f6790efea62c2-label" class="edge-label" x="2745" y="138" text-anchor="middle">declared_in</text>
-<line id="e-898cc34c18643bf146f850fce99edfee" class="edge" x1="5428" y1="82" x2="375" y2="166" marker-end="url(#arrow)" />
-<text id="e-898cc34c18643bf146f850fce99edfee-label" class="edge-label" x="2901" y="124" text-anchor="middle">declared_in</text>
-<line id="e-33eb567d05e55d4a1ef1b6c42e21356d" class="edge" x1="5592" y1="96" x2="375" y2="166" marker-end="url(#arrow)" />
-<text id="e-33eb567d05e55d4a1ef1b6c42e21356d-label" class="edge-label" x="2983" y="131" text-anchor="middle">declared_in</text>
-<line id="e-53dc558371b2246fedad5f81924c9458" class="edge" x1="5752" y1="110" x2="375" y2="166" marker-end="url(#arrow)" />
-<text id="e-53dc558371b2246fedad5f81924c9458-label" class="edge-label" x="3063" y="138" text-anchor="middle">declared_in</text>
-<line id="e-304ee7ea6b2f8642c440363427dfe885" class="edge" x1="5947" y1="110" x2="524" y2="166" marker-end="url(#arrow)" />
-<text id="e-304ee7ea6b2f8642c440363427dfe885-label" class="edge-label" x="3235" y="138" text-anchor="middle">declared_in</text>
-<line id="e-6652785754e57bce64eaea6366a037f5" class="edge" x1="6156" y1="110" x2="674" y2="166" marker-end="url(#arrow)" />
-<text id="e-6652785754e57bce64eaea6366a037f5-label" class="edge-label" x="3415" y="138" text-anchor="middle">declared_in</text>
+<line id="e-deb9437ec2c6fc68da53c3e426a44541" class="edge" x1="83" y1="494" x2="83" y2="550" marker-end="url(#arrow)" />
+<text id="e-deb9437ec2c6fc68da53c3e426a44541-label" class="edge-label" x="83" y="522" text-anchor="middle">acp:实例化 0..*-&gt;1..1</text>
+<line id="e-89df07e6abb1ba6af534a2378926aa31" class="edge" x1="83" y1="238" x2="229" y2="422" marker-end="url(#arrow)" />
+<text id="e-89df07e6abb1ba6af534a2378926aa31-label" class="edge-label" x="156" y="330" text-anchor="middle">acp:校验 0..1-&gt;0..1</text>
+<line id="e-675a1d9eb91164d56e38fcc6d8c4f356" class="edge" x1="229" y1="366" x2="229" y2="422" marker-end="url(#arrow)" />
+<text id="e-675a1d9eb91164d56e38fcc6d8c4f356-label" class="edge-label" x="229" y="394" text-anchor="middle">acp:签名 0..1-&gt;0..1</text>
+<line id="e-5215d0910516d3f5a5685c1c14e921b2" class="edge" x1="375" y1="238" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-5215d0910516d3f5a5685c1c14e921b2-label" class="edge-label" x="229" y="266" text-anchor="middle">acp:签发 0..*-&gt;1..1</text>
+<line id="e-405cf8b15a9fe3cbbfdc8a0d833ceb90" class="edge" x1="375" y1="238" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-405cf8b15a9fe3cbbfdc8a0d833ceb90-label" class="edge-label" x="229" y="330" text-anchor="middle">acp:注册 0..*-&gt;1..1</text>
+<line id="e-f41dd7f8a234a1b9b6ab1f04a544f992" class="edge" x1="375" y1="238" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-f41dd7f8a234a1b9b6ab1f04a544f992-label" class="edge-label" x="302" y="266" text-anchor="middle">acp:配置 0..*-&gt;1..1</text>
+<line id="e-3a650f21ce26824b59164202e4b72800" class="edge" x1="375" y1="238" x2="83" y2="550" marker-end="url(#arrow)" />
+<text id="e-3a650f21ce26824b59164202e4b72800-label" class="edge-label" x="229" y="394" text-anchor="middle">acp:归属 0..*-&gt;1..1</text>
+<line id="e-3a486295f0eca154b406ddf1f30d2b9f" class="edge" x1="375" y1="238" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-3a486295f0eca154b406ddf1f30d2b9f-label" class="edge-label" x="375" y="266" text-anchor="middle">acp:成员属于 0..*-&gt;1..1</text>
+<line id="e-6fff36fc3fa1ac4c9ed739ad25f952b3" class="edge" x1="375" y1="238" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-6fff36fc3fa1ac4c9ed739ad25f952b3-label" class="edge-label" x="448" y="266" text-anchor="middle">acp:拥有 0..*-&gt;1..1</text>
+<line id="e-eb1736d61332efcd2ee1755d9db73e38" class="edge" x1="83" y1="622" x2="83" y2="678" marker-end="url(#arrow)" />
+<text id="e-eb1736d61332efcd2ee1755d9db73e38-label" class="edge-label" x="83" y="650" text-anchor="middle">acp:注入到 0..*-&gt;1..1</text>
+<line id="e-3423e687a475e8a57b30133a9568ce2e" class="edge" x1="521" y1="366" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-3423e687a475e8a57b30133a9568ce2e-label" class="edge-label" x="302" y="394" text-anchor="middle">acp:限定范围 0..*-&gt;1..1</text>
+<line id="e-2ed98ee51ac07aadd4383641ad554f6e" class="edge" x1="521" y1="366" x2="229" y2="422" marker-end="url(#arrow)" />
+<text id="e-2ed98ee51ac07aadd4383641ad554f6e-label" class="edge-label" x="375" y="394" text-anchor="middle">acp:归属命名空间 0..*-&gt;1..1</text>
+<line id="e-239517cabd1b73fa1b085726329b6995" class="edge" x1="521" y1="366" x2="83" y2="550" marker-end="url(#arrow)" />
+<text id="e-239517cabd1b73fa1b085726329b6995-label" class="edge-label" x="302" y="458" text-anchor="middle">acp:隔离 0..*-&gt;1..1</text>
+<line id="e-44ceec052412ce8186df1921e65f2b7a" class="edge" x1="521" y1="238" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-44ceec052412ce8186df1921e65f2b7a-label" class="edge-label" x="448" y="266" text-anchor="middle">acp:加入 0..*-&gt;1..1</text>
+<line id="e-90c1a3f4095d8c0b432b2b6a584071b6" class="edge" x1="667" y1="238" x2="229" y2="422" marker-end="url(#arrow)" />
+<text id="e-90c1a3f4095d8c0b432b2b6a584071b6-label" class="edge-label" x="448" y="330" text-anchor="middle">acp:认证为 0..*-&gt;0..1</text>
+<line id="e-d2e1bbc26a9af0bb463680f2cfffed72" class="edge" x1="111" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-d2e1bbc26a9af0bb463680f2cfffed72-label" class="edge-label" x="97" y="195" text-anchor="middle">declared_in</text>
+<line id="e-778f5ffc7b35eb66d046133fd9967697" class="edge" x1="299" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-778f5ffc7b35eb66d046133fd9967697-label" class="edge-label" x="191" y="188" text-anchor="middle">declared_in</text>
+<line id="e-3dde4824e5a367c90b0e08c0c498d090" class="edge" x1="473" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-3dde4824e5a367c90b0e08c0c498d090-label" class="edge-label" x="278" y="195" text-anchor="middle">declared_in</text>
+<line id="e-df012ff15e6f492436b013883da17065" class="edge" x1="647" y1="110" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-df012ff15e6f492436b013883da17065-label" class="edge-label" x="365" y="202" text-anchor="middle">declared_in</text>
+<line id="e-510f575a2f00b68718ee5b22980c5176" class="edge" x1="828" y1="82" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-510f575a2f00b68718ee5b22980c5176-label" class="edge-label" x="455" y="188" text-anchor="middle">declared_in</text>
+<line id="e-236d3cb2e2736c62b3ada7c780c2898b" class="edge" x1="1009" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-236d3cb2e2736c62b3ada7c780c2898b-label" class="edge-label" x="546" y="195" text-anchor="middle">declared_in</text>
+<line id="e-00cecde8c847b5159298f6879fbe2f74" class="edge" x1="1183" y1="96" x2="83" y2="294" marker-end="url(#arrow)" />
+<text id="e-00cecde8c847b5159298f6879fbe2f74-label" class="edge-label" x="633" y="195" text-anchor="middle">declared_in</text>
+<line id="e-78f38bba693ec37ffebeb87d3ae0dbf2" class="edge" x1="1371" y1="110" x2="83" y2="422" marker-end="url(#arrow)" />
+<text id="e-78f38bba693ec37ffebeb87d3ae0dbf2-label" class="edge-label" x="727" y="266" text-anchor="middle">declared_in</text>
+<line id="e-0c7031a07bd09bd5a85cd2d399ad9be8" class="edge" x1="1559" y1="82" x2="83" y2="678" marker-end="url(#arrow)" />
+<text id="e-0c7031a07bd09bd5a85cd2d399ad9be8-label" class="edge-label" x="821" y="380" text-anchor="middle">declared_in</text>
+<line id="e-970b72fc323c827442b21816b3f39b99" class="edge" x1="1733" y1="110" x2="83" y2="678" marker-end="url(#arrow)" />
+<text id="e-970b72fc323c827442b21816b3f39b99-label" class="edge-label" x="908" y="394" text-anchor="middle">declared_in</text>
+<line id="e-a2a2408ae55fdd3e4d3fc027bfda86c9" class="edge" x1="1973" y1="110" x2="83" y2="678" marker-end="url(#arrow)" />
+<text id="e-a2a2408ae55fdd3e4d3fc027bfda86c9-label" class="edge-label" x="1028" y="394" text-anchor="middle">declared_in</text>
+<line id="e-1b16b8caa5a8d2cff1f0447884d54398" class="edge" x1="2214" y1="96" x2="83" y2="678" marker-end="url(#arrow)" />
+<text id="e-1b16b8caa5a8d2cff1f0447884d54398-label" class="edge-label" x="1148" y="387" text-anchor="middle">declared_in</text>
+<line id="e-8ddafd20597a158c4e2caabeb89f2b0b" class="edge" x1="2388" y1="96" x2="83" y2="678" marker-end="url(#arrow)" />
+<text id="e-8ddafd20597a158c4e2caabeb89f2b0b-label" class="edge-label" x="1235" y="387" text-anchor="middle">declared_in</text>
+<line id="e-e9c629de70c8ea0d75f12a423b9ad0da" class="edge" x1="2597" y1="110" x2="83" y2="678" marker-end="url(#arrow)" />
+<text id="e-e9c629de70c8ea0d75f12a423b9ad0da-label" class="edge-label" x="1340" y="394" text-anchor="middle">declared_in</text>
+<line id="e-56d338947bbc22d2fd55a1e7a0a2c495" class="edge" x1="2806" y1="96" x2="83" y2="678" marker-end="url(#arrow)" />
+<text id="e-56d338947bbc22d2fd55a1e7a0a2c495-label" class="edge-label" x="1444" y="387" text-anchor="middle">declared_in</text>
+<line id="e-8e6d35d5536ce4d4a8f20eac78a95ba3" class="edge" x1="2994" y1="110" x2="83" y2="166" marker-end="url(#arrow)" />
+<text id="e-8e6d35d5536ce4d4a8f20eac78a95ba3-label" class="edge-label" x="1538" y="138" text-anchor="middle">declared_in</text>
+<line id="e-345d3e79bf9a49fe2c28c5504752974d" class="edge" x1="3185" y1="110" x2="229" y2="294" marker-end="url(#arrow)" />
+<text id="e-345d3e79bf9a49fe2c28c5504752974d-label" class="edge-label" x="1707" y="202" text-anchor="middle">declared_in</text>
+<line id="e-9cb0e02b7eb33afc6665b0af97ab44f7" class="edge" x1="3359" y1="110" x2="229" y2="166" marker-end="url(#arrow)" />
+<text id="e-9cb0e02b7eb33afc6665b0af97ab44f7-label" class="edge-label" x="1794" y="138" text-anchor="middle">declared_in</text>
+<line id="e-8f6b08d0216d6fa230ab8d5bf935c9b5" class="edge" x1="3533" y1="82" x2="229" y2="422" marker-end="url(#arrow)" />
+<text id="e-8f6b08d0216d6fa230ab8d5bf935c9b5-label" class="edge-label" x="1881" y="252" text-anchor="middle">declared_in</text>
+<line id="e-76a09bc8746d35b37f6d9269f98558ac" class="edge" x1="3714" y1="96" x2="229" y2="422" marker-end="url(#arrow)" />
+<text id="e-76a09bc8746d35b37f6d9269f98558ac-label" class="edge-label" x="1971" y="259" text-anchor="middle">declared_in</text>
+<line id="e-1fcfa138fe4ba8778b3e348da3c9728c" class="edge" x1="3920" y1="110" x2="229" y2="422" marker-end="url(#arrow)" />
+<text id="e-1fcfa138fe4ba8778b3e348da3c9728c-label" class="edge-label" x="2074" y="266" text-anchor="middle">declared_in</text>
+<line id="e-8e4bb52280f94fedcc80e9cd776550ee" class="edge" x1="4118" y1="110" x2="375" y2="166" marker-end="url(#arrow)" />
+<text id="e-8e4bb52280f94fedcc80e9cd776550ee-label" class="edge-label" x="2246" y="138" text-anchor="middle">declared_in</text>
+<line id="e-f827662a32481f6e62a538c5c616816d" class="edge" x1="4292" y1="110" x2="83" y2="550" marker-end="url(#arrow)" />
+<text id="e-f827662a32481f6e62a538c5c616816d-label" class="edge-label" x="2187" y="330" text-anchor="middle">declared_in</text>
+<line id="e-2510e27918c7c440a9f788010a0a2e43" class="edge" x1="4473" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-2510e27918c7c440a9f788010a0a2e43-label" class="edge-label" x="2424" y="195" text-anchor="middle">declared_in</text>
+<line id="e-e9188a579f183d2f15165ed9f2b3a49c" class="edge" x1="4703" y1="110" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-e9188a579f183d2f15165ed9f2b3a49c-label" class="edge-label" x="2539" y="202" text-anchor="middle">declared_in</text>
+<line id="e-b9ff4f6681dd4af2a514a74c452c7191" class="edge" x1="4933" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-b9ff4f6681dd4af2a514a74c452c7191-label" class="edge-label" x="2654" y="195" text-anchor="middle">declared_in</text>
+<line id="e-935dde5e97886541b46f6790efea62c2" class="edge" x1="5121" y1="96" x2="375" y2="294" marker-end="url(#arrow)" />
+<text id="e-935dde5e97886541b46f6790efea62c2-label" class="edge-label" x="2748" y="195" text-anchor="middle">declared_in</text>
+<line id="e-898cc34c18643bf146f850fce99edfee" class="edge" x1="5299" y1="110" x2="521" y2="294" marker-end="url(#arrow)" />
+<text id="e-898cc34c18643bf146f850fce99edfee-label" class="edge-label" x="2910" y="202" text-anchor="middle">declared_in</text>
+<line id="e-c16a50766aa980f1af36165a80817c86" class="edge" x1="5462" y1="82" x2="521" y2="166" marker-end="url(#arrow)" />
+<text id="e-c16a50766aa980f1af36165a80817c86-label" class="edge-label" x="2991" y="124" text-anchor="middle">declared_in</text>
+<line id="e-5f11562aca9483b074c0fc5f7710b877" class="edge" x1="5626" y1="96" x2="521" y2="166" marker-end="url(#arrow)" />
+<text id="e-5f11562aca9483b074c0fc5f7710b877-label" class="edge-label" x="3073" y="131" text-anchor="middle">declared_in</text>
+<line id="e-304ee7ea6b2f8642c440363427dfe885" class="edge" x1="5786" y1="110" x2="521" y2="166" marker-end="url(#arrow)" />
+<text id="e-304ee7ea6b2f8642c440363427dfe885-label" class="edge-label" x="3153" y="138" text-anchor="middle">declared_in</text>
+<line id="e-6652785754e57bce64eaea6366a037f5" class="edge" x1="5946" y1="110" x2="667" y2="166" marker-end="url(#arrow)" />
+<text id="e-6652785754e57bce64eaea6366a037f5-label" class="edge-label" x="3306" y="138" text-anchor="middle">declared_in</text>
 </g>
 <g id="nodes">
-<g id="n-a1517d7a05282cd5c8f354293c44d890" class="node node-property kind-property">
-<rect x="24" y="24" width="167" height="72" rx="4" />
-<text class="node-label" x="34" y="42">APIKey.environment_id</text>
+<g id="n-6f9af1a6a174ba46e5c79cd0454610f5" class="node node-property kind-property">
+<rect x="24" y="24" width="174" height="72" rx="4" />
+<text class="node-label" x="34" y="42">API密钥.environment_id</text>
 <text class="node-detail" x="34" y="56">datatype: string</text>
-<text class="node-detail" x="34" y="70">owner: acp:APIKey</text>
+<text class="node-detail" x="34" y="70">owner: acp:API密钥</text>
 <text class="node-detail" x="34" y="84">required: true</text>
 </g>
-<g id="n-8e7dabf27db44b6ad50d125b7048ffbf" class="node node-property kind-property">
-<rect x="219" y="24" width="146" height="58" rx="4" />
-<text class="node-label" x="229" y="42">APIKey.expires_at</text>
-<text class="node-detail" x="229" y="56">datatype: datetime</text>
-<text class="node-detail" x="229" y="70">owner: acp:APIKey</text>
+<g id="n-1c2c43e70309c21d335f4b157ebb568a" class="node node-property kind-property">
+<rect x="226" y="24" width="146" height="58" rx="4" />
+<text class="node-label" x="236" y="42">API密钥.expires_at</text>
+<text class="node-detail" x="236" y="56">datatype: datetime</text>
+<text class="node-detail" x="236" y="70">owner: acp:API密钥</text>
 </g>
-<g id="n-1ec715c84fe1388e975f238e1e40934f" class="node node-property kind-property">
-<rect x="393" y="24" width="139" height="72" rx="4" />
-<text class="node-label" x="403" y="42">APIKey.hash</text>
-<text class="node-detail" x="403" y="56">datatype: string</text>
-<text class="node-detail" x="403" y="70">owner: acp:APIKey</text>
-<text class="node-detail" x="403" y="84">required: true</text>
+<g id="n-0955c65373b0b93d022d74e0869a1b6e" class="node node-property kind-property">
+<rect x="400" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="410" y="42">API密钥.hash</text>
+<text class="node-detail" x="410" y="56">datatype: string</text>
+<text class="node-detail" x="410" y="70">owner: acp:API密钥</text>
+<text class="node-detail" x="410" y="84">required: true</text>
 </g>
-<g id="n-dee8497f29ba88d73a157b25f4064632" class="node node-property kind-property">
-<rect x="560" y="24" width="139" height="86" rx="4" />
-<text class="node-label" x="570" y="42">APIKey.id</text>
-<text class="node-detail" x="570" y="56">datatype: string</text>
-<text class="node-detail" x="570" y="70">owner: acp:APIKey</text>
-<text class="node-detail" x="570" y="84">required: true</text>
-<text class="node-detail" x="570" y="98">unique: true</text>
+<g id="n-69a09162a3ac9fe4d0697b5ca7b132b7" class="node node-property kind-property">
+<rect x="574" y="24" width="146" height="86" rx="4" />
+<text class="node-label" x="584" y="42">API密钥.id</text>
+<text class="node-detail" x="584" y="56">datatype: string</text>
+<text class="node-detail" x="584" y="70">owner: acp:API密钥</text>
+<text class="node-detail" x="584" y="84">required: true</text>
+<text class="node-detail" x="584" y="98">unique: true</text>
 </g>
-<g id="n-8bf8562565aa4e8298998ccf3f27944b" class="node node-property kind-property">
-<rect x="727" y="24" width="153" height="58" rx="4" />
-<text class="node-label" x="737" y="42">APIKey.last_used_at</text>
-<text class="node-detail" x="737" y="56">datatype: datetime</text>
-<text class="node-detail" x="737" y="70">owner: acp:APIKey</text>
+<g id="n-d0c3fc3e35b7953d9efa08ecef7aef62" class="node node-property kind-property">
+<rect x="748" y="24" width="160" height="58" rx="4" />
+<text class="node-label" x="758" y="42">API密钥.last_used_at</text>
+<text class="node-detail" x="758" y="56">datatype: datetime</text>
+<text class="node-detail" x="758" y="70">owner: acp:API密钥</text>
 </g>
-<g id="n-00a4c8c7ce7b9a1e726fb47953c72113" class="node node-property kind-property">
-<rect x="908" y="24" width="139" height="72" rx="4" />
-<text class="node-label" x="918" y="42">APIKey.prefix</text>
-<text class="node-detail" x="918" y="56">datatype: string</text>
-<text class="node-detail" x="918" y="70">owner: acp:APIKey</text>
-<text class="node-detail" x="918" y="84">required: true</text>
+<g id="n-453a38459121dd65959bf1f19779f9fe" class="node node-property kind-property">
+<rect x="936" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="946" y="42">API密钥.prefix</text>
+<text class="node-detail" x="946" y="56">datatype: string</text>
+<text class="node-detail" x="946" y="70">owner: acp:API密钥</text>
+<text class="node-detail" x="946" y="84">required: true</text>
 </g>
-<g id="n-3228dfbe317ab6070a74550493cb9a2a" class="node node-property kind-property">
-<rect x="1075" y="24" width="139" height="72" rx="4" />
-<text class="node-label" x="1085" y="42">APIKey.scopes</text>
-<text class="node-detail" x="1085" y="56">datatype: list</text>
-<text class="node-detail" x="1085" y="70">owner: acp:APIKey</text>
-<text class="node-detail" x="1085" y="84">required: true</text>
+<g id="n-20bfd5f09d1b1464709c08ece27973e7" class="node node-property kind-property">
+<rect x="1110" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="1120" y="42">API密钥.scopes</text>
+<text class="node-detail" x="1120" y="56">datatype: list</text>
+<text class="node-detail" x="1120" y="70">owner: acp:API密钥</text>
+<text class="node-detail" x="1120" y="84">required: true</text>
 </g>
-<g id="n-b2e4a0b3d080e00ff66da963ac0521ec" class="node node-property kind-property">
-<rect x="1242" y="24" width="132" height="86" rx="4" />
-<text class="node-label" x="1252" y="42">Agent.id</text>
-<text class="node-detail" x="1252" y="56">datatype: string</text>
-<text class="node-detail" x="1252" y="70">owner: acp:Agent</text>
-<text class="node-detail" x="1252" y="84">required: true</text>
-<text class="node-detail" x="1252" y="98">unique: true</text>
+<g id="n-22207aaf5e96bf2b5442bb9c6159fa36" class="node node-property kind-property">
+<rect x="1284" y="24" width="174" height="86" rx="4" />
+<text class="node-label" x="1294" y="42">Agent注册项.编号</text>
+<text class="node-detail" x="1294" y="56">datatype: string</text>
+<text class="node-detail" x="1294" y="70">owner: acp:Agent注册项</text>
+<text class="node-detail" x="1294" y="84">required: true</text>
+<text class="node-detail" x="1294" y="98">unique: true</text>
 </g>
-<g id="n-3a95d2bcfcb03a03782b6869f30a09de" class="node node-property kind-property">
-<rect x="1402" y="24" width="181" height="86" rx="4" />
-<text class="node-label" x="1412" y="42">AgentSession.id</text>
-<text class="node-detail" x="1412" y="56">datatype: string</text>
-<text class="node-detail" x="1412" y="70">owner: acp:AgentSession</text>
-<text class="node-detail" x="1412" y="84">required: true</text>
-<text class="node-detail" x="1412" y="98">unique: true</text>
+<g id="n-293a73de05d083a2e7319658365eddd9" class="node node-property kind-property">
+<rect x="1486" y="24" width="146" height="58" rx="4" />
+<text class="node-label" x="1496" y="42">MCP令牌.expires_at</text>
+<text class="node-detail" x="1496" y="56">datatype: datetime</text>
+<text class="node-detail" x="1496" y="70">owner: acp:MCP令牌</text>
 </g>
-<g id="n-491ee148cc0622e92dac3c804c035296" class="node node-property kind-property">
-<rect x="1611" y="24" width="146" height="86" rx="4" />
-<text class="node-label" x="1621" y="42">Channel.id</text>
-<text class="node-detail" x="1621" y="56">datatype: string</text>
-<text class="node-detail" x="1621" y="70">owner: acp:Channel</text>
-<text class="node-detail" x="1621" y="84">required: true</text>
-<text class="node-detail" x="1621" y="98">unique: true</text>
+<g id="n-772188cec1435a6fbcb6ff41d9a81858" class="node node-property kind-property">
+<rect x="1660" y="24" width="146" height="86" rx="4" />
+<text class="node-label" x="1670" y="42">MCP令牌.id</text>
+<text class="node-detail" x="1670" y="56">datatype: string</text>
+<text class="node-detail" x="1670" y="70">owner: acp:MCP令牌</text>
+<text class="node-detail" x="1670" y="84">required: true</text>
+<text class="node-detail" x="1670" y="98">unique: true</text>
 </g>
-<g id="n-371e2c08498795b35eaee8b631f494b4" class="node node-property kind-property">
-<rect x="1785" y="24" width="174" height="86" rx="4" />
-<text class="node-label" x="1795" y="42">Environment.id</text>
-<text class="node-detail" x="1795" y="56">datatype: string</text>
-<text class="node-detail" x="1795" y="70">owner: acp:Environment</text>
-<text class="node-detail" x="1795" y="84">required: true</text>
-<text class="node-detail" x="1795" y="98">unique: true</text>
+<g id="n-093b41f74d994679e9e3408833ec45a6" class="node node-property kind-property">
+<rect x="1834" y="24" width="279" height="86" rx="4" />
+<text class="node-label" x="1844" y="42">MCP令牌.preset</text>
+<text class="node-detail" x="1844" y="56">datatype: acp:MCP令牌预设</text>
+<text class="node-detail" x="1844" y="70">owner: acp:MCP令牌</text>
+<text class="node-detail" x="1844" y="84">required: true</text>
+<text class="node-detail" x="1844" y="98">enum: MCP_SELF|MCP_OPERATOR|MCP_ADMIN</text>
 </g>
-<g id="n-bde6d74c4241e0ff67f3d86ef6c7c384" class="node node-property kind-property">
-<rect x="1987" y="24" width="216" height="86" rx="4" />
-<text class="node-label" x="1997" y="42">EventSubscription.id</text>
-<text class="node-detail" x="1997" y="56">datatype: string</text>
-<text class="node-detail" x="1997" y="70">owner: acp:EventSubscription</text>
-<text class="node-detail" x="1997" y="84">required: true</text>
-<text class="node-detail" x="1997" y="98">unique: true</text>
+<g id="n-fcc3843c596e425fcc937ca494dc2c20" class="node node-property kind-property">
+<rect x="2141" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="2151" y="42">MCP令牌.scopes</text>
+<text class="node-detail" x="2151" y="56">datatype: list</text>
+<text class="node-detail" x="2151" y="70">owner: acp:MCP令牌</text>
+<text class="node-detail" x="2151" y="84">required: true</text>
 </g>
-<g id="n-d1eb69dd4419a1ccb5032dd700f96235" class="node node-property kind-property">
-<rect x="2231" y="24" width="153" height="58" rx="4" />
-<text class="node-label" x="2241" y="42">MCPToken.expires_at</text>
-<text class="node-detail" x="2241" y="56">datatype: datetime</text>
-<text class="node-detail" x="2241" y="70">owner: acp:MCPToken</text>
+<g id="n-63723993638b6836de45a2bd91cc17fd" class="node node-property kind-property">
+<rect x="2315" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="2325" y="42">MCP令牌.session_id</text>
+<text class="node-detail" x="2325" y="56">datatype: string</text>
+<text class="node-detail" x="2325" y="70">owner: acp:MCP令牌</text>
+<text class="node-detail" x="2325" y="84">required: true</text>
 </g>
-<g id="n-c528685a9866638d09272f13c0d91c3c" class="node node-property kind-property">
-<rect x="2412" y="24" width="153" height="86" rx="4" />
-<text class="node-label" x="2422" y="42">MCPToken.id</text>
-<text class="node-detail" x="2422" y="56">datatype: string</text>
-<text class="node-detail" x="2422" y="70">owner: acp:MCPToken</text>
-<text class="node-detail" x="2422" y="84">required: true</text>
-<text class="node-detail" x="2422" y="98">unique: true</text>
+<g id="n-fe14da882483b72c36bfde284a41ec97" class="node node-property kind-property">
+<rect x="2489" y="24" width="216" height="86" rx="4" />
+<text class="node-label" x="2499" y="42">MCP令牌.status</text>
+<text class="node-detail" x="2499" y="56">datatype: acp:MCP令牌状态</text>
+<text class="node-detail" x="2499" y="70">owner: acp:MCP令牌</text>
+<text class="node-detail" x="2499" y="84">required: true</text>
+<text class="node-detail" x="2499" y="98">enum: ACTIVE|REVOKED|EXPIRED</text>
 </g>
-<g id="n-288ef307956cb9ff979defd107abea1a" class="node node-property kind-property">
-<rect x="2593" y="24" width="279" height="86" rx="4" />
-<text class="node-label" x="2603" y="42">MCPToken.preset</text>
-<text class="node-detail" x="2603" y="56">datatype: acp:MCPTokenPreset</text>
-<text class="node-detail" x="2603" y="70">owner: acp:MCPToken</text>
-<text class="node-detail" x="2603" y="84">required: true</text>
-<text class="node-detail" x="2603" y="98">enum: MCP_SELF|MCP_OPERATOR|MCP_ADMIN</text>
+<g id="n-7fb9ee188a618ae86e65af74dc493f6f" class="node node-property kind-property">
+<rect x="2733" y="24" width="146" height="72" rx="4" />
+<text class="node-label" x="2743" y="42">MCP令牌.token_hash</text>
+<text class="node-detail" x="2743" y="56">datatype: string</text>
+<text class="node-detail" x="2743" y="70">owner: acp:MCP令牌</text>
+<text class="node-detail" x="2743" y="84">required: true</text>
 </g>
-<g id="n-8b54d76480569b25297121d56955f4fc" class="node node-property kind-property">
-<rect x="2900" y="24" width="153" height="72" rx="4" />
-<text class="node-label" x="2910" y="42">MCPToken.scopes</text>
-<text class="node-detail" x="2910" y="56">datatype: list</text>
-<text class="node-detail" x="2910" y="70">owner: acp:MCPToken</text>
-<text class="node-detail" x="2910" y="84">required: true</text>
+<g id="n-ee4f356846abf578b73d00302d2a6baf" class="node node-property kind-property">
+<rect x="2907" y="24" width="174" height="86" rx="4" />
+<text class="node-label" x="2917" y="42">Webhook入口.编号</text>
+<text class="node-detail" x="2917" y="56">datatype: string</text>
+<text class="node-detail" x="2917" y="70">owner: acp:Webhook入口</text>
+<text class="node-detail" x="2917" y="84">required: true</text>
+<text class="node-detail" x="2917" y="98">unique: true</text>
 </g>
-<g id="n-1fd71195221529dc4b33f6d639943561" class="node node-property kind-property">
-<rect x="3081" y="24" width="153" height="72" rx="4" />
-<text class="node-label" x="3091" y="42">MCPToken.session_id</text>
-<text class="node-detail" x="3091" y="56">datatype: string</text>
-<text class="node-detail" x="3091" y="70">owner: acp:MCPToken</text>
-<text class="node-detail" x="3091" y="84">required: true</text>
+<g id="n-fb591527a2eb6e332cdc2a690cce733a" class="node node-property kind-property">
+<rect x="3109" y="24" width="153" height="86" rx="4" />
+<text class="node-label" x="3119" y="42">事件订阅.编号</text>
+<text class="node-detail" x="3119" y="56">datatype: string</text>
+<text class="node-detail" x="3119" y="70">owner: acp:事件订阅</text>
+<text class="node-detail" x="3119" y="84">required: true</text>
+<text class="node-detail" x="3119" y="98">unique: true</text>
 </g>
-<g id="n-1c0d16ba1a14f4f27ffc4d9b8b75a21b" class="node node-property kind-property">
-<rect x="3262" y="24" width="216" height="86" rx="4" />
-<text class="node-label" x="3272" y="42">MCPToken.status</text>
-<text class="node-detail" x="3272" y="56">datatype: acp:MCPTokenStatus</text>
-<text class="node-detail" x="3272" y="70">owner: acp:MCPToken</text>
-<text class="node-detail" x="3272" y="84">required: true</text>
-<text class="node-detail" x="3272" y="98">enum: ACTIVE|REVOKED|EXPIRED</text>
+<g id="n-e4ac74e9b4fbe1f360ca8988295f723c" class="node node-property kind-property">
+<rect x="3290" y="24" width="139" height="86" rx="4" />
+<text class="node-label" x="3300" y="42">发件器.编号</text>
+<text class="node-detail" x="3300" y="56">datatype: string</text>
+<text class="node-detail" x="3300" y="70">owner: acp:发件器</text>
+<text class="node-detail" x="3300" y="84">required: true</text>
+<text class="node-detail" x="3300" y="98">unique: true</text>
 </g>
-<g id="n-6c2e9c86d2de37523d9d1009b82acae3" class="node node-property kind-property">
-<rect x="3506" y="24" width="153" height="72" rx="4" />
-<text class="node-label" x="3516" y="42">MCPToken.token_hash</text>
-<text class="node-detail" x="3516" y="56">datatype: string</text>
-<text class="node-detail" x="3516" y="70">owner: acp:MCPToken</text>
-<text class="node-detail" x="3516" y="84">required: true</text>
+<g id="n-e28049b0237c8b32e3ee766e02bc9ccd" class="node node-property kind-property">
+<rect x="3457" y="24" width="153" height="58" rx="4" />
+<text class="node-label" x="3467" y="42">密钥引用.purpose</text>
+<text class="node-detail" x="3467" y="56">datatype: string</text>
+<text class="node-detail" x="3467" y="70">owner: acp:密钥引用</text>
 </g>
-<g id="n-e1cd4422ed9a17afed5cd2ced8e7f9c2" class="node node-property kind-property">
-<rect x="3687" y="24" width="167" height="72" rx="4" />
-<text class="node-label" x="3697" y="42">Membership.created_at</text>
-<text class="node-detail" x="3697" y="56">datatype: datetime</text>
-<text class="node-detail" x="3697" y="70">owner: acp:Membership</text>
-<text class="node-detail" x="3697" y="84">required: true</text>
+<g id="n-1ac7b74400a121e119e81337210c214e" class="node node-property kind-property">
+<rect x="3638" y="24" width="153" height="72" rx="4" />
+<text class="node-label" x="3648" y="42">密钥引用.reference</text>
+<text class="node-detail" x="3648" y="56">datatype: string</text>
+<text class="node-detail" x="3648" y="70">owner: acp:密钥引用</text>
+<text class="node-detail" x="3648" y="84">required: true</text>
 </g>
-<g id="n-aec960f15034d6032201ab6429c49ece" class="node node-property kind-property">
-<rect x="3882" y="24" width="251" height="86" rx="4" />
-<text class="node-label" x="3892" y="42">Membership.role</text>
-<text class="node-detail" x="3892" y="56">datatype: acp:MembershipRole</text>
-<text class="node-detail" x="3892" y="70">owner: acp:Membership</text>
-<text class="node-detail" x="3892" y="84">required: true</text>
-<text class="node-detail" x="3892" y="98">enum: OWNER|ADMIN|OPERATOR|VIEWER</text>
+<g id="n-96e74d8f3d1323fbac81ccd204e159a6" class="node node-property kind-property">
+<rect x="3819" y="24" width="202" height="86" rx="4" />
+<text class="node-label" x="3829" y="42">密钥引用.scheme</text>
+<text class="node-detail" x="3829" y="56">datatype: acp:密钥引用方案</text>
+<text class="node-detail" x="3829" y="70">owner: acp:密钥引用</text>
+<text class="node-detail" x="3829" y="84">required: true</text>
+<text class="node-detail" x="3829" y="98">enum: ENV|FILE</text>
 </g>
-<g id="n-8361e89244069194b7f4f33e7f30185f" class="node node-property kind-property">
-<rect x="4161" y="24" width="167" height="72" rx="4" />
-<text class="node-label" x="4171" y="42">Membership.user_id</text>
-<text class="node-detail" x="4171" y="56">datatype: string</text>
-<text class="node-detail" x="4171" y="70">owner: acp:Membership</text>
-<text class="node-detail" x="4171" y="84">required: true</text>
+<g id="n-9718363d8660b7fa7e3f55380d08e479" class="node node-property kind-property">
+<rect x="4049" y="24" width="139" height="86" rx="4" />
+<text class="node-label" x="4059" y="42">工作区.编号</text>
+<text class="node-detail" x="4059" y="56">datatype: string</text>
+<text class="node-detail" x="4059" y="70">owner: acp:工作区</text>
+<text class="node-detail" x="4059" y="84">required: true</text>
+<text class="node-detail" x="4059" y="98">unique: true</text>
 </g>
-<g id="n-7519fe6f960d656c0067a45ffc7ca3d5" class="node node-property kind-property">
-<rect x="4356" y="24" width="181" height="72" rx="4" />
-<text class="node-label" x="4366" y="42">Membership.workspace_id</text>
-<text class="node-detail" x="4366" y="56">datatype: string</text>
-<text class="node-detail" x="4366" y="70">owner: acp:Membership</text>
-<text class="node-detail" x="4366" y="84">required: true</text>
+<g id="n-3d85a4d4261d072740061c268c32b776" class="node node-property kind-property">
+<rect x="4216" y="24" width="153" height="86" rx="4" />
+<text class="node-label" x="4226" y="42">常驻会话.编号</text>
+<text class="node-detail" x="4226" y="56">datatype: string</text>
+<text class="node-detail" x="4226" y="70">owner: acp:常驻会话</text>
+<text class="node-detail" x="4226" y="84">required: true</text>
+<text class="node-detail" x="4226" y="98">unique: true</text>
 </g>
-<g id="n-e6ca4bde62e9a84c150ab5aa9b8c351d" class="node node-property kind-property">
-<rect x="4565" y="24" width="160" height="58" rx="4" />
-<text class="node-label" x="4575" y="42">SecretRef.purpose</text>
-<text class="node-detail" x="4575" y="56">datatype: string</text>
-<text class="node-detail" x="4575" y="70">owner: acp:SecretRef</text>
+<g id="n-95fdcff1dbe70d59ace0796ab6514690" class="node node-property kind-property">
+<rect x="4397" y="24" width="153" height="72" rx="4" />
+<text class="node-label" x="4407" y="42">成员关系.created_at</text>
+<text class="node-detail" x="4407" y="56">datatype: datetime</text>
+<text class="node-detail" x="4407" y="70">owner: acp:成员关系</text>
+<text class="node-detail" x="4407" y="84">required: true</text>
 </g>
-<g id="n-187c027354e8f29bea3ba9cb9b85c17e" class="node node-property kind-property">
-<rect x="4753" y="24" width="160" height="72" rx="4" />
-<text class="node-label" x="4763" y="42">SecretRef.reference</text>
-<text class="node-detail" x="4763" y="56">datatype: string</text>
-<text class="node-detail" x="4763" y="70">owner: acp:SecretRef</text>
-<text class="node-detail" x="4763" y="84">required: true</text>
+<g id="n-a40fc65673c51c597da72283824fcd70" class="node node-property kind-property">
+<rect x="4578" y="24" width="251" height="86" rx="4" />
+<text class="node-label" x="4588" y="42">成员关系.role</text>
+<text class="node-detail" x="4588" y="56">datatype: acp:成员关系角色</text>
+<text class="node-detail" x="4588" y="70">owner: acp:成员关系</text>
+<text class="node-detail" x="4588" y="84">required: true</text>
+<text class="node-detail" x="4588" y="98">enum: OWNER|ADMIN|OPERATOR|VIEWER</text>
 </g>
-<g id="n-541a34f48e50f155d2c1de0524122096" class="node node-property kind-property">
-<rect x="4941" y="24" width="223" height="86" rx="4" />
-<text class="node-label" x="4951" y="42">SecretRef.scheme</text>
-<text class="node-detail" x="4951" y="56">datatype: acp:SecretRefScheme</text>
-<text class="node-detail" x="4951" y="70">owner: acp:SecretRef</text>
-<text class="node-detail" x="4951" y="84">required: true</text>
-<text class="node-detail" x="4951" y="98">enum: ENV|FILE</text>
+<g id="n-2a047acd93bb845a7a3943b00dadcb99" class="node node-property kind-property">
+<rect x="4857" y="24" width="153" height="72" rx="4" />
+<text class="node-label" x="4867" y="42">成员关系.user_id</text>
+<text class="node-detail" x="4867" y="56">datatype: string</text>
+<text class="node-detail" x="4867" y="70">owner: acp:成员关系</text>
+<text class="node-detail" x="4867" y="84">required: true</text>
 </g>
-<g id="n-4e1d03a817c5014d13d661f0808675dc" class="node node-property kind-property">
-<rect x="5192" y="24" width="139" height="86" rx="4" />
-<text class="node-label" x="5202" y="42">Sender.id</text>
-<text class="node-detail" x="5202" y="56">datatype: string</text>
-<text class="node-detail" x="5202" y="70">owner: acp:Sender</text>
-<text class="node-detail" x="5202" y="84">required: true</text>
-<text class="node-detail" x="5202" y="98">unique: true</text>
+<g id="n-03375c595252b9465a5bd6fe2afb40fb" class="node node-property kind-property">
+<rect x="5038" y="24" width="167" height="72" rx="4" />
+<text class="node-label" x="5048" y="42">成员关系.workspace_id</text>
+<text class="node-detail" x="5048" y="56">datatype: string</text>
+<text class="node-detail" x="5048" y="70">owner: acp:成员关系</text>
+<text class="node-detail" x="5048" y="84">required: true</text>
 </g>
-<g id="n-7a53ed2f4cbe4ac654155e5623facb07" class="node node-property kind-property">
-<rect x="5359" y="24" width="139" height="58" rx="4" />
-<text class="node-label" x="5369" y="42">User.display_name</text>
-<text class="node-detail" x="5369" y="56">datatype: string</text>
-<text class="node-detail" x="5369" y="70">owner: acp:User</text>
+<g id="n-6403c824ba83a78d430afe0f16584bb4" class="node node-property kind-property">
+<rect x="5233" y="24" width="132" height="86" rx="4" />
+<text class="node-label" x="5243" y="42">环境.编号</text>
+<text class="node-detail" x="5243" y="56">datatype: string</text>
+<text class="node-detail" x="5243" y="70">owner: acp:环境</text>
+<text class="node-detail" x="5243" y="84">required: true</text>
+<text class="node-detail" x="5243" y="98">unique: true</text>
 </g>
-<g id="n-f9db4728052ff9be15878f6f8e5d2f69" class="node node-property kind-property">
-<rect x="5526" y="24" width="132" height="72" rx="4" />
-<text class="node-label" x="5536" y="42">User.email</text>
-<text class="node-detail" x="5536" y="56">datatype: string</text>
-<text class="node-detail" x="5536" y="70">owner: acp:User</text>
-<text class="node-detail" x="5536" y="84">required: true</text>
+<g id="n-2108bfbf6efd77a3cb8e4e9321e0e282" class="node node-property kind-property">
+<rect x="5393" y="24" width="139" height="58" rx="4" />
+<text class="node-label" x="5403" y="42">用户.display_name</text>
+<text class="node-detail" x="5403" y="56">datatype: string</text>
+<text class="node-detail" x="5403" y="70">owner: acp:用户</text>
 </g>
-<g id="n-36e2576149da9adf9acbdacf9f28f1c6" class="node node-property kind-property">
-<rect x="5686" y="24" width="132" height="86" rx="4" />
-<text class="node-label" x="5696" y="42">User.id</text>
-<text class="node-detail" x="5696" y="56">datatype: string</text>
-<text class="node-detail" x="5696" y="70">owner: acp:User</text>
-<text class="node-detail" x="5696" y="84">required: true</text>
-<text class="node-detail" x="5696" y="98">unique: true</text>
+<g id="n-242702ea4609b5852890ba7709de710a" class="node node-property kind-property">
+<rect x="5560" y="24" width="132" height="72" rx="4" />
+<text class="node-label" x="5570" y="42">用户.email</text>
+<text class="node-detail" x="5570" y="56">datatype: string</text>
+<text class="node-detail" x="5570" y="70">owner: acp:用户</text>
+<text class="node-detail" x="5570" y="84">required: true</text>
 </g>
-<g id="n-2076cfbb450671dcc73c495cd0201b23" class="node node-property kind-property">
-<rect x="5846" y="24" width="202" height="86" rx="4" />
-<text class="node-label" x="5856" y="42">WebhookEndpoint.id</text>
-<text class="node-detail" x="5856" y="56">datatype: string</text>
-<text class="node-detail" x="5856" y="70">owner: acp:WebhookEndpoint</text>
-<text class="node-detail" x="5856" y="84">required: true</text>
-<text class="node-detail" x="5856" y="98">unique: true</text>
+<g id="n-62e21a37ee75047af6975d74e26239c3" class="node node-property kind-property">
+<rect x="5720" y="24" width="132" height="86" rx="4" />
+<text class="node-label" x="5730" y="42">用户.id</text>
+<text class="node-detail" x="5730" y="56">datatype: string</text>
+<text class="node-detail" x="5730" y="70">owner: acp:用户</text>
+<text class="node-detail" x="5730" y="84">required: true</text>
+<text class="node-detail" x="5730" y="98">unique: true</text>
 </g>
-<g id="n-6a00fba4762a4d67dbf3a6f6d394c5f8" class="node node-property kind-property">
-<rect x="6076" y="24" width="160" height="86" rx="4" />
-<text class="node-label" x="6086" y="42">Workspace.id</text>
-<text class="node-detail" x="6086" y="56">datatype: string</text>
-<text class="node-detail" x="6086" y="70">owner: acp:Workspace</text>
-<text class="node-detail" x="6086" y="84">required: true</text>
-<text class="node-detail" x="6086" y="98">unique: true</text>
+<g id="n-391482f201e7ab2b90e357050491e5ca" class="node node-property kind-property">
+<rect x="5880" y="24" width="132" height="86" rx="4" />
+<text class="node-label" x="5890" y="42">通道.编号</text>
+<text class="node-detail" x="5890" y="56">datatype: string</text>
+<text class="node-detail" x="5890" y="70">owner: acp:通道</text>
+<text class="node-detail" x="5890" y="84">required: true</text>
+<text class="node-detail" x="5890" y="98">unique: true</text>
 </g>
-<g id="n-a93c1181b5b702412e6824ba6e558c44" class="node node-type kind-type">
+<g id="n-0291914d34d023caa75a02ada2361889" class="node node-type kind-type">
 <rect x="24" y="294" width="118" height="72" rx="4" />
-<text class="node-label" x="34" y="312">APIKey</text>
+<text class="node-label" x="34" y="312">API密钥</text>
 <text class="node-detail" x="34" y="326">kind: entity</text>
 <text class="node-detail" x="34" y="340">properties: 7</text>
 <text class="node-detail" x="34" y="354">constraints: 0</text>
 </g>
-<g id="n-5fc653ebe5d5300b1ab401860983fb9c" class="node node-type kind-type">
+<g id="n-551da834c5f465c6ebccb05d70dcbb1b" class="node node-type kind-type">
 <rect x="24" y="422" width="118" height="72" rx="4" />
-<text class="node-label" x="34" y="440">Agent</text>
+<text class="node-label" x="34" y="440">Agent注册项</text>
 <text class="node-detail" x="34" y="454">kind: entity</text>
 <text class="node-detail" x="34" y="468">properties: 1</text>
 <text class="node-detail" x="34" y="482">constraints: 0</text>
 </g>
-<g id="n-1cfa35c75e3a41759ff54ea7abec5e18" class="node node-type kind-type">
-<rect x="24" y="550" width="118" height="72" rx="4" />
-<text class="node-label" x="34" y="568">AgentSession</text>
-<text class="node-detail" x="34" y="582">kind: entity</text>
-<text class="node-detail" x="34" y="596">properties: 1</text>
-<text class="node-detail" x="34" y="610">constraints: 0</text>
-</g>
-<g id="n-4a99a0e649788a29514e406b753ecf26" class="node node-type kind-type">
-<rect x="24" y="166" width="118" height="72" rx="4" />
-<text class="node-label" x="34" y="184">Channel</text>
-<text class="node-detail" x="34" y="198">kind: entity</text>
-<text class="node-detail" x="34" y="212">properties: 1</text>
-<text class="node-detail" x="34" y="226">constraints: 0</text>
-</g>
-<g id="n-de2a0f672716864b45e8cc023be8efd0" class="node node-type kind-type">
-<rect x="170" y="294" width="118" height="72" rx="4" />
-<text class="node-label" x="180" y="312">Environment</text>
-<text class="node-detail" x="180" y="326">kind: entity</text>
-<text class="node-detail" x="180" y="340">properties: 1</text>
-<text class="node-detail" x="180" y="354">constraints: 0</text>
-</g>
-<g id="n-c6bd4b5c7886801fd69201cc1cbf73a4" class="node node-type kind-type">
-<rect x="316" y="294" width="139" height="72" rx="4" />
-<text class="node-label" x="326" y="312">EventSubscription</text>
-<text class="node-detail" x="326" y="326">kind: entity</text>
-<text class="node-detail" x="326" y="340">properties: 1</text>
-<text class="node-detail" x="326" y="354">constraints: 0</text>
-</g>
-<g id="n-2a57c7c9b771e41fa2cb6ad4eeb8f612" class="node node-type kind-type">
+<g id="n-f8b7dbb573e4d7031b1a2eba35069804" class="node node-type kind-type">
 <rect x="24" y="678" width="118" height="72" rx="4" />
-<text class="node-label" x="34" y="696">MCPToken</text>
+<text class="node-label" x="34" y="696">MCP令牌</text>
 <text class="node-detail" x="34" y="710">kind: entity</text>
 <text class="node-detail" x="34" y="724">properties: 7</text>
 <text class="node-detail" x="34" y="738">constraints: 0</text>
 </g>
-<g id="n-757402b9e8caf2229743d66e480ab62f" class="node node-type kind-type">
-<rect x="483" y="294" width="118" height="72" rx="4" />
-<text class="node-label" x="493" y="312">Membership</text>
-<text class="node-detail" x="493" y="326">kind: entity</text>
-<text class="node-detail" x="493" y="340">properties: 4</text>
-<text class="node-detail" x="493" y="354">constraints: 0</text>
+<g id="n-e737c15656c51fb58f0832646432724e" class="node node-type kind-type">
+<rect x="24" y="166" width="118" height="72" rx="4" />
+<text class="node-label" x="34" y="184">Webhook入口</text>
+<text class="node-detail" x="34" y="198">kind: entity</text>
+<text class="node-detail" x="34" y="212">properties: 1</text>
+<text class="node-detail" x="34" y="226">constraints: 0</text>
 </g>
-<g id="n-5e718c73f4c13137de5b582cdeb48460" class="node node-type kind-type">
-<rect x="170" y="422" width="118" height="72" rx="4" />
-<text class="node-label" x="180" y="440">SecretRef</text>
-<text class="node-detail" x="180" y="454">kind: entity</text>
-<text class="node-detail" x="180" y="468">properties: 3</text>
-<text class="node-detail" x="180" y="482">constraints: 0</text>
+<g id="n-acd8d571ff397cd6754d8224f85f084b" class="node node-type kind-type">
+<rect x="170" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="180" y="312">事件订阅</text>
+<text class="node-detail" x="180" y="326">kind: entity</text>
+<text class="node-detail" x="180" y="340">properties: 1</text>
+<text class="node-detail" x="180" y="354">constraints: 0</text>
 </g>
-<g id="n-17b0ffb7e0626893f76e689a91e315da" class="node node-type kind-type">
+<g id="n-2725296732ccecd0c640bf52cf174ba3" class="node node-type kind-type">
 <rect x="170" y="166" width="118" height="72" rx="4" />
-<text class="node-label" x="180" y="184">Sender</text>
+<text class="node-label" x="180" y="184">发件器</text>
 <text class="node-detail" x="180" y="198">kind: entity</text>
 <text class="node-detail" x="180" y="212">properties: 1</text>
 <text class="node-detail" x="180" y="226">constraints: 0</text>
 </g>
-<g id="n-2d4f68e63ae33491073aae214cff48e4" class="node node-type kind-type">
+<g id="n-1c36471ccfaa36976e742031708e1ade" class="node node-type kind-type">
+<rect x="170" y="422" width="118" height="72" rx="4" />
+<text class="node-label" x="180" y="440">密钥引用</text>
+<text class="node-detail" x="180" y="454">kind: entity</text>
+<text class="node-detail" x="180" y="468">properties: 3</text>
+<text class="node-detail" x="180" y="482">constraints: 0</text>
+</g>
+<g id="n-b9bfd77b1316ea43ad26d82e0add8f90" class="node node-type kind-type">
 <rect x="316" y="166" width="118" height="72" rx="4" />
-<text class="node-label" x="326" y="184">User</text>
+<text class="node-label" x="326" y="184">工作区</text>
 <text class="node-detail" x="326" y="198">kind: entity</text>
-<text class="node-detail" x="326" y="212">properties: 3</text>
+<text class="node-detail" x="326" y="212">properties: 1</text>
 <text class="node-detail" x="326" y="226">constraints: 0</text>
 </g>
-<g id="n-6dcf7a3422bd2d3a69827262ea922cc1" class="node node-type kind-type">
-<rect x="462" y="166" width="125" height="72" rx="4" />
-<text class="node-label" x="472" y="184">WebhookEndpoint</text>
+<g id="n-d80697b5d4ed6c5e56178b4b7ce71b9f" class="node node-type kind-type">
+<rect x="24" y="550" width="118" height="72" rx="4" />
+<text class="node-label" x="34" y="568">常驻会话</text>
+<text class="node-detail" x="34" y="582">kind: entity</text>
+<text class="node-detail" x="34" y="596">properties: 1</text>
+<text class="node-detail" x="34" y="610">constraints: 0</text>
+</g>
+<g id="n-909b3bfd0d1758fc3651058eb166369d" class="node node-type kind-type">
+<rect x="316" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="326" y="312">成员关系</text>
+<text class="node-detail" x="326" y="326">kind: entity</text>
+<text class="node-detail" x="326" y="340">properties: 4</text>
+<text class="node-detail" x="326" y="354">constraints: 0</text>
+</g>
+<g id="n-f92e1c3183c19dec82cb4d69e033e115" class="node node-type kind-type">
+<rect x="462" y="294" width="118" height="72" rx="4" />
+<text class="node-label" x="472" y="312">环境</text>
+<text class="node-detail" x="472" y="326">kind: entity</text>
+<text class="node-detail" x="472" y="340">properties: 1</text>
+<text class="node-detail" x="472" y="354">constraints: 0</text>
+</g>
+<g id="n-d41fe86df015fbaa1efa361aaad7e84f" class="node node-type kind-type">
+<rect x="462" y="166" width="118" height="72" rx="4" />
+<text class="node-label" x="472" y="184">用户</text>
 <text class="node-detail" x="472" y="198">kind: entity</text>
-<text class="node-detail" x="472" y="212">properties: 1</text>
+<text class="node-detail" x="472" y="212">properties: 3</text>
 <text class="node-detail" x="472" y="226">constraints: 0</text>
 </g>
-<g id="n-13d3dd2e555343cfa54387d794b493ac" class="node node-type kind-type">
-<rect x="615" y="166" width="118" height="72" rx="4" />
-<text class="node-label" x="625" y="184">Workspace</text>
-<text class="node-detail" x="625" y="198">kind: entity</text>
-<text class="node-detail" x="625" y="212">properties: 1</text>
-<text class="node-detail" x="625" y="226">constraints: 0</text>
+<g id="n-0c637afb5944d30e8360c59b794cb4bb" class="node node-type kind-type">
+<rect x="608" y="166" width="118" height="72" rx="4" />
+<text class="node-label" x="618" y="184">通道</text>
+<text class="node-detail" x="618" y="198">kind: entity</text>
+<text class="node-detail" x="618" y="212">properties: 1</text>
+<text class="node-detail" x="618" y="226">constraints: 0</text>
 </g>
 </g>
 </svg>

@@ -1,30 +1,31 @@
-// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 生成文件，勿手改：python3 modeling/onto_export.py
 // 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
-// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+// 命名：类型/关系/枚举/实体/过程/状态用中文；类属性名保留 API 契约字段名
+// 校验：make ontology-check；渲染：make ontology
 namespace acp
 
 // ── 静态本体：资源类 ──
-enum SupervisionStateCompletedBy { AGENT, HUMAN }
-enum AnomalyKind { RESPONSE_TIMEOUT, RESPONSE_DUPLICATE }
-enum AnomalyAction { NOTIFY, CANCEL, NUDGE, ESCALATE, NONE }
-enum EscalationKind { BLOCKER, HEARTBEAT, LOOP, QUESTION, PERMISSION }
-enum EscalationStatus { OPEN, NOTIFYING, AWAITING_REPLY, NUDGED, RESOLVED, EXPIRED, CANCELLED }
-enum EscalationResolution { COMPLETED, SUPERSEDED, EXPIRED, CANCELLED, RESOLVED }
-enum EscalationNotificationStatus { PENDING, SENT, FAILED }
-enum ApprovalKind { PERMISSION, ESCALATION_DECISION, DESTRUCTIVE_ACTION }
-enum ApprovalStatus { PENDING, APPROVED, DENIED, EXPIRED, CANCELLED }
-// 外部引用（完整定义在 acp.onto）
-type Plugin {
-  id: string! @key
+enum 监督运行态完成方 { AGENT, HUMAN }
+enum 异常种类 { RESPONSE_TIMEOUT, RESPONSE_DUPLICATE }
+enum 异常动作 { NOTIFY, CANCEL, NUDGE, ESCALATE, NONE }
+enum 升级种类 { BLOCKER, HEARTBEAT, LOOP, QUESTION, PERMISSION }
+enum 升级状态 { OPEN, NOTIFYING, AWAITING_REPLY, NUDGED, RESOLVED, EXPIRED, CANCELLED }
+enum 升级处理结论 { COMPLETED, SUPERSEDED, EXPIRED, CANCELLED, RESOLVED }
+enum 升级通知状态 { PENDING, SENT, FAILED }
+enum 审批种类 { PERMISSION, ESCALATION_DECISION, DESTRUCTIVE_ACTION }
+enum 审批状态 { PENDING, APPROVED, DENIED, EXPIRED, CANCELLED }
+// 外部引用（完整定义在 acp.onto）：Plugin
+type 模块插件 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type AgentSession {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：AgentSession
+type 常驻会话 {
+  编号: string! @key
 }
 
-// supervision · docs/03-domain-model.md §7 SupervisionPolicy
-type SupervisionPolicy {
+// supervision · SupervisionPolicy · docs/03-domain-model.md §7 SupervisionPolicy
+type 监督策略 {
   enabled: bool!
   classify_after_seconds: int!
   max_nudges: int!
@@ -40,38 +41,38 @@ type SupervisionPolicy {
   nudge_append: string?
 }
 
-// supervision · docs/03-domain-model.md §7 SupervisionState
-type SupervisionState {
+// supervision · SupervisionState · docs/03-domain-model.md §7 SupervisionState
+type 监督运行态 {
   held: bool!
   episode_id: string?
   nudge_count: int!
   last_report_sig: string?
   last_evaluated_at: datetime?
   completed_at: datetime?
-  completed_by: SupervisionStateCompletedBy?
+  completed_by: 监督运行态完成方?
   completion_summary: string?
   completion_pending_turn_id: string?
 }
 
-// supervision · docs/03-domain-model.md §7 Anomaly
-type Anomaly {
+// supervision · Anomaly · docs/03-domain-model.md §7 Anomaly
+type 异常 {
   id: string! @key
-  kind: AnomalyKind!
+  kind: 异常种类!
   session_id: string!
   turn_id: string?
   detail: json?
-  action: AnomalyAction?
+  action: 异常动作?
   detected_at: datetime!
   resolved_at: datetime?
 }
 
-// supervision · docs/03-domain-model.md §7 Escalation
-type Escalation {
+// supervision · Escalation · docs/03-domain-model.md §7 Escalation
+type 升级 {
   id: string! @key
   session_id: string!
-  kind: EscalationKind!
-  status: EscalationStatus!
-  resolution: EscalationResolution?
+  kind: 升级种类!
+  status: 升级状态!
+  resolution: 升级处理结论?
   reason: string?
   question: string?
   token: string?
@@ -82,26 +83,26 @@ type Escalation {
   resolved_at: datetime?
 }
 
-// supervision · docs/05-mechanisms.md §5.6
-type EscalationNotification {
+// supervision · EscalationNotification · docs/05-mechanisms.md §5.6
+type 升级通知 {
   id: string! @key
   escalation_id: string!
   channel: string!
   target: string?
   provider_message_id: string?
   thread_anchor: string?
-  status: EscalationNotificationStatus!
+  status: 升级通知状态!
   error: string?
 }
 
-// supervision · docs/03-domain-model.md §7 Approval
-type Approval {
+// supervision · Approval · docs/03-domain-model.md §7 Approval
+type 审批 {
   id: string! @key
   session_id: string!
   turn_id: string?
-  kind: ApprovalKind!
+  kind: 审批种类!
   request: json!
-  status: ApprovalStatus!
+  status: 审批状态!
   decided_by: string?
   decided_at: datetime?
   expires_at: datetime!
@@ -109,22 +110,22 @@ type Approval {
 
 // ── 静态本体：关系（from:to → src/dst） ──
 // R-SESSION-POLICY composition · 每个会话一份监督策略；默认关闭。
-relation supervises: AgentSession -> SupervisionPolicy { src: 0..1, dst: 0..1 }
+relation 监督: 常驻会话 -> 监督策略 { src: 0..1, dst: 0..1 }
 
 // R-SESSION-SSTATE composition · 每个会话一份监督运行态；只落 DB。
-relation tracks: AgentSession -> SupervisionState { src: 0..1, dst: 0..1 }
+relation 跟踪: 常驻会话 -> 监督运行态 { src: 0..1, dst: 0..1 }
 
 // R-SESSION-APPROVAL composition · 回合内的权限请求变成审批资源。
-relation requests: AgentSession -> Approval { src: 0..*, dst: 1..1 }
+relation 请求: 常驻会话 -> 审批 { src: 0..*, dst: 1..1 }
 
 // R-SESSION-ESCALATION composition · 同一会话同一时刻最多一个 open/awaiting_reply 升级。
-relation opens: AgentSession -> Escalation { src: 0..*, dst: 1..1 }
+relation 打开: 常驻会话 -> 升级 { src: 0..*, dst: 1..1 }
 
 // R-SESSION-ANOMALY composition · 确定性异常检测按会话记录；超时/重复命中产生 anomaly.detected。
-relation detects: AgentSession -> Anomaly { src: 0..*, dst: 1..1 }
+relation 检测出: 常驻会话 -> 异常 { src: 0..*, dst: 1..1 }
 
 // R-ESC-NOTIF composition · 升级按 notify_order 逐通道投递并记录。
-relation notifies: Escalation -> EscalationNotification { src: 0..*, dst: 1..1 }
+relation 通知: 升级 -> 升级通知 { src: 0..*, dst: 1..1 }
 
 // R-POLICY-PLUGIN reference · 策略的 modules.notifiers 可选择已注册 notifier 插件；不得安装或改入口。
-relation selects_notifier: SupervisionPolicy -> Plugin { src: 0..*, dst: 0..* }
+relation 选择通知器: 监督策略 -> 模块插件 { src: 0..*, dst: 0..* }

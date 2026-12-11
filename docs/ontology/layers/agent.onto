@@ -1,27 +1,28 @@
-// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 生成文件，勿手改：python3 modeling/onto_export.py
 // 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
-// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+// 命名：类型/关系/枚举/实体/过程/状态用中文；类属性名保留 API 契约字段名
+// 校验：make ontology-check；渲染：make ontology
 namespace acp
 
 // ── 静态本体：资源类 ──
-enum AgentAccessMode { MANAGED, GATEWAY, BOTH }
-enum AgentStatus { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
-enum PluginKind { CHANNEL, NOTIFIER }
-enum PluginIntegration { BUILTIN, SOURCE, PROCESS }
-enum PluginProtocol { ACP_CHANNEL_1, ACP_SENTINEL_NOTIFIER_1 }
-enum PluginStatus { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
-// 外部引用（完整定义在 acp.onto）
-type Workspace {
-  id: string! @key
+enum Agent注册项访问模式 { MANAGED, GATEWAY, BOTH }
+enum Agent注册项状态 { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
+enum 模块插件种类 { CHANNEL, NOTIFIER }
+enum 模块插件集成 { BUILTIN, SOURCE, PROCESS }
+enum 模块插件协议 { ACP_CHANNEL_1, ACP_SENTINEL_NOTIFIER_1 }
+enum 模块插件状态 { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
+// 外部引用（完整定义在 acp.onto）：Workspace
+type 工作区 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type Environment {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：Environment
+type 环境 {
+  编号: string! @key
 }
 
-// agent · docs/03-domain-model.md §3 Agent
-type Agent {
+// agent · Agent · docs/03-domain-model.md §3 Agent
+type Agent注册项 {
   id: string! @key
   key: string!
   name: string!
@@ -32,105 +33,105 @@ type Agent {
   env_block: list<string>?
   auth_ref: string?
   capabilities: json?
-  access_mode: AgentAccessMode!
-  status: AgentStatus!
+  access_mode: Agent注册项访问模式!
+  status: Agent注册项状态!
   last_error: string?
 }
 
-// agent · docs/03-domain-model.md §3 Plugin
-type Plugin {
+// agent · Plugin · docs/03-domain-model.md §3 Plugin
+type 模块插件 {
   key: string!
-  kind: PluginKind!
-  integration: PluginIntegration!
+  kind: 模块插件种类!
+  integration: 模块插件集成!
   version: string!
-  protocol: PluginProtocol?
+  protocol: 模块插件协议?
   entrypoint: list<string>?
   platforms: list<string>?
   capabilities: json?
   config_schema: string?
   limits: json?
-  status: PluginStatus!
+  status: 模块插件状态!
   enabled: bool!
 }
 
-// 外部引用（完整定义在 acp.onto）
-type AgentSession {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：AgentSession
+type 常驻会话 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type Trigger {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：Trigger
+type 触发器 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type Channel {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：Channel
+type 通道 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type SupervisionPolicy {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：SupervisionPolicy
+type 监督策略 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type SecretRef {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：SecretRef
+type 密钥引用 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type PlaybookItem {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：PlaybookItem
+type 编排项设计提案 {
+  编号: string! @key
 }
 
 // ── 静态本体：关系（from:to → src/dst） ──
 // R-WS-ENV composition · 一个工作区可有多个环境；环境随工作区删除而失效。
-relation has: Workspace -> Environment { src: 0..*, dst: 1..1 }
+relation 拥有: 工作区 -> 环境 { src: 0..*, dst: 1..1 }
 
 // R-ENV-SECRET association · 每个环境独立密钥命名空间；引用不跨环境解析。
-relation namespaces: Environment -> SecretRef { src: 0..*, dst: 1..1 }
+relation 归属命名空间: 环境 -> 密钥引用 { src: 0..*, dst: 1..1 }
 
 // R-WS-AGENT composition · Agent 注册项属于工作区。
-relation registers: Workspace -> Agent { src: 0..*, dst: 1..1 }
+relation 注册: 工作区 -> Agent注册项 { src: 0..*, dst: 1..1 }
 
 // R-ENV-AGENT association · Agent 注册项同样受环境作用域约束。
-relation scopes: Environment -> Agent { src: 0..*, dst: 1..1 }
+relation 限定范围: 环境 -> Agent注册项 { src: 0..*, dst: 1..1 }
 
 // R-WS-PLUGIN composition · 模块插件由管理员在工作区注册。
-relation registers: Workspace -> Plugin { src: 0..*, dst: 1..1 }
+relation 注册: 工作区 -> 模块插件 { src: 0..*, dst: 1..1 }
 
 // R-WS-SESSION composition · 工作区拥有常驻会话。
-relation owns: Workspace -> AgentSession { src: 0..*, dst: 1..1 }
+relation 归属: 工作区 -> 常驻会话 { src: 0..*, dst: 1..1 }
 
 // R-ENV-SESSION association · 会话只在所属环境节点运行，永不跨环境迁移。
-relation isolates: Environment -> AgentSession { src: 0..*, dst: 1..1 }
+relation 隔离: 环境 -> 常驻会话 { src: 0..*, dst: 1..1 }
 
 // R-AGENT-SESSION association · 一个 Agent 注册项可实例化多个会话；agent 一经绑定不可热切。
-relation instantiates: Agent -> AgentSession { src: 0..*, dst: 1..1 }
+relation 实例化: Agent注册项 -> 常驻会话 { src: 0..*, dst: 1..1 }
 
 // R-SESSION-POLICY composition · 每个会话一份监督策略；默认关闭。
-relation supervises: AgentSession -> SupervisionPolicy { src: 0..1, dst: 0..1 }
+relation 监督: 常驻会话 -> 监督策略 { src: 0..1, dst: 0..1 }
 
 // R-CHANNEL-PLUGIN reference · Channel 引用已注册的 channel 插件。
-relation uses: Channel -> Plugin { src: 0..1, dst: 0..* }
+relation 使用: 通道 -> 模块插件 { src: 0..1, dst: 0..* }
 
 // R-SESSION-TRIGGER association · target.kind=session 的触发器向既有会话注入回合。
-relation schedules: AgentSession -> Trigger { src: 0..*, dst: 1..1 }
+relation 调度: 常驻会话 -> 触发器 { src: 0..*, dst: 1..1 }
 
 // R-AGENT-TRIGGER association · target.kind=ephemeral 的触发器每次新建一次性会话。
-relation instantiates: Agent -> Trigger { src: 0..*, dst: 1..1 }
+relation 实例化: Agent注册项 -> 触发器 { src: 0..*, dst: 1..1 }
 
 // R-AGENT-SECRET reference · Agent 凭据经 secret_ref 注入，不进 argv/响应。
-relation authenticates: Agent -> SecretRef { src: 0..*, dst: 0..1 }
+relation 认证为: Agent注册项 -> 密钥引用 { src: 0..*, dst: 0..1 }
 
 // R-CHANNEL-SECRET reference · 通道凭据经 credential_ref 加密注入。
-relation authenticates: Channel -> SecretRef { src: 0..*, dst: 0..1 }
+relation 认证为: 通道 -> 密钥引用 { src: 0..*, dst: 0..1 }
 
 // R-POLICY-PLUGIN reference · 策略的 modules.notifiers 可选择已注册 notifier 插件；不得安装或改入口。
-relation selects_notifier: SupervisionPolicy -> Plugin { src: 0..*, dst: 0..* }
+relation 选择通知器: 监督策略 -> 模块插件 { src: 0..*, dst: 0..* }
 
 // R-PLAYBOOK-ITEM-AGENT association · item 可选择已配置 Agent；不注册新 agent、不修改 agent 定义。
-relation selects: PlaybookItem -> Agent { src: 0..1, dst: 0..* }
+relation 选择: 编排项设计提案 -> Agent注册项 { src: 0..1, dst: 0..* }
 
 // R-PLAYBOOK-ITEM-SESSION association · item 复用已有会话，或用已配置 Agent 创建后绑定会话。
-relation targets: PlaybookItem -> AgentSession { src: 0..1, dst: 0..* }
+relation 指向: 编排项设计提案 -> 常驻会话 { src: 0..1, dst: 0..* }

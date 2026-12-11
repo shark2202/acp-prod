@@ -1,65 +1,66 @@
-// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 生成文件，勿手改：python3 modeling/onto_export.py
 // 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
-// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+// 命名：类型/关系/枚举/实体/过程/状态用中文；类属性名保留 API 契约字段名
+// 校验：make ontology-check；渲染：make ontology
 namespace acp
 
 // ── 静态本体：资源类 ──
-enum ChannelDirection { BIDIRECTIONAL, OUTBOUND_ONLY }
-enum ChannelStatus { RUNNING, STOPPED, FAILED }
-enum ChannelBindingDirection { INBOUND, OUTBOUND, BOTH }
-enum ChannelBindingStatus { ACTIVE, PAUSED, ERROR }
-// 外部引用（完整定义在 acp.onto）
-type Plugin {
-  id: string! @key
+enum 通道方向 { BIDIRECTIONAL, OUTBOUND_ONLY }
+enum 通道状态 { RUNNING, STOPPED, FAILED }
+enum 通道绑定方向 { INBOUND, OUTBOUND, BOTH }
+enum 通道绑定状态 { ACTIVE, PAUSED, ERROR }
+// 外部引用（完整定义在 acp.onto）：Plugin
+type 模块插件 {
+  编号: string! @key
 }
 
-// 外部引用（完整定义在 acp.onto）
-type AgentSession {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：AgentSession
+type 常驻会话 {
+  编号: string! @key
 }
 
-// channel · docs/03-domain-model.md §6 Channel
-type Channel {
+// channel · Channel · docs/03-domain-model.md §6 Channel
+type 通道 {
   id: string! @key
   kind: string!
   name: string!
   plugin: string!
   plugin_version: string!
   config: json?
-  direction: ChannelDirection!
+  direction: 通道方向!
   credential_ref: string?
-  status: ChannelStatus!
+  status: 通道状态!
   health: json?
   capabilities: json?
 }
 
-// channel · docs/03-domain-model.md §6 ChannelBinding
-type ChannelBinding {
+// channel · ChannelBinding · docs/03-domain-model.md §6 ChannelBinding
+type 通道绑定 {
   id: string! @key
   channel_id: string!
   session_id: string!
   target: json!
-  direction: ChannelBindingDirection!
-  status: ChannelBindingStatus!
+  direction: 通道绑定方向!
+  status: 通道绑定状态!
   allowlist: list<string>?
   last_inbound_at: datetime?
   last_outbound_at: datetime?
 }
 
-// 外部引用（完整定义在 acp.onto）
-type SecretRef {
-  id: string! @key
+// 外部引用（完整定义在 acp.onto）：SecretRef
+type 密钥引用 {
+  编号: string! @key
 }
 
 // ── 静态本体：关系（from:to → src/dst） ──
 // R-SESSION-BINDING composition · 一个会话可绑定多个通道目标（如 Web + Slack）。
-relation binds: AgentSession -> ChannelBinding { src: 0..*, dst: 1..1 }
+relation 绑定到: 常驻会话 -> 通道绑定 { src: 0..*, dst: 1..1 }
 
 // R-CHANNEL-BINDING composition · 通道实例服务多个绑定；目标重复绑定替换旧绑定。
-relation serves: Channel -> ChannelBinding { src: 0..*, dst: 1..1 }
+relation 服务于: 通道 -> 通道绑定 { src: 0..*, dst: 1..1 }
 
 // R-CHANNEL-PLUGIN reference · Channel 引用已注册的 channel 插件。
-relation uses: Channel -> Plugin { src: 0..1, dst: 0..* }
+relation 使用: 通道 -> 模块插件 { src: 0..1, dst: 0..* }
 
 // R-CHANNEL-SECRET reference · 通道凭据经 credential_ref 加密注入。
-relation authenticates: Channel -> SecretRef { src: 0..*, dst: 0..1 }
+relation 认证为: 通道 -> 密钥引用 { src: 0..*, dst: 0..1 }

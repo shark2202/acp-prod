@@ -1,103 +1,104 @@
-// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 生成文件，勿手改：python3 modeling/onto_export.py
 // 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
-// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+// 命名：类型/关系/枚举/实体/过程/状态用中文；类属性名保留 API 契约字段名
+// 校验：make ontology-check；渲染：make ontology
 namespace acp
 
 // ── 静态本体：资源类 ──
-enum WorkspacePlan { FREE, PRO, ENTERPRISE }
-enum EnvironmentMode { DEV, TEST, UAT, PROD }
-enum EnvironmentStatus { ACTIVE, ARCHIVED }
-enum MembershipRole { OWNER, ADMIN, OPERATOR, VIEWER }
-enum MCPTokenPreset { MCP_SELF, MCP_OPERATOR, MCP_ADMIN }
-enum MCPTokenStatus { ACTIVE, REVOKED, EXPIRED }
-enum AgentAccessMode { MANAGED, GATEWAY, BOTH }
-enum AgentStatus { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
-enum PluginKind { CHANNEL, NOTIFIER }
-enum PluginIntegration { BUILTIN, SOURCE, PROCESS }
-enum PluginProtocol { ACP_CHANNEL_1, ACP_SENTINEL_NOTIFIER_1 }
-enum PluginStatus { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
-enum AgentSessionStatus { PROVISIONING, IDLE, RUNNING, WAITING, SUSPENDED, FAILED, CLOSED }
-enum AgentSessionMode { MANAGED, GATEWAY }
-enum AgentSessionWaitReason { ASK_USER, PERMISSION, CHANNEL_REPLY, SUPERVISION, EMPTY }
-enum AgentSessionPermissionPolicy { APPROVE_ALL, APPROVE_READS, DENY_ALL }
-enum TurnStatus { QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED }
-enum TurnSource { API, WEB, TRIGGER, WEBHOOK, CHANNEL, EMAIL, SUPERVISION, SUPERVISION_REPLY, APPROVAL_REPLY }
-enum TriggerType { SCHEDULE, WEBHOOK, MANUAL }
-enum TriggerPayloadMode { JSON_BLOCK, TEMPLATE_ONLY, RAW }
-enum TriggerMisfirePolicy { SKIP, RUN_ONCE, RUN_ALL }
-enum TriggerRunStatus { QUEUED, INJECTED, SKIPPED, FAILED, COMPLETED }
-enum WebhookEndpointStatus { ACTIVE, PAUSED, DISABLED }
-enum WebhookDeliveryStatus { RECEIVED, VERIFIED, REJECTED, DUPLICATE, MATCHED, NO_MATCH, FAILED }
-enum SenderType { EMAIL, WEBHOOK }
-enum SenderStatus { ACTIVE, VERIFIED, FAILED, DISABLED }
-enum SenderPoolType { EMAIL, WEBHOOK }
-enum SenderPoolPolicy { ROUND_ROBIN, WEIGHTED, LEAST_USED }
-enum MessageKind { EMAIL, WEBHOOK }
-enum MessageStatus { ACCEPTED, RESERVED, SENDING, SENT, DELIVERED, RETRYING, FAILED, SUPPRESSED, DUPLICATE, QUOTA_EXCEEDED, BOUNCED, COMPLAINED }
-enum SuppressionReason { HARD_BOUNCE, COMPLAINT, MANUAL, UNSUBSCRIBE }
-enum ChannelDirection { BIDIRECTIONAL, OUTBOUND_ONLY }
-enum ChannelStatus { RUNNING, STOPPED, FAILED }
-enum ChannelBindingDirection { INBOUND, OUTBOUND, BOTH }
-enum ChannelBindingStatus { ACTIVE, PAUSED, ERROR }
-enum SupervisionStateCompletedBy { AGENT, HUMAN }
-enum AnomalyKind { RESPONSE_TIMEOUT, RESPONSE_DUPLICATE }
-enum AnomalyAction { NOTIFY, CANCEL, NUDGE, ESCALATE, NONE }
-enum EscalationKind { BLOCKER, HEARTBEAT, LOOP, QUESTION, PERMISSION }
-enum EscalationStatus { OPEN, NOTIFYING, AWAITING_REPLY, NUDGED, RESOLVED, EXPIRED, CANCELLED }
-enum EscalationResolution { COMPLETED, SUPERSEDED, EXPIRED, CANCELLED, RESOLVED }
-enum EscalationNotificationStatus { PENDING, SENT, FAILED }
-enum ApprovalKind { PERMISSION, ESCALATION_DECISION, DESTRUCTIVE_ACTION }
-enum ApprovalStatus { PENDING, APPROVED, DENIED, EXPIRED, CANCELLED }
-enum EventSubscriptionStatus { ACTIVE, PAUSED, DISABLED }
-enum AuditLogSurface { FILE, API, MCP, CLI, WS }
-enum AuditLogResult { OK, REJECTED, ERROR }
-enum ConfigGenerationProvider { FILE, DB }
-enum ConfigGenerationSurface { FILE, API, MCP }
-enum ConfigGenerationStatus { APPLIED, REJECTED, CONFLICT, WRITEBACK_PENDING }
-enum SecretRefScheme { ENV, FILE }
-enum PlaybookRuntime { PYTHON }
-enum PlaybookTargetPolicy { EXISTING_SESSIONS, CONFIGURED_AGENTS }
-enum PlaybookVersionStatus { INSTALLED, ENABLED, DISABLED, REVOKED }
-enum PlaybookRunStatus { QUEUED, LOADING, RUNNING, COMPLETED, FAILED, STOPPED, UNSUPPORTED }
-enum PlaybookItemStatus { PENDING, DISPATCHED, SUCCEEDED, FAILED, WAITING, DEADLETTER }
-// tenancy · docs/03-domain-model.md §2 Workspace
-type Workspace {
+enum 工作区计费计划 { FREE, PRO, ENTERPRISE }
+enum 环境模式 { DEV, TEST, UAT, PROD }
+enum 环境状态 { ACTIVE, ARCHIVED }
+enum 成员关系角色 { OWNER, ADMIN, OPERATOR, VIEWER }
+enum MCP令牌预设 { MCP_SELF, MCP_OPERATOR, MCP_ADMIN }
+enum MCP令牌状态 { ACTIVE, REVOKED, EXPIRED }
+enum Agent注册项访问模式 { MANAGED, GATEWAY, BOTH }
+enum Agent注册项状态 { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
+enum 模块插件种类 { CHANNEL, NOTIFIER }
+enum 模块插件集成 { BUILTIN, SOURCE, PROCESS }
+enum 模块插件协议 { ACP_CHANNEL_1, ACP_SENTINEL_NOTIFIER_1 }
+enum 模块插件状态 { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
+enum 常驻会话状态 { PROVISIONING, IDLE, RUNNING, WAITING, SUSPENDED, FAILED, CLOSED }
+enum 常驻会话模式 { MANAGED, GATEWAY }
+enum 常驻会话等待原因 { ASK_USER, PERMISSION, CHANNEL_REPLY, SUPERVISION, EMPTY }
+enum 常驻会话权限策略 { APPROVE_ALL, APPROVE_READS, DENY_ALL }
+enum 回合状态 { QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED }
+enum 回合来源 { API, WEB, TRIGGER, WEBHOOK, CHANNEL, EMAIL, SUPERVISION, SUPERVISION_REPLY, APPROVAL_REPLY }
+enum 触发器类型 { SCHEDULE, WEBHOOK, MANUAL }
+enum 触发器载荷模式 { JSON_BLOCK, TEMPLATE_ONLY, RAW }
+enum 触发器错过策略 { SKIP, RUN_ONCE, RUN_ALL }
+enum 触发器运行记录状态 { QUEUED, INJECTED, SKIPPED, FAILED, COMPLETED }
+enum Webhook入口状态 { ACTIVE, PAUSED, DISABLED }
+enum Webhook投递状态 { RECEIVED, VERIFIED, REJECTED, DUPLICATE, MATCHED, NO_MATCH, FAILED }
+enum 发件器类型 { EMAIL, WEBHOOK }
+enum 发件器状态 { ACTIVE, VERIFIED, FAILED, DISABLED }
+enum 发件器池类型 { EMAIL, WEBHOOK }
+enum 发件器池策略 { ROUND_ROBIN, WEIGHTED, LEAST_USED }
+enum 出站消息种类 { EMAIL, WEBHOOK }
+enum 出站消息状态 { ACCEPTED, RESERVED, SENDING, SENT, DELIVERED, RETRYING, FAILED, SUPPRESSED, DUPLICATE, QUOTA_EXCEEDED, BOUNCED, COMPLAINED }
+enum 抑制项原因 { HARD_BOUNCE, COMPLAINT, MANUAL, UNSUBSCRIBE }
+enum 通道方向 { BIDIRECTIONAL, OUTBOUND_ONLY }
+enum 通道状态 { RUNNING, STOPPED, FAILED }
+enum 通道绑定方向 { INBOUND, OUTBOUND, BOTH }
+enum 通道绑定状态 { ACTIVE, PAUSED, ERROR }
+enum 监督运行态完成方 { AGENT, HUMAN }
+enum 异常种类 { RESPONSE_TIMEOUT, RESPONSE_DUPLICATE }
+enum 异常动作 { NOTIFY, CANCEL, NUDGE, ESCALATE, NONE }
+enum 升级种类 { BLOCKER, HEARTBEAT, LOOP, QUESTION, PERMISSION }
+enum 升级状态 { OPEN, NOTIFYING, AWAITING_REPLY, NUDGED, RESOLVED, EXPIRED, CANCELLED }
+enum 升级处理结论 { COMPLETED, SUPERSEDED, EXPIRED, CANCELLED, RESOLVED }
+enum 升级通知状态 { PENDING, SENT, FAILED }
+enum 审批种类 { PERMISSION, ESCALATION_DECISION, DESTRUCTIVE_ACTION }
+enum 审批状态 { PENDING, APPROVED, DENIED, EXPIRED, CANCELLED }
+enum 事件订阅状态 { ACTIVE, PAUSED, DISABLED }
+enum 审计日志对外面 { FILE, API, MCP, CLI, WS }
+enum 审计日志结果 { OK, REJECTED, ERROR }
+enum 配置代提供方 { FILE, DB }
+enum 配置代对外面 { FILE, API, MCP }
+enum 配置代状态 { APPLIED, REJECTED, CONFLICT, WRITEBACK_PENDING }
+enum 密钥引用方案 { ENV, FILE }
+enum 编排手册设计提案运行时 { PYTHON }
+enum 编排手册设计提案目标策略 { EXISTING_SESSIONS, CONFIGURED_AGENTS }
+enum 编排手册版本设计提案状态 { INSTALLED, ENABLED, DISABLED, REVOKED }
+enum 编排运行设计提案状态 { QUEUED, LOADING, RUNNING, COMPLETED, FAILED, STOPPED, UNSUPPORTED }
+enum 编排项设计提案状态 { PENDING, DISPATCHED, SUCCEEDED, FAILED, WAITING, DEADLETTER }
+// tenancy · Workspace · docs/03-domain-model.md §2 Workspace
+type 工作区 {
   id: string! @key
   name: string!
-  plan: WorkspacePlan!
+  plan: 工作区计费计划!
   data_region: string?
   created_at: datetime!
 }
 
-// tenancy · docs/03-domain-model.md §2 Environment
-type Environment {
+// tenancy · Environment · docs/03-domain-model.md §2 Environment
+type 环境 {
   id: string! @key
   workspace_id: string!
-  mode: EnvironmentMode!
+  mode: 环境模式!
   name: string!
   is_production: bool!
   data_region: string?
-  status: EnvironmentStatus!
+  status: 环境状态!
   created_at: datetime!
 }
 
-// identity · docs/03-domain-model.md §2 User / Membership
-type User {
+// identity · User · docs/03-domain-model.md §2 User / Membership
+type 用户 {
   id: string! @key
   email: string!
   display_name: string?
 }
 
-// identity · docs/03-domain-model.md §2 User / Membership
-type Membership {
+// identity · Membership · docs/03-domain-model.md §2 User / Membership
+type 成员关系 {
   user_id: string!
   workspace_id: string!
-  role: MembershipRole!
+  role: 成员关系角色!
   created_at: datetime!
 }
 
-// identity · docs/03-domain-model.md §2 APIKey
-type APIKey {
+// identity · APIKey · docs/03-domain-model.md §2 APIKey
+type API密钥 {
   id: string! @key
   environment_id: string!
   prefix: string!
@@ -107,19 +108,19 @@ type APIKey {
   last_used_at: datetime?
 }
 
-// identity · docs/09-config-and-mcp.md §5.4; docs/11-prd.md FR-MCP1/3
-type MCPToken {
+// identity · MCPToken · docs/09-config-and-mcp.md §5.4; docs/11-prd.md FR-MCP1/3
+type MCP令牌 {
   id: string! @key
   session_id: string!
-  preset: MCPTokenPreset!
+  preset: MCP令牌预设!
   scopes: list<string>!
   token_hash: string!
   expires_at: datetime?
-  status: MCPTokenStatus!
+  status: MCP令牌状态!
 }
 
-// agent · docs/03-domain-model.md §3 Agent
-type Agent {
+// agent · Agent · docs/03-domain-model.md §3 Agent
+type Agent注册项 {
   id: string! @key
   key: string!
   name: string!
@@ -130,42 +131,42 @@ type Agent {
   env_block: list<string>?
   auth_ref: string?
   capabilities: json?
-  access_mode: AgentAccessMode!
-  status: AgentStatus!
+  access_mode: Agent注册项访问模式!
+  status: Agent注册项状态!
   last_error: string?
 }
 
-// agent · docs/03-domain-model.md §3 Plugin
-type Plugin {
+// agent · Plugin · docs/03-domain-model.md §3 Plugin
+type 模块插件 {
   key: string!
-  kind: PluginKind!
-  integration: PluginIntegration!
+  kind: 模块插件种类!
+  integration: 模块插件集成!
   version: string!
-  protocol: PluginProtocol?
+  protocol: 模块插件协议?
   entrypoint: list<string>?
   platforms: list<string>?
   capabilities: json?
   config_schema: string?
   limits: json?
-  status: PluginStatus!
+  status: 模块插件状态!
   enabled: bool!
 }
 
-// session · docs/03-domain-model.md §3 AgentSession
-type AgentSession {
+// session · AgentSession · docs/03-domain-model.md §3 AgentSession
+type 常驻会话 {
   id: string! @key
   key: string!
   workspace_id: string!
   environment_id: string!
   agent_id: string!
   name: string!
-  status: AgentSessionStatus!
-  mode: AgentSessionMode!
-  wait_reason: AgentSessionWaitReason?
+  status: 常驻会话状态!
+  mode: 常驻会话模式!
+  wait_reason: 常驻会话等待原因?
   runtime_node: string?
   acp_session_id: string?
   workdir: string!
-  permission_policy: AgentSessionPermissionPolicy!
+  permission_policy: 常驻会话权限策略!
   supervision_enabled: bool!
   supervision_state: json?
   metadata: json?
@@ -176,12 +177,12 @@ type AgentSession {
   closed_at: datetime?
 }
 
-// session · docs/03-domain-model.md §3 Turn
-type Turn {
+// session · Turn · docs/03-domain-model.md §3 Turn
+type 回合 {
   id: string! @key
   session_id: string!
-  status: TurnStatus!
-  source: TurnSource!
+  status: 回合状态!
+  source: 回合来源!
   input: json!
   output: json?
   error: json?
@@ -192,28 +193,28 @@ type Turn {
   trace_id: string!
 }
 
-// automation · docs/03-domain-model.md §4 Trigger
-type Trigger {
+// automation · Trigger · docs/03-domain-model.md §4 Trigger
+type 触发器 {
   id: string! @key
   key: string!
   name: string!
-  type_: TriggerType!
+  type_: 触发器类型!
   target: json!
   schedule: json?
   webhook_filter: json?
   prompt_template: string!
-  payload_mode: TriggerPayloadMode!
+  payload_mode: 触发器载荷模式!
   enabled: bool!
-  misfire_policy: TriggerMisfirePolicy!
+  misfire_policy: 触发器错过策略!
   limits: json?
   state: json?
 }
 
-// automation · docs/05-mechanisms.md §1.7; docs/11-prd.md FR-TR7
-type TriggerRun {
+// automation · TriggerRun · docs/05-mechanisms.md §1.7; docs/11-prd.md FR-TR7
+type 触发器运行记录 {
   id: string! @key
   trigger_id: string!
-  status: TriggerRunStatus!
+  status: 触发器运行记录状态!
   scheduled_for: datetime?
   catch_up: bool!
   turn_id: string?
@@ -223,8 +224,8 @@ type TriggerRun {
   finished_at: datetime?
 }
 
-// automation · docs/03-domain-model.md §4 WebhookEndpoint
-type WebhookEndpoint {
+// automation · WebhookEndpoint · docs/03-domain-model.md §4 WebhookEndpoint
+type Webhook入口 {
   id: string! @key
   name: string!
   key: string!
@@ -236,14 +237,14 @@ type WebhookEndpoint {
   dedup_window_seconds: int!
   rate_limit: json?
   ip_allowlist: list<string>?
-  status: WebhookEndpointStatus!
+  status: Webhook入口状态!
 }
 
-// automation · docs/03-domain-model.md §4 WebhookDelivery
-type WebhookDelivery {
+// automation · WebhookDelivery · docs/03-domain-model.md §4 WebhookDelivery
+type Webhook投递 {
   id: string! @key
   endpoint_id: string!
-  status: WebhookDeliveryStatus!
+  status: Webhook投递状态!
   request: json!
   signature_ok: bool!
   matched_triggers: list<string>?
@@ -251,35 +252,35 @@ type WebhookDelivery {
   received_at: datetime!
 }
 
-// delivery · docs/03-domain-model.md §5 Sender
-type Sender {
+// delivery · Sender · docs/03-domain-model.md §5 Sender
+type 发件器 {
   id: string! @key
-  type_: SenderType!
+  type_: 发件器类型!
   name: string!
   enabled: bool!
   daily_limit: int!
   spec: json!
-  status: SenderStatus!
+  status: 发件器状态!
   last_error: string?
 }
 
-// delivery · docs/03-domain-model.md §5 SenderPool
-type SenderPool {
+// delivery · SenderPool · docs/03-domain-model.md §5 SenderPool
+type 发件器池 {
   id: string! @key
-  type_: SenderPoolType!
+  type_: 发件器池类型!
   sender_ids: list<string>!
-  policy: SenderPoolPolicy!
+  policy: 发件器池策略!
   weights: json?
   fallback_sender_id: string?
 }
 
-// delivery · docs/03-domain-model.md §5 Message
-type Message {
+// delivery · Message · docs/03-domain-model.md §5 Message
+type 出站消息 {
   id: string! @key
-  kind: MessageKind!
+  kind: 出站消息种类!
   sender_id: string?
   pool_id: string?
-  status: MessageStatus!
+  status: 出站消息状态!
   target: json!
   conversation_token: string?
   provider_message_id: string?
@@ -290,44 +291,44 @@ type Message {
   updated_at: datetime!
 }
 
-// delivery · docs/03-domain-model.md §5 Suppression
-type Suppression {
+// delivery · Suppression · docs/03-domain-model.md §5 Suppression
+type 抑制项 {
   address: string!
-  reason: SuppressionReason!
+  reason: 抑制项原因!
   created_at: datetime!
   source: string!
 }
 
-// channel · docs/03-domain-model.md §6 Channel
-type Channel {
+// channel · Channel · docs/03-domain-model.md §6 Channel
+type 通道 {
   id: string! @key
   kind: string!
   name: string!
   plugin: string!
   plugin_version: string!
   config: json?
-  direction: ChannelDirection!
+  direction: 通道方向!
   credential_ref: string?
-  status: ChannelStatus!
+  status: 通道状态!
   health: json?
   capabilities: json?
 }
 
-// channel · docs/03-domain-model.md §6 ChannelBinding
-type ChannelBinding {
+// channel · ChannelBinding · docs/03-domain-model.md §6 ChannelBinding
+type 通道绑定 {
   id: string! @key
   channel_id: string!
   session_id: string!
   target: json!
-  direction: ChannelBindingDirection!
-  status: ChannelBindingStatus!
+  direction: 通道绑定方向!
+  status: 通道绑定状态!
   allowlist: list<string>?
   last_inbound_at: datetime?
   last_outbound_at: datetime?
 }
 
-// supervision · docs/03-domain-model.md §7 SupervisionPolicy
-type SupervisionPolicy {
+// supervision · SupervisionPolicy · docs/03-domain-model.md §7 SupervisionPolicy
+type 监督策略 {
   enabled: bool!
   classify_after_seconds: int!
   max_nudges: int!
@@ -343,38 +344,38 @@ type SupervisionPolicy {
   nudge_append: string?
 }
 
-// supervision · docs/03-domain-model.md §7 SupervisionState
-type SupervisionState {
+// supervision · SupervisionState · docs/03-domain-model.md §7 SupervisionState
+type 监督运行态 {
   held: bool!
   episode_id: string?
   nudge_count: int!
   last_report_sig: string?
   last_evaluated_at: datetime?
   completed_at: datetime?
-  completed_by: SupervisionStateCompletedBy?
+  completed_by: 监督运行态完成方?
   completion_summary: string?
   completion_pending_turn_id: string?
 }
 
-// supervision · docs/03-domain-model.md §7 Anomaly
-type Anomaly {
+// supervision · Anomaly · docs/03-domain-model.md §7 Anomaly
+type 异常 {
   id: string! @key
-  kind: AnomalyKind!
+  kind: 异常种类!
   session_id: string!
   turn_id: string?
   detail: json?
-  action: AnomalyAction?
+  action: 异常动作?
   detected_at: datetime!
   resolved_at: datetime?
 }
 
-// supervision · docs/03-domain-model.md §7 Escalation
-type Escalation {
+// supervision · Escalation · docs/03-domain-model.md §7 Escalation
+type 升级 {
   id: string! @key
   session_id: string!
-  kind: EscalationKind!
-  status: EscalationStatus!
-  resolution: EscalationResolution?
+  kind: 升级种类!
+  status: 升级状态!
+  resolution: 升级处理结论?
   reason: string?
   question: string?
   token: string?
@@ -385,33 +386,33 @@ type Escalation {
   resolved_at: datetime?
 }
 
-// supervision · docs/05-mechanisms.md §5.6
-type EscalationNotification {
+// supervision · EscalationNotification · docs/05-mechanisms.md §5.6
+type 升级通知 {
   id: string! @key
   escalation_id: string!
   channel: string!
   target: string?
   provider_message_id: string?
   thread_anchor: string?
-  status: EscalationNotificationStatus!
+  status: 升级通知状态!
   error: string?
 }
 
-// supervision · docs/03-domain-model.md §7 Approval
-type Approval {
+// supervision · Approval · docs/03-domain-model.md §7 Approval
+type 审批 {
   id: string! @key
   session_id: string!
   turn_id: string?
-  kind: ApprovalKind!
+  kind: 审批种类!
   request: json!
-  status: ApprovalStatus!
+  status: 审批状态!
   decided_by: string?
   decided_at: datetime?
   expires_at: datetime!
 }
 
-// events · docs/03-domain-model.md §8 Event
-type Event {
+// events · Event · docs/03-domain-model.md §8 Event
+type 事件 {
   id: string! @key
   seq: int!
   workspace_id: string!
@@ -424,31 +425,31 @@ type Event {
   trace_id: string!
 }
 
-// events · docs/03-domain-model.md §8 EventSubscription
-type EventSubscription {
+// events · EventSubscription · docs/03-domain-model.md §8 EventSubscription
+type 事件订阅 {
   id: string! @key
   url: string!
   event_types: list<string>!
   secret: string!
-  status: EventSubscriptionStatus!
+  status: 事件订阅状态!
   failure_count: int?
   last_error: string?
 }
 
-// ops · docs/03-domain-model.md §9 AuditLog
-type AuditLog {
+// ops · AuditLog · docs/03-domain-model.md §9 AuditLog
+type 审计日志 {
   id: string! @key
   actor: string!
-  surface: AuditLogSurface!
+  surface: 审计日志对外面!
   resource: string!
   action: string!
-  result: AuditLogResult!
+  result: 审计日志结果!
   request_id: string?
   occurred_at: datetime!
 }
 
-// ops · docs/03-domain-model.md §9 UsageRecord
-type UsageRecord {
+// ops · UsageRecord · docs/03-domain-model.md §9 UsageRecord
+type 用量记录 {
   workspace_id: string!
   session_id: string?
   day: string!
@@ -459,8 +460,8 @@ type UsageRecord {
   webhook_deliveries: int?
 }
 
-// ops · docs/03-domain-model.md §9 Quota
-type Quota {
+// ops · Quota · docs/03-domain-model.md §9 Quota
+type 配额 {
   workspace_id: string!
   max_sessions: int!
   max_daily_turns: int!
@@ -468,60 +469,60 @@ type Quota {
   max_concurrency: int!
 }
 
-// ops · docs/02-architecture.md §5.2; docs/14-config-reference.md
-type ConfigGeneration {
+// ops · ConfigGeneration · docs/02-architecture.md §5.2; docs/14-config-reference.md
+type 配置代 {
   generation: int!
-  provider: ConfigGenerationProvider!
-  surface: ConfigGenerationSurface!
+  provider: 配置代提供方!
+  surface: 配置代对外面!
   file_hash: string?
-  status: ConfigGenerationStatus!
+  status: 配置代状态!
   keys: list<string>?
   conflicts: json?
   applied_at: datetime!
   previous_generation: int?
 }
 
-// identity · docs/14-config-reference.md; docs/11-prd.md FR-CFG11
-type SecretRef {
-  scheme: SecretRefScheme!
+// identity · SecretRef · docs/14-config-reference.md; docs/11-prd.md FR-CFG11
+type 密钥引用 {
+  scheme: 密钥引用方案!
   reference: string!
   purpose: string?
 }
 
-// automation · docs/reports/playbook-python-mcp-research-20261206.md
-type Playbook {
+// automation · Playbook · docs/reports/playbook-python-mcp-research-20261206.md
+type 编排手册设计提案 {
   key: string!
   name: string!
   current_version: string!
-  runtime: PlaybookRuntime!
+  runtime: 编排手册设计提案运行时!
   enabled: bool!
-  target_policy: PlaybookTargetPolicy!
+  target_policy: 编排手册设计提案目标策略!
   created_by: string!
   created_at: datetime!
 }
 
-// automation · docs/reports/playbook-python-mcp-research-20261206.md
-type PlaybookVersion {
+// automation · PlaybookVersion · docs/reports/playbook-python-mcp-research-20261206.md
+type 编排手册版本设计提案 {
   key: string!
   version: string!
   source_sha256: string!
   requirements_sha256: string?
   runtime: string!
   runtime_fingerprint: string?
-  status: PlaybookVersionStatus!
+  status: 编排手册版本设计提案状态!
   created_at: datetime!
   approved_by: string?
 }
 
-// session · docs/reports/playbook-python-mcp-research-20261206.md
-type PlaybookRun {
+// session · PlaybookRun · docs/reports/playbook-python-mcp-research-20261206.md
+type 编排运行设计提案 {
   run_id: string!
   playbook_key: string!
   version: string!
   source_sha256: string!
   workspace_id: string!
   environment_id: string!
-  status: PlaybookRunStatus!
+  status: 编排运行设计提案状态!
   args: json?
   dispatched: int!
   dead_lettered: int!
@@ -534,12 +535,12 @@ type PlaybookRun {
   idempotency_key: string?
 }
 
-// session · docs/reports/playbook-python-mcp-research-20261206.md
-type PlaybookItem {
+// session · PlaybookItem · docs/reports/playbook-python-mcp-research-20261206.md
+type 编排项设计提案 {
   run_id: string!
   item_key: string!
   input: json?
-  status: PlaybookItemStatus!
+  status: 编排项设计提案状态!
   agent_key: string?
   session_id: string?
   turn_id: string?
@@ -549,122 +550,300 @@ type PlaybookItem {
 }
 
 // ── 静态本体：关系（from:to → src/dst） ──
+// R-WS-ENV composition · 一个工作区可有多个环境；环境随工作区删除而失效。
+relation 拥有: 工作区 -> 环境 { src: 0..*, dst: 1..1 }
 
+// R-WS-MEMBER composition · 工作区通过成员关系授予用户角色。
+relation 成员属于: 工作区 -> 成员关系 { src: 0..*, dst: 1..1 }
+
+// R-USER-MEMBER association · 一个用户可加入多个工作区，每个工作区一个角色。
+relation 加入: 用户 -> 成员关系 { src: 0..*, dst: 1..1 }
+
+// R-WS-KEY composition · 工作区签发 API Key。
+relation 签发: 工作区 -> API密钥 { src: 0..*, dst: 1..1 }
+
+// R-ENV-KEY association · API Key 绑定单一环境；dev key 不能读 prod。
+relation 限定范围: 环境 -> API密钥 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-MCPTOKEN composition · 会话注入一个 scoped MCP token；token 绑定 workspace+env+session。
+relation 注入到: 常驻会话 -> MCP令牌 { src: 0..*, dst: 1..1 }
+
+// R-ENV-SECRET association · 每个环境独立密钥命名空间；引用不跨环境解析。
+relation 归属命名空间: 环境 -> 密钥引用 { src: 0..*, dst: 1..1 }
+
+// R-WS-AGENT composition · Agent 注册项属于工作区。
+relation 注册: 工作区 -> Agent注册项 { src: 0..*, dst: 1..1 }
+
+// R-ENV-AGENT association · Agent 注册项同样受环境作用域约束。
+relation 限定范围: 环境 -> Agent注册项 { src: 0..*, dst: 1..1 }
+
+// R-WS-PLUGIN composition · 模块插件由管理员在工作区注册。
+relation 注册: 工作区 -> 模块插件 { src: 0..*, dst: 1..1 }
+
+// R-WS-SESSION composition · 工作区拥有常驻会话。
+relation 归属: 工作区 -> 常驻会话 { src: 0..*, dst: 1..1 }
+
+// R-ENV-SESSION association · 会话只在所属环境节点运行，永不跨环境迁移。
+relation 隔离: 环境 -> 常驻会话 { src: 0..*, dst: 1..1 }
+
+// R-AGENT-SESSION association · 一个 Agent 注册项可实例化多个会话；agent 一经绑定不可热切。
+relation 实例化: Agent注册项 -> 常驻会话 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-TURN composition · 会话按 FIFO 执行回合；同一时刻最多一个 active turn。
+relation 运行: 常驻会话 -> 回合 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-POLICY composition · 每个会话一份监督策略；默认关闭。
+relation 监督: 常驻会话 -> 监督策略 { src: 0..1, dst: 0..1 }
+
+// R-SESSION-SSTATE composition · 每个会话一份监督运行态；只落 DB。
+relation 跟踪: 常驻会话 -> 监督运行态 { src: 0..1, dst: 0..1 }
+
+// R-SESSION-APPROVAL composition · 回合内的权限请求变成审批资源。
+relation 请求: 常驻会话 -> 审批 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-ESCALATION composition · 同一会话同一时刻最多一个 open/awaiting_reply 升级。
+relation 打开: 常驻会话 -> 升级 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-ANOMALY composition · 确定性异常检测按会话记录；超时/重复命中产生 anomaly.detected。
+relation 检测出: 常驻会话 -> 异常 { src: 0..*, dst: 1..1 }
+
+// R-ESC-NOTIF composition · 升级按 notify_order 逐通道投递并记录。
+relation 通知: 升级 -> 升级通知 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-BINDING composition · 一个会话可绑定多个通道目标（如 Web + Slack）。
+relation 绑定到: 常驻会话 -> 通道绑定 { src: 0..*, dst: 1..1 }
+
+// R-CHANNEL-BINDING composition · 通道实例服务多个绑定；目标重复绑定替换旧绑定。
+relation 服务于: 通道 -> 通道绑定 { src: 0..*, dst: 1..1 }
+
+// R-CHANNEL-PLUGIN reference · Channel 引用已注册的 channel 插件。
+relation 使用: 通道 -> 模块插件 { src: 0..1, dst: 0..* }
+
+// R-SESSION-TRIGGER association · target.kind=session 的触发器向既有会话注入回合。
+relation 调度: 常驻会话 -> 触发器 { src: 0..*, dst: 1..1 }
+
+// R-AGENT-TRIGGER association · target.kind=ephemeral 的触发器每次新建一次性会话。
+relation 实例化: Agent注册项 -> 触发器 { src: 0..*, dst: 1..1 }
+
+// R-ENDPOINT-TRIGGER association · 一个入口按 endpoint+method+JSONPath 条件扇出到多个触发器。
+relation 扇出到: Webhook入口 -> 触发器 { src: 0..*, dst: 1..1 }
+
+// R-ENDPOINT-DELIVERY composition · 入口接收的每次请求持久化为投递记录。
+relation 接收: Webhook入口 -> Webhook投递 { src: 0..*, dst: 1..1 }
+
+// R-DELIVERY-TRIGGER association · 一次投递可匹配多个触发器；重放沿用 delivery_id。
+relation 匹配: Webhook投递 -> 触发器 { src: 0..*, dst: 0..* }
+
+// R-TRIGGER-RUN composition · 每次触发执行产生一条运行记录。
+relation 执行: 触发器 -> 触发器运行记录 { src: 0..*, dst: 1..1 }
+
+// R-RUN-TURN reference · 运行注入一个回合；会话忙被 skip 时没有回合。
+relation 注入到: 触发器运行记录 -> 回合 { src: 0..*, dst: 0..1 }
+
+// R-RUN-SESSION reference · ephemeral 运行创建一次性会话；session 目标不创建。
+relation 创建: 触发器运行记录 -> 常驻会话 { src: 0..*, dst: 0..1 }
+
+// R-POOL-SENDER aggregation · 池包含多个同类型 Sender；不能混 email 与 webhook。
+relation 包含: 发件器池 -> 发件器 { src: 0..*, dst: 0..* }
+
+// R-SENDER-MESSAGE association · Sender 承担消息投递；kind 必须等于 sender.type。
+relation 发出: 发件器 -> 出站消息 { src: 0..*, dst: 1..1 }
+
+// R-POOL-MESSAGE association · 池按策略分摊额度并选出发送 Sender。
+relation 分配: 发件器池 -> 出站消息 { src: 0..*, dst: 1..1 }
+
+// R-MSG-SESSION reference · email 回复经 conversation_token 路由回会话；第三方平台看不到内部 session_id。
+relation 回复路由到: 出站消息 -> 常驻会话 { src: 0..1, dst: 0..* }
+
+// R-MSG-SUPPRESSION reference · email 目标发送前检查抑制名单；webhook 不适用。
+relation 检查: 出站消息 -> 抑制项 { src: 0..1, dst: 0..* }
+
+// R-SENDER-SECRET reference · Sender 的凭据/签名密钥只存引用。
+relation 认证为: 发件器 -> 密钥引用 { src: 0..*, dst: 0..1 }
+
+// R-AGENT-SECRET reference · Agent 凭据经 secret_ref 注入，不进 argv/响应。
+relation 认证为: Agent注册项 -> 密钥引用 { src: 0..*, dst: 0..1 }
+
+// R-CHANNEL-SECRET reference · 通道凭据经 credential_ref 加密注入。
+relation 认证为: 通道 -> 密钥引用 { src: 0..*, dst: 0..1 }
+
+// R-ENDPOINT-SECRET reference · 入口 secret 只写；轮换有双密钥 grace 窗口。
+relation 校验: Webhook入口 -> 密钥引用 { src: 0..1, dst: 0..1 }
+
+// R-SUB-SECRET reference · 回调订阅签名密钥只存引用，响应只回引用。
+relation 签名: 事件订阅 -> 密钥引用 { src: 0..1, dst: 0..1 }
+
+// R-WS-SUB composition · 工作区配置客户回调订阅。
+relation 配置: 工作区 -> 事件订阅 { src: 0..*, dst: 1..1 }
+
+// R-WS-EVENT composition · 事件按 workspace 单调 seq。
+relation 发出: 工作区 -> 事件 { src: 0..*, dst: 1..1 }
+
+// R-ENV-EVENT association · 事件按环境隔离。
+relation 限定范围: 环境 -> 事件 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-EVENT association · 会话内事件子序列连续；跨会话不保证顺序。
+relation 流式传输: 常驻会话 -> 事件 { src: 0..*, dst: 1..1 }
+
+// R-TURN-EVENT association · 回合增量与终态事件。
+relation 流式传输: 回合 -> 事件 { src: 0..*, dst: 1..1 }
+
+// R-POLICY-PLUGIN reference · 策略的 modules.notifiers 可选择已注册 notifier 插件；不得安装或改入口。
+relation 选择通知器: 监督策略 -> 模块插件 { src: 0..*, dst: 0..* }
+
+// R-WS-AUDIT composition · 所有写面都落审计。
+relation 记录为: 工作区 -> 审计日志 { src: 0..*, dst: 1..1 }
+
+// R-WS-USAGE composition · 按 workspace/session/day 聚合用量。
+relation 聚合: 工作区 -> 用量记录 { src: 0..*, dst: 1..1 }
+
+// R-WS-QUOTA composition · 每个工作区一份硬配额。
+relation 限额于: 工作区 -> 配额 { src: 0..1, dst: 0..1 }
+
+// R-WS-CONFIG composition · 配置提交按工作区/环境计代。
+relation 提交为: 工作区 -> 配置代 { src: 0..*, dst: 1..1 }
+
+// R-ENV-CONFIG association · generation 与 applied.json 按环境隔离。
+relation 隔离: 环境 -> 配置代 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-VERSION composition · 一个 Playbook 有多个不可变版本；current_version 只做启用指针。
+relation 发布: 编排手册设计提案 -> 编排手册版本设计提案 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN reference · run 固定引用一个版本与源码 hash，后续版本不影响历史 run。
+relation 执行: 编排手册版本设计提案 -> 编排运行设计提案 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN-ITEM composition · run 内的 item 账本；用于收敛、重试和未解决项。
+relation 包含: 编排运行设计提案 -> 编排项设计提案 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-ITEM-AGENT association · item 可选择已配置 Agent；不注册新 agent、不修改 agent 定义。
+relation 选择: 编排项设计提案 -> Agent注册项 { src: 0..1, dst: 0..* }
+
+// R-PLAYBOOK-ITEM-SESSION association · item 复用已有会话，或用已配置 Agent 创建后绑定会话。
+relation 指向: 编排项设计提案 -> 常驻会话 { src: 0..1, dst: 0..* }
+
+// R-PLAYBOOK-ITEM-TURN association · 每个 item 通过同一条 turn 管线执行；run 终态不等于业务验收。
+relation 分发到: 编排项设计提案 -> 回合 { src: 0..*, dst: 0..1 }
+
+// R-PLAYBOOK-RUN-WS association · run 属于一个 workspace；跨租户不可见。
+relation 归属: 工作区 -> 编排运行设计提案 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN-ENV association · run 固定在一个环境；目标会话必须同环境。
+relation 隔离: 环境 -> 编排运行设计提案 { src: 0..*, dst: 1..1 }
 
 // ── 过程本体：状态机 ──
-type PStateMachine {
-  id: string! @key
-  name: string!
-  field: string!
-  initial: string?
-  states: list<PState>?
+type 状态机 {
+  编号: string! @key
+  名称: string!
+  字段: string!
+  初始状态: string?
+  状态列表: list<状态>?
 }
-type PState {
-  id: string! @key
-  name: string!
+type 状态 {
+  编号: string! @key
+  名称: string!
 }
-type PTransition {
-  id: string! @key
-  to: list<PState>?
+type 迁移 {
+  编号: string! @key
+  目标: list<状态>?
 }
-relation has_state: PStateMachine -> PState { src: 0..*, dst: 0..1 }
-relation transition_to: PTransition -> PState { src: 0..*, dst: 0..* }
+relation 含状态: 状态机 -> 状态 { src: 0..*, dst: 0..1 }
+relation 迁移到: 迁移 -> 状态 { src: 0..*, dst: 0..* }
 
-entity SM_SESSION__provisioning: PState { id = "SM_SESSION__provisioning" name = "provisioning" }  // 正在启动进程或恢复会话
-entity SM_SESSION__idle: PState { id = "SM_SESSION__idle" name = "idle" }  // 进程就绪且无活跃回合
-entity SM_SESSION__running: PState { id = "SM_SESSION__running" name = "running" }  // 有活跃回合正在执行
-entity SM_SESSION__waiting: PState { id = "SM_SESSION__waiting" name = "waiting" }  // 回合结束且等待输入/回复；wait_reason 说明在等什么
-entity SM_SESSION__suspended: PState { id = "SM_SESSION__suspended" name = "suspended" }  // 进程已回收；会话记录与升级保留，可 resume
-entity SM_SESSION__failed: PState { id = "SM_SESSION__failed" name = "failed" }  // 不可恢复错误；需显式 retry 或下一次输入
-entity SM_SESSION__closed: PState { id = "SM_SESSION__closed" name = "closed" }  // 会话已关闭
-entity SM_SESSION: PStateMachine { id = "SM-SESSION" name = "AgentSession 生命周期" field = "status" initial = "provisioning" states = [SM_SESSION__provisioning, SM_SESSION__idle, SM_SESSION__running, SM_SESSION__waiting, SM_SESSION__suspended, SM_SESSION__failed, SM_SESSION__closed] }
-entity SM_TURN__queued: PState { id = "SM_TURN__queued" name = "queued" }  // 已入队，等待活跃槽
-entity SM_TURN__running: PState { id = "SM_TURN__running" name = "running" }  // agent 正在处理
-entity SM_TURN__succeeded: PState { id = "SM_TURN__succeeded" name = "succeeded" }  // 正常结束；带 stop_reason
-entity SM_TURN__failed: PState { id = "SM_TURN__failed" name = "failed" }  // 失败；带类型化错误
-entity SM_TURN__cancelled: PState { id = "SM_TURN__cancelled" name = "cancelled" }  // 用户取消或超时取消
-entity SM_TURN: PStateMachine { id = "SM-TURN" name = "Turn 回合" field = "status" initial = "queued" states = [SM_TURN__queued, SM_TURN__running, SM_TURN__succeeded, SM_TURN__failed, SM_TURN__cancelled] }
-entity SM_ESCALATION__open: PState { id = "SM_ESCALATION__open" name = "open" }  // 判定需要人，尚未开始通知
-entity SM_ESCALATION__notifying: PState { id = "SM_ESCALATION__notifying" name = "notifying" }  // 选择 Notifier 并投递中
-entity SM_ESCALATION__awaiting_reply: PState { id = "SM_ESCALATION__awaiting_reply" name = "awaiting_reply" }  // 至少一个通知送达，等待人回复
-entity SM_ESCALATION__nudged: PState { id = "SM_ESCALATION__nudged" name = "nudged" }  // 已再次催办，继续等待
-entity SM_ESCALATION__resolved: PState { id = "SM_ESCALATION__resolved" name = "resolved" }  // 收到回复/人工解决/完成声明关闭
-entity SM_ESCALATION__expired: PState { id = "SM_ESCALATION__expired" name = "expired" }  // 超过 expires_at
-entity SM_ESCALATION__cancelled: PState { id = "SM_ESCALATION__cancelled" name = "cancelled" }  // 会话关闭/用户停止监督
-entity SM_ESCALATION: PStateMachine { id = "SM-ESCALATION" name = "Escalation 升级生命周期" field = "status" initial = "open" states = [SM_ESCALATION__open, SM_ESCALATION__notifying, SM_ESCALATION__awaiting_reply, SM_ESCALATION__nudged, SM_ESCALATION__resolved, SM_ESCALATION__expired, SM_ESCALATION__cancelled] }
-entity SM_APPROVAL__pending: PState { id = "SM_APPROVAL__pending" name = "pending" }  // 等待人工或策略决定
-entity SM_APPROVAL__approved: PState { id = "SM_APPROVAL__approved" name = "approved" }  // 允许执行
-entity SM_APPROVAL__denied: PState { id = "SM_APPROVAL__denied" name = "denied" }  // 拒绝执行
-entity SM_APPROVAL__expired: PState { id = "SM_APPROVAL__expired" name = "expired" }  // 超时默认 deny
-entity SM_APPROVAL__cancelled: PState { id = "SM_APPROVAL__cancelled" name = "cancelled" }  // 回合结束撤销未决
-entity SM_APPROVAL: PStateMachine { id = "SM-APPROVAL" name = "Approval 审批" field = "status" initial = "pending" states = [SM_APPROVAL__pending, SM_APPROVAL__approved, SM_APPROVAL__denied, SM_APPROVAL__expired, SM_APPROVAL__cancelled] }
-entity SM_MESSAGE__accepted: PState { id = "SM_MESSAGE__accepted" name = "accepted" }  // 已接收，尚未预留配额
-entity SM_MESSAGE__reserved: PState { id = "SM_MESSAGE__reserved" name = "reserved" }  // 配额已预留，准备投递
-entity SM_MESSAGE__sending: PState { id = "SM_MESSAGE__sending" name = "sending" }  // 投递中
-entity SM_MESSAGE__sent: PState { id = "SM_MESSAGE__sent" name = "sent" }  // 投递方已接受
-entity SM_MESSAGE__delivered: PState { id = "SM_MESSAGE__delivered" name = "delivered" }  // 确认送达（email provider / webhook 2xx）
-entity SM_MESSAGE__retrying: PState { id = "SM_MESSAGE__retrying" name = "retrying" }  // 可重试失败，等待退避
-entity SM_MESSAGE__failed: PState { id = "SM_MESSAGE__failed" name = "failed" }  // 重试耗尽或不可重试
-entity SM_MESSAGE__suppressed: PState { id = "SM_MESSAGE__suppressed" name = "suppressed" }  // email 命中抑制名单
-entity SM_MESSAGE__duplicate: PState { id = "SM_MESSAGE__duplicate" name = "duplicate" }  // 幂等重复，不投递
-entity SM_MESSAGE__quota_exceeded: PState { id = "SM_MESSAGE__quota_exceeded" name = "quota_exceeded" }  // 配额不足，不投递
-entity SM_MESSAGE__bounced: PState { id = "SM_MESSAGE__bounced" name = "bounced" }  // 邮件退信
-entity SM_MESSAGE__complained: PState { id = "SM_MESSAGE__complained" name = "complained" }  // 邮件投诉
-entity SM_MESSAGE: PStateMachine { id = "SM-MESSAGE" name = "Message 出站消息" field = "status" initial = "accepted" states = [SM_MESSAGE__accepted, SM_MESSAGE__reserved, SM_MESSAGE__sending, SM_MESSAGE__sent, SM_MESSAGE__delivered, SM_MESSAGE__retrying, SM_MESSAGE__failed, SM_MESSAGE__suppressed, SM_MESSAGE__duplicate, SM_MESSAGE__quota_exceeded, SM_MESSAGE__bounced, SM_MESSAGE__complained] }
-entity SM_WEBHOOK_DELIVERY__received: PState { id = "SM_WEBHOOK_DELIVERY__received" name = "received" }  // 请求已接收，等待验签/去重
-entity SM_WEBHOOK_DELIVERY__verified: PState { id = "SM_WEBHOOK_DELIVERY__verified" name = "verified" }  // 签名与时间窗通过
-entity SM_WEBHOOK_DELIVERY__rejected: PState { id = "SM_WEBHOOK_DELIVERY__rejected" name = "rejected" }  // 验签/限流/超限失败
-entity SM_WEBHOOK_DELIVERY__duplicate: PState { id = "SM_WEBHOOK_DELIVERY__duplicate" name = "duplicate" }  // 命中去重，返回原 delivery
-entity SM_WEBHOOK_DELIVERY__matched: PState { id = "SM_WEBHOOK_DELIVERY__matched" name = "matched" }  // 至少匹配一个触发器
-entity SM_WEBHOOK_DELIVERY__no_match: PState { id = "SM_WEBHOOK_DELIVERY__no_match" name = "no_match" }  // 无匹配；不是错误，可重放
-entity SM_WEBHOOK_DELIVERY__failed: PState { id = "SM_WEBHOOK_DELIVERY__failed" name = "failed" }  // 匹配后入队失败
-entity SM_WEBHOOK_DELIVERY: PStateMachine { id = "SM-WEBHOOK-DELIVERY" name = "WebhookDelivery 投递" field = "status" initial = "received" states = [SM_WEBHOOK_DELIVERY__received, SM_WEBHOOK_DELIVERY__verified, SM_WEBHOOK_DELIVERY__rejected, SM_WEBHOOK_DELIVERY__duplicate, SM_WEBHOOK_DELIVERY__matched, SM_WEBHOOK_DELIVERY__no_match, SM_WEBHOOK_DELIVERY__failed] }
-entity SM_CHANNEL__stopped: PState { id = "SM_CHANNEL__stopped" name = "stopped" }  // 插件未运行
-entity SM_CHANNEL__running: PState { id = "SM_CHANNEL__running" name = "running" }  // 插件已启动并心跳正常
-entity SM_CHANNEL__failed: PState { id = "SM_CHANNEL__failed" name = "failed" }  // 插件崩溃/版本不兼容
-entity SM_CHANNEL: PStateMachine { id = "SM-CHANNEL" name = "Channel 通道" field = "status" initial = "stopped" states = [SM_CHANNEL__stopped, SM_CHANNEL__running, SM_CHANNEL__failed] }
-entity SM_CHANNEL_BINDING__active: PState { id = "SM_CHANNEL_BINDING__active" name = "active" }  // 绑定生效
-entity SM_CHANNEL_BINDING__paused: PState { id = "SM_CHANNEL_BINDING__paused" name = "paused" }  // 暂停入站/出站
-entity SM_CHANNEL_BINDING__error: PState { id = "SM_CHANNEL_BINDING__error" name = "error" }  // 投递失败或平台错误
-entity SM_CHANNEL_BINDING: PStateMachine { id = "SM-CHANNEL-BINDING" name = "ChannelBinding 绑定" field = "status" initial = "active" states = [SM_CHANNEL_BINDING__active, SM_CHANNEL_BINDING__paused, SM_CHANNEL_BINDING__error] }
-entity SM_TRIGGER__active: PState { id = "SM_TRIGGER__active" name = "active" }  // enabled=true 且未 completed/expired
-entity SM_TRIGGER__disabled: PState { id = "SM_TRIGGER__disabled" name = "disabled" }  // enabled=false；可重新启用
-entity SM_TRIGGER__completed: PState { id = "SM_TRIGGER__completed" name = "completed" }  // one-shot 已执行或达到 max_runs
-entity SM_TRIGGER__expired: PState { id = "SM_TRIGGER__expired" name = "expired" }  // expires_at 已过
-entity SM_TRIGGER: PStateMachine { id = "SM-TRIGGER" name = "Trigger 派生状态" field = "enabled + state" initial = "active" states = [SM_TRIGGER__active, SM_TRIGGER__disabled, SM_TRIGGER__completed, SM_TRIGGER__expired] }
-entity SM_CONFIG_GENERATION__candidate: PState { id = "SM_CONFIG_GENERATION__candidate" name = "candidate" }  // 候选快照，尚未提交
-entity SM_CONFIG_GENERATION__applied: PState { id = "SM_CONFIG_GENERATION__applied" name = "applied" }  // 已原子提交并生效（或仅待回写）
-entity SM_CONFIG_GENERATION__rejected: PState { id = "SM_CONFIG_GENERATION__rejected" name = "rejected" }  // 解析/schema/引用校验失败，整份拒绝
-entity SM_CONFIG_GENERATION__conflict: PState { id = "SM_CONFIG_GENERATION__conflict" name = "conflict" }  // CAS 冲突，保留落败版本
-entity SM_CONFIG_GENERATION__writeback_pending: PState { id = "SM_CONFIG_GENERATION__writeback_pending" name = "writeback_pending" }  // DB 已提交但文件回写失败，重试中
-entity SM_CONFIG_GENERATION: PStateMachine { id = "SM-CONFIG-GENERATION" name = "配置代提交" field = "status" initial = "candidate" states = [SM_CONFIG_GENERATION__candidate, SM_CONFIG_GENERATION__applied, SM_CONFIG_GENERATION__rejected, SM_CONFIG_GENERATION__conflict, SM_CONFIG_GENERATION__writeback_pending] }
-entity SM_SUPERVISION_EPISODE__active: PState { id = "SM_SUPERVISION_EPISODE__active" name = "active" }  // 当前 episode 进行中，可评估/nudge
-entity SM_SUPERVISION_EPISODE__held: PState { id = "SM_SUPERVISION_EPISODE__held" name = "held" }  // 暂停自动决策
-entity SM_SUPERVISION_EPISODE__completed: PState { id = "SM_SUPERVISION_EPISODE__completed" name = "completed" }  // 显式完成声明已应用；不是会话终态
-entity SM_SUPERVISION_EPISODE: PStateMachine { id = "SM-SUPERVISION-EPISODE" name = "监督 episode" field = "episode" initial = "active" states = [SM_SUPERVISION_EPISODE__active, SM_SUPERVISION_EPISODE__held, SM_SUPERVISION_EPISODE__completed] }
-entity SM_WEBHOOK_ENDPOINT__active: PState { id = "SM_WEBHOOK_ENDPOINT__active" name = "active" }  // 接收请求
-entity SM_WEBHOOK_ENDPOINT__paused: PState { id = "SM_WEBHOOK_ENDPOINT__paused" name = "paused" }  // 暂停接收，可恢复
-entity SM_WEBHOOK_ENDPOINT__disabled: PState { id = "SM_WEBHOOK_ENDPOINT__disabled" name = "disabled" }  // 停用；不区分不存在/停用，统一 404
-entity SM_WEBHOOK_ENDPOINT: PStateMachine { id = "SM-WEBHOOK-ENDPOINT" name = "WebhookEndpoint" field = "status" initial = "active" states = [SM_WEBHOOK_ENDPOINT__active, SM_WEBHOOK_ENDPOINT__paused, SM_WEBHOOK_ENDPOINT__disabled] }
-entity SM_ANOMALY__detected: PState { id = "SM_ANOMALY__detected" name = "detected" }  // 阈值命中，已产生 anomaly.detected
-entity SM_ANOMALY__resolved: PState { id = "SM_ANOMALY__resolved" name = "resolved" }  // 后续回合恢复正常
-entity SM_ANOMALY: PStateMachine { id = "SM-ANOMALY" name = "Anomaly 异常" field = "resolved_at" initial = "detected" states = [SM_ANOMALY__detected, SM_ANOMALY__resolved] }
-entity SM_EVENT_SUBSCRIPTION__active: PState { id = "SM_EVENT_SUBSCRIPTION__active" name = "active" }  // 投递回调
-entity SM_EVENT_SUBSCRIPTION__paused: PState { id = "SM_EVENT_SUBSCRIPTION__paused" name = "paused" }  // 暂停投递
-entity SM_EVENT_SUBSCRIPTION__disabled: PState { id = "SM_EVENT_SUBSCRIPTION__disabled" name = "disabled" }  // 停用
-entity SM_EVENT_SUBSCRIPTION: PStateMachine { id = "SM-EVENT-SUBSCRIPTION" name = "EventSubscription" field = "status" initial = "active" states = [SM_EVENT_SUBSCRIPTION__active, SM_EVENT_SUBSCRIPTION__paused, SM_EVENT_SUBSCRIPTION__disabled] }
-entity SM_PLAYBOOK_RUN__queued: PState { id = "SM_PLAYBOOK_RUN__queued" name = "queued" }  // run 已创建，等待加载
-entity SM_PLAYBOOK_RUN__loading: PState { id = "SM_PLAYBOOK_RUN__loading" name = "loading" }  // 解析版本、校验 hash/环境、加载 Python
-entity SM_PLAYBOOK_RUN__running: PState { id = "SM_PLAYBOOK_RUN__running" name = "running" }  // Python run(args) 正在执行并派发 item
-entity SM_PLAYBOOK_RUN__completed: PState { id = "SM_PLAYBOOK_RUN__completed" name = "completed" }  // run 正常返回；不代表业务验收
-entity SM_PLAYBOOK_RUN__failed: PState { id = "SM_PLAYBOOK_RUN__failed" name = "failed" }  // 加载或运行失败；带类型化错误
-entity SM_PLAYBOOK_RUN__stopped: PState { id = "SM_PLAYBOOK_RUN__stopped" name = "stopped" }  // 被显式取消；已完成的 item 保留
-entity SM_PLAYBOOK_RUN__unsupported: PState { id = "SM_PLAYBOOK_RUN__unsupported" name = "unsupported" }  // 缺少 Python/运行时能力；零派发
-entity SM_PLAYBOOK_RUN: PStateMachine { id = "SM-PLAYBOOK-RUN" name = "Playbook 运行生命周期（设计提案）" field = "status" initial = "queued" states = [SM_PLAYBOOK_RUN__queued, SM_PLAYBOOK_RUN__loading, SM_PLAYBOOK_RUN__running, SM_PLAYBOOK_RUN__completed, SM_PLAYBOOK_RUN__failed, SM_PLAYBOOK_RUN__stopped, SM_PLAYBOOK_RUN__unsupported] }
-entity SM_PLAYBOOK_ITEM__pending: PState { id = "SM_PLAYBOOK_ITEM__pending" name = "pending" }  // 尚未派发
-entity SM_PLAYBOOK_ITEM__dispatched: PState { id = "SM_PLAYBOOK_ITEM__dispatched" name = "dispatched" }  // 已投递 turn，等待终态
-entity SM_PLAYBOOK_ITEM__succeeded: PState { id = "SM_PLAYBOOK_ITEM__succeeded" name = "succeeded" }  // 对应 turn 成功；不代表业务验收
-entity SM_PLAYBOOK_ITEM__failed: PState { id = "SM_PLAYBOOK_ITEM__failed" name = "failed" }  // 生命周期失败，可重试或进入 deadletter
-entity SM_PLAYBOOK_ITEM__waiting: PState { id = "SM_PLAYBOOK_ITEM__waiting" name = "waiting" }  // 等待人/审批；不自动批准
-entity SM_PLAYBOOK_ITEM__deadletter: PState { id = "SM_PLAYBOOK_ITEM__deadletter" name = "deadletter" }  // 未解决；run 结束仍保留
-entity SM_PLAYBOOK_ITEM: PStateMachine { id = "SM-PLAYBOOK-ITEM" name = "Playbook 工作项（设计提案）" field = "status" initial = "pending" states = [SM_PLAYBOOK_ITEM__pending, SM_PLAYBOOK_ITEM__dispatched, SM_PLAYBOOK_ITEM__succeeded, SM_PLAYBOOK_ITEM__failed, SM_PLAYBOOK_ITEM__waiting, SM_PLAYBOOK_ITEM__deadletter] }
+entity 状态SMSESSIONprovisioning: 状态 { 编号 = "状态SMSESSIONprovisioning" 名称 = "provisioning" }
+entity 状态SMSESSIONidle: 状态 { 编号 = "状态SMSESSIONidle" 名称 = "idle" }
+entity 状态SMSESSIONrunning: 状态 { 编号 = "状态SMSESSIONrunning" 名称 = "running" }
+entity 状态SMSESSIONwaiting: 状态 { 编号 = "状态SMSESSIONwaiting" 名称 = "waiting" }
+entity 状态SMSESSIONsuspended: 状态 { 编号 = "状态SMSESSIONsuspended" 名称 = "suspended" }
+entity 状态SMSESSIONfailed: 状态 { 编号 = "状态SMSESSIONfailed" 名称 = "failed" }
+entity 状态SMSESSIONclosed: 状态 { 编号 = "状态SMSESSIONclosed" 名称 = "closed" }
+entity 状态机SMSESSION: 状态机 { 编号 = "SM-SESSION" 名称 = "AgentSession 生命周期" 字段 = "status" 初始状态 = "provisioning" 状态列表 = [状态SMSESSIONprovisioning, 状态SMSESSIONidle, 状态SMSESSIONrunning, 状态SMSESSIONwaiting, 状态SMSESSIONsuspended, 状态SMSESSIONfailed, 状态SMSESSIONclosed] }
+entity 状态SMTURNqueued: 状态 { 编号 = "状态SMTURNqueued" 名称 = "queued" }
+entity 状态SMTURNrunning: 状态 { 编号 = "状态SMTURNrunning" 名称 = "running" }
+entity 状态SMTURNsucceeded: 状态 { 编号 = "状态SMTURNsucceeded" 名称 = "succeeded" }
+entity 状态SMTURNfailed: 状态 { 编号 = "状态SMTURNfailed" 名称 = "failed" }
+entity 状态SMTURNcancelled: 状态 { 编号 = "状态SMTURNcancelled" 名称 = "cancelled" }
+entity 状态机SMTURN: 状态机 { 编号 = "SM-TURN" 名称 = "Turn 回合" 字段 = "status" 初始状态 = "queued" 状态列表 = [状态SMTURNqueued, 状态SMTURNrunning, 状态SMTURNsucceeded, 状态SMTURNfailed, 状态SMTURNcancelled] }
+entity 状态SMESCALATIONopen: 状态 { 编号 = "状态SMESCALATIONopen" 名称 = "open" }
+entity 状态SMESCALATIONnotifying: 状态 { 编号 = "状态SMESCALATIONnotifying" 名称 = "notifying" }
+entity 状态SMESCALATIONawaiting_reply: 状态 { 编号 = "状态SMESCALATIONawaiting_reply" 名称 = "awaiting_reply" }
+entity 状态SMESCALATIONnudged: 状态 { 编号 = "状态SMESCALATIONnudged" 名称 = "nudged" }
+entity 状态SMESCALATIONresolved: 状态 { 编号 = "状态SMESCALATIONresolved" 名称 = "resolved" }
+entity 状态SMESCALATIONexpired: 状态 { 编号 = "状态SMESCALATIONexpired" 名称 = "expired" }
+entity 状态SMESCALATIONcancelled: 状态 { 编号 = "状态SMESCALATIONcancelled" 名称 = "cancelled" }
+entity 状态机SMESCALATION: 状态机 { 编号 = "SM-ESCALATION" 名称 = "Escalation 升级生命周期" 字段 = "status" 初始状态 = "open" 状态列表 = [状态SMESCALATIONopen, 状态SMESCALATIONnotifying, 状态SMESCALATIONawaiting_reply, 状态SMESCALATIONnudged, 状态SMESCALATIONresolved, 状态SMESCALATIONexpired, 状态SMESCALATIONcancelled] }
+entity 状态SMAPPROVALpending: 状态 { 编号 = "状态SMAPPROVALpending" 名称 = "pending" }
+entity 状态SMAPPROVALapproved: 状态 { 编号 = "状态SMAPPROVALapproved" 名称 = "approved" }
+entity 状态SMAPPROVALdenied: 状态 { 编号 = "状态SMAPPROVALdenied" 名称 = "denied" }
+entity 状态SMAPPROVALexpired: 状态 { 编号 = "状态SMAPPROVALexpired" 名称 = "expired" }
+entity 状态SMAPPROVALcancelled: 状态 { 编号 = "状态SMAPPROVALcancelled" 名称 = "cancelled" }
+entity 状态机SMAPPROVAL: 状态机 { 编号 = "SM-APPROVAL" 名称 = "Approval 审批" 字段 = "status" 初始状态 = "pending" 状态列表 = [状态SMAPPROVALpending, 状态SMAPPROVALapproved, 状态SMAPPROVALdenied, 状态SMAPPROVALexpired, 状态SMAPPROVALcancelled] }
+entity 状态SMMESSAGEaccepted: 状态 { 编号 = "状态SMMESSAGEaccepted" 名称 = "accepted" }
+entity 状态SMMESSAGEreserved: 状态 { 编号 = "状态SMMESSAGEreserved" 名称 = "reserved" }
+entity 状态SMMESSAGEsending: 状态 { 编号 = "状态SMMESSAGEsending" 名称 = "sending" }
+entity 状态SMMESSAGEsent: 状态 { 编号 = "状态SMMESSAGEsent" 名称 = "sent" }
+entity 状态SMMESSAGEdelivered: 状态 { 编号 = "状态SMMESSAGEdelivered" 名称 = "delivered" }
+entity 状态SMMESSAGEretrying: 状态 { 编号 = "状态SMMESSAGEretrying" 名称 = "retrying" }
+entity 状态SMMESSAGEfailed: 状态 { 编号 = "状态SMMESSAGEfailed" 名称 = "failed" }
+entity 状态SMMESSAGEsuppressed: 状态 { 编号 = "状态SMMESSAGEsuppressed" 名称 = "suppressed" }
+entity 状态SMMESSAGEduplicate: 状态 { 编号 = "状态SMMESSAGEduplicate" 名称 = "duplicate" }
+entity 状态SMMESSAGEquota_exceeded: 状态 { 编号 = "状态SMMESSAGEquota_exceeded" 名称 = "quota_exceeded" }
+entity 状态SMMESSAGEbounced: 状态 { 编号 = "状态SMMESSAGEbounced" 名称 = "bounced" }
+entity 状态SMMESSAGEcomplained: 状态 { 编号 = "状态SMMESSAGEcomplained" 名称 = "complained" }
+entity 状态机SMMESSAGE: 状态机 { 编号 = "SM-MESSAGE" 名称 = "Message 出站消息" 字段 = "status" 初始状态 = "accepted" 状态列表 = [状态SMMESSAGEaccepted, 状态SMMESSAGEreserved, 状态SMMESSAGEsending, 状态SMMESSAGEsent, 状态SMMESSAGEdelivered, 状态SMMESSAGEretrying, 状态SMMESSAGEfailed, 状态SMMESSAGEsuppressed, 状态SMMESSAGEduplicate, 状态SMMESSAGEquota_exceeded, 状态SMMESSAGEbounced, 状态SMMESSAGEcomplained] }
+entity 状态SMWEBHOOKDELIVERYreceived: 状态 { 编号 = "状态SMWEBHOOKDELIVERYreceived" 名称 = "received" }
+entity 状态SMWEBHOOKDELIVERYverified: 状态 { 编号 = "状态SMWEBHOOKDELIVERYverified" 名称 = "verified" }
+entity 状态SMWEBHOOKDELIVERYrejected: 状态 { 编号 = "状态SMWEBHOOKDELIVERYrejected" 名称 = "rejected" }
+entity 状态SMWEBHOOKDELIVERYduplicate: 状态 { 编号 = "状态SMWEBHOOKDELIVERYduplicate" 名称 = "duplicate" }
+entity 状态SMWEBHOOKDELIVERYmatched: 状态 { 编号 = "状态SMWEBHOOKDELIVERYmatched" 名称 = "matched" }
+entity 状态SMWEBHOOKDELIVERYno_match: 状态 { 编号 = "状态SMWEBHOOKDELIVERYno_match" 名称 = "no_match" }
+entity 状态SMWEBHOOKDELIVERYfailed: 状态 { 编号 = "状态SMWEBHOOKDELIVERYfailed" 名称 = "failed" }
+entity 状态机SMWEBHOOKDELIVERY: 状态机 { 编号 = "SM-WEBHOOK-DELIVERY" 名称 = "WebhookDelivery 投递" 字段 = "status" 初始状态 = "received" 状态列表 = [状态SMWEBHOOKDELIVERYreceived, 状态SMWEBHOOKDELIVERYverified, 状态SMWEBHOOKDELIVERYrejected, 状态SMWEBHOOKDELIVERYduplicate, 状态SMWEBHOOKDELIVERYmatched, 状态SMWEBHOOKDELIVERYno_match, 状态SMWEBHOOKDELIVERYfailed] }
+entity 状态SMCHANNELstopped: 状态 { 编号 = "状态SMCHANNELstopped" 名称 = "stopped" }
+entity 状态SMCHANNELrunning: 状态 { 编号 = "状态SMCHANNELrunning" 名称 = "running" }
+entity 状态SMCHANNELfailed: 状态 { 编号 = "状态SMCHANNELfailed" 名称 = "failed" }
+entity 状态机SMCHANNEL: 状态机 { 编号 = "SM-CHANNEL" 名称 = "Channel 通道" 字段 = "status" 初始状态 = "stopped" 状态列表 = [状态SMCHANNELstopped, 状态SMCHANNELrunning, 状态SMCHANNELfailed] }
+entity 状态SMCHANNELBINDINGactive: 状态 { 编号 = "状态SMCHANNELBINDINGactive" 名称 = "active" }
+entity 状态SMCHANNELBINDINGpaused: 状态 { 编号 = "状态SMCHANNELBINDINGpaused" 名称 = "paused" }
+entity 状态SMCHANNELBINDINGerror: 状态 { 编号 = "状态SMCHANNELBINDINGerror" 名称 = "error" }
+entity 状态机SMCHANNELBINDING: 状态机 { 编号 = "SM-CHANNEL-BINDING" 名称 = "ChannelBinding 绑定" 字段 = "status" 初始状态 = "active" 状态列表 = [状态SMCHANNELBINDINGactive, 状态SMCHANNELBINDINGpaused, 状态SMCHANNELBINDINGerror] }
+entity 状态SMTRIGGERactive: 状态 { 编号 = "状态SMTRIGGERactive" 名称 = "active" }
+entity 状态SMTRIGGERdisabled: 状态 { 编号 = "状态SMTRIGGERdisabled" 名称 = "disabled" }
+entity 状态SMTRIGGERcompleted: 状态 { 编号 = "状态SMTRIGGERcompleted" 名称 = "completed" }
+entity 状态SMTRIGGERexpired: 状态 { 编号 = "状态SMTRIGGERexpired" 名称 = "expired" }
+entity 状态机SMTRIGGER: 状态机 { 编号 = "SM-TRIGGER" 名称 = "Trigger 派生状态" 字段 = "enabled + state" 初始状态 = "active" 状态列表 = [状态SMTRIGGERactive, 状态SMTRIGGERdisabled, 状态SMTRIGGERcompleted, 状态SMTRIGGERexpired] }
+entity 状态SMCONFIGGENERATIONcandidate: 状态 { 编号 = "状态SMCONFIGGENERATIONcandidate" 名称 = "candidate" }
+entity 状态SMCONFIGGENERATIONapplied: 状态 { 编号 = "状态SMCONFIGGENERATIONapplied" 名称 = "applied" }
+entity 状态SMCONFIGGENERATIONrejected: 状态 { 编号 = "状态SMCONFIGGENERATIONrejected" 名称 = "rejected" }
+entity 状态SMCONFIGGENERATIONconflict: 状态 { 编号 = "状态SMCONFIGGENERATIONconflict" 名称 = "conflict" }
+entity 状态SMCONFIGGENERATIONwriteback_pending: 状态 { 编号 = "状态SMCONFIGGENERATIONwriteback_pending" 名称 = "writeback_pending" }
+entity 状态机SMCONFIGGENERATION: 状态机 { 编号 = "SM-CONFIG-GENERATION" 名称 = "配置代提交" 字段 = "status" 初始状态 = "candidate" 状态列表 = [状态SMCONFIGGENERATIONcandidate, 状态SMCONFIGGENERATIONapplied, 状态SMCONFIGGENERATIONrejected, 状态SMCONFIGGENERATIONconflict, 状态SMCONFIGGENERATIONwriteback_pending] }
+entity 状态SMSUPERVISIONEPISODEactive: 状态 { 编号 = "状态SMSUPERVISIONEPISODEactive" 名称 = "active" }
+entity 状态SMSUPERVISIONEPISODEheld: 状态 { 编号 = "状态SMSUPERVISIONEPISODEheld" 名称 = "held" }
+entity 状态SMSUPERVISIONEPISODEcompleted: 状态 { 编号 = "状态SMSUPERVISIONEPISODEcompleted" 名称 = "completed" }
+entity 状态机SMSUPERVISIONEPISODE: 状态机 { 编号 = "SM-SUPERVISION-EPISODE" 名称 = "监督 episode" 字段 = "episode" 初始状态 = "active" 状态列表 = [状态SMSUPERVISIONEPISODEactive, 状态SMSUPERVISIONEPISODEheld, 状态SMSUPERVISIONEPISODEcompleted] }
+entity 状态SMWEBHOOKENDPOINTactive: 状态 { 编号 = "状态SMWEBHOOKENDPOINTactive" 名称 = "active" }
+entity 状态SMWEBHOOKENDPOINTpaused: 状态 { 编号 = "状态SMWEBHOOKENDPOINTpaused" 名称 = "paused" }
+entity 状态SMWEBHOOKENDPOINTdisabled: 状态 { 编号 = "状态SMWEBHOOKENDPOINTdisabled" 名称 = "disabled" }
+entity 状态机SMWEBHOOKENDPOINT: 状态机 { 编号 = "SM-WEBHOOK-ENDPOINT" 名称 = "WebhookEndpoint" 字段 = "status" 初始状态 = "active" 状态列表 = [状态SMWEBHOOKENDPOINTactive, 状态SMWEBHOOKENDPOINTpaused, 状态SMWEBHOOKENDPOINTdisabled] }
+entity 状态SMANOMALYdetected: 状态 { 编号 = "状态SMANOMALYdetected" 名称 = "detected" }
+entity 状态SMANOMALYresolved: 状态 { 编号 = "状态SMANOMALYresolved" 名称 = "resolved" }
+entity 状态机SMANOMALY: 状态机 { 编号 = "SM-ANOMALY" 名称 = "Anomaly 异常" 字段 = "resolved_at" 初始状态 = "detected" 状态列表 = [状态SMANOMALYdetected, 状态SMANOMALYresolved] }
+entity 状态SMEVENTSUBSCRIPTIONactive: 状态 { 编号 = "状态SMEVENTSUBSCRIPTIONactive" 名称 = "active" }
+entity 状态SMEVENTSUBSCRIPTIONpaused: 状态 { 编号 = "状态SMEVENTSUBSCRIPTIONpaused" 名称 = "paused" }
+entity 状态SMEVENTSUBSCRIPTIONdisabled: 状态 { 编号 = "状态SMEVENTSUBSCRIPTIONdisabled" 名称 = "disabled" }
+entity 状态机SMEVENTSUBSCRIPTION: 状态机 { 编号 = "SM-EVENT-SUBSCRIPTION" 名称 = "EventSubscription" 字段 = "status" 初始状态 = "active" 状态列表 = [状态SMEVENTSUBSCRIPTIONactive, 状态SMEVENTSUBSCRIPTIONpaused, 状态SMEVENTSUBSCRIPTIONdisabled] }
+entity 状态SMPLAYBOOKRUNqueued: 状态 { 编号 = "状态SMPLAYBOOKRUNqueued" 名称 = "queued" }
+entity 状态SMPLAYBOOKRUNloading: 状态 { 编号 = "状态SMPLAYBOOKRUNloading" 名称 = "loading" }
+entity 状态SMPLAYBOOKRUNrunning: 状态 { 编号 = "状态SMPLAYBOOKRUNrunning" 名称 = "running" }
+entity 状态SMPLAYBOOKRUNcompleted: 状态 { 编号 = "状态SMPLAYBOOKRUNcompleted" 名称 = "completed" }
+entity 状态SMPLAYBOOKRUNfailed: 状态 { 编号 = "状态SMPLAYBOOKRUNfailed" 名称 = "failed" }
+entity 状态SMPLAYBOOKRUNstopped: 状态 { 编号 = "状态SMPLAYBOOKRUNstopped" 名称 = "stopped" }
+entity 状态SMPLAYBOOKRUNunsupported: 状态 { 编号 = "状态SMPLAYBOOKRUNunsupported" 名称 = "unsupported" }
+entity 状态机SMPLAYBOOKRUN: 状态机 { 编号 = "SM-PLAYBOOK-RUN" 名称 = "Playbook 运行生命周期（设计提案）" 字段 = "status" 初始状态 = "queued" 状态列表 = [状态SMPLAYBOOKRUNqueued, 状态SMPLAYBOOKRUNloading, 状态SMPLAYBOOKRUNrunning, 状态SMPLAYBOOKRUNcompleted, 状态SMPLAYBOOKRUNfailed, 状态SMPLAYBOOKRUNstopped, 状态SMPLAYBOOKRUNunsupported] }
+entity 状态SMPLAYBOOKITEMpending: 状态 { 编号 = "状态SMPLAYBOOKITEMpending" 名称 = "pending" }
+entity 状态SMPLAYBOOKITEMdispatched: 状态 { 编号 = "状态SMPLAYBOOKITEMdispatched" 名称 = "dispatched" }
+entity 状态SMPLAYBOOKITEMsucceeded: 状态 { 编号 = "状态SMPLAYBOOKITEMsucceeded" 名称 = "succeeded" }
+entity 状态SMPLAYBOOKITEMfailed: 状态 { 编号 = "状态SMPLAYBOOKITEMfailed" 名称 = "failed" }
+entity 状态SMPLAYBOOKITEMwaiting: 状态 { 编号 = "状态SMPLAYBOOKITEMwaiting" 名称 = "waiting" }
+entity 状态SMPLAYBOOKITEMdeadletter: 状态 { 编号 = "状态SMPLAYBOOKITEMdeadletter" 名称 = "deadletter" }
+entity 状态机SMPLAYBOOKITEM: 状态机 { 编号 = "SM-PLAYBOOK-ITEM" 名称 = "Playbook 工作项（设计提案）" 字段 = "status" 初始状态 = "pending" 状态列表 = [状态SMPLAYBOOKITEMpending, 状态SMPLAYBOOKITEMdispatched, 状态SMPLAYBOOKITEMsucceeded, 状态SMPLAYBOOKITEMfailed, 状态SMPLAYBOOKITEMwaiting, 状态SMPLAYBOOKITEMdeadletter] }

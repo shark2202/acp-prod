@@ -1,103 +1,104 @@
-// 生成文件，勿手改：uv run python modeling/onto_export.py
+// 生成文件，勿手改：python3 modeling/onto_export.py
 // 源：modeling/ontology/{static,process}/*.yaml（YAML 是唯一事实源）
-// 校验：onto validate docs/ontology/acp.onto；渲染：make ontology
+// 命名：类型/关系/枚举/实体/过程/状态用中文；类属性名保留 API 契约字段名
+// 校验：make ontology-check；渲染：make ontology
 namespace acp
 
 // ── 静态本体：资源类 ──
-enum WorkspacePlan { FREE, PRO, ENTERPRISE }
-enum EnvironmentMode { DEV, TEST, UAT, PROD }
-enum EnvironmentStatus { ACTIVE, ARCHIVED }
-enum MembershipRole { OWNER, ADMIN, OPERATOR, VIEWER }
-enum MCPTokenPreset { MCP_SELF, MCP_OPERATOR, MCP_ADMIN }
-enum MCPTokenStatus { ACTIVE, REVOKED, EXPIRED }
-enum AgentAccessMode { MANAGED, GATEWAY, BOTH }
-enum AgentStatus { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
-enum PluginKind { CHANNEL, NOTIFIER }
-enum PluginIntegration { BUILTIN, SOURCE, PROCESS }
-enum PluginProtocol { ACP_CHANNEL_1, ACP_SENTINEL_NOTIFIER_1 }
-enum PluginStatus { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
-enum AgentSessionStatus { PROVISIONING, IDLE, RUNNING, WAITING, SUSPENDED, FAILED, CLOSED }
-enum AgentSessionMode { MANAGED, GATEWAY }
-enum AgentSessionWaitReason { ASK_USER, PERMISSION, CHANNEL_REPLY, SUPERVISION, EMPTY }
-enum AgentSessionPermissionPolicy { APPROVE_ALL, APPROVE_READS, DENY_ALL }
-enum TurnStatus { QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED }
-enum TurnSource { API, WEB, TRIGGER, WEBHOOK, CHANNEL, EMAIL, SUPERVISION, SUPERVISION_REPLY, APPROVAL_REPLY }
-enum TriggerType { SCHEDULE, WEBHOOK, MANUAL }
-enum TriggerPayloadMode { JSON_BLOCK, TEMPLATE_ONLY, RAW }
-enum TriggerMisfirePolicy { SKIP, RUN_ONCE, RUN_ALL }
-enum TriggerRunStatus { QUEUED, INJECTED, SKIPPED, FAILED, COMPLETED }
-enum WebhookEndpointStatus { ACTIVE, PAUSED, DISABLED }
-enum WebhookDeliveryStatus { RECEIVED, VERIFIED, REJECTED, DUPLICATE, MATCHED, NO_MATCH, FAILED }
-enum SenderType { EMAIL, WEBHOOK }
-enum SenderStatus { ACTIVE, VERIFIED, FAILED, DISABLED }
-enum SenderPoolType { EMAIL, WEBHOOK }
-enum SenderPoolPolicy { ROUND_ROBIN, WEIGHTED, LEAST_USED }
-enum MessageKind { EMAIL, WEBHOOK }
-enum MessageStatus { ACCEPTED, RESERVED, SENDING, SENT, DELIVERED, RETRYING, FAILED, SUPPRESSED, DUPLICATE, QUOTA_EXCEEDED, BOUNCED, COMPLAINED }
-enum SuppressionReason { HARD_BOUNCE, COMPLAINT, MANUAL, UNSUBSCRIBE }
-enum ChannelDirection { BIDIRECTIONAL, OUTBOUND_ONLY }
-enum ChannelStatus { RUNNING, STOPPED, FAILED }
-enum ChannelBindingDirection { INBOUND, OUTBOUND, BOTH }
-enum ChannelBindingStatus { ACTIVE, PAUSED, ERROR }
-enum SupervisionStateCompletedBy { AGENT, HUMAN }
-enum AnomalyKind { RESPONSE_TIMEOUT, RESPONSE_DUPLICATE }
-enum AnomalyAction { NOTIFY, CANCEL, NUDGE, ESCALATE, NONE }
-enum EscalationKind { BLOCKER, HEARTBEAT, LOOP, QUESTION, PERMISSION }
-enum EscalationStatus { OPEN, NOTIFYING, AWAITING_REPLY, NUDGED, RESOLVED, EXPIRED, CANCELLED }
-enum EscalationResolution { COMPLETED, SUPERSEDED, EXPIRED, CANCELLED, RESOLVED }
-enum EscalationNotificationStatus { PENDING, SENT, FAILED }
-enum ApprovalKind { PERMISSION, ESCALATION_DECISION, DESTRUCTIVE_ACTION }
-enum ApprovalStatus { PENDING, APPROVED, DENIED, EXPIRED, CANCELLED }
-enum EventSubscriptionStatus { ACTIVE, PAUSED, DISABLED }
-enum AuditLogSurface { FILE, API, MCP, CLI, WS }
-enum AuditLogResult { OK, REJECTED, ERROR }
-enum ConfigGenerationProvider { FILE, DB }
-enum ConfigGenerationSurface { FILE, API, MCP }
-enum ConfigGenerationStatus { APPLIED, REJECTED, CONFLICT, WRITEBACK_PENDING }
-enum SecretRefScheme { ENV, FILE }
-enum PlaybookRuntime { PYTHON }
-enum PlaybookTargetPolicy { EXISTING_SESSIONS, CONFIGURED_AGENTS }
-enum PlaybookVersionStatus { INSTALLED, ENABLED, DISABLED, REVOKED }
-enum PlaybookRunStatus { QUEUED, LOADING, RUNNING, COMPLETED, FAILED, STOPPED, UNSUPPORTED }
-enum PlaybookItemStatus { PENDING, DISPATCHED, SUCCEEDED, FAILED, WAITING, DEADLETTER }
-// tenancy · docs/03-domain-model.md §2 Workspace
-type Workspace {
+enum 工作区计费计划 { FREE, PRO, ENTERPRISE }
+enum 环境模式 { DEV, TEST, UAT, PROD }
+enum 环境状态 { ACTIVE, ARCHIVED }
+enum 成员关系角色 { OWNER, ADMIN, OPERATOR, VIEWER }
+enum MCP令牌预设 { MCP_SELF, MCP_OPERATOR, MCP_ADMIN }
+enum MCP令牌状态 { ACTIVE, REVOKED, EXPIRED }
+enum Agent注册项访问模式 { MANAGED, GATEWAY, BOTH }
+enum Agent注册项状态 { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
+enum 模块插件种类 { CHANNEL, NOTIFIER }
+enum 模块插件集成 { BUILTIN, SOURCE, PROCESS }
+enum 模块插件协议 { ACP_CHANNEL_1, ACP_SENTINEL_NOTIFIER_1 }
+enum 模块插件状态 { AVAILABLE, UNAVAILABLE, MISCONFIGURED }
+enum 常驻会话状态 { PROVISIONING, IDLE, RUNNING, WAITING, SUSPENDED, FAILED, CLOSED }
+enum 常驻会话模式 { MANAGED, GATEWAY }
+enum 常驻会话等待原因 { ASK_USER, PERMISSION, CHANNEL_REPLY, SUPERVISION, EMPTY }
+enum 常驻会话权限策略 { APPROVE_ALL, APPROVE_READS, DENY_ALL }
+enum 回合状态 { QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED }
+enum 回合来源 { API, WEB, TRIGGER, WEBHOOK, CHANNEL, EMAIL, SUPERVISION, SUPERVISION_REPLY, APPROVAL_REPLY }
+enum 触发器类型 { SCHEDULE, WEBHOOK, MANUAL }
+enum 触发器载荷模式 { JSON_BLOCK, TEMPLATE_ONLY, RAW }
+enum 触发器错过策略 { SKIP, RUN_ONCE, RUN_ALL }
+enum 触发器运行记录状态 { QUEUED, INJECTED, SKIPPED, FAILED, COMPLETED }
+enum Webhook入口状态 { ACTIVE, PAUSED, DISABLED }
+enum Webhook投递状态 { RECEIVED, VERIFIED, REJECTED, DUPLICATE, MATCHED, NO_MATCH, FAILED }
+enum 发件器类型 { EMAIL, WEBHOOK }
+enum 发件器状态 { ACTIVE, VERIFIED, FAILED, DISABLED }
+enum 发件器池类型 { EMAIL, WEBHOOK }
+enum 发件器池策略 { ROUND_ROBIN, WEIGHTED, LEAST_USED }
+enum 出站消息种类 { EMAIL, WEBHOOK }
+enum 出站消息状态 { ACCEPTED, RESERVED, SENDING, SENT, DELIVERED, RETRYING, FAILED, SUPPRESSED, DUPLICATE, QUOTA_EXCEEDED, BOUNCED, COMPLAINED }
+enum 抑制项原因 { HARD_BOUNCE, COMPLAINT, MANUAL, UNSUBSCRIBE }
+enum 通道方向 { BIDIRECTIONAL, OUTBOUND_ONLY }
+enum 通道状态 { RUNNING, STOPPED, FAILED }
+enum 通道绑定方向 { INBOUND, OUTBOUND, BOTH }
+enum 通道绑定状态 { ACTIVE, PAUSED, ERROR }
+enum 监督运行态完成方 { AGENT, HUMAN }
+enum 异常种类 { RESPONSE_TIMEOUT, RESPONSE_DUPLICATE }
+enum 异常动作 { NOTIFY, CANCEL, NUDGE, ESCALATE, NONE }
+enum 升级种类 { BLOCKER, HEARTBEAT, LOOP, QUESTION, PERMISSION }
+enum 升级状态 { OPEN, NOTIFYING, AWAITING_REPLY, NUDGED, RESOLVED, EXPIRED, CANCELLED }
+enum 升级处理结论 { COMPLETED, SUPERSEDED, EXPIRED, CANCELLED, RESOLVED }
+enum 升级通知状态 { PENDING, SENT, FAILED }
+enum 审批种类 { PERMISSION, ESCALATION_DECISION, DESTRUCTIVE_ACTION }
+enum 审批状态 { PENDING, APPROVED, DENIED, EXPIRED, CANCELLED }
+enum 事件订阅状态 { ACTIVE, PAUSED, DISABLED }
+enum 审计日志对外面 { FILE, API, MCP, CLI, WS }
+enum 审计日志结果 { OK, REJECTED, ERROR }
+enum 配置代提供方 { FILE, DB }
+enum 配置代对外面 { FILE, API, MCP }
+enum 配置代状态 { APPLIED, REJECTED, CONFLICT, WRITEBACK_PENDING }
+enum 密钥引用方案 { ENV, FILE }
+enum 编排手册设计提案运行时 { PYTHON }
+enum 编排手册设计提案目标策略 { EXISTING_SESSIONS, CONFIGURED_AGENTS }
+enum 编排手册版本设计提案状态 { INSTALLED, ENABLED, DISABLED, REVOKED }
+enum 编排运行设计提案状态 { QUEUED, LOADING, RUNNING, COMPLETED, FAILED, STOPPED, UNSUPPORTED }
+enum 编排项设计提案状态 { PENDING, DISPATCHED, SUCCEEDED, FAILED, WAITING, DEADLETTER }
+// tenancy · Workspace · docs/03-domain-model.md §2 Workspace
+type 工作区 {
   id: string! @key
   name: string!
-  plan: WorkspacePlan!
+  plan: 工作区计费计划!
   data_region: string?
   created_at: datetime!
 }
 
-// tenancy · docs/03-domain-model.md §2 Environment
-type Environment {
+// tenancy · Environment · docs/03-domain-model.md §2 Environment
+type 环境 {
   id: string! @key
   workspace_id: string!
-  mode: EnvironmentMode!
+  mode: 环境模式!
   name: string!
   is_production: bool!
   data_region: string?
-  status: EnvironmentStatus!
+  status: 环境状态!
   created_at: datetime!
 }
 
-// identity · docs/03-domain-model.md §2 User / Membership
-type User {
+// identity · User · docs/03-domain-model.md §2 User / Membership
+type 用户 {
   id: string! @key
   email: string!
   display_name: string?
 }
 
-// identity · docs/03-domain-model.md §2 User / Membership
-type Membership {
+// identity · Membership · docs/03-domain-model.md §2 User / Membership
+type 成员关系 {
   user_id: string!
   workspace_id: string!
-  role: MembershipRole!
+  role: 成员关系角色!
   created_at: datetime!
 }
 
-// identity · docs/03-domain-model.md §2 APIKey
-type APIKey {
+// identity · APIKey · docs/03-domain-model.md §2 APIKey
+type API密钥 {
   id: string! @key
   environment_id: string!
   prefix: string!
@@ -107,19 +108,19 @@ type APIKey {
   last_used_at: datetime?
 }
 
-// identity · docs/09-config-and-mcp.md §5.4; docs/11-prd.md FR-MCP1/3
-type MCPToken {
+// identity · MCPToken · docs/09-config-and-mcp.md §5.4; docs/11-prd.md FR-MCP1/3
+type MCP令牌 {
   id: string! @key
   session_id: string!
-  preset: MCPTokenPreset!
+  preset: MCP令牌预设!
   scopes: list<string>!
   token_hash: string!
   expires_at: datetime?
-  status: MCPTokenStatus!
+  status: MCP令牌状态!
 }
 
-// agent · docs/03-domain-model.md §3 Agent
-type Agent {
+// agent · Agent · docs/03-domain-model.md §3 Agent
+type Agent注册项 {
   id: string! @key
   key: string!
   name: string!
@@ -130,42 +131,42 @@ type Agent {
   env_block: list<string>?
   auth_ref: string?
   capabilities: json?
-  access_mode: AgentAccessMode!
-  status: AgentStatus!
+  access_mode: Agent注册项访问模式!
+  status: Agent注册项状态!
   last_error: string?
 }
 
-// agent · docs/03-domain-model.md §3 Plugin
-type Plugin {
+// agent · Plugin · docs/03-domain-model.md §3 Plugin
+type 模块插件 {
   key: string!
-  kind: PluginKind!
-  integration: PluginIntegration!
+  kind: 模块插件种类!
+  integration: 模块插件集成!
   version: string!
-  protocol: PluginProtocol?
+  protocol: 模块插件协议?
   entrypoint: list<string>?
   platforms: list<string>?
   capabilities: json?
   config_schema: string?
   limits: json?
-  status: PluginStatus!
+  status: 模块插件状态!
   enabled: bool!
 }
 
-// session · docs/03-domain-model.md §3 AgentSession
-type AgentSession {
+// session · AgentSession · docs/03-domain-model.md §3 AgentSession
+type 常驻会话 {
   id: string! @key
   key: string!
   workspace_id: string!
   environment_id: string!
   agent_id: string!
   name: string!
-  status: AgentSessionStatus!
-  mode: AgentSessionMode!
-  wait_reason: AgentSessionWaitReason?
+  status: 常驻会话状态!
+  mode: 常驻会话模式!
+  wait_reason: 常驻会话等待原因?
   runtime_node: string?
   acp_session_id: string?
   workdir: string!
-  permission_policy: AgentSessionPermissionPolicy!
+  permission_policy: 常驻会话权限策略!
   supervision_enabled: bool!
   supervision_state: json?
   metadata: json?
@@ -176,12 +177,12 @@ type AgentSession {
   closed_at: datetime?
 }
 
-// session · docs/03-domain-model.md §3 Turn
-type Turn {
+// session · Turn · docs/03-domain-model.md §3 Turn
+type 回合 {
   id: string! @key
   session_id: string!
-  status: TurnStatus!
-  source: TurnSource!
+  status: 回合状态!
+  source: 回合来源!
   input: json!
   output: json?
   error: json?
@@ -192,28 +193,28 @@ type Turn {
   trace_id: string!
 }
 
-// automation · docs/03-domain-model.md §4 Trigger
-type Trigger {
+// automation · Trigger · docs/03-domain-model.md §4 Trigger
+type 触发器 {
   id: string! @key
   key: string!
   name: string!
-  type_: TriggerType!
+  type_: 触发器类型!
   target: json!
   schedule: json?
   webhook_filter: json?
   prompt_template: string!
-  payload_mode: TriggerPayloadMode!
+  payload_mode: 触发器载荷模式!
   enabled: bool!
-  misfire_policy: TriggerMisfirePolicy!
+  misfire_policy: 触发器错过策略!
   limits: json?
   state: json?
 }
 
-// automation · docs/05-mechanisms.md §1.7; docs/11-prd.md FR-TR7
-type TriggerRun {
+// automation · TriggerRun · docs/05-mechanisms.md §1.7; docs/11-prd.md FR-TR7
+type 触发器运行记录 {
   id: string! @key
   trigger_id: string!
-  status: TriggerRunStatus!
+  status: 触发器运行记录状态!
   scheduled_for: datetime?
   catch_up: bool!
   turn_id: string?
@@ -223,8 +224,8 @@ type TriggerRun {
   finished_at: datetime?
 }
 
-// automation · docs/03-domain-model.md §4 WebhookEndpoint
-type WebhookEndpoint {
+// automation · WebhookEndpoint · docs/03-domain-model.md §4 WebhookEndpoint
+type Webhook入口 {
   id: string! @key
   name: string!
   key: string!
@@ -236,14 +237,14 @@ type WebhookEndpoint {
   dedup_window_seconds: int!
   rate_limit: json?
   ip_allowlist: list<string>?
-  status: WebhookEndpointStatus!
+  status: Webhook入口状态!
 }
 
-// automation · docs/03-domain-model.md §4 WebhookDelivery
-type WebhookDelivery {
+// automation · WebhookDelivery · docs/03-domain-model.md §4 WebhookDelivery
+type Webhook投递 {
   id: string! @key
   endpoint_id: string!
-  status: WebhookDeliveryStatus!
+  status: Webhook投递状态!
   request: json!
   signature_ok: bool!
   matched_triggers: list<string>?
@@ -251,35 +252,35 @@ type WebhookDelivery {
   received_at: datetime!
 }
 
-// delivery · docs/03-domain-model.md §5 Sender
-type Sender {
+// delivery · Sender · docs/03-domain-model.md §5 Sender
+type 发件器 {
   id: string! @key
-  type_: SenderType!
+  type_: 发件器类型!
   name: string!
   enabled: bool!
   daily_limit: int!
   spec: json!
-  status: SenderStatus!
+  status: 发件器状态!
   last_error: string?
 }
 
-// delivery · docs/03-domain-model.md §5 SenderPool
-type SenderPool {
+// delivery · SenderPool · docs/03-domain-model.md §5 SenderPool
+type 发件器池 {
   id: string! @key
-  type_: SenderPoolType!
+  type_: 发件器池类型!
   sender_ids: list<string>!
-  policy: SenderPoolPolicy!
+  policy: 发件器池策略!
   weights: json?
   fallback_sender_id: string?
 }
 
-// delivery · docs/03-domain-model.md §5 Message
-type Message {
+// delivery · Message · docs/03-domain-model.md §5 Message
+type 出站消息 {
   id: string! @key
-  kind: MessageKind!
+  kind: 出站消息种类!
   sender_id: string?
   pool_id: string?
-  status: MessageStatus!
+  status: 出站消息状态!
   target: json!
   conversation_token: string?
   provider_message_id: string?
@@ -290,44 +291,44 @@ type Message {
   updated_at: datetime!
 }
 
-// delivery · docs/03-domain-model.md §5 Suppression
-type Suppression {
+// delivery · Suppression · docs/03-domain-model.md §5 Suppression
+type 抑制项 {
   address: string!
-  reason: SuppressionReason!
+  reason: 抑制项原因!
   created_at: datetime!
   source: string!
 }
 
-// channel · docs/03-domain-model.md §6 Channel
-type Channel {
+// channel · Channel · docs/03-domain-model.md §6 Channel
+type 通道 {
   id: string! @key
   kind: string!
   name: string!
   plugin: string!
   plugin_version: string!
   config: json?
-  direction: ChannelDirection!
+  direction: 通道方向!
   credential_ref: string?
-  status: ChannelStatus!
+  status: 通道状态!
   health: json?
   capabilities: json?
 }
 
-// channel · docs/03-domain-model.md §6 ChannelBinding
-type ChannelBinding {
+// channel · ChannelBinding · docs/03-domain-model.md §6 ChannelBinding
+type 通道绑定 {
   id: string! @key
   channel_id: string!
   session_id: string!
   target: json!
-  direction: ChannelBindingDirection!
-  status: ChannelBindingStatus!
+  direction: 通道绑定方向!
+  status: 通道绑定状态!
   allowlist: list<string>?
   last_inbound_at: datetime?
   last_outbound_at: datetime?
 }
 
-// supervision · docs/03-domain-model.md §7 SupervisionPolicy
-type SupervisionPolicy {
+// supervision · SupervisionPolicy · docs/03-domain-model.md §7 SupervisionPolicy
+type 监督策略 {
   enabled: bool!
   classify_after_seconds: int!
   max_nudges: int!
@@ -343,38 +344,38 @@ type SupervisionPolicy {
   nudge_append: string?
 }
 
-// supervision · docs/03-domain-model.md §7 SupervisionState
-type SupervisionState {
+// supervision · SupervisionState · docs/03-domain-model.md §7 SupervisionState
+type 监督运行态 {
   held: bool!
   episode_id: string?
   nudge_count: int!
   last_report_sig: string?
   last_evaluated_at: datetime?
   completed_at: datetime?
-  completed_by: SupervisionStateCompletedBy?
+  completed_by: 监督运行态完成方?
   completion_summary: string?
   completion_pending_turn_id: string?
 }
 
-// supervision · docs/03-domain-model.md §7 Anomaly
-type Anomaly {
+// supervision · Anomaly · docs/03-domain-model.md §7 Anomaly
+type 异常 {
   id: string! @key
-  kind: AnomalyKind!
+  kind: 异常种类!
   session_id: string!
   turn_id: string?
   detail: json?
-  action: AnomalyAction?
+  action: 异常动作?
   detected_at: datetime!
   resolved_at: datetime?
 }
 
-// supervision · docs/03-domain-model.md §7 Escalation
-type Escalation {
+// supervision · Escalation · docs/03-domain-model.md §7 Escalation
+type 升级 {
   id: string! @key
   session_id: string!
-  kind: EscalationKind!
-  status: EscalationStatus!
-  resolution: EscalationResolution?
+  kind: 升级种类!
+  status: 升级状态!
+  resolution: 升级处理结论?
   reason: string?
   question: string?
   token: string?
@@ -385,33 +386,33 @@ type Escalation {
   resolved_at: datetime?
 }
 
-// supervision · docs/05-mechanisms.md §5.6
-type EscalationNotification {
+// supervision · EscalationNotification · docs/05-mechanisms.md §5.6
+type 升级通知 {
   id: string! @key
   escalation_id: string!
   channel: string!
   target: string?
   provider_message_id: string?
   thread_anchor: string?
-  status: EscalationNotificationStatus!
+  status: 升级通知状态!
   error: string?
 }
 
-// supervision · docs/03-domain-model.md §7 Approval
-type Approval {
+// supervision · Approval · docs/03-domain-model.md §7 Approval
+type 审批 {
   id: string! @key
   session_id: string!
   turn_id: string?
-  kind: ApprovalKind!
+  kind: 审批种类!
   request: json!
-  status: ApprovalStatus!
+  status: 审批状态!
   decided_by: string?
   decided_at: datetime?
   expires_at: datetime!
 }
 
-// events · docs/03-domain-model.md §8 Event
-type Event {
+// events · Event · docs/03-domain-model.md §8 Event
+type 事件 {
   id: string! @key
   seq: int!
   workspace_id: string!
@@ -424,31 +425,31 @@ type Event {
   trace_id: string!
 }
 
-// events · docs/03-domain-model.md §8 EventSubscription
-type EventSubscription {
+// events · EventSubscription · docs/03-domain-model.md §8 EventSubscription
+type 事件订阅 {
   id: string! @key
   url: string!
   event_types: list<string>!
   secret: string!
-  status: EventSubscriptionStatus!
+  status: 事件订阅状态!
   failure_count: int?
   last_error: string?
 }
 
-// ops · docs/03-domain-model.md §9 AuditLog
-type AuditLog {
+// ops · AuditLog · docs/03-domain-model.md §9 AuditLog
+type 审计日志 {
   id: string! @key
   actor: string!
-  surface: AuditLogSurface!
+  surface: 审计日志对外面!
   resource: string!
   action: string!
-  result: AuditLogResult!
+  result: 审计日志结果!
   request_id: string?
   occurred_at: datetime!
 }
 
-// ops · docs/03-domain-model.md §9 UsageRecord
-type UsageRecord {
+// ops · UsageRecord · docs/03-domain-model.md §9 UsageRecord
+type 用量记录 {
   workspace_id: string!
   session_id: string?
   day: string!
@@ -459,8 +460,8 @@ type UsageRecord {
   webhook_deliveries: int?
 }
 
-// ops · docs/03-domain-model.md §9 Quota
-type Quota {
+// ops · Quota · docs/03-domain-model.md §9 Quota
+type 配额 {
   workspace_id: string!
   max_sessions: int!
   max_daily_turns: int!
@@ -468,60 +469,60 @@ type Quota {
   max_concurrency: int!
 }
 
-// ops · docs/02-architecture.md §5.2; docs/14-config-reference.md
-type ConfigGeneration {
+// ops · ConfigGeneration · docs/02-architecture.md §5.2; docs/14-config-reference.md
+type 配置代 {
   generation: int!
-  provider: ConfigGenerationProvider!
-  surface: ConfigGenerationSurface!
+  provider: 配置代提供方!
+  surface: 配置代对外面!
   file_hash: string?
-  status: ConfigGenerationStatus!
+  status: 配置代状态!
   keys: list<string>?
   conflicts: json?
   applied_at: datetime!
   previous_generation: int?
 }
 
-// identity · docs/14-config-reference.md; docs/11-prd.md FR-CFG11
-type SecretRef {
-  scheme: SecretRefScheme!
+// identity · SecretRef · docs/14-config-reference.md; docs/11-prd.md FR-CFG11
+type 密钥引用 {
+  scheme: 密钥引用方案!
   reference: string!
   purpose: string?
 }
 
-// automation · docs/reports/playbook-python-mcp-research-20261206.md
-type Playbook {
+// automation · Playbook · docs/reports/playbook-python-mcp-research-20261206.md
+type 编排手册设计提案 {
   key: string!
   name: string!
   current_version: string!
-  runtime: PlaybookRuntime!
+  runtime: 编排手册设计提案运行时!
   enabled: bool!
-  target_policy: PlaybookTargetPolicy!
+  target_policy: 编排手册设计提案目标策略!
   created_by: string!
   created_at: datetime!
 }
 
-// automation · docs/reports/playbook-python-mcp-research-20261206.md
-type PlaybookVersion {
+// automation · PlaybookVersion · docs/reports/playbook-python-mcp-research-20261206.md
+type 编排手册版本设计提案 {
   key: string!
   version: string!
   source_sha256: string!
   requirements_sha256: string?
   runtime: string!
   runtime_fingerprint: string?
-  status: PlaybookVersionStatus!
+  status: 编排手册版本设计提案状态!
   created_at: datetime!
   approved_by: string?
 }
 
-// session · docs/reports/playbook-python-mcp-research-20261206.md
-type PlaybookRun {
+// session · PlaybookRun · docs/reports/playbook-python-mcp-research-20261206.md
+type 编排运行设计提案 {
   run_id: string!
   playbook_key: string!
   version: string!
   source_sha256: string!
   workspace_id: string!
   environment_id: string!
-  status: PlaybookRunStatus!
+  status: 编排运行设计提案状态!
   args: json?
   dispatched: int!
   dead_lettered: int!
@@ -534,12 +535,12 @@ type PlaybookRun {
   idempotency_key: string?
 }
 
-// session · docs/reports/playbook-python-mcp-research-20261206.md
-type PlaybookItem {
+// session · PlaybookItem · docs/reports/playbook-python-mcp-research-20261206.md
+type 编排项设计提案 {
   run_id: string!
   item_key: string!
   input: json?
-  status: PlaybookItemStatus!
+  status: 编排项设计提案状态!
   agent_key: string?
   session_id: string?
   turn_id: string?
@@ -549,384 +550,562 @@ type PlaybookItem {
 }
 
 // ── 静态本体：关系（from:to → src/dst） ──
+// R-WS-ENV composition · 一个工作区可有多个环境；环境随工作区删除而失效。
+relation 拥有: 工作区 -> 环境 { src: 0..*, dst: 1..1 }
 
+// R-WS-MEMBER composition · 工作区通过成员关系授予用户角色。
+relation 成员属于: 工作区 -> 成员关系 { src: 0..*, dst: 1..1 }
 
-// ── 不变量（statement 不可机器检查，保留为实体以便查询） ──
-type PInvariant {
-  id: string! @key
-  statement: string!
-  scope: list<string>?
-  requirements: list<string>?
+// R-USER-MEMBER association · 一个用户可加入多个工作区，每个工作区一个角色。
+relation 加入: 用户 -> 成员关系 { src: 0..*, dst: 1..1 }
+
+// R-WS-KEY composition · 工作区签发 API Key。
+relation 签发: 工作区 -> API密钥 { src: 0..*, dst: 1..1 }
+
+// R-ENV-KEY association · API Key 绑定单一环境；dev key 不能读 prod。
+relation 限定范围: 环境 -> API密钥 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-MCPTOKEN composition · 会话注入一个 scoped MCP token；token 绑定 workspace+env+session。
+relation 注入到: 常驻会话 -> MCP令牌 { src: 0..*, dst: 1..1 }
+
+// R-ENV-SECRET association · 每个环境独立密钥命名空间；引用不跨环境解析。
+relation 归属命名空间: 环境 -> 密钥引用 { src: 0..*, dst: 1..1 }
+
+// R-WS-AGENT composition · Agent 注册项属于工作区。
+relation 注册: 工作区 -> Agent注册项 { src: 0..*, dst: 1..1 }
+
+// R-ENV-AGENT association · Agent 注册项同样受环境作用域约束。
+relation 限定范围: 环境 -> Agent注册项 { src: 0..*, dst: 1..1 }
+
+// R-WS-PLUGIN composition · 模块插件由管理员在工作区注册。
+relation 注册: 工作区 -> 模块插件 { src: 0..*, dst: 1..1 }
+
+// R-WS-SESSION composition · 工作区拥有常驻会话。
+relation 归属: 工作区 -> 常驻会话 { src: 0..*, dst: 1..1 }
+
+// R-ENV-SESSION association · 会话只在所属环境节点运行，永不跨环境迁移。
+relation 隔离: 环境 -> 常驻会话 { src: 0..*, dst: 1..1 }
+
+// R-AGENT-SESSION association · 一个 Agent 注册项可实例化多个会话；agent 一经绑定不可热切。
+relation 实例化: Agent注册项 -> 常驻会话 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-TURN composition · 会话按 FIFO 执行回合；同一时刻最多一个 active turn。
+relation 运行: 常驻会话 -> 回合 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-POLICY composition · 每个会话一份监督策略；默认关闭。
+relation 监督: 常驻会话 -> 监督策略 { src: 0..1, dst: 0..1 }
+
+// R-SESSION-SSTATE composition · 每个会话一份监督运行态；只落 DB。
+relation 跟踪: 常驻会话 -> 监督运行态 { src: 0..1, dst: 0..1 }
+
+// R-SESSION-APPROVAL composition · 回合内的权限请求变成审批资源。
+relation 请求: 常驻会话 -> 审批 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-ESCALATION composition · 同一会话同一时刻最多一个 open/awaiting_reply 升级。
+relation 打开: 常驻会话 -> 升级 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-ANOMALY composition · 确定性异常检测按会话记录；超时/重复命中产生 anomaly.detected。
+relation 检测出: 常驻会话 -> 异常 { src: 0..*, dst: 1..1 }
+
+// R-ESC-NOTIF composition · 升级按 notify_order 逐通道投递并记录。
+relation 通知: 升级 -> 升级通知 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-BINDING composition · 一个会话可绑定多个通道目标（如 Web + Slack）。
+relation 绑定到: 常驻会话 -> 通道绑定 { src: 0..*, dst: 1..1 }
+
+// R-CHANNEL-BINDING composition · 通道实例服务多个绑定；目标重复绑定替换旧绑定。
+relation 服务于: 通道 -> 通道绑定 { src: 0..*, dst: 1..1 }
+
+// R-CHANNEL-PLUGIN reference · Channel 引用已注册的 channel 插件。
+relation 使用: 通道 -> 模块插件 { src: 0..1, dst: 0..* }
+
+// R-SESSION-TRIGGER association · target.kind=session 的触发器向既有会话注入回合。
+relation 调度: 常驻会话 -> 触发器 { src: 0..*, dst: 1..1 }
+
+// R-AGENT-TRIGGER association · target.kind=ephemeral 的触发器每次新建一次性会话。
+relation 实例化: Agent注册项 -> 触发器 { src: 0..*, dst: 1..1 }
+
+// R-ENDPOINT-TRIGGER association · 一个入口按 endpoint+method+JSONPath 条件扇出到多个触发器。
+relation 扇出到: Webhook入口 -> 触发器 { src: 0..*, dst: 1..1 }
+
+// R-ENDPOINT-DELIVERY composition · 入口接收的每次请求持久化为投递记录。
+relation 接收: Webhook入口 -> Webhook投递 { src: 0..*, dst: 1..1 }
+
+// R-DELIVERY-TRIGGER association · 一次投递可匹配多个触发器；重放沿用 delivery_id。
+relation 匹配: Webhook投递 -> 触发器 { src: 0..*, dst: 0..* }
+
+// R-TRIGGER-RUN composition · 每次触发执行产生一条运行记录。
+relation 执行: 触发器 -> 触发器运行记录 { src: 0..*, dst: 1..1 }
+
+// R-RUN-TURN reference · 运行注入一个回合；会话忙被 skip 时没有回合。
+relation 注入到: 触发器运行记录 -> 回合 { src: 0..*, dst: 0..1 }
+
+// R-RUN-SESSION reference · ephemeral 运行创建一次性会话；session 目标不创建。
+relation 创建: 触发器运行记录 -> 常驻会话 { src: 0..*, dst: 0..1 }
+
+// R-POOL-SENDER aggregation · 池包含多个同类型 Sender；不能混 email 与 webhook。
+relation 包含: 发件器池 -> 发件器 { src: 0..*, dst: 0..* }
+
+// R-SENDER-MESSAGE association · Sender 承担消息投递；kind 必须等于 sender.type。
+relation 发出: 发件器 -> 出站消息 { src: 0..*, dst: 1..1 }
+
+// R-POOL-MESSAGE association · 池按策略分摊额度并选出发送 Sender。
+relation 分配: 发件器池 -> 出站消息 { src: 0..*, dst: 1..1 }
+
+// R-MSG-SESSION reference · email 回复经 conversation_token 路由回会话；第三方平台看不到内部 session_id。
+relation 回复路由到: 出站消息 -> 常驻会话 { src: 0..1, dst: 0..* }
+
+// R-MSG-SUPPRESSION reference · email 目标发送前检查抑制名单；webhook 不适用。
+relation 检查: 出站消息 -> 抑制项 { src: 0..1, dst: 0..* }
+
+// R-SENDER-SECRET reference · Sender 的凭据/签名密钥只存引用。
+relation 认证为: 发件器 -> 密钥引用 { src: 0..*, dst: 0..1 }
+
+// R-AGENT-SECRET reference · Agent 凭据经 secret_ref 注入，不进 argv/响应。
+relation 认证为: Agent注册项 -> 密钥引用 { src: 0..*, dst: 0..1 }
+
+// R-CHANNEL-SECRET reference · 通道凭据经 credential_ref 加密注入。
+relation 认证为: 通道 -> 密钥引用 { src: 0..*, dst: 0..1 }
+
+// R-ENDPOINT-SECRET reference · 入口 secret 只写；轮换有双密钥 grace 窗口。
+relation 校验: Webhook入口 -> 密钥引用 { src: 0..1, dst: 0..1 }
+
+// R-SUB-SECRET reference · 回调订阅签名密钥只存引用，响应只回引用。
+relation 签名: 事件订阅 -> 密钥引用 { src: 0..1, dst: 0..1 }
+
+// R-WS-SUB composition · 工作区配置客户回调订阅。
+relation 配置: 工作区 -> 事件订阅 { src: 0..*, dst: 1..1 }
+
+// R-WS-EVENT composition · 事件按 workspace 单调 seq。
+relation 发出: 工作区 -> 事件 { src: 0..*, dst: 1..1 }
+
+// R-ENV-EVENT association · 事件按环境隔离。
+relation 限定范围: 环境 -> 事件 { src: 0..*, dst: 1..1 }
+
+// R-SESSION-EVENT association · 会话内事件子序列连续；跨会话不保证顺序。
+relation 流式传输: 常驻会话 -> 事件 { src: 0..*, dst: 1..1 }
+
+// R-TURN-EVENT association · 回合增量与终态事件。
+relation 流式传输: 回合 -> 事件 { src: 0..*, dst: 1..1 }
+
+// R-POLICY-PLUGIN reference · 策略的 modules.notifiers 可选择已注册 notifier 插件；不得安装或改入口。
+relation 选择通知器: 监督策略 -> 模块插件 { src: 0..*, dst: 0..* }
+
+// R-WS-AUDIT composition · 所有写面都落审计。
+relation 记录为: 工作区 -> 审计日志 { src: 0..*, dst: 1..1 }
+
+// R-WS-USAGE composition · 按 workspace/session/day 聚合用量。
+relation 聚合: 工作区 -> 用量记录 { src: 0..*, dst: 1..1 }
+
+// R-WS-QUOTA composition · 每个工作区一份硬配额。
+relation 限额于: 工作区 -> 配额 { src: 0..1, dst: 0..1 }
+
+// R-WS-CONFIG composition · 配置提交按工作区/环境计代。
+relation 提交为: 工作区 -> 配置代 { src: 0..*, dst: 1..1 }
+
+// R-ENV-CONFIG association · generation 与 applied.json 按环境隔离。
+relation 隔离: 环境 -> 配置代 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-VERSION composition · 一个 Playbook 有多个不可变版本；current_version 只做启用指针。
+relation 发布: 编排手册设计提案 -> 编排手册版本设计提案 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN reference · run 固定引用一个版本与源码 hash，后续版本不影响历史 run。
+relation 执行: 编排手册版本设计提案 -> 编排运行设计提案 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN-ITEM composition · run 内的 item 账本；用于收敛、重试和未解决项。
+relation 包含: 编排运行设计提案 -> 编排项设计提案 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-ITEM-AGENT association · item 可选择已配置 Agent；不注册新 agent、不修改 agent 定义。
+relation 选择: 编排项设计提案 -> Agent注册项 { src: 0..1, dst: 0..* }
+
+// R-PLAYBOOK-ITEM-SESSION association · item 复用已有会话，或用已配置 Agent 创建后绑定会话。
+relation 指向: 编排项设计提案 -> 常驻会话 { src: 0..1, dst: 0..* }
+
+// R-PLAYBOOK-ITEM-TURN association · 每个 item 通过同一条 turn 管线执行；run 终态不等于业务验收。
+relation 分发到: 编排项设计提案 -> 回合 { src: 0..*, dst: 0..1 }
+
+// R-PLAYBOOK-RUN-WS association · run 属于一个 workspace；跨租户不可见。
+relation 归属: 工作区 -> 编排运行设计提案 { src: 0..*, dst: 1..1 }
+
+// R-PLAYBOOK-RUN-ENV association · run 固定在一个环境；目标会话必须同环境。
+relation 隔离: 环境 -> 编排运行设计提案 { src: 0..*, dst: 1..1 }
+
+// ── 不变量（陈述不可机器检查，保留为实体便于查询） ──
+type 不变量 {
+  编号: string! @key
+  陈述: string!
+  适用范围: list<string>?
+  关联需求: list<string>?
 }
 
-entity K1: PInvariant { id = "K1" statement = "任何资源都属于且只属于一个 workspace 和一个 environment；跨租户/跨环境查询一律 404，不泄露存在性。" scope = ["Workspace", "Environment", "AgentSession", "Trigger", "WebhookEndpoint", "Sender", "Message", "Channel", "Escalation", "Approval", "Event", "ConfigGeneration"] requirements = ["FR-ENV1", "FR-ENV2", "FR-ENV5"] }
-entity K2: PInvariant { id = "K2" statement = "任何回合都属于一个会话；任何会话同一时刻最多一个 active turn。" scope = ["AgentSession", "Turn"] requirements = ["FR-T2", "FR-T4"] }
-entity K3: PInvariant { id = "K3" statement = "任何通道绑定同一时刻只能指向一个会话；一个目标重复绑定会替换旧绑定并产生审计。" scope = ["ChannelBinding", "Channel", "AgentSession"] requirements = ["FR-C4"] }
-entity K4: PInvariant { id = "K4" statement = "任何升级在解决前保持 open/awaiting_reply；同一会话最多一个 open 升级；通知失败不回滚升级。" scope = ["Escalation", "EscalationNotification"] requirements = ["FR-SEN5", "FR-SEN6", "FR-SEN8"] }
-entity K5: PInvariant { id = "K5" statement = "任何 webhook delivery 都有唯一键；重复请求不产生第二个 delivery。" scope = ["WebhookEndpoint", "WebhookDelivery"] requirements = ["FR-W3", "FR-W7"] }
-entity K6: PInvariant { id = "K6" statement = "任何出站消息在投递前完成配额预留（email 另查抑制名单、webhook 另查 URL 策略）；失败释放配额。" scope = ["Message", "Sender", "SenderPool", "Suppression", "Quota"] requirements = ["FR-SND4", "FR-SND8", "FR-SND9"] }
-entity K7: PInvariant { id = "K7" statement = "对外永不暴露内部 session_id、宿主机路径、agent 原始 argv 中的密钥、完整环境变量。" scope = ["AgentSession", "Agent", "Message", "Escalation", "Event", "ChannelBinding"] requirements = ["FR-ACC6", "FR-E5", "FR-C6", "FR-MCP6"] }
-entity K8: PInvariant { id = "K8" statement = "完成只由显式完成声明（MCP/API/CLI）产生；运行时不得从 end_turn、plan、分类器或 NOOP 推断完成。" scope = ["SupervisionState", "Escalation", "Turn", "AgentSession"] requirements = ["FR-SEN17", "FR-SEN18"] }
-entity K9: PInvariant { id = "K9" statement = "事件顺序只在会话内保证；跨会话消费者必须自己处理乱序。seq 在 workspace 内单调。" scope = ["Event", "AgentSession", "EventSubscription"] requirements = ["FR-E1", "FR-E3"] }
-entity K10: PInvariant { id = "K10" statement = "配置提交原子且单调：bundle 全有或全无，generation 严格递增，CAS 失败显式冲突，运行态不入文件。" scope = ["ConfigGeneration", "Trigger", "Sender", "WebhookEndpoint", "ChannelBinding", "SupervisionPolicy"] requirements = ["FR-CFG5", "FR-CFG7", "FR-CFG9", "FR-CFG11"] }
-entity K11: PInvariant { id = "K11" statement = "热更新只在安全点对『未来工作』生效，不撕裂进行中的回合、已 reserve 消息或已打开的升级。" scope = ["Trigger", "Sender", "Channel", "SupervisionPolicy", "WebhookEndpoint"] requirements = ["FR-CFG6"] }
-entity M1: PInvariant { id = "M1" statement = "单执行原语：所有机制最终调用同一条『注入回合』路径，没有第二套执行路径。" scope = ["Turn", "Trigger", "WebhookDelivery", "ChannelBinding", "Message", "Approval"] requirements = ["FR-T1", "FR-TR5", "FR-C2", "FR-SND7"] }
-entity M2: PInvariant { id = "M2" statement = "定义与运行分离：Trigger/WebhookEndpoint/ChannelBinding/Supervision/Sender 是持久定义，进程与连接是可重建运行时。" scope = ["Trigger", "WebhookEndpoint", "ChannelBinding", "SupervisionPolicy", "Sender", "AgentSession"] requirements = ["FR-S3", "FR-CFG11", "FR-SEN8"] }
-entity M3: PInvariant { id = "M3" statement = "202 非成功：入口接收成功不等于任务成功，结果看资源状态或事件。" scope = ["Turn", "WebhookDelivery", "Message", "TriggerRun"] requirements = ["FR-T3", "FR-W4", "FR-SND5"] }
-entity M4: PInvariant { id = "M4" statement = "入口幂等：delivery id / platform message id / idempotency key / trigger run id 唯一，重复不产生第二次副作用。" scope = ["Turn", "WebhookDelivery", "Message", "TriggerRun", "Approval"] requirements = ["FR-T5", "FR-W3", "FR-SND4"] }
-entity M5: PInvariant { id = "M5" statement = "事件是信号不是真相：机制状态以资源表为准，事件用于实时性与审计。" scope = ["Event", "Turn", "Escalation", "Message", "Trigger"] requirements = ["FR-E1", "FR-SEN8"] }
-entity M6: PInvariant { id = "M6" statement = "默认拒绝：无人值守时未批准的权限、未验证的 webhook、未允许的通道发送者一律拒绝。" scope = ["Approval", "WebhookEndpoint", "ChannelBinding", "Sender"] requirements = ["FR-A2", "FR-W2", "FR-C2", "FR-SND2"] }
-entity M7: PInvariant { id = "M7" statement = "面面同权：文件、API、MCP 写同一资源、同一 generation、同一事件、同一审计，没有隐藏特权通道。" scope = ["ConfigGeneration", "AuditLog", "Trigger", "Sender", "WebhookEndpoint", "Channel"] requirements = ["FR-CFG1", "FR-ACC5"] }
-entity M8: PInvariant { id = "M8" statement = "Playbook 不拥有第二套执行引擎：所有执行只经 AgentSession/Turn 管线，按 turn 终态收敛。" scope = ["Playbook", "PlaybookRun", "PlaybookItem", "AgentSession", "Turn"] }
-entity M9: PInvariant { id = "M9" statement = "PlaybookRun 的 completed 只表示编排 run 终止，不表示业务验收完成；业务完成必须由外部验证/接受。" scope = ["PlaybookRun", "PlaybookItem", "Turn"] }
-entity M10: PInvariant { id = "M10" statement = "Playbook 源码是管理员安装的不可变资产；agent 不能提交 inline Python、任意 SQL、安装包或修改版本。" scope = ["Playbook", "PlaybookVersion", "PlaybookRun"] }
-entity M11: PInvariant { id = "M11" statement = "Playbook 只选择已配置 Agent；不注册新 agent，不修改 adapter/argv/权限；不同 Agent 的权限不能互相借用。" scope = ["Playbook", "PlaybookItem", "Agent", "AgentSession"] }
+entity 不变量K1: 不变量 { 编号 = "K1" 陈述 = "任何资源都属于且只属于一个 workspace 和一个 environment；跨租户/跨环境查询一律 404，不泄露存在性。" 适用范围 = ["Workspace", "Environment", "AgentSession", "Trigger", "WebhookEndpoint", "Sender", "Message", "Channel", "Escalation", "Approval", "Event", "ConfigGeneration"] 关联需求 = ["FR-ENV1", "FR-ENV2", "FR-ENV5"] }
+entity 不变量K2: 不变量 { 编号 = "K2" 陈述 = "任何回合都属于一个会话；任何会话同一时刻最多一个 active turn。" 适用范围 = ["AgentSession", "Turn"] 关联需求 = ["FR-T2", "FR-T4"] }
+entity 不变量K3: 不变量 { 编号 = "K3" 陈述 = "任何通道绑定同一时刻只能指向一个会话；一个目标重复绑定会替换旧绑定并产生审计。" 适用范围 = ["ChannelBinding", "Channel", "AgentSession"] 关联需求 = ["FR-C4"] }
+entity 不变量K4: 不变量 { 编号 = "K4" 陈述 = "任何升级在解决前保持 open/awaiting_reply；同一会话最多一个 open 升级；通知失败不回滚升级。" 适用范围 = ["Escalation", "EscalationNotification"] 关联需求 = ["FR-SEN5", "FR-SEN6", "FR-SEN8"] }
+entity 不变量K5: 不变量 { 编号 = "K5" 陈述 = "任何 webhook delivery 都有唯一键；重复请求不产生第二个 delivery。" 适用范围 = ["WebhookEndpoint", "WebhookDelivery"] 关联需求 = ["FR-W3", "FR-W7"] }
+entity 不变量K6: 不变量 { 编号 = "K6" 陈述 = "任何出站消息在投递前完成配额预留（email 另查抑制名单、webhook 另查 URL 策略）；失败释放配额。" 适用范围 = ["Message", "Sender", "SenderPool", "Suppression", "Quota"] 关联需求 = ["FR-SND4", "FR-SND8", "FR-SND9"] }
+entity 不变量K7: 不变量 { 编号 = "K7" 陈述 = "对外永不暴露内部 session_id、宿主机路径、agent 原始 argv 中的密钥、完整环境变量。" 适用范围 = ["AgentSession", "Agent", "Message", "Escalation", "Event", "ChannelBinding"] 关联需求 = ["FR-ACC6", "FR-E5", "FR-C6", "FR-MCP6"] }
+entity 不变量K8: 不变量 { 编号 = "K8" 陈述 = "完成只由显式完成声明（MCP/API/CLI）产生；运行时不得从 end_turn、plan、分类器或 NOOP 推断完成。" 适用范围 = ["SupervisionState", "Escalation", "Turn", "AgentSession"] 关联需求 = ["FR-SEN17", "FR-SEN18"] }
+entity 不变量K9: 不变量 { 编号 = "K9" 陈述 = "事件顺序只在会话内保证；跨会话消费者必须自己处理乱序。seq 在 workspace 内单调。" 适用范围 = ["Event", "AgentSession", "EventSubscription"] 关联需求 = ["FR-E1", "FR-E3"] }
+entity 不变量K10: 不变量 { 编号 = "K10" 陈述 = "配置提交原子且单调：bundle 全有或全无，generation 严格递增，CAS 失败显式冲突，运行态不入文件。" 适用范围 = ["ConfigGeneration", "Trigger", "Sender", "WebhookEndpoint", "ChannelBinding", "SupervisionPolicy"] 关联需求 = ["FR-CFG5", "FR-CFG7", "FR-CFG9", "FR-CFG11"] }
+entity 不变量K11: 不变量 { 编号 = "K11" 陈述 = "热更新只在安全点对『未来工作』生效，不撕裂进行中的回合、已 reserve 消息或已打开的升级。" 适用范围 = ["Trigger", "Sender", "Channel", "SupervisionPolicy", "WebhookEndpoint"] 关联需求 = ["FR-CFG6"] }
+entity 不变量M1: 不变量 { 编号 = "M1" 陈述 = "单执行原语：所有机制最终调用同一条『注入回合』路径，没有第二套执行路径。" 适用范围 = ["Turn", "Trigger", "WebhookDelivery", "ChannelBinding", "Message", "Approval"] 关联需求 = ["FR-T1", "FR-TR5", "FR-C2", "FR-SND7"] }
+entity 不变量M2: 不变量 { 编号 = "M2" 陈述 = "定义与运行分离：Trigger/WebhookEndpoint/ChannelBinding/Supervision/Sender 是持久定义，进程与连接是可重建运行时。" 适用范围 = ["Trigger", "WebhookEndpoint", "ChannelBinding", "SupervisionPolicy", "Sender", "AgentSession"] 关联需求 = ["FR-S3", "FR-CFG11", "FR-SEN8"] }
+entity 不变量M3: 不变量 { 编号 = "M3" 陈述 = "202 非成功：入口接收成功不等于任务成功，结果看资源状态或事件。" 适用范围 = ["Turn", "WebhookDelivery", "Message", "TriggerRun"] 关联需求 = ["FR-T3", "FR-W4", "FR-SND5"] }
+entity 不变量M4: 不变量 { 编号 = "M4" 陈述 = "入口幂等：delivery id / platform message id / idempotency key / trigger run id 唯一，重复不产生第二次副作用。" 适用范围 = ["Turn", "WebhookDelivery", "Message", "TriggerRun", "Approval"] 关联需求 = ["FR-T5", "FR-W3", "FR-SND4"] }
+entity 不变量M5: 不变量 { 编号 = "M5" 陈述 = "事件是信号不是真相：机制状态以资源表为准，事件用于实时性与审计。" 适用范围 = ["Event", "Turn", "Escalation", "Message", "Trigger"] 关联需求 = ["FR-E1", "FR-SEN8"] }
+entity 不变量M6: 不变量 { 编号 = "M6" 陈述 = "默认拒绝：无人值守时未批准的权限、未验证的 webhook、未允许的通道发送者一律拒绝。" 适用范围 = ["Approval", "WebhookEndpoint", "ChannelBinding", "Sender"] 关联需求 = ["FR-A2", "FR-W2", "FR-C2", "FR-SND2"] }
+entity 不变量M7: 不变量 { 编号 = "M7" 陈述 = "面面同权：文件、API、MCP 写同一资源、同一 generation、同一事件、同一审计，没有隐藏特权通道。" 适用范围 = ["ConfigGeneration", "AuditLog", "Trigger", "Sender", "WebhookEndpoint", "Channel"] 关联需求 = ["FR-CFG1", "FR-ACC5"] }
+entity 不变量M8: 不变量 { 编号 = "M8" 陈述 = "Playbook 不拥有第二套执行引擎：所有执行只经 AgentSession/Turn 管线，按 turn 终态收敛。" 适用范围 = ["Playbook", "PlaybookRun", "PlaybookItem", "AgentSession", "Turn"] }
+entity 不变量M9: 不变量 { 编号 = "M9" 陈述 = "PlaybookRun 的 completed 只表示编排 run 终止，不表示业务验收完成；业务完成必须由外部验证/接受。" 适用范围 = ["PlaybookRun", "PlaybookItem", "Turn"] }
+entity 不变量M10: 不变量 { 编号 = "M10" 陈述 = "Playbook 源码是管理员安装的不可变资产；agent 不能提交 inline Python、任意 SQL、安装包或修改版本。" 适用范围 = ["Playbook", "PlaybookVersion", "PlaybookRun"] }
+entity 不变量M11: 不变量 { 编号 = "M11" 陈述 = "Playbook 只选择已配置 Agent；不注册新 agent，不修改 adapter/argv/权限；不同 Agent 的权限不能互相借用。" 适用范围 = ["Playbook", "PlaybookItem", "Agent", "AgentSession"] }
 
 // ── 过程本体：过程 → 步骤 → 事件 ──
-type PProcess {
-  id: string! @key
-  name: string!
-  kind: string!
-  goal: string?
-  steps: list<PStep>?
+type 过程 {
+  编号: string! @key
+  名称: string!
+  类别: string!
+  目标: string?
+  步骤: list<步骤>?
 }
-type PStep {
-  id: string! @key
-  order: int!
-  actor: string!
-  effect: string?
-  next: list<PStep>?
-  events: list<PEvent>?
+type 步骤 {
+  编号: string! @key
+  顺序: int!
+  角色: string!
+  动作: string?
+  后续: list<步骤>?
+  事件: list<事件定义>?
 }
-type PEvent {
-  id: string! @key
-  kind: string!
+type 事件定义 {
+  编号: string! @key
+  种类: string!
 }
-relation has_step: PProcess -> PStep { src: 0..*, dst: 0..1 }
-relation follows: PStep -> PStep { src: 0..*, dst: 0..* }
-relation emits: PStep -> PEvent { src: 0..*, dst: 0..* }
-constraint step_order on PStep { range order 1 40 }
+relation 包含步骤: 过程 -> 步骤 { src: 0..*, dst: 0..1 }
+relation 后续: 步骤 -> 步骤 { src: 0..*, dst: 0..* }
+relation 发出事件: 步骤 -> 事件定义 { src: 0..*, dst: 0..* }
+constraint 步骤顺序 on 步骤 { range 顺序 1 40 }
 // 步骤图允许环：重试/退避分支（S6→S7→S8→S6、T5→T6→T5）是设计，不是错误
 
-entity P_SESSION__S1: PStep { id = "P_SESSION__S1" order = 1 actor = "API" effect = "鉴权并解析 workspace/environment；校验 scope、会话配额与 agent 可用性" next = [P_SESSION__S2] }
-entity P_SESSION__S2: PStep { id = "P_SESSION__S2" order = 2 actor = "ResourceStore" effect = "持久化 AgentSession(status=provisioning)，写 outbox" next = [P_SESSION__S3] events = [P_SESSION__S2__evt1] }
-entity P_SESSION__S3: PStep { id = "P_SESSION__S3" order = 3 actor = "Supervisor" effect = "启动 agent 子进程（argv 数组，不经 shell）；按连接协商 ACP 版本" next = [P_SESSION__S4] }
-entity P_SESSION__S4: PStep { id = "P_SESSION__S4" order = 4 actor = "AgentAdapter" effect = "managed 发起 session/new；gateway 透传外部 ACP client 的会话创建" next = [P_SESSION__S5] }
-entity P_SESSION__S5: PStep { id = "P_SESSION__S5" order = 5 actor = "Supervisor" effect = "握手成功进入 idle；能力快照写入 Agent.capabilities" next = [P_SESSION__S6] events = [P_SESSION__S5__evt1] }
-entity P_SESSION__S6: PStep { id = "P_SESSION__S6" order = 6 actor = "API" effect = "接受 POST turns，交给回合管线（P-TURN）；返回 202 + turn_id" next = [P_SESSION__S7] }
-entity P_SESSION__S7: PStep { id = "P_SESSION__S7" order = 7 actor = "EventLog" effect = "回合与流式增量按 seq 追加，投影到 WS（主）/SSE（降级）" next = [P_SESSION__S8] events = [P_SESSION__S7__evt1, P_SESSION__S7__evt2, P_SESSION__S7__evt3] }
-entity P_SESSION__S8: PStep { id = "P_SESSION__S8" order = 8 actor = "Supervisor" effect = "回合结束：成功回 idle；等待输入回 waiting 并记录 wait_reason" next = [P_SESSION__S6, P_SESSION__S9] events = [P_SESSION__S8__evt1] }
-entity P_SESSION__S9: PStep { id = "P_SESSION__S9" order = 9 actor = "API" effect = "DELETE /v1/sessions/{id} 关闭会话；结束进程、保留审计与事件" events = [P_SESSION__S9__evt1] }
-entity P_SESSION__S2__evt1: PEvent { id = "P_SESSION__S2__evt1" kind = "session.created" }
-entity P_SESSION__S5__evt1: PEvent { id = "P_SESSION__S5__evt1" kind = "session.ready" }
-entity P_SESSION__S7__evt1: PEvent { id = "P_SESSION__S7__evt1" kind = "turn.started" }
-entity P_SESSION__S7__evt2: PEvent { id = "P_SESSION__S7__evt2" kind = "turn.output.delta" }
-entity P_SESSION__S7__evt3: PEvent { id = "P_SESSION__S7__evt3" kind = "turn.completed" }
-entity P_SESSION__S8__evt1: PEvent { id = "P_SESSION__S8__evt1" kind = "session.parked" }
-entity P_SESSION__S9__evt1: PEvent { id = "P_SESSION__S9__evt1" kind = "session.closed" }
-entity P_SESSION: PProcess { id = "P-SESSION" name = "常驻会话建立与多轮对话" kind = "core" goal = "让外部 ACP agent 以常驻会话形式活着；同一会话多轮复用进程与 MCP 连接。" steps = [P_SESSION__S1, P_SESSION__S2, P_SESSION__S3, P_SESSION__S4, P_SESSION__S5, P_SESSION__S6, P_SESSION__S7, P_SESSION__S8, P_SESSION__S9] }
-entity P_TURN__T1: PStep { id = "P_TURN__T1" order = 1 actor = "API" effect = "鉴权；按 (session_id, idempotency_key) 查重；校验会话状态与队列余量" next = [P_TURN__T2] }
-entity P_TURN__T2: PStep { id = "P_TURN__T2" order = 2 actor = "ResourceStore" effect = "INSERT turn(status=queued) + outbox；返回 202 + turn_id" next = [P_TURN__T3] events = [P_TURN__T2__evt1] }
-entity P_TURN__T3: PStep { id = "P_TURN__T3" order = 3 actor = "TurnQueue" effect = "Supervisor 按 FIFO 领取 queued 回合；保证每会话单活跃" next = [P_TURN__T4] }
-entity P_TURN__T4: PStep { id = "P_TURN__T4" order = 4 actor = "Supervisor" effect = "向 agent 发 session/prompt；记录首内容增量计时与整回合墙钟" next = [P_TURN__T5] events = [P_TURN__T4__evt1] }
-entity P_TURN__T5: PStep { id = "P_TURN__T5" order = 5 actor = "ACP Agent" effect = "产出 session/update（text/thought/tool/plan/usage），由 Supervisor 投影为事件" next = [P_TURN__T6, P_TURN__T7] events = [P_TURN__T5__evt1, P_TURN__T5__evt2, P_TURN__T5__evt3, P_TURN__T5__evt4, P_TURN__T5__evt5, P_TURN__T5__evt6] }
-entity P_TURN__T6: PStep { id = "P_TURN__T6" order = 6 actor = "ApprovalService" effect = "收到 session/request_permission 时创建 Approval 并等待决定（P-APPROVAL）" next = [P_TURN__T5] events = [P_TURN__T6__evt1] }
-entity P_TURN__T7: PStep { id = "P_TURN__T7" order = 7 actor = "Supervisor" effect = "prompt response 到达：按 stopReason / 错误 / 取消写终态与 usage" next = [P_TURN__T8] events = [P_TURN__T7__evt1, P_TURN__T7__evt2, P_TURN__T7__evt3] }
-entity P_TURN__T8: PStep { id = "P_TURN__T8" order = 8 actor = "TurnQueue" effect = "释放活跃槽；领取下一条 queued 回合；队列保留其余条目" next = [P_TURN__T3] }
-entity P_TURN__T2__evt1: PEvent { id = "P_TURN__T2__evt1" kind = "turn.queued" }
-entity P_TURN__T4__evt1: PEvent { id = "P_TURN__T4__evt1" kind = "turn.started" }
-entity P_TURN__T5__evt1: PEvent { id = "P_TURN__T5__evt1" kind = "turn.output.delta" }
-entity P_TURN__T5__evt2: PEvent { id = "P_TURN__T5__evt2" kind = "turn.thinking.delta" }
-entity P_TURN__T5__evt3: PEvent { id = "P_TURN__T5__evt3" kind = "turn.tool.started" }
-entity P_TURN__T5__evt4: PEvent { id = "P_TURN__T5__evt4" kind = "turn.tool.completed" }
-entity P_TURN__T5__evt5: PEvent { id = "P_TURN__T5__evt5" kind = "turn.plan.updated" }
-entity P_TURN__T5__evt6: PEvent { id = "P_TURN__T5__evt6" kind = "turn.usage" }
-entity P_TURN__T6__evt1: PEvent { id = "P_TURN__T6__evt1" kind = "approval.requested" }
-entity P_TURN__T7__evt1: PEvent { id = "P_TURN__T7__evt1" kind = "turn.completed" }
-entity P_TURN__T7__evt2: PEvent { id = "P_TURN__T7__evt2" kind = "turn.failed" }
-entity P_TURN__T7__evt3: PEvent { id = "P_TURN__T7__evt3" kind = "turn.cancelled" }
-entity P_TURN: PProcess { id = "P-TURN" name = "回合执行管线（单执行原语）" kind = "core" goal = "所有机制通过同一条 FIFO 队列注入并执行回合；入口 202 只表示入队。" steps = [P_TURN__T1, P_TURN__T2, P_TURN__T3, P_TURN__T4, P_TURN__T5, P_TURN__T6, P_TURN__T7, P_TURN__T8] }
-entity P_RESUME__R1: PStep { id = "P_RESUME__R1" order = 1 actor = "Supervisor" effect = "按 idle_ttl（默认 15 min）、max_lifetime（12 h）或 LRU 结束 agent 进程" next = [P_RESUME__R2] events = [P_RESUME__R1__evt1] }
-entity P_RESUME__R2: PStep { id = "P_RESUME__R2" order = 2 actor = "ResourceStore" effect = "保留会话记录、事件、升级、绑定与触发器；状态置 suspended" next = [P_RESUME__R3] }
-entity P_RESUME__R3: PStep { id = "P_RESUME__R3" order = 3 actor = "Supervisor" effect = "收到新输入：状态回 provisioning，准备恢复" next = [P_RESUME__R4] }
-entity P_RESUME__R4: PStep { id = "P_RESUME__R4" order = 4 actor = "AgentAdapter" effect = "优先 session/resume（v1/v2）；仅不支持时回退 v1 session/load" next = [P_RESUME__R5] }
-entity P_RESUME__R5: PStep { id = "P_RESUME__R5" order = 5 actor = "Supervisor" effect = "恢复成功进入 idle/running；重建 MCP 连接" next = [P_RESUME__R6] events = [P_RESUME__R5__evt1] }
-entity P_RESUME__R6: PStep { id = "P_RESUME__R6" order = 6 actor = "Supervisor" effect = "resume/load 都不可用：明确失败，不静默新建『看起来一样』的会话" events = [P_RESUME__R6__evt1] }
-entity P_RESUME__R1__evt1: PEvent { id = "P_RESUME__R1__evt1" kind = "session.reclaimed" }
-entity P_RESUME__R5__evt1: PEvent { id = "P_RESUME__R5__evt1" kind = "session.resumed" }
-entity P_RESUME__R6__evt1: PEvent { id = "P_RESUME__R6__evt1" kind = "session.resume_failed" }
-entity P_RESUME: PProcess { id = "P-RESUME" name = "会话回收与恢复" kind = "core" goal = "回收只结束进程，不删除会话；下次输入优先 resume，失败明确报错而不静默新建。" steps = [P_RESUME__R1, P_RESUME__R2, P_RESUME__R3, P_RESUME__R4, P_RESUME__R5, P_RESUME__R6] }
-entity P_TRIGGER__G1: PStep { id = "P_TRIGGER__G1" order = 1 actor = "Scheduler" effect = "按 UTC 计算 next_run_at（cron/interval/at/delay），不做本地时区换算" next = [P_TRIGGER__G2] }
-entity P_TRIGGER__G2: PStep { id = "P_TRIGGER__G2" order = 2 actor = "Scheduler" effect = "到点触发；按 concurrency=queue|skip|replace 处理会话忙" next = [P_TRIGGER__G3] }
-entity P_TRIGGER__G3: PStep { id = "P_TRIGGER__G3" order = 3 actor = "Scheduler" effect = "渲染 prompt_template（仅字符串替换）；组装 payload（json_block/template_only/raw）" next = [P_TRIGGER__G4] }
-entity P_TRIGGER__G4: PStep { id = "P_TRIGGER__G4" order = 4 actor = "TurnQueue" effect = "target=session 向既有会话注入回合；target=ephemeral 先 session/new 再 prompt/close" next = [P_TRIGGER__G5] events = [P_TRIGGER__G4__evt1] }
-entity P_TRIGGER__G5: PStep { id = "P_TRIGGER__G5" order = 5 actor = "ResourceStore" effect = "写 TriggerRun 与 state（last_run_at/run_count/next_run_at）；一次性触发器置 completed/disabled" next = [P_TRIGGER__G6] events = [P_TRIGGER__G5__evt1] }
-entity P_TRIGGER__G6: PStep { id = "P_TRIGGER__G6" order = 6 actor = "Scheduler" effect = "错过策略：skip / run_once / run_all（at/delay 不允许 run_all；补跑默认上限 1、封顶 10）" next = [P_TRIGGER__G7] events = [P_TRIGGER__G6__evt1] }
-entity P_TRIGGER__G7: PStep { id = "P_TRIGGER__G7" order = 7 actor = "Scheduler" effect = "达到 max_runs/expires_at 自动停用；agent 自建触发器连续自触达预算上限转 paused_budget" events = [P_TRIGGER__G7__evt1, P_TRIGGER__G7__evt2] }
-entity P_TRIGGER__G4__evt1: PEvent { id = "P_TRIGGER__G4__evt1" kind = "trigger.fired" }
-entity P_TRIGGER__G5__evt1: PEvent { id = "P_TRIGGER__G5__evt1" kind = "trigger.completed" }
-entity P_TRIGGER__G6__evt1: PEvent { id = "P_TRIGGER__G6__evt1" kind = "trigger.misfired" }
-entity P_TRIGGER__G7__evt1: PEvent { id = "P_TRIGGER__G7__evt1" kind = "trigger.deactivated" }
-entity P_TRIGGER__G7__evt2: PEvent { id = "P_TRIGGER__G7__evt2" kind = "trigger.paused_budget" }
-entity P_TRIGGER: PProcess { id = "P-TRIGGER" name = "触发器调度与注入" kind = "mechanism" goal = "在无人说话时，按计划/手动/预算向会话注入任务；不做脚本执行或 DAG 编排。" steps = [P_TRIGGER__G1, P_TRIGGER__G2, P_TRIGGER__G3, P_TRIGGER__G4, P_TRIGGER__G5, P_TRIGGER__G6, P_TRIGGER__G7] }
-entity P_WEBHOOK__W1: PStep { id = "P_WEBHOOK__W1" order = 1 actor = "WebhookIngress" effect = "限流、方法校验、body 上限检查；超限快速拒绝" next = [P_WEBHOOK__W2] }
-entity P_WEBHOOK__W2: PStep { id = "P_WEBHOOK__W2" order = 2 actor = "WebhookIngress" effect = "校验时间戳在 ±5 min 窗口" next = [P_WEBHOOK__W3] }
-entity P_WEBHOOK__W3: PStep { id = "P_WEBHOOK__W3" order = 3 actor = "WebhookIngress" effect = "HMAC-SHA256 常量时间比较；失败 401" next = [P_WEBHOOK__W4] }
-entity P_WEBHOOK__W4: PStep { id = "P_WEBHOOK__W4" order = 4 actor = "WebhookIngress" effect = "去重键优先级 X-ACP-Delivery > Idempotency-Key > body sha256（默认 24h）" next = [P_WEBHOOK__W5] events = [P_WEBHOOK__W4__evt1, P_WEBHOOK__W4__evt2] }
-entity P_WEBHOOK__W5: PStep { id = "P_WEBHOOK__W5" order = 5 actor = "ResourceStore" effect = "持久化 WebhookDelivery（request 摘要 + 原文引用）；验签通过置 verified" next = [P_WEBHOOK__W6] events = [P_WEBHOOK__W5__evt1] }
-entity P_WEBHOOK__W6: PStep { id = "P_WEBHOOK__W6" order = 6 actor = "WebhookMatcher" effect = "按 endpoint+method+JSONPath 条件匹配多个触发器；无匹配记 no_match（非错误）" next = [P_WEBHOOK__W7] events = [P_WEBHOOK__W6__evt1, P_WEBHOOK__W6__evt2] }
-entity P_WEBHOOK__W7: PStep { id = "P_WEBHOOK__W7" order = 7 actor = "TurnQueue" effect = "为每个匹配触发器注入回合（P-TURN）；单 endpoint 可扇出多条" next = [P_WEBHOOK__W8] }
-entity P_WEBHOOK__W8: PStep { id = "P_WEBHOOK__W8" order = 8 actor = "WebhookIngress" effect = "返回 202 accepted + delivery 状态；ingress 不调用 agent" next = [P_WEBHOOK__W9] }
-entity P_WEBHOOK__W9: PStep { id = "P_WEBHOOK__W9" order = 9 actor = "WebhookMatcher" effect = "人工重放：重新匹配并注入，不重新验签；新 run_id 沿用 delivery_id" events = [P_WEBHOOK__W9__evt1] }
-entity P_WEBHOOK__W4__evt1: PEvent { id = "P_WEBHOOK__W4__evt1" kind = "webhook.received" }
-entity P_WEBHOOK__W4__evt2: PEvent { id = "P_WEBHOOK__W4__evt2" kind = "webhook.duplicate" }
-entity P_WEBHOOK__W5__evt1: PEvent { id = "P_WEBHOOK__W5__evt1" kind = "webhook.verified" }
-entity P_WEBHOOK__W6__evt1: PEvent { id = "P_WEBHOOK__W6__evt1" kind = "webhook.matched" }
-entity P_WEBHOOK__W6__evt2: PEvent { id = "P_WEBHOOK__W6__evt2" kind = "webhook.no_match" }
-entity P_WEBHOOK__W9__evt1: PEvent { id = "P_WEBHOOK__W9__evt1" kind = "webhook.replay" }
-entity P_WEBHOOK: PProcess { id = "P-WEBHOOK" name = "Webhook 入站与匹配" kind = "mechanism" goal = "让外部系统的事件可靠进入运行时，并决定送进哪个会话、变成什么任务。" steps = [P_WEBHOOK__W1, P_WEBHOOK__W2, P_WEBHOOK__W3, P_WEBHOOK__W4, P_WEBHOOK__W5, P_WEBHOOK__W6, P_WEBHOOK__W7, P_WEBHOOK__W8, P_WEBHOOK__W9] }
-entity P_SENDER__M1: PStep { id = "P_SENDER__M1" order = 1 actor = "API" effect = "校验 kind==sender.type；按 (workspace, idempotency_key) 查重；INSERT accepted" next = [P_SENDER__M2] events = [P_SENDER__M1__evt1] }
-entity P_SENDER__M2: PStep { id = "P_SENDER__M2" order = 2 actor = "SenderWorker" effect = "事务性 reserve：抑制(email)/URL 策略(webhook)/日配额/可用性；失败释放配额" next = [P_SENDER__M3] }
-entity P_SENDER__M3: PStep { id = "P_SENDER__M3" order = 3 actor = "SenderWorker" effect = "status=sending；email 走 SMTP/ESP，webhook 发签名 POST（固定 URL、TLS、不跟随重定向）" next = [P_SENDER__M4] }
-entity P_SENDER__M4: PStep { id = "P_SENDER__M4" order = 4 actor = "External Provider" effect = "返回 provider message id / HTTP 状态；响应体有界且按不可信处理" next = [P_SENDER__M5] events = [P_SENDER__M4__evt1, P_SENDER__M4__evt2, P_SENDER__M4__evt3, P_SENDER__M4__evt4] }
-entity P_SENDER__M5: PStep { id = "P_SENDER__M5" order = 5 actor = "SenderWorker" effect = "email 回复经 provider webhook/IMAP 匹配 conversation_token；找到则注入 source=email 回合" next = [P_SENDER__M6] events = [P_SENDER__M5__evt1] }
-entity P_SENDER__M6: PStep { id = "P_SENDER__M6" order = 6 actor = "API" effect = "死信 replay：沿用原 message_id 重投，记审计" }
-entity P_SENDER__M1__evt1: PEvent { id = "P_SENDER__M1__evt1" kind = "message.accepted" }
-entity P_SENDER__M4__evt1: PEvent { id = "P_SENDER__M4__evt1" kind = "message.sent" }
-entity P_SENDER__M4__evt2: PEvent { id = "P_SENDER__M4__evt2" kind = "message.delivered" }
-entity P_SENDER__M4__evt3: PEvent { id = "P_SENDER__M4__evt3" kind = "message.retrying" }
-entity P_SENDER__M4__evt4: PEvent { id = "P_SENDER__M4__evt4" kind = "message.failed" }
-entity P_SENDER__M5__evt1: PEvent { id = "P_SENDER__M5__evt1" kind = "email.replied" }
-entity P_SENDER: PProcess { id = "P-SENDER" name = "出站投递与回复接回" kind = "mechanism" goal = "统一 email/webhook 出站：先 reserve 再投递，失败可重试/死信；email 回复经 token 接回会话。" steps = [P_SENDER__M1, P_SENDER__M2, P_SENDER__M3, P_SENDER__M4, P_SENDER__M5, P_SENDER__M6] }
-entity P_CHANNEL__C1: PStep { id = "P_CHANNEL__C1" order = 1 actor = "ChannelHost" effect = "启动 builtin/source/process 模块；协商 acp-channel/1 版本与能力" next = [P_CHANNEL__C2] events = [P_CHANNEL__C1__evt1] }
-entity P_CHANNEL__C2: PStep { id = "P_CHANNEL__C2" order = 2 actor = "ChannelHost" effect = "入站归一为 channel.inbound；按 (binding_id, platform_message_id) 去重；校验 allowlist" next = [P_CHANNEL__C3] events = [P_CHANNEL__C2__evt1] }
-entity P_CHANNEL__C3: PStep { id = "P_CHANNEL__C3" order = 3 actor = "TurnQueue" effect = "向绑定会话注入回合（source=channel）；一个目标同一时刻只绑定一个会话" next = [P_CHANNEL__C4] }
-entity P_CHANNEL__C4: PStep { id = "P_CHANNEL__C4" order = 4 actor = "Supervisor" effect = "回合输出归一为 5 类出站（message/question/error/files/idle），进入每绑定有序有界队列" next = [P_CHANNEL__C5] }
-entity P_CHANNEL__C5: PStep { id = "P_CHANNEL__C5" order = 5 actor = "Channel" effect = "插件投递到平台目标；慢插件不阻塞 agent；队列溢出产生 gap 事件" next = [P_CHANNEL__C6] events = [P_CHANNEL__C5__evt1, P_CHANNEL__C5__evt2] }
-entity P_CHANNEL__C6: PStep { id = "P_CHANNEL__C6" order = 6 actor = "ResourceStore" effect = "绑定变更：目标重复绑定替换旧绑定并审计；绑定只暴露 binding id/thread anchor" next = [P_CHANNEL__C7] }
-entity P_CHANNEL__C7: PStep { id = "P_CHANNEL__C7" order = 7 actor = "ChannelHost" effect = "模块崩溃/版本不兼容只影响本通道，置 failed 并记录 health；其他通道继续" events = [P_CHANNEL__C7__evt1, P_CHANNEL__C7__evt2] }
-entity P_CHANNEL__C1__evt1: PEvent { id = "P_CHANNEL__C1__evt1" kind = "channel.started" }
-entity P_CHANNEL__C2__evt1: PEvent { id = "P_CHANNEL__C2__evt1" kind = "channel.inbound" }
-entity P_CHANNEL__C5__evt1: PEvent { id = "P_CHANNEL__C5__evt1" kind = "channel.outbound" }
-entity P_CHANNEL__C5__evt2: PEvent { id = "P_CHANNEL__C5__evt2" kind = "channel.dropped" }
-entity P_CHANNEL__C7__evt1: PEvent { id = "P_CHANNEL__C7__evt1" kind = "channel.stopped" }
-entity P_CHANNEL__C7__evt2: PEvent { id = "P_CHANNEL__C7__evt2" kind = "channel.error" }
-entity P_CHANNEL: PProcess { id = "P-CHANNEL" name = "双向通道接入与出站" kind = "mechanism" goal = "把 IM 平台消息归一为回合，并把会话输出按绑定有序投递；失败域仅限本通道。" steps = [P_CHANNEL__C1, P_CHANNEL__C2, P_CHANNEL__C3, P_CHANNEL__C4, P_CHANNEL__C5, P_CHANNEL__C6, P_CHANNEL__C7] }
-entity P_SENTINEL__E1: PStep { id = "P_SENTINEL__E1" order = 1 actor = "SentinelEvaluator" effect = "选取候选会话；completed_at 非空或 enabled=false 直接 NOOP" next = [P_SENTINEL__E2] }
-entity P_SENTINEL__E2: PStep { id = "P_SENTINEL__E2" order = 2 actor = "SentinelEvaluator" effect = "确定性命中：硬阻塞→BLOCKED；nudge_count ≥ max_nudges→STUCK；不调 LLM" next = [P_SENTINEL__E3] events = [P_SENTINEL__E2__evt1] }
-entity P_SENTINEL__E3: PStep { id = "P_SENTINEL__E3" order = 3 actor = "SentinelEvaluator" effect = "按 wait_reason 分流：ask_user→question；permission→permission；channel_reply→hold 等外部" next = [P_SENTINEL__E4] }
-entity P_SENTINEL__E4: PStep { id = "P_SENTINEL__E4" order = 4 actor = "SentinelEvaluator" effect = "仅模糊停车调分类器：严格 JSON continue|needs_human|errored；done 视为未知→errored" next = [P_SENTINEL__E5] events = [P_SENTINEL__E4__evt1] }
-entity P_SENTINEL__E5: PStep { id = "P_SENTINEL__E5" order = 5 actor = "SentinelEvaluator" effect = "动作选择：continue→nudge（若启用）；needs_human/blocker→escalate；errored→noop" next = [P_SENTINEL__E6] }
-entity P_SENTINEL__E6: PStep { id = "P_SENTINEL__E6" order = 6 actor = "ResourceStore" effect = "创建 Escalation（同会话最多一个 open）；新升级把旧 open 置 superseded" next = [P_SENTINEL__E7] events = [P_SENTINEL__E6__evt1] }
-entity P_SENTINEL__E7: PStep { id = "P_SENTINEL__E7" order = 7 actor = "Notifier" effect = "按 notify_order（inbox/callback/email/channel）投递；至少一个成功→awaiting_reply" next = [P_SENTINEL__E8] events = [P_SENTINEL__E7__evt1, P_SENTINEL__E7__evt2] }
-entity P_SENTINEL__E8: PStep { id = "P_SENTINEL__E8" order = 8 actor = "ChannelHost" effect = "回复解析 token→唯一 open→thread→丢弃；allowlist 校验；去除引用内容" next = [P_SENTINEL__E9] events = [P_SENTINEL__E8__evt1] }
-entity P_SENTINEL__E9: PStep { id = "P_SENTINEL__E9" order = 9 actor = "Supervisor" effect = "回复作为新回合注入（source=supervision_reply）；会话已回收则 resume，失败明确报错" next = [P_SENTINEL__E10] events = [P_SENTINEL__E9__evt1, P_SENTINEL__E9__evt2] }
-entity P_SENTINEL__E10: PStep { id = "P_SENTINEL__E10" order = 10 actor = "SentinelEvaluator" effect = "升级终态：resolved/expired/cancelled；通知失败不改变升级状态" events = [P_SENTINEL__E10__evt1] }
-entity P_SENTINEL__E2__evt1: PEvent { id = "P_SENTINEL__E2__evt1" kind = "supervision.evaluated" }
-entity P_SENTINEL__E4__evt1: PEvent { id = "P_SENTINEL__E4__evt1" kind = "supervision.evaluated" }
-entity P_SENTINEL__E6__evt1: PEvent { id = "P_SENTINEL__E6__evt1" kind = "escalation.opened" }
-entity P_SENTINEL__E7__evt1: PEvent { id = "P_SENTINEL__E7__evt1" kind = "escalation.notified" }
-entity P_SENTINEL__E7__evt2: PEvent { id = "P_SENTINEL__E7__evt2" kind = "escalation.notify_failed" }
-entity P_SENTINEL__E8__evt1: PEvent { id = "P_SENTINEL__E8__evt1" kind = "escalation.replied" }
-entity P_SENTINEL__E9__evt1: PEvent { id = "P_SENTINEL__E9__evt1" kind = "escalation.resolved" }
-entity P_SENTINEL__E9__evt2: PEvent { id = "P_SENTINEL__E9__evt2" kind = "escalation.reply_failed" }
-entity P_SENTINEL__E10__evt1: PEvent { id = "P_SENTINEL__E10__evt1" kind = "escalation.expired" }
-entity P_SENTINEL: PProcess { id = "P-SENTINEL" name = "监督评估、升级与回复" kind = "mechanism" goal = "区分暂停待处理与还能继续；确定性优先，仅在模糊停车时调分类器；完成不由 Sentinel 推断。" steps = [P_SENTINEL__E1, P_SENTINEL__E2, P_SENTINEL__E3, P_SENTINEL__E4, P_SENTINEL__E5, P_SENTINEL__E6, P_SENTINEL__E7, P_SENTINEL__E8, P_SENTINEL__E9, P_SENTINEL__E10] }
-entity P_NUDGE_COMPLETE__N1: PStep { id = "P_NUDGE_COMPLETE__N1" order = 1 actor = "SentinelEvaluator" effect = "拼固定信封：wait_reason/stop_reason/最后 assistant/最近输入/已暴露 plan/最近错误；不编造 goal" next = [P_NUDGE_COMPLETE__N2] }
-entity P_NUDGE_COMPLETE__N2: PStep { id = "P_NUDGE_COMPLETE__N2" order = 2 actor = "SentinelEvaluator" effect = "可选 nudge_append 仅做白名单变量替换（无 goal、无表达式、≤2 KiB）" next = [P_NUDGE_COMPLETE__N3] }
-entity P_NUDGE_COMPLETE__N3: PStep { id = "P_NUDGE_COMPLETE__N3" order = 3 actor = "TurnQueue" effect = "向同一 per-session FIFO 注入 source=supervision 回合；nudge_count++" next = [P_NUDGE_COMPLETE__N4] events = [P_NUDGE_COMPLETE__N3__evt1] }
-entity P_NUDGE_COMPLETE__N4: PStep { id = "P_NUDGE_COMPLETE__N4" order = 4 actor = "SentinelEvaluator" effect = "达到 max_nudges 转 escalate(heartbeat)；nudge 不创建 Escalation、不通知人" next = [P_NUDGE_COMPLETE__N5] }
-entity P_NUDGE_COMPLETE__N5: PStep { id = "P_NUDGE_COMPLETE__N5" order = 5 actor = "MCPAdapter" effect = "acp_session_complete（scope=self，无 Approval）或人经 API/CLI POST complete" next = [P_NUDGE_COMPLETE__N6] }
-entity P_NUDGE_COMPLETE__N6: PStep { id = "P_NUDGE_COMPLETE__N6" order = 6 actor = "Supervisor" effect = "回合内声明记录 completion_pending_turn_id；仅 succeeded 时应用，failed/cancelled 丢弃" next = [P_NUDGE_COMPLETE__N7] }
-entity P_NUDGE_COMPLETE__N7: PStep { id = "P_NUDGE_COMPLETE__N7" order = 7 actor = "ResourceStore" effect = "写 completed_at/completed_by/summary；发事件；关闭 open escalation（resolution=completed）；不关闭会话" next = [P_NUDGE_COMPLETE__N8] events = [P_NUDGE_COMPLETE__N7__evt1] }
-entity P_NUDGE_COMPLETE__N8: PStep { id = "P_NUDGE_COMPLETE__N8" order = 8 actor = "Supervisor" effect = "同一 episode 幂等；任何外部来源新回合开启新 episode 并清空完成/催办状态" }
-entity P_NUDGE_COMPLETE__N3__evt1: PEvent { id = "P_NUDGE_COMPLETE__N3__evt1" kind = "supervision.nudged" }
-entity P_NUDGE_COMPLETE__N7__evt1: PEvent { id = "P_NUDGE_COMPLETE__N7__evt1" kind = "supervision.completed" }
-entity P_NUDGE_COMPLETE: PProcess { id = "P-NUDGE-COMPLETE" name = "nudge 注入与完成声明" kind = "mechanism" goal = "nudge 是注入新回合而非状态变更；完成只由显式声明产生，完成不关闭会话。" steps = [P_NUDGE_COMPLETE__N1, P_NUDGE_COMPLETE__N2, P_NUDGE_COMPLETE__N3, P_NUDGE_COMPLETE__N4, P_NUDGE_COMPLETE__N5, P_NUDGE_COMPLETE__N6, P_NUDGE_COMPLETE__N7, P_NUDGE_COMPLETE__N8] }
-entity P_APPROVAL__A1: PStep { id = "P_APPROVAL__A1" order = 1 actor = "ApprovalService" effect = "创建 Approval(kind=permission)，记录工具、参数摘要、风险与原始请求引用" next = [P_APPROVAL__A2] events = [P_APPROVAL__A1__evt1] }
-entity P_APPROVAL__A2: PStep { id = "P_APPROVAL__A2" order = 2 actor = "ApprovalService" effect = "策略裁决：读类按 approve-reads 自动批准；写/执行进入人工；无人值守默认 deny" next = [P_APPROVAL__A3] }
-entity P_APPROVAL__A3: PStep { id = "P_APPROVAL__A3" order = 3 actor = "User" effect = "经 API/WS/CLI 决定 allow/deny；可带 remember per-tool 规则；agent 无 decide 工具" next = [P_APPROVAL__A4] events = [P_APPROVAL__A3__evt1, P_APPROVAL__A3__evt2] }
-entity P_APPROVAL__A4: PStep { id = "P_APPROVAL__A4" order = 4 actor = "ApprovalService" effect = "超时默认 deny（5 min）；回合结束撤销未决；迟到批准不能授权新操作" next = [P_APPROVAL__A5] events = [P_APPROVAL__A4__evt1] }
-entity P_APPROVAL__A5: PStep { id = "P_APPROVAL__A5" order = 5 actor = "Supervisor" effect = "把决定回给 agent：allow→工具继续；deny→拒绝；审批记录保留审计" }
-entity P_APPROVAL__A1__evt1: PEvent { id = "P_APPROVAL__A1__evt1" kind = "approval.requested" }
-entity P_APPROVAL__A3__evt1: PEvent { id = "P_APPROVAL__A3__evt1" kind = "approval.decided" }
-entity P_APPROVAL__A3__evt2: PEvent { id = "P_APPROVAL__A3__evt2" kind = "approval.rule_applied" }
-entity P_APPROVAL__A4__evt1: PEvent { id = "P_APPROVAL__A4__evt1" kind = "approval.expired" }
-entity P_APPROVAL: PProcess { id = "P-APPROVAL" name = "权限审批" kind = "mechanism" goal = "把 agent 的权限请求变成可审计审批；默认拒绝，agent 不能自批，迟到批准无效。" steps = [P_APPROVAL__A1, P_APPROVAL__A2, P_APPROVAL__A3, P_APPROVAL__A4, P_APPROVAL__A5] }
-entity P_CONFIG__F1: PStep { id = "P_CONFIG__F1" order = 1 actor = "ConfigProvider" effect = "从统一入口收取候选：file 监听/API 请求/MCP 调用；provider 串行化并发入口" next = [P_CONFIG__F2] }
-entity P_CONFIG__F2: PStep { id = "P_CONFIG__F2" order = 2 actor = "ConfigReconciler" effect = "解析+JSON Schema+语义+跨文件引用校验；任一非法整份拒绝并给 JSON Pointer" next = [P_CONFIG__F3] events = [P_CONFIG__F2__evt1] }
-entity P_CONFIG__F3: PStep { id = "P_CONFIG__F3" order = 3 actor = "ConfigReconciler" effect = "与当前资源逐 key diff；读 expected_generation/file_hash；未变则幂等跳过" next = [P_CONFIG__F4] }
-entity P_CONFIG__F4: PStep { id = "P_CONFIG__F4" order = 4 actor = "ResourceStore" effect = "单事务更新资源行、generation++、领域事件与 outbox；全有或全无" next = [P_CONFIG__F5] events = [P_CONFIG__F4__evt1] }
-entity P_CONFIG__F5: PStep { id = "P_CONFIG__F5" order = 5 actor = "ConfigReconciler" effect = "发布 config.changed；worker 失效缓存；单机即时、规模化轮询收敛" next = [P_CONFIG__F6] }
-entity P_CONFIG__F6: PStep { id = "P_CONFIG__F6" order = 6 actor = "ConfigProvider" effect = "file provider 原子回写 applied.json；失败标 writeback_pending 重试，重启对账修复" next = [P_CONFIG__F7] }
-entity P_CONFIG__F7: PStep { id = "P_CONFIG__F7" order = 7 actor = "ConfigReconciler" effect = "安全点生效：只影响未来调度/reserve/评估，不撕裂进行中回合、已 reserve 消息、已开升级" next = [P_CONFIG__F8] }
-entity P_CONFIG__F8: PStep { id = "P_CONFIG__F8" order = 8 actor = "API" effect = "GET config/status 暴露 provider/generation/冲突/file_missing/writeback_pending；rollback 生成新代" }
-entity P_CONFIG__F2__evt1: PEvent { id = "P_CONFIG__F2__evt1" kind = "config.rejected" }
-entity P_CONFIG__F4__evt1: PEvent { id = "P_CONFIG__F4__evt1" kind = "config.applied" }
-entity P_CONFIG: PProcess { id = "P-CONFIG" name = "配置三面热更新" kind = "control" goal = "文件/API/MCP 写同一资源、同一 generation；原子提交、显式冲突、安全点生效。" steps = [P_CONFIG__F1, P_CONFIG__F2, P_CONFIG__F3, P_CONFIG__F4, P_CONFIG__F5, P_CONFIG__F6, P_CONFIG__F7, P_CONFIG__F8] }
-entity P_MCP__Q1: PStep { id = "P_MCP__Q1" order = 1 actor = "Supervisor" effect = "session/new 时经 mcpServers 注入 acp_prod；下发 scoped token（默认 mcp:self）" next = [P_MCP__Q2] }
-entity P_MCP__Q2: PStep { id = "P_MCP__Q2" order = 2 actor = "MCPAdapter" effect = "acp_whoami 返回 principal/workspace/env/scopes；不含 token" next = [P_MCP__Q3] }
-entity P_MCP__Q3: PStep { id = "P_MCP__Q3" order = 3 actor = "MCPAdapter" effect = "工具目录由 OpenAPI 生成（acp_*），参数/scope/风险一致；surface=mcp 审计" next = [P_MCP__Q4] }
-entity P_MCP__Q4: PStep { id = "P_MCP__Q4" order = 4 actor = "AuthService" effect = "scope 门控：self/operator/admin；不足 403；acp_escalation_reply 不存在→-32601" next = [P_MCP__Q5] }
-entity P_MCP__Q5: PStep { id = "P_MCP__Q5" order = 5 actor = "MCPAdapter" effect = "自建 trigger/webhook endpoint；服务端填 max_runs/expires_at，连续自触达预算→paused_budget" next = [P_MCP__Q6] }
-entity P_MCP__Q6: PStep { id = "P_MCP__Q6" order = 6 actor = "ApprovalService" effect = "高风险动作（如 supervision_set、高风险管理）进入 Approval；agent 不能自批" next = [P_MCP__Q7] }
-entity P_MCP__Q7: PStep { id = "P_MCP__Q7" order = 7 actor = "MCPAdapter" effect = "acp_session_complete 只作用于本会话；越权 404；回合内声明按 pending 规则应用" next = [P_MCP__Q8] }
-entity P_MCP__Q8: PStep { id = "P_MCP__Q8" order = 8 actor = "MCPAdapter" effect = "结果有界、脱敏、提示注入安全；限流降级只读；不返回 secret/内部路径/跨租户数据" }
-entity P_MCP: PProcess { id = "P-MCP" name = "MCP 自服务" kind = "control" goal = "让 agent 在最小权限下管理自己的机制与声明完成；高风险动作进审批，不暴露自身治理能力。" steps = [P_MCP__Q1, P_MCP__Q2, P_MCP__Q3, P_MCP__Q4, P_MCP__Q5, P_MCP__Q6, P_MCP__Q7, P_MCP__Q8] }
-entity P_EVENTS__V1: PStep { id = "P_EVENTS__V1" order = 1 actor = "EventLog" effect = "事件追加写，workspace 内 seq 单调；写 outbox" next = [P_EVENTS__V2] events = [P_EVENTS__V1__evt1] }
-entity P_EVENTS__V2: PStep { id = "P_EVENTS__V2" order = 2 actor = "EventBus" effect = "WS 双向主通道 / SSE 单向降级；按类型前缀、会话、debug 权限过滤" next = [P_EVENTS__V3] }
-entity P_EVENTS__V3: PStep { id = "P_EVENTS__V3" order = 3 actor = "WS" effect = "ack + resume_from 续传；SSE 用 Last-Event-ID；超出窗口返回 resync" next = [P_EVENTS__V4] }
-entity P_EVENTS__V4: PStep { id = "P_EVENTS__V4" order = 4 actor = "EventBus" effect = "每连接/会话/客户端有界缓冲；溢出显式 lag/resync，绝不阻塞写者" next = [P_EVENTS__V5] }
-entity P_EVENTS__V5: PStep { id = "P_EVENTS__V5" order = 5 actor = "Outbox" effect = "客户订阅 HMAC 投递；失败退出重试，连续失败进死信，可 replay" events = [P_EVENTS__V5__evt1, P_EVENTS__V5__evt2, P_EVENTS__V5__evt3] }
-entity P_EVENTS__V1__evt1: PEvent { id = "P_EVENTS__V1__evt1" kind = "turn.queued" }
-entity P_EVENTS__V5__evt1: PEvent { id = "P_EVENTS__V5__evt1" kind = "callback.delivered" }
-entity P_EVENTS__V5__evt2: PEvent { id = "P_EVENTS__V5__evt2" kind = "callback.failed" }
-entity P_EVENTS__V5__evt3: PEvent { id = "P_EVENTS__V5__evt3" kind = "callback.dead_letter" }
-entity P_EVENTS: PProcess { id = "P-EVENTS" name = "事件流、续传与订阅" kind = "mechanism" goal = "事件追加写、按 seq 续传、慢消费者不阻塞写者；客户回调可重试进死信。" steps = [P_EVENTS__V1, P_EVENTS__V2, P_EVENTS__V3, P_EVENTS__V4, P_EVENTS__V5] }
-entity P_PROMOTE__X1: PStep { id = "P_PROMOTE__X1" order = 1 actor = "CLI" effect = "源环境 config/export；默认脱敏，只含声明式定义与引用" next = [P_PROMOTE__X2] }
-entity P_PROMOTE__X2: PStep { id = "P_PROMOTE__X2" order = 2 actor = "ConfigReconciler" effect = "目标环境 config/apply --dry-run；输出 diff 与校验结果" next = [P_PROMOTE__X3] }
-entity P_PROMOTE__X3: PStep { id = "P_PROMOTE__X3" order = 3 actor = "ConfigReconciler" effect = "config/apply 原子提交；写审计事件（操作者/源/目标/diff 摘要）" next = [P_PROMOTE__X4] events = [P_PROMOTE__X3__evt1] }
-entity P_PROMOTE__X4: PStep { id = "P_PROMOTE__X4" order = 4 actor = "ConfigReconciler" effect = "运行态（会话/回合/投递/消息/升级）不提升；源/目标环境 key、secret、ingress 各自独立" }
-entity P_PROMOTE__X3__evt1: PEvent { id = "P_PROMOTE__X3__evt1" kind = "config.applied" }
-entity P_PROMOTE: PProcess { id = "P-PROMOTE" name = "跨环境配置提升" kind = "control" goal = "只提升配置，不提升运行态；提升必须显式 export → dry-run diff → apply。" steps = [P_PROMOTE__X1, P_PROMOTE__X2, P_PROMOTE__X3, P_PROMOTE__X4] }
-entity P_OPS__O1: PStep { id = "P_OPS__O1" order = 1 actor = "Observer" effect = "暴露 /metrics /healthz /readyz 与 OTel trace；关键告警覆盖会话/投递/升级" next = [P_OPS__O2] }
-entity P_OPS__O2: PStep { id = "P_OPS__O2" order = 2 actor = "CLI" effect = "sessions ls / events tail / escalations ls / messages replay 定位具体资源" next = [P_OPS__O3] }
-entity P_OPS__O3: PStep { id = "P_OPS__O3" order = 3 actor = "Supervisor" effect = "必要时 cancel 回合、resume 会话、重放死信；保留审计" next = [P_OPS__O4] }
-entity P_OPS__O4: PStep { id = "P_OPS__O4" order = 4 actor = "CLI" effect = "db backup（VACUUM INTO）+ 配置/对象目录；db check/migrate；恢复演练留书面记录" next = [P_OPS__O5] }
-entity P_OPS__O5: PStep { id = "P_OPS__O5" order = 5 actor = "API" effect = "数据库不可用：快速失败 503 + retry_after；supervisor 停止领取；恢复后 outbox 幂等重放" }
-entity P_OPS: PProcess { id = "P-OPS" name = "运维、排障与恢复" kind = "ops" goal = "让运维能定位到具体会话/投递/升级并恢复；备份/迁移有可复跑证据。" steps = [P_OPS__O1, P_OPS__O2, P_OPS__O3, P_OPS__O4, P_OPS__O5] }
-entity P_PLAYBOOK__PB1: PStep { id = "P_PLAYBOOK__PB1" order = 1 actor = "Agent" effect = "通过 MCP 调用 acp_playbook_run，传 key/version/args；agent 不提交源码" next = [P_PLAYBOOK__PB2] }
-entity P_PLAYBOOK__PB2: PStep { id = "P_PLAYBOOK__PB2" order = 2 actor = "API" effect = "鉴权、scope、幂等键与目标范围校验；未授权或跨租户直接拒绝" next = [P_PLAYBOOK__PB3] }
-entity P_PLAYBOOK__PB3: PStep { id = "P_PLAYBOOK__PB3" order = 3 actor = "ResourceStore" effect = "创建 PlaybookRun(queued) 与 pending item 账本；写审计" next = [P_PLAYBOOK__PB4] }
-entity P_PLAYBOOK__PB4: PStep { id = "P_PLAYBOOK__PB4" order = 4 actor = "PlaybookService" effect = "按 key+version 解析不可变版本，校验 source hash、runtime fingerprint 与权限" next = [P_PLAYBOOK__PB5] }
-entity P_PLAYBOOK__PB5: PStep { id = "P_PLAYBOOK__PB5" order = 5 actor = "PythonBridge" effect = "启动外部 Python，发送 init；同步加载脚本并校验 meta/run" next = [P_PLAYBOOK__PB6] }
-entity P_PLAYBOOK__PB6: PStep { id = "P_PLAYBOOK__PB6" order = 6 actor = "PlaybookService" effect = "执行 run(args)；每个未完成 item 调用 P-PLAYBOOK-DISPATCH；按结果更新 item 账本" next = [P_PLAYBOOK__PB7] }
-entity P_PLAYBOOK__PB7: PStep { id = "P_PLAYBOOK__PB7" order = 7 actor = "PlaybookService" effect = "汇总 dispatched/dead_lettered/result；run 进入 completed/failed/stopped；不推断业务完成" next = [P_PLAYBOOK__PB8] }
-entity P_PLAYBOOK__PB8: PStep { id = "P_PLAYBOOK__PB8" order = 8 actor = "API" effect = "提供 status/cancel；可选注入有界完成通知，不自动继续业务" next = [P_PLAYBOOK__PB9] }
-entity P_PLAYBOOK__PB9: PStep { id = "P_PLAYBOOK__PB9" order = 9 actor = "EventLog" effect = "记录 run/item/session/turn 关联与审计；大结果进对象存储" }
-entity P_PLAYBOOK: PProcess { id = "P-PLAYBOOK" name = "Playbook 编排（设计提案）" kind = "control" goal = "【设计提案】用已配置 Agent 创建/复用 AgentSession，通过统一 turn 管线编排多个 Agent 协作；不注册新 agent，不拥有第二套执行引擎。" steps = [P_PLAYBOOK__PB1, P_PLAYBOOK__PB2, P_PLAYBOOK__PB3, P_PLAYBOOK__PB4, P_PLAYBOOK__PB5, P_PLAYBOOK__PB6, P_PLAYBOOK__PB7, P_PLAYBOOK__PB8, P_PLAYBOOK__PB9] }
-entity P_PLAYBOOK_DISPATCH__PD1: PStep { id = "P_PLAYBOOK_DISPATCH__PD1" order = 1 actor = "PlaybookService" effect = "选择 pending item；确定 target.session_id 或 target.agent_key" next = [P_PLAYBOOK_DISPATCH__PD2] }
-entity P_PLAYBOOK_DISPATCH__PD2: PStep { id = "P_PLAYBOOK_DISPATCH__PD2" order = 2 actor = "ResourceStore" effect = "校验已有 session 的归属/状态/权限；若只有 agent_key，则走 P-SESSION 创建受管会话" next = [P_PLAYBOOK_DISPATCH__PD3] }
-entity P_PLAYBOOK_DISPATCH__PD3: PStep { id = "P_PLAYBOOK_DISPATCH__PD3" order = 3 actor = "PlaybookService" effect = "以 item 的 idempotency key 调 dispatch_turn；记录 session_id/turn_id" next = [P_PLAYBOOK_DISPATCH__PD4] }
-entity P_PLAYBOOK_DISPATCH__PD4: PStep { id = "P_PLAYBOOK_DISPATCH__PD4" order = 4 actor = "TurnQueue" effect = "通过 P-TURN 入队并执行；同 session 保持单活跃，不同 session 可并行" next = [P_PLAYBOOK_DISPATCH__PD5] }
-entity P_PLAYBOOK_DISPATCH__PD5: PStep { id = "P_PLAYBOOK_DISPATCH__PD5" order = 5 actor = "Supervisor" effect = "等待 turn 终态；waiting 标记 blocked，不自动批准；失败只按生命周期重试" next = [P_PLAYBOOK_DISPATCH__PD6] }
-entity P_PLAYBOOK_DISPATCH__PD6: PStep { id = "P_PLAYBOOK_DISPATCH__PD6" order = 6 actor = "PlaybookService" effect = "把 output/turn_id/session_id 返回给 Python run；后续 item 可复用 session_id" }
-entity P_PLAYBOOK_DISPATCH: PProcess { id = "P-PLAYBOOK-DISPATCH" name = "Playbook 单项派发（设计提案）" kind = "control" goal = "【设计提案】把一个 item 映射到已有 AgentSession，或用已配置 Agent 创建 Session；投递 turn 并等待终态，不直接调用 agent 进程。" steps = [P_PLAYBOOK_DISPATCH__PD1, P_PLAYBOOK_DISPATCH__PD2, P_PLAYBOOK_DISPATCH__PD3, P_PLAYBOOK_DISPATCH__PD4, P_PLAYBOOK_DISPATCH__PD5, P_PLAYBOOK_DISPATCH__PD6] }
+entity 步骤PSESSIONS1: 步骤 { 编号 = "步骤PSESSIONS1" 顺序 = 1 角色 = "API" 动作 = "鉴权并解析 workspace/environment；校验 scope、会话配额与 agent 可用性" 后续 = [步骤PSESSIONS2] }
+entity 步骤PSESSIONS2: 步骤 { 编号 = "步骤PSESSIONS2" 顺序 = 2 角色 = "ResourceStore" 动作 = "持久化 AgentSession(status=provisioning)，写 outbox" 后续 = [步骤PSESSIONS3] 事件 = [事件PSESSIONS21] }
+entity 步骤PSESSIONS3: 步骤 { 编号 = "步骤PSESSIONS3" 顺序 = 3 角色 = "Supervisor" 动作 = "启动 agent 子进程（argv 数组，不经 shell）；按连接协商 ACP 版本" 后续 = [步骤PSESSIONS4] }
+entity 步骤PSESSIONS4: 步骤 { 编号 = "步骤PSESSIONS4" 顺序 = 4 角色 = "AgentAdapter" 动作 = "managed 发起 session/new；gateway 透传外部 ACP client 的会话创建" 后续 = [步骤PSESSIONS5] }
+entity 步骤PSESSIONS5: 步骤 { 编号 = "步骤PSESSIONS5" 顺序 = 5 角色 = "Supervisor" 动作 = "握手成功进入 idle；能力快照写入 Agent.capabilities" 后续 = [步骤PSESSIONS6] 事件 = [事件PSESSIONS51] }
+entity 步骤PSESSIONS6: 步骤 { 编号 = "步骤PSESSIONS6" 顺序 = 6 角色 = "API" 动作 = "接受 POST turns，交给回合管线（P-TURN）；返回 202 + turn_id" 后续 = [步骤PSESSIONS7] }
+entity 步骤PSESSIONS7: 步骤 { 编号 = "步骤PSESSIONS7" 顺序 = 7 角色 = "EventLog" 动作 = "回合与流式增量按 seq 追加，投影到 WS（主）/SSE（降级）" 后续 = [步骤PSESSIONS8] 事件 = [事件PSESSIONS71, 事件PSESSIONS72, 事件PSESSIONS73] }
+entity 步骤PSESSIONS8: 步骤 { 编号 = "步骤PSESSIONS8" 顺序 = 8 角色 = "Supervisor" 动作 = "回合结束：成功回 idle；等待输入回 waiting 并记录 wait_reason" 后续 = [步骤PSESSIONS6, 步骤PSESSIONS9] 事件 = [事件PSESSIONS81] }
+entity 步骤PSESSIONS9: 步骤 { 编号 = "步骤PSESSIONS9" 顺序 = 9 角色 = "API" 动作 = "DELETE /v1/sessions/{id} 关闭会话；结束进程、保留审计与事件" 事件 = [事件PSESSIONS91] }
+entity 事件PSESSIONS21: 事件定义 { 编号 = "事件PSESSIONS21" 种类 = "session.created" }
+entity 事件PSESSIONS51: 事件定义 { 编号 = "事件PSESSIONS51" 种类 = "session.ready" }
+entity 事件PSESSIONS71: 事件定义 { 编号 = "事件PSESSIONS71" 种类 = "turn.started" }
+entity 事件PSESSIONS72: 事件定义 { 编号 = "事件PSESSIONS72" 种类 = "turn.output.delta" }
+entity 事件PSESSIONS73: 事件定义 { 编号 = "事件PSESSIONS73" 种类 = "turn.completed" }
+entity 事件PSESSIONS81: 事件定义 { 编号 = "事件PSESSIONS81" 种类 = "session.parked" }
+entity 事件PSESSIONS91: 事件定义 { 编号 = "事件PSESSIONS91" 种类 = "session.closed" }
+entity 过程PSESSION: 过程 { 编号 = "P-SESSION" 名称 = "常驻会话建立与多轮对话" 类别 = "core" 目标 = "让外部 ACP agent 以常驻会话形式活着；同一会话多轮复用进程与 MCP 连接。" 步骤 = [步骤PSESSIONS1, 步骤PSESSIONS2, 步骤PSESSIONS3, 步骤PSESSIONS4, 步骤PSESSIONS5, 步骤PSESSIONS6, 步骤PSESSIONS7, 步骤PSESSIONS8, 步骤PSESSIONS9] }
+entity 步骤PTURNT1: 步骤 { 编号 = "步骤PTURNT1" 顺序 = 1 角色 = "API" 动作 = "鉴权；按 (session_id, idempotency_key) 查重；校验会话状态与队列余量" 后续 = [步骤PTURNT2] }
+entity 步骤PTURNT2: 步骤 { 编号 = "步骤PTURNT2" 顺序 = 2 角色 = "ResourceStore" 动作 = "INSERT turn(status=queued) + outbox；返回 202 + turn_id" 后续 = [步骤PTURNT3] 事件 = [事件PTURNT21] }
+entity 步骤PTURNT3: 步骤 { 编号 = "步骤PTURNT3" 顺序 = 3 角色 = "TurnQueue" 动作 = "Supervisor 按 FIFO 领取 queued 回合；保证每会话单活跃" 后续 = [步骤PTURNT4] }
+entity 步骤PTURNT4: 步骤 { 编号 = "步骤PTURNT4" 顺序 = 4 角色 = "Supervisor" 动作 = "向 agent 发 session/prompt；记录首内容增量计时与整回合墙钟" 后续 = [步骤PTURNT5] 事件 = [事件PTURNT41] }
+entity 步骤PTURNT5: 步骤 { 编号 = "步骤PTURNT5" 顺序 = 5 角色 = "ACP Agent" 动作 = "产出 session/update（text/thought/tool/plan/usage），由 Supervisor 投影为事件" 后续 = [步骤PTURNT6, 步骤PTURNT7] 事件 = [事件PTURNT51, 事件PTURNT52, 事件PTURNT53, 事件PTURNT54, 事件PTURNT55, 事件PTURNT56] }
+entity 步骤PTURNT6: 步骤 { 编号 = "步骤PTURNT6" 顺序 = 6 角色 = "ApprovalService" 动作 = "收到 session/request_permission 时创建 Approval 并等待决定（P-APPROVAL）" 后续 = [步骤PTURNT5] 事件 = [事件PTURNT61] }
+entity 步骤PTURNT7: 步骤 { 编号 = "步骤PTURNT7" 顺序 = 7 角色 = "Supervisor" 动作 = "prompt response 到达：按 stopReason / 错误 / 取消写终态与 usage" 后续 = [步骤PTURNT8] 事件 = [事件PTURNT71, 事件PTURNT72, 事件PTURNT73] }
+entity 步骤PTURNT8: 步骤 { 编号 = "步骤PTURNT8" 顺序 = 8 角色 = "TurnQueue" 动作 = "释放活跃槽；领取下一条 queued 回合；队列保留其余条目" 后续 = [步骤PTURNT3] }
+entity 事件PTURNT21: 事件定义 { 编号 = "事件PTURNT21" 种类 = "turn.queued" }
+entity 事件PTURNT41: 事件定义 { 编号 = "事件PTURNT41" 种类 = "turn.started" }
+entity 事件PTURNT51: 事件定义 { 编号 = "事件PTURNT51" 种类 = "turn.output.delta" }
+entity 事件PTURNT52: 事件定义 { 编号 = "事件PTURNT52" 种类 = "turn.thinking.delta" }
+entity 事件PTURNT53: 事件定义 { 编号 = "事件PTURNT53" 种类 = "turn.tool.started" }
+entity 事件PTURNT54: 事件定义 { 编号 = "事件PTURNT54" 种类 = "turn.tool.completed" }
+entity 事件PTURNT55: 事件定义 { 编号 = "事件PTURNT55" 种类 = "turn.plan.updated" }
+entity 事件PTURNT56: 事件定义 { 编号 = "事件PTURNT56" 种类 = "turn.usage" }
+entity 事件PTURNT61: 事件定义 { 编号 = "事件PTURNT61" 种类 = "approval.requested" }
+entity 事件PTURNT71: 事件定义 { 编号 = "事件PTURNT71" 种类 = "turn.completed" }
+entity 事件PTURNT72: 事件定义 { 编号 = "事件PTURNT72" 种类 = "turn.failed" }
+entity 事件PTURNT73: 事件定义 { 编号 = "事件PTURNT73" 种类 = "turn.cancelled" }
+entity 过程PTURN: 过程 { 编号 = "P-TURN" 名称 = "回合执行管线（单执行原语）" 类别 = "core" 目标 = "所有机制通过同一条 FIFO 队列注入并执行回合；入口 202 只表示入队。" 步骤 = [步骤PTURNT1, 步骤PTURNT2, 步骤PTURNT3, 步骤PTURNT4, 步骤PTURNT5, 步骤PTURNT6, 步骤PTURNT7, 步骤PTURNT8] }
+entity 步骤PRESUMER1: 步骤 { 编号 = "步骤PRESUMER1" 顺序 = 1 角色 = "Supervisor" 动作 = "按 idle_ttl（默认 15 min）、max_lifetime（12 h）或 LRU 结束 agent 进程" 后续 = [步骤PRESUMER2] 事件 = [事件PRESUMER11] }
+entity 步骤PRESUMER2: 步骤 { 编号 = "步骤PRESUMER2" 顺序 = 2 角色 = "ResourceStore" 动作 = "保留会话记录、事件、升级、绑定与触发器；状态置 suspended" 后续 = [步骤PRESUMER3] }
+entity 步骤PRESUMER3: 步骤 { 编号 = "步骤PRESUMER3" 顺序 = 3 角色 = "Supervisor" 动作 = "收到新输入：状态回 provisioning，准备恢复" 后续 = [步骤PRESUMER4] }
+entity 步骤PRESUMER4: 步骤 { 编号 = "步骤PRESUMER4" 顺序 = 4 角色 = "AgentAdapter" 动作 = "优先 session/resume（v1/v2）；仅不支持时回退 v1 session/load" 后续 = [步骤PRESUMER5] }
+entity 步骤PRESUMER5: 步骤 { 编号 = "步骤PRESUMER5" 顺序 = 5 角色 = "Supervisor" 动作 = "恢复成功进入 idle/running；重建 MCP 连接" 后续 = [步骤PRESUMER6] 事件 = [事件PRESUMER51] }
+entity 步骤PRESUMER6: 步骤 { 编号 = "步骤PRESUMER6" 顺序 = 6 角色 = "Supervisor" 动作 = "resume/load 都不可用：明确失败，不静默新建『看起来一样』的会话" 事件 = [事件PRESUMER61] }
+entity 事件PRESUMER11: 事件定义 { 编号 = "事件PRESUMER11" 种类 = "session.reclaimed" }
+entity 事件PRESUMER51: 事件定义 { 编号 = "事件PRESUMER51" 种类 = "session.resumed" }
+entity 事件PRESUMER61: 事件定义 { 编号 = "事件PRESUMER61" 种类 = "session.resume_failed" }
+entity 过程PRESUME: 过程 { 编号 = "P-RESUME" 名称 = "会话回收与恢复" 类别 = "core" 目标 = "回收只结束进程，不删除会话；下次输入优先 resume，失败明确报错而不静默新建。" 步骤 = [步骤PRESUMER1, 步骤PRESUMER2, 步骤PRESUMER3, 步骤PRESUMER4, 步骤PRESUMER5, 步骤PRESUMER6] }
+entity 步骤PTRIGGERG1: 步骤 { 编号 = "步骤PTRIGGERG1" 顺序 = 1 角色 = "Scheduler" 动作 = "按 UTC 计算 next_run_at（cron/interval/at/delay），不做本地时区换算" 后续 = [步骤PTRIGGERG2] }
+entity 步骤PTRIGGERG2: 步骤 { 编号 = "步骤PTRIGGERG2" 顺序 = 2 角色 = "Scheduler" 动作 = "到点触发；按 concurrency=queue|skip|replace 处理会话忙" 后续 = [步骤PTRIGGERG3] }
+entity 步骤PTRIGGERG3: 步骤 { 编号 = "步骤PTRIGGERG3" 顺序 = 3 角色 = "Scheduler" 动作 = "渲染 prompt_template（仅字符串替换）；组装 payload（json_block/template_only/raw）" 后续 = [步骤PTRIGGERG4] }
+entity 步骤PTRIGGERG4: 步骤 { 编号 = "步骤PTRIGGERG4" 顺序 = 4 角色 = "TurnQueue" 动作 = "target=session 向既有会话注入回合；target=ephemeral 先 session/new 再 prompt/close" 后续 = [步骤PTRIGGERG5] 事件 = [事件PTRIGGERG41] }
+entity 步骤PTRIGGERG5: 步骤 { 编号 = "步骤PTRIGGERG5" 顺序 = 5 角色 = "ResourceStore" 动作 = "写 TriggerRun 与 state（last_run_at/run_count/next_run_at）；一次性触发器置 completed/disabled" 后续 = [步骤PTRIGGERG6] 事件 = [事件PTRIGGERG51] }
+entity 步骤PTRIGGERG6: 步骤 { 编号 = "步骤PTRIGGERG6" 顺序 = 6 角色 = "Scheduler" 动作 = "错过策略：skip / run_once / run_all（at/delay 不允许 run_all；补跑默认上限 1、封顶 10）" 后续 = [步骤PTRIGGERG7] 事件 = [事件PTRIGGERG61] }
+entity 步骤PTRIGGERG7: 步骤 { 编号 = "步骤PTRIGGERG7" 顺序 = 7 角色 = "Scheduler" 动作 = "达到 max_runs/expires_at 自动停用；agent 自建触发器连续自触达预算上限转 paused_budget" 事件 = [事件PTRIGGERG71, 事件PTRIGGERG72] }
+entity 事件PTRIGGERG41: 事件定义 { 编号 = "事件PTRIGGERG41" 种类 = "trigger.fired" }
+entity 事件PTRIGGERG51: 事件定义 { 编号 = "事件PTRIGGERG51" 种类 = "trigger.completed" }
+entity 事件PTRIGGERG61: 事件定义 { 编号 = "事件PTRIGGERG61" 种类 = "trigger.misfired" }
+entity 事件PTRIGGERG71: 事件定义 { 编号 = "事件PTRIGGERG71" 种类 = "trigger.deactivated" }
+entity 事件PTRIGGERG72: 事件定义 { 编号 = "事件PTRIGGERG72" 种类 = "trigger.paused_budget" }
+entity 过程PTRIGGER: 过程 { 编号 = "P-TRIGGER" 名称 = "触发器调度与注入" 类别 = "mechanism" 目标 = "在无人说话时，按计划/手动/预算向会话注入任务；不做脚本执行或 DAG 编排。" 步骤 = [步骤PTRIGGERG1, 步骤PTRIGGERG2, 步骤PTRIGGERG3, 步骤PTRIGGERG4, 步骤PTRIGGERG5, 步骤PTRIGGERG6, 步骤PTRIGGERG7] }
+entity 步骤PWEBHOOKW1: 步骤 { 编号 = "步骤PWEBHOOKW1" 顺序 = 1 角色 = "WebhookIngress" 动作 = "限流、方法校验、body 上限检查；超限快速拒绝" 后续 = [步骤PWEBHOOKW2] }
+entity 步骤PWEBHOOKW2: 步骤 { 编号 = "步骤PWEBHOOKW2" 顺序 = 2 角色 = "WebhookIngress" 动作 = "校验时间戳在 ±5 min 窗口" 后续 = [步骤PWEBHOOKW3] }
+entity 步骤PWEBHOOKW3: 步骤 { 编号 = "步骤PWEBHOOKW3" 顺序 = 3 角色 = "WebhookIngress" 动作 = "HMAC-SHA256 常量时间比较；失败 401" 后续 = [步骤PWEBHOOKW4] }
+entity 步骤PWEBHOOKW4: 步骤 { 编号 = "步骤PWEBHOOKW4" 顺序 = 4 角色 = "WebhookIngress" 动作 = "去重键优先级 X-ACP-Delivery > Idempotency-Key > body sha256（默认 24h）" 后续 = [步骤PWEBHOOKW5] 事件 = [事件PWEBHOOKW41, 事件PWEBHOOKW42] }
+entity 步骤PWEBHOOKW5: 步骤 { 编号 = "步骤PWEBHOOKW5" 顺序 = 5 角色 = "ResourceStore" 动作 = "持久化 WebhookDelivery（request 摘要 + 原文引用）；验签通过置 verified" 后续 = [步骤PWEBHOOKW6] 事件 = [事件PWEBHOOKW51] }
+entity 步骤PWEBHOOKW6: 步骤 { 编号 = "步骤PWEBHOOKW6" 顺序 = 6 角色 = "WebhookMatcher" 动作 = "按 endpoint+method+JSONPath 条件匹配多个触发器；无匹配记 no_match（非错误）" 后续 = [步骤PWEBHOOKW7] 事件 = [事件PWEBHOOKW61, 事件PWEBHOOKW62] }
+entity 步骤PWEBHOOKW7: 步骤 { 编号 = "步骤PWEBHOOKW7" 顺序 = 7 角色 = "TurnQueue" 动作 = "为每个匹配触发器注入回合（P-TURN）；单 endpoint 可扇出多条" 后续 = [步骤PWEBHOOKW8] }
+entity 步骤PWEBHOOKW8: 步骤 { 编号 = "步骤PWEBHOOKW8" 顺序 = 8 角色 = "WebhookIngress" 动作 = "返回 202 accepted + delivery 状态；ingress 不调用 agent" 后续 = [步骤PWEBHOOKW9] }
+entity 步骤PWEBHOOKW9: 步骤 { 编号 = "步骤PWEBHOOKW9" 顺序 = 9 角色 = "WebhookMatcher" 动作 = "人工重放：重新匹配并注入，不重新验签；新 run_id 沿用 delivery_id" 事件 = [事件PWEBHOOKW91] }
+entity 事件PWEBHOOKW41: 事件定义 { 编号 = "事件PWEBHOOKW41" 种类 = "webhook.received" }
+entity 事件PWEBHOOKW42: 事件定义 { 编号 = "事件PWEBHOOKW42" 种类 = "webhook.duplicate" }
+entity 事件PWEBHOOKW51: 事件定义 { 编号 = "事件PWEBHOOKW51" 种类 = "webhook.verified" }
+entity 事件PWEBHOOKW61: 事件定义 { 编号 = "事件PWEBHOOKW61" 种类 = "webhook.matched" }
+entity 事件PWEBHOOKW62: 事件定义 { 编号 = "事件PWEBHOOKW62" 种类 = "webhook.no_match" }
+entity 事件PWEBHOOKW91: 事件定义 { 编号 = "事件PWEBHOOKW91" 种类 = "webhook.replay" }
+entity 过程PWEBHOOK: 过程 { 编号 = "P-WEBHOOK" 名称 = "Webhook 入站与匹配" 类别 = "mechanism" 目标 = "让外部系统的事件可靠进入运行时，并决定送进哪个会话、变成什么任务。" 步骤 = [步骤PWEBHOOKW1, 步骤PWEBHOOKW2, 步骤PWEBHOOKW3, 步骤PWEBHOOKW4, 步骤PWEBHOOKW5, 步骤PWEBHOOKW6, 步骤PWEBHOOKW7, 步骤PWEBHOOKW8, 步骤PWEBHOOKW9] }
+entity 步骤PSENDERM1: 步骤 { 编号 = "步骤PSENDERM1" 顺序 = 1 角色 = "API" 动作 = "校验 kind==sender.type；按 (workspace, idempotency_key) 查重；INSERT accepted" 后续 = [步骤PSENDERM2] 事件 = [事件PSENDERM11] }
+entity 步骤PSENDERM2: 步骤 { 编号 = "步骤PSENDERM2" 顺序 = 2 角色 = "SenderWorker" 动作 = "事务性 reserve：抑制(email)/URL 策略(webhook)/日配额/可用性；失败释放配额" 后续 = [步骤PSENDERM3] }
+entity 步骤PSENDERM3: 步骤 { 编号 = "步骤PSENDERM3" 顺序 = 3 角色 = "SenderWorker" 动作 = "status=sending；email 走 SMTP/ESP，webhook 发签名 POST（固定 URL、TLS、不跟随重定向）" 后续 = [步骤PSENDERM4] }
+entity 步骤PSENDERM4: 步骤 { 编号 = "步骤PSENDERM4" 顺序 = 4 角色 = "External Provider" 动作 = "返回 provider message id / HTTP 状态；响应体有界且按不可信处理" 后续 = [步骤PSENDERM5] 事件 = [事件PSENDERM41, 事件PSENDERM42, 事件PSENDERM43, 事件PSENDERM44] }
+entity 步骤PSENDERM5: 步骤 { 编号 = "步骤PSENDERM5" 顺序 = 5 角色 = "SenderWorker" 动作 = "email 回复经 provider webhook/IMAP 匹配 conversation_token；找到则注入 source=email 回合" 后续 = [步骤PSENDERM6] 事件 = [事件PSENDERM51] }
+entity 步骤PSENDERM6: 步骤 { 编号 = "步骤PSENDERM6" 顺序 = 6 角色 = "API" 动作 = "死信 replay：沿用原 message_id 重投，记审计" }
+entity 事件PSENDERM11: 事件定义 { 编号 = "事件PSENDERM11" 种类 = "message.accepted" }
+entity 事件PSENDERM41: 事件定义 { 编号 = "事件PSENDERM41" 种类 = "message.sent" }
+entity 事件PSENDERM42: 事件定义 { 编号 = "事件PSENDERM42" 种类 = "message.delivered" }
+entity 事件PSENDERM43: 事件定义 { 编号 = "事件PSENDERM43" 种类 = "message.retrying" }
+entity 事件PSENDERM44: 事件定义 { 编号 = "事件PSENDERM44" 种类 = "message.failed" }
+entity 事件PSENDERM51: 事件定义 { 编号 = "事件PSENDERM51" 种类 = "email.replied" }
+entity 过程PSENDER: 过程 { 编号 = "P-SENDER" 名称 = "出站投递与回复接回" 类别 = "mechanism" 目标 = "统一 email/webhook 出站：先 reserve 再投递，失败可重试/死信；email 回复经 token 接回会话。" 步骤 = [步骤PSENDERM1, 步骤PSENDERM2, 步骤PSENDERM3, 步骤PSENDERM4, 步骤PSENDERM5, 步骤PSENDERM6] }
+entity 步骤PCHANNELC1: 步骤 { 编号 = "步骤PCHANNELC1" 顺序 = 1 角色 = "ChannelHost" 动作 = "启动 builtin/source/process 模块；协商 acp-channel/1 版本与能力" 后续 = [步骤PCHANNELC2] 事件 = [事件PCHANNELC11] }
+entity 步骤PCHANNELC2: 步骤 { 编号 = "步骤PCHANNELC2" 顺序 = 2 角色 = "ChannelHost" 动作 = "入站归一为 channel.inbound；按 (binding_id, platform_message_id) 去重；校验 allowlist" 后续 = [步骤PCHANNELC3] 事件 = [事件PCHANNELC21] }
+entity 步骤PCHANNELC3: 步骤 { 编号 = "步骤PCHANNELC3" 顺序 = 3 角色 = "TurnQueue" 动作 = "向绑定会话注入回合（source=channel）；一个目标同一时刻只绑定一个会话" 后续 = [步骤PCHANNELC4] }
+entity 步骤PCHANNELC4: 步骤 { 编号 = "步骤PCHANNELC4" 顺序 = 4 角色 = "Supervisor" 动作 = "回合输出归一为 5 类出站（message/question/error/files/idle），进入每绑定有序有界队列" 后续 = [步骤PCHANNELC5] }
+entity 步骤PCHANNELC5: 步骤 { 编号 = "步骤PCHANNELC5" 顺序 = 5 角色 = "Channel" 动作 = "插件投递到平台目标；慢插件不阻塞 agent；队列溢出产生 gap 事件" 后续 = [步骤PCHANNELC6] 事件 = [事件PCHANNELC51, 事件PCHANNELC52] }
+entity 步骤PCHANNELC6: 步骤 { 编号 = "步骤PCHANNELC6" 顺序 = 6 角色 = "ResourceStore" 动作 = "绑定变更：目标重复绑定替换旧绑定并审计；绑定只暴露 binding id/thread anchor" 后续 = [步骤PCHANNELC7] }
+entity 步骤PCHANNELC7: 步骤 { 编号 = "步骤PCHANNELC7" 顺序 = 7 角色 = "ChannelHost" 动作 = "模块崩溃/版本不兼容只影响本通道，置 failed 并记录 health；其他通道继续" 事件 = [事件PCHANNELC71, 事件PCHANNELC72] }
+entity 事件PCHANNELC11: 事件定义 { 编号 = "事件PCHANNELC11" 种类 = "channel.started" }
+entity 事件PCHANNELC21: 事件定义 { 编号 = "事件PCHANNELC21" 种类 = "channel.inbound" }
+entity 事件PCHANNELC51: 事件定义 { 编号 = "事件PCHANNELC51" 种类 = "channel.outbound" }
+entity 事件PCHANNELC52: 事件定义 { 编号 = "事件PCHANNELC52" 种类 = "channel.dropped" }
+entity 事件PCHANNELC71: 事件定义 { 编号 = "事件PCHANNELC71" 种类 = "channel.stopped" }
+entity 事件PCHANNELC72: 事件定义 { 编号 = "事件PCHANNELC72" 种类 = "channel.error" }
+entity 过程PCHANNEL: 过程 { 编号 = "P-CHANNEL" 名称 = "双向通道接入与出站" 类别 = "mechanism" 目标 = "把 IM 平台消息归一为回合，并把会话输出按绑定有序投递；失败域仅限本通道。" 步骤 = [步骤PCHANNELC1, 步骤PCHANNELC2, 步骤PCHANNELC3, 步骤PCHANNELC4, 步骤PCHANNELC5, 步骤PCHANNELC6, 步骤PCHANNELC7] }
+entity 步骤PSENTINELE1: 步骤 { 编号 = "步骤PSENTINELE1" 顺序 = 1 角色 = "SentinelEvaluator" 动作 = "选取候选会话；completed_at 非空或 enabled=false 直接 NOOP" 后续 = [步骤PSENTINELE2] }
+entity 步骤PSENTINELE2: 步骤 { 编号 = "步骤PSENTINELE2" 顺序 = 2 角色 = "SentinelEvaluator" 动作 = "确定性命中：硬阻塞→BLOCKED；nudge_count ≥ max_nudges→STUCK；不调 LLM" 后续 = [步骤PSENTINELE3] 事件 = [事件PSENTINELE21] }
+entity 步骤PSENTINELE3: 步骤 { 编号 = "步骤PSENTINELE3" 顺序 = 3 角色 = "SentinelEvaluator" 动作 = "按 wait_reason 分流：ask_user→question；permission→permission；channel_reply→hold 等外部" 后续 = [步骤PSENTINELE4] }
+entity 步骤PSENTINELE4: 步骤 { 编号 = "步骤PSENTINELE4" 顺序 = 4 角色 = "SentinelEvaluator" 动作 = "仅模糊停车调分类器：严格 JSON continue|needs_human|errored；done 视为未知→errored" 后续 = [步骤PSENTINELE5] 事件 = [事件PSENTINELE41] }
+entity 步骤PSENTINELE5: 步骤 { 编号 = "步骤PSENTINELE5" 顺序 = 5 角色 = "SentinelEvaluator" 动作 = "动作选择：continue→nudge（若启用）；needs_human/blocker→escalate；errored→noop" 后续 = [步骤PSENTINELE6] }
+entity 步骤PSENTINELE6: 步骤 { 编号 = "步骤PSENTINELE6" 顺序 = 6 角色 = "ResourceStore" 动作 = "创建 Escalation（同会话最多一个 open）；新升级把旧 open 置 superseded" 后续 = [步骤PSENTINELE7] 事件 = [事件PSENTINELE61] }
+entity 步骤PSENTINELE7: 步骤 { 编号 = "步骤PSENTINELE7" 顺序 = 7 角色 = "Notifier" 动作 = "按 notify_order（inbox/callback/email/channel）投递；至少一个成功→awaiting_reply" 后续 = [步骤PSENTINELE8] 事件 = [事件PSENTINELE71, 事件PSENTINELE72] }
+entity 步骤PSENTINELE8: 步骤 { 编号 = "步骤PSENTINELE8" 顺序 = 8 角色 = "ChannelHost" 动作 = "回复解析 token→唯一 open→thread→丢弃；allowlist 校验；去除引用内容" 后续 = [步骤PSENTINELE9] 事件 = [事件PSENTINELE81] }
+entity 步骤PSENTINELE9: 步骤 { 编号 = "步骤PSENTINELE9" 顺序 = 9 角色 = "Supervisor" 动作 = "回复作为新回合注入（source=supervision_reply）；会话已回收则 resume，失败明确报错" 后续 = [步骤PSENTINELE10] 事件 = [事件PSENTINELE91, 事件PSENTINELE92] }
+entity 步骤PSENTINELE10: 步骤 { 编号 = "步骤PSENTINELE10" 顺序 = 10 角色 = "SentinelEvaluator" 动作 = "升级终态：resolved/expired/cancelled；通知失败不改变升级状态" 事件 = [事件PSENTINELE101] }
+entity 事件PSENTINELE21: 事件定义 { 编号 = "事件PSENTINELE21" 种类 = "supervision.evaluated" }
+entity 事件PSENTINELE41: 事件定义 { 编号 = "事件PSENTINELE41" 种类 = "supervision.evaluated" }
+entity 事件PSENTINELE61: 事件定义 { 编号 = "事件PSENTINELE61" 种类 = "escalation.opened" }
+entity 事件PSENTINELE71: 事件定义 { 编号 = "事件PSENTINELE71" 种类 = "escalation.notified" }
+entity 事件PSENTINELE72: 事件定义 { 编号 = "事件PSENTINELE72" 种类 = "escalation.notify_failed" }
+entity 事件PSENTINELE81: 事件定义 { 编号 = "事件PSENTINELE81" 种类 = "escalation.replied" }
+entity 事件PSENTINELE91: 事件定义 { 编号 = "事件PSENTINELE91" 种类 = "escalation.resolved" }
+entity 事件PSENTINELE92: 事件定义 { 编号 = "事件PSENTINELE92" 种类 = "escalation.reply_failed" }
+entity 事件PSENTINELE101: 事件定义 { 编号 = "事件PSENTINELE101" 种类 = "escalation.expired" }
+entity 过程PSENTINEL: 过程 { 编号 = "P-SENTINEL" 名称 = "监督评估、升级与回复" 类别 = "mechanism" 目标 = "区分暂停待处理与还能继续；确定性优先，仅在模糊停车时调分类器；完成不由 Sentinel 推断。" 步骤 = [步骤PSENTINELE1, 步骤PSENTINELE2, 步骤PSENTINELE3, 步骤PSENTINELE4, 步骤PSENTINELE5, 步骤PSENTINELE6, 步骤PSENTINELE7, 步骤PSENTINELE8, 步骤PSENTINELE9, 步骤PSENTINELE10] }
+entity 步骤PNUDGECOMPLETEN1: 步骤 { 编号 = "步骤PNUDGECOMPLETEN1" 顺序 = 1 角色 = "SentinelEvaluator" 动作 = "拼固定信封：wait_reason/stop_reason/最后 assistant/最近输入/已暴露 plan/最近错误；不编造 goal" 后续 = [步骤PNUDGECOMPLETEN2] }
+entity 步骤PNUDGECOMPLETEN2: 步骤 { 编号 = "步骤PNUDGECOMPLETEN2" 顺序 = 2 角色 = "SentinelEvaluator" 动作 = "可选 nudge_append 仅做白名单变量替换（无 goal、无表达式、≤2 KiB）" 后续 = [步骤PNUDGECOMPLETEN3] }
+entity 步骤PNUDGECOMPLETEN3: 步骤 { 编号 = "步骤PNUDGECOMPLETEN3" 顺序 = 3 角色 = "TurnQueue" 动作 = "向同一 per-session FIFO 注入 source=supervision 回合；nudge_count++" 后续 = [步骤PNUDGECOMPLETEN4] 事件 = [事件PNUDGECOMPLETEN31] }
+entity 步骤PNUDGECOMPLETEN4: 步骤 { 编号 = "步骤PNUDGECOMPLETEN4" 顺序 = 4 角色 = "SentinelEvaluator" 动作 = "达到 max_nudges 转 escalate(heartbeat)；nudge 不创建 Escalation、不通知人" 后续 = [步骤PNUDGECOMPLETEN5] }
+entity 步骤PNUDGECOMPLETEN5: 步骤 { 编号 = "步骤PNUDGECOMPLETEN5" 顺序 = 5 角色 = "MCPAdapter" 动作 = "acp_session_complete（scope=self，无 Approval）或人经 API/CLI POST complete" 后续 = [步骤PNUDGECOMPLETEN6] }
+entity 步骤PNUDGECOMPLETEN6: 步骤 { 编号 = "步骤PNUDGECOMPLETEN6" 顺序 = 6 角色 = "Supervisor" 动作 = "回合内声明记录 completion_pending_turn_id；仅 succeeded 时应用，failed/cancelled 丢弃" 后续 = [步骤PNUDGECOMPLETEN7] }
+entity 步骤PNUDGECOMPLETEN7: 步骤 { 编号 = "步骤PNUDGECOMPLETEN7" 顺序 = 7 角色 = "ResourceStore" 动作 = "写 completed_at/completed_by/summary；发事件；关闭 open escalation（resolution=completed）；不关闭会话" 后续 = [步骤PNUDGECOMPLETEN8] 事件 = [事件PNUDGECOMPLETEN71] }
+entity 步骤PNUDGECOMPLETEN8: 步骤 { 编号 = "步骤PNUDGECOMPLETEN8" 顺序 = 8 角色 = "Supervisor" 动作 = "同一 episode 幂等；任何外部来源新回合开启新 episode 并清空完成/催办状态" }
+entity 事件PNUDGECOMPLETEN31: 事件定义 { 编号 = "事件PNUDGECOMPLETEN31" 种类 = "supervision.nudged" }
+entity 事件PNUDGECOMPLETEN71: 事件定义 { 编号 = "事件PNUDGECOMPLETEN71" 种类 = "supervision.completed" }
+entity 过程PNUDGECOMPLETE: 过程 { 编号 = "P-NUDGE-COMPLETE" 名称 = "nudge 注入与完成声明" 类别 = "mechanism" 目标 = "nudge 是注入新回合而非状态变更；完成只由显式声明产生，完成不关闭会话。" 步骤 = [步骤PNUDGECOMPLETEN1, 步骤PNUDGECOMPLETEN2, 步骤PNUDGECOMPLETEN3, 步骤PNUDGECOMPLETEN4, 步骤PNUDGECOMPLETEN5, 步骤PNUDGECOMPLETEN6, 步骤PNUDGECOMPLETEN7, 步骤PNUDGECOMPLETEN8] }
+entity 步骤PAPPROVALA1: 步骤 { 编号 = "步骤PAPPROVALA1" 顺序 = 1 角色 = "ApprovalService" 动作 = "创建 Approval(kind=permission)，记录工具、参数摘要、风险与原始请求引用" 后续 = [步骤PAPPROVALA2] 事件 = [事件PAPPROVALA11] }
+entity 步骤PAPPROVALA2: 步骤 { 编号 = "步骤PAPPROVALA2" 顺序 = 2 角色 = "ApprovalService" 动作 = "策略裁决：读类按 approve-reads 自动批准；写/执行进入人工；无人值守默认 deny" 后续 = [步骤PAPPROVALA3] }
+entity 步骤PAPPROVALA3: 步骤 { 编号 = "步骤PAPPROVALA3" 顺序 = 3 角色 = "User" 动作 = "经 API/WS/CLI 决定 allow/deny；可带 remember per-tool 规则；agent 无 decide 工具" 后续 = [步骤PAPPROVALA4] 事件 = [事件PAPPROVALA31, 事件PAPPROVALA32] }
+entity 步骤PAPPROVALA4: 步骤 { 编号 = "步骤PAPPROVALA4" 顺序 = 4 角色 = "ApprovalService" 动作 = "超时默认 deny（5 min）；回合结束撤销未决；迟到批准不能授权新操作" 后续 = [步骤PAPPROVALA5] 事件 = [事件PAPPROVALA41] }
+entity 步骤PAPPROVALA5: 步骤 { 编号 = "步骤PAPPROVALA5" 顺序 = 5 角色 = "Supervisor" 动作 = "把决定回给 agent：allow→工具继续；deny→拒绝；审批记录保留审计" }
+entity 事件PAPPROVALA11: 事件定义 { 编号 = "事件PAPPROVALA11" 种类 = "approval.requested" }
+entity 事件PAPPROVALA31: 事件定义 { 编号 = "事件PAPPROVALA31" 种类 = "approval.decided" }
+entity 事件PAPPROVALA32: 事件定义 { 编号 = "事件PAPPROVALA32" 种类 = "approval.rule_applied" }
+entity 事件PAPPROVALA41: 事件定义 { 编号 = "事件PAPPROVALA41" 种类 = "approval.expired" }
+entity 过程PAPPROVAL: 过程 { 编号 = "P-APPROVAL" 名称 = "权限审批" 类别 = "mechanism" 目标 = "把 agent 的权限请求变成可审计审批；默认拒绝，agent 不能自批，迟到批准无效。" 步骤 = [步骤PAPPROVALA1, 步骤PAPPROVALA2, 步骤PAPPROVALA3, 步骤PAPPROVALA4, 步骤PAPPROVALA5] }
+entity 步骤PCONFIGF1: 步骤 { 编号 = "步骤PCONFIGF1" 顺序 = 1 角色 = "ConfigProvider" 动作 = "从统一入口收取候选：file 监听/API 请求/MCP 调用；provider 串行化并发入口" 后续 = [步骤PCONFIGF2] }
+entity 步骤PCONFIGF2: 步骤 { 编号 = "步骤PCONFIGF2" 顺序 = 2 角色 = "ConfigReconciler" 动作 = "解析+JSON Schema+语义+跨文件引用校验；任一非法整份拒绝并给 JSON Pointer" 后续 = [步骤PCONFIGF3] 事件 = [事件PCONFIGF21] }
+entity 步骤PCONFIGF3: 步骤 { 编号 = "步骤PCONFIGF3" 顺序 = 3 角色 = "ConfigReconciler" 动作 = "与当前资源逐 key diff；读 expected_generation/file_hash；未变则幂等跳过" 后续 = [步骤PCONFIGF4] }
+entity 步骤PCONFIGF4: 步骤 { 编号 = "步骤PCONFIGF4" 顺序 = 4 角色 = "ResourceStore" 动作 = "单事务更新资源行、generation++、领域事件与 outbox；全有或全无" 后续 = [步骤PCONFIGF5] 事件 = [事件PCONFIGF41] }
+entity 步骤PCONFIGF5: 步骤 { 编号 = "步骤PCONFIGF5" 顺序 = 5 角色 = "ConfigReconciler" 动作 = "发布 config.changed；worker 失效缓存；单机即时、规模化轮询收敛" 后续 = [步骤PCONFIGF6] }
+entity 步骤PCONFIGF6: 步骤 { 编号 = "步骤PCONFIGF6" 顺序 = 6 角色 = "ConfigProvider" 动作 = "file provider 原子回写 applied.json；失败标 writeback_pending 重试，重启对账修复" 后续 = [步骤PCONFIGF7] }
+entity 步骤PCONFIGF7: 步骤 { 编号 = "步骤PCONFIGF7" 顺序 = 7 角色 = "ConfigReconciler" 动作 = "安全点生效：只影响未来调度/reserve/评估，不撕裂进行中回合、已 reserve 消息、已开升级" 后续 = [步骤PCONFIGF8] }
+entity 步骤PCONFIGF8: 步骤 { 编号 = "步骤PCONFIGF8" 顺序 = 8 角色 = "API" 动作 = "GET config/status 暴露 provider/generation/冲突/file_missing/writeback_pending；rollback 生成新代" }
+entity 事件PCONFIGF21: 事件定义 { 编号 = "事件PCONFIGF21" 种类 = "config.rejected" }
+entity 事件PCONFIGF41: 事件定义 { 编号 = "事件PCONFIGF41" 种类 = "config.applied" }
+entity 过程PCONFIG: 过程 { 编号 = "P-CONFIG" 名称 = "配置三面热更新" 类别 = "control" 目标 = "文件/API/MCP 写同一资源、同一 generation；原子提交、显式冲突、安全点生效。" 步骤 = [步骤PCONFIGF1, 步骤PCONFIGF2, 步骤PCONFIGF3, 步骤PCONFIGF4, 步骤PCONFIGF5, 步骤PCONFIGF6, 步骤PCONFIGF7, 步骤PCONFIGF8] }
+entity 步骤PMCPQ1: 步骤 { 编号 = "步骤PMCPQ1" 顺序 = 1 角色 = "Supervisor" 动作 = "session/new 时经 mcpServers 注入 acp_prod；下发 scoped token（默认 mcp:self）" 后续 = [步骤PMCPQ2] }
+entity 步骤PMCPQ2: 步骤 { 编号 = "步骤PMCPQ2" 顺序 = 2 角色 = "MCPAdapter" 动作 = "acp_whoami 返回 principal/workspace/env/scopes；不含 token" 后续 = [步骤PMCPQ3] }
+entity 步骤PMCPQ3: 步骤 { 编号 = "步骤PMCPQ3" 顺序 = 3 角色 = "MCPAdapter" 动作 = "工具目录由 OpenAPI 生成（acp_*），参数/scope/风险一致；surface=mcp 审计" 后续 = [步骤PMCPQ4] }
+entity 步骤PMCPQ4: 步骤 { 编号 = "步骤PMCPQ4" 顺序 = 4 角色 = "AuthService" 动作 = "scope 门控：self/operator/admin；不足 403；acp_escalation_reply 不存在→-32601" 后续 = [步骤PMCPQ5] }
+entity 步骤PMCPQ5: 步骤 { 编号 = "步骤PMCPQ5" 顺序 = 5 角色 = "MCPAdapter" 动作 = "自建 trigger/webhook endpoint；服务端填 max_runs/expires_at，连续自触达预算→paused_budget" 后续 = [步骤PMCPQ6] }
+entity 步骤PMCPQ6: 步骤 { 编号 = "步骤PMCPQ6" 顺序 = 6 角色 = "ApprovalService" 动作 = "高风险动作（如 supervision_set、高风险管理）进入 Approval；agent 不能自批" 后续 = [步骤PMCPQ7] }
+entity 步骤PMCPQ7: 步骤 { 编号 = "步骤PMCPQ7" 顺序 = 7 角色 = "MCPAdapter" 动作 = "acp_session_complete 只作用于本会话；越权 404；回合内声明按 pending 规则应用" 后续 = [步骤PMCPQ8] }
+entity 步骤PMCPQ8: 步骤 { 编号 = "步骤PMCPQ8" 顺序 = 8 角色 = "MCPAdapter" 动作 = "结果有界、脱敏、提示注入安全；限流降级只读；不返回 secret/内部路径/跨租户数据" }
+entity 过程PMCP: 过程 { 编号 = "P-MCP" 名称 = "MCP 自服务" 类别 = "control" 目标 = "让 agent 在最小权限下管理自己的机制与声明完成；高风险动作进审批，不暴露自身治理能力。" 步骤 = [步骤PMCPQ1, 步骤PMCPQ2, 步骤PMCPQ3, 步骤PMCPQ4, 步骤PMCPQ5, 步骤PMCPQ6, 步骤PMCPQ7, 步骤PMCPQ8] }
+entity 步骤PEVENTSV1: 步骤 { 编号 = "步骤PEVENTSV1" 顺序 = 1 角色 = "EventLog" 动作 = "事件追加写，workspace 内 seq 单调；写 outbox" 后续 = [步骤PEVENTSV2] 事件 = [事件PEVENTSV11] }
+entity 步骤PEVENTSV2: 步骤 { 编号 = "步骤PEVENTSV2" 顺序 = 2 角色 = "EventBus" 动作 = "WS 双向主通道 / SSE 单向降级；按类型前缀、会话、debug 权限过滤" 后续 = [步骤PEVENTSV3] }
+entity 步骤PEVENTSV3: 步骤 { 编号 = "步骤PEVENTSV3" 顺序 = 3 角色 = "WS" 动作 = "ack + resume_from 续传；SSE 用 Last-Event-ID；超出窗口返回 resync" 后续 = [步骤PEVENTSV4] }
+entity 步骤PEVENTSV4: 步骤 { 编号 = "步骤PEVENTSV4" 顺序 = 4 角色 = "EventBus" 动作 = "每连接/会话/客户端有界缓冲；溢出显式 lag/resync，绝不阻塞写者" 后续 = [步骤PEVENTSV5] }
+entity 步骤PEVENTSV5: 步骤 { 编号 = "步骤PEVENTSV5" 顺序 = 5 角色 = "Outbox" 动作 = "客户订阅 HMAC 投递；失败退出重试，连续失败进死信，可 replay" 事件 = [事件PEVENTSV51, 事件PEVENTSV52, 事件PEVENTSV53] }
+entity 事件PEVENTSV11: 事件定义 { 编号 = "事件PEVENTSV11" 种类 = "turn.queued" }
+entity 事件PEVENTSV51: 事件定义 { 编号 = "事件PEVENTSV51" 种类 = "callback.delivered" }
+entity 事件PEVENTSV52: 事件定义 { 编号 = "事件PEVENTSV52" 种类 = "callback.failed" }
+entity 事件PEVENTSV53: 事件定义 { 编号 = "事件PEVENTSV53" 种类 = "callback.dead_letter" }
+entity 过程PEVENTS: 过程 { 编号 = "P-EVENTS" 名称 = "事件流、续传与订阅" 类别 = "mechanism" 目标 = "事件追加写、按 seq 续传、慢消费者不阻塞写者；客户回调可重试进死信。" 步骤 = [步骤PEVENTSV1, 步骤PEVENTSV2, 步骤PEVENTSV3, 步骤PEVENTSV4, 步骤PEVENTSV5] }
+entity 步骤PPROMOTEX1: 步骤 { 编号 = "步骤PPROMOTEX1" 顺序 = 1 角色 = "CLI" 动作 = "源环境 config/export；默认脱敏，只含声明式定义与引用" 后续 = [步骤PPROMOTEX2] }
+entity 步骤PPROMOTEX2: 步骤 { 编号 = "步骤PPROMOTEX2" 顺序 = 2 角色 = "ConfigReconciler" 动作 = "目标环境 config/apply --dry-run；输出 diff 与校验结果" 后续 = [步骤PPROMOTEX3] }
+entity 步骤PPROMOTEX3: 步骤 { 编号 = "步骤PPROMOTEX3" 顺序 = 3 角色 = "ConfigReconciler" 动作 = "config/apply 原子提交；写审计事件（操作者/源/目标/diff 摘要）" 后续 = [步骤PPROMOTEX4] 事件 = [事件PPROMOTEX31] }
+entity 步骤PPROMOTEX4: 步骤 { 编号 = "步骤PPROMOTEX4" 顺序 = 4 角色 = "ConfigReconciler" 动作 = "运行态（会话/回合/投递/消息/升级）不提升；源/目标环境 key、secret、ingress 各自独立" }
+entity 事件PPROMOTEX31: 事件定义 { 编号 = "事件PPROMOTEX31" 种类 = "config.applied" }
+entity 过程PPROMOTE: 过程 { 编号 = "P-PROMOTE" 名称 = "跨环境配置提升" 类别 = "control" 目标 = "只提升配置，不提升运行态；提升必须显式 export → dry-run diff → apply。" 步骤 = [步骤PPROMOTEX1, 步骤PPROMOTEX2, 步骤PPROMOTEX3, 步骤PPROMOTEX4] }
+entity 步骤POPSO1: 步骤 { 编号 = "步骤POPSO1" 顺序 = 1 角色 = "Observer" 动作 = "暴露 /metrics /healthz /readyz 与 OTel trace；关键告警覆盖会话/投递/升级" 后续 = [步骤POPSO2] }
+entity 步骤POPSO2: 步骤 { 编号 = "步骤POPSO2" 顺序 = 2 角色 = "CLI" 动作 = "sessions ls / events tail / escalations ls / messages replay 定位具体资源" 后续 = [步骤POPSO3] }
+entity 步骤POPSO3: 步骤 { 编号 = "步骤POPSO3" 顺序 = 3 角色 = "Supervisor" 动作 = "必要时 cancel 回合、resume 会话、重放死信；保留审计" 后续 = [步骤POPSO4] }
+entity 步骤POPSO4: 步骤 { 编号 = "步骤POPSO4" 顺序 = 4 角色 = "CLI" 动作 = "db backup（VACUUM INTO）+ 配置/对象目录；db check/migrate；恢复演练留书面记录" 后续 = [步骤POPSO5] }
+entity 步骤POPSO5: 步骤 { 编号 = "步骤POPSO5" 顺序 = 5 角色 = "API" 动作 = "数据库不可用：快速失败 503 + retry_after；supervisor 停止领取；恢复后 outbox 幂等重放" }
+entity 过程POPS: 过程 { 编号 = "P-OPS" 名称 = "运维、排障与恢复" 类别 = "ops" 目标 = "让运维能定位到具体会话/投递/升级并恢复；备份/迁移有可复跑证据。" 步骤 = [步骤POPSO1, 步骤POPSO2, 步骤POPSO3, 步骤POPSO4, 步骤POPSO5] }
+entity 步骤PPLAYBOOKPB1: 步骤 { 编号 = "步骤PPLAYBOOKPB1" 顺序 = 1 角色 = "Agent" 动作 = "通过 MCP 调用 acp_playbook_run，传 key/version/args；agent 不提交源码" 后续 = [步骤PPLAYBOOKPB2] }
+entity 步骤PPLAYBOOKPB2: 步骤 { 编号 = "步骤PPLAYBOOKPB2" 顺序 = 2 角色 = "API" 动作 = "鉴权、scope、幂等键与目标范围校验；未授权或跨租户直接拒绝" 后续 = [步骤PPLAYBOOKPB3] }
+entity 步骤PPLAYBOOKPB3: 步骤 { 编号 = "步骤PPLAYBOOKPB3" 顺序 = 3 角色 = "ResourceStore" 动作 = "创建 PlaybookRun(queued) 与 pending item 账本；写审计" 后续 = [步骤PPLAYBOOKPB4] }
+entity 步骤PPLAYBOOKPB4: 步骤 { 编号 = "步骤PPLAYBOOKPB4" 顺序 = 4 角色 = "PlaybookService" 动作 = "按 key+version 解析不可变版本，校验 source hash、runtime fingerprint 与权限" 后续 = [步骤PPLAYBOOKPB5] }
+entity 步骤PPLAYBOOKPB5: 步骤 { 编号 = "步骤PPLAYBOOKPB5" 顺序 = 5 角色 = "PythonBridge" 动作 = "启动外部 Python，发送 init；同步加载脚本并校验 meta/run" 后续 = [步骤PPLAYBOOKPB6] }
+entity 步骤PPLAYBOOKPB6: 步骤 { 编号 = "步骤PPLAYBOOKPB6" 顺序 = 6 角色 = "PlaybookService" 动作 = "执行 run(args)；每个未完成 item 调用 P-PLAYBOOK-DISPATCH；按结果更新 item 账本" 后续 = [步骤PPLAYBOOKPB7] }
+entity 步骤PPLAYBOOKPB7: 步骤 { 编号 = "步骤PPLAYBOOKPB7" 顺序 = 7 角色 = "PlaybookService" 动作 = "汇总 dispatched/dead_lettered/result；run 进入 completed/failed/stopped；不推断业务完成" 后续 = [步骤PPLAYBOOKPB8] }
+entity 步骤PPLAYBOOKPB8: 步骤 { 编号 = "步骤PPLAYBOOKPB8" 顺序 = 8 角色 = "API" 动作 = "提供 status/cancel；可选注入有界完成通知，不自动继续业务" 后续 = [步骤PPLAYBOOKPB9] }
+entity 步骤PPLAYBOOKPB9: 步骤 { 编号 = "步骤PPLAYBOOKPB9" 顺序 = 9 角色 = "EventLog" 动作 = "记录 run/item/session/turn 关联与审计；大结果进对象存储" }
+entity 过程PPLAYBOOK: 过程 { 编号 = "P-PLAYBOOK" 名称 = "Playbook 编排（设计提案）" 类别 = "control" 目标 = "【设计提案】用已配置 Agent 创建/复用 AgentSession，通过统一 turn 管线编排多个 Agent 协作；不注册新 agent，不拥有第二套执行引擎。" 步骤 = [步骤PPLAYBOOKPB1, 步骤PPLAYBOOKPB2, 步骤PPLAYBOOKPB3, 步骤PPLAYBOOKPB4, 步骤PPLAYBOOKPB5, 步骤PPLAYBOOKPB6, 步骤PPLAYBOOKPB7, 步骤PPLAYBOOKPB8, 步骤PPLAYBOOKPB9] }
+entity 步骤PPLAYBOOKDISPATCHPD1: 步骤 { 编号 = "步骤PPLAYBOOKDISPATCHPD1" 顺序 = 1 角色 = "PlaybookService" 动作 = "选择 pending item；确定 target.session_id 或 target.agent_key" 后续 = [步骤PPLAYBOOKDISPATCHPD2] }
+entity 步骤PPLAYBOOKDISPATCHPD2: 步骤 { 编号 = "步骤PPLAYBOOKDISPATCHPD2" 顺序 = 2 角色 = "ResourceStore" 动作 = "校验已有 session 的归属/状态/权限；若只有 agent_key，则走 P-SESSION 创建受管会话" 后续 = [步骤PPLAYBOOKDISPATCHPD3] }
+entity 步骤PPLAYBOOKDISPATCHPD3: 步骤 { 编号 = "步骤PPLAYBOOKDISPATCHPD3" 顺序 = 3 角色 = "PlaybookService" 动作 = "以 item 的 idempotency key 调 dispatch_turn；记录 session_id/turn_id" 后续 = [步骤PPLAYBOOKDISPATCHPD4] }
+entity 步骤PPLAYBOOKDISPATCHPD4: 步骤 { 编号 = "步骤PPLAYBOOKDISPATCHPD4" 顺序 = 4 角色 = "TurnQueue" 动作 = "通过 P-TURN 入队并执行；同 session 保持单活跃，不同 session 可并行" 后续 = [步骤PPLAYBOOKDISPATCHPD5] }
+entity 步骤PPLAYBOOKDISPATCHPD5: 步骤 { 编号 = "步骤PPLAYBOOKDISPATCHPD5" 顺序 = 5 角色 = "Supervisor" 动作 = "等待 turn 终态；waiting 标记 blocked，不自动批准；失败只按生命周期重试" 后续 = [步骤PPLAYBOOKDISPATCHPD6] }
+entity 步骤PPLAYBOOKDISPATCHPD6: 步骤 { 编号 = "步骤PPLAYBOOKDISPATCHPD6" 顺序 = 6 角色 = "PlaybookService" 动作 = "把 output/turn_id/session_id 返回给 Python run；后续 item 可复用 session_id" }
+entity 过程PPLAYBOOKDISPATCH: 过程 { 编号 = "P-PLAYBOOK-DISPATCH" 名称 = "Playbook 单项派发（设计提案）" 类别 = "control" 目标 = "【设计提案】把一个 item 映射到已有 AgentSession，或用已配置 Agent 创建 Session；投递 turn 并等待终态，不直接调用 agent 进程。" 步骤 = [步骤PPLAYBOOKDISPATCHPD1, 步骤PPLAYBOOKDISPATCHPD2, 步骤PPLAYBOOKDISPATCHPD3, 步骤PPLAYBOOKDISPATCHPD4, 步骤PPLAYBOOKDISPATCHPD5, 步骤PPLAYBOOKDISPATCHPD6] }
 
 // ── 过程本体：状态机 ──
-type PStateMachine {
-  id: string! @key
-  name: string!
-  field: string!
-  initial: string?
-  states: list<PState>?
+type 状态机 {
+  编号: string! @key
+  名称: string!
+  字段: string!
+  初始状态: string?
+  状态列表: list<状态>?
 }
-type PState {
-  id: string! @key
-  name: string!
+type 状态 {
+  编号: string! @key
+  名称: string!
 }
-type PTransition {
-  id: string! @key
-  to: list<PState>?
+type 迁移 {
+  编号: string! @key
+  目标: list<状态>?
 }
-relation has_state: PStateMachine -> PState { src: 0..*, dst: 0..1 }
-relation transition_to: PTransition -> PState { src: 0..*, dst: 0..* }
+relation 含状态: 状态机 -> 状态 { src: 0..*, dst: 0..1 }
+relation 迁移到: 迁移 -> 状态 { src: 0..*, dst: 0..* }
 
-entity SM_SESSION__provisioning: PState { id = "SM_SESSION__provisioning" name = "provisioning" }  // 正在启动进程或恢复会话
-entity SM_SESSION__idle: PState { id = "SM_SESSION__idle" name = "idle" }  // 进程就绪且无活跃回合
-entity SM_SESSION__running: PState { id = "SM_SESSION__running" name = "running" }  // 有活跃回合正在执行
-entity SM_SESSION__waiting: PState { id = "SM_SESSION__waiting" name = "waiting" }  // 回合结束且等待输入/回复；wait_reason 说明在等什么
-entity SM_SESSION__suspended: PState { id = "SM_SESSION__suspended" name = "suspended" }  // 进程已回收；会话记录与升级保留，可 resume
-entity SM_SESSION__failed: PState { id = "SM_SESSION__failed" name = "failed" }  // 不可恢复错误；需显式 retry 或下一次输入
-entity SM_SESSION__closed: PState { id = "SM_SESSION__closed" name = "closed" }  // 会话已关闭
-entity SM_SESSION: PStateMachine { id = "SM-SESSION" name = "AgentSession 生命周期" field = "status" initial = "provisioning" states = [SM_SESSION__provisioning, SM_SESSION__idle, SM_SESSION__running, SM_SESSION__waiting, SM_SESSION__suspended, SM_SESSION__failed, SM_SESSION__closed] }
-entity SM_TURN__queued: PState { id = "SM_TURN__queued" name = "queued" }  // 已入队，等待活跃槽
-entity SM_TURN__running: PState { id = "SM_TURN__running" name = "running" }  // agent 正在处理
-entity SM_TURN__succeeded: PState { id = "SM_TURN__succeeded" name = "succeeded" }  // 正常结束；带 stop_reason
-entity SM_TURN__failed: PState { id = "SM_TURN__failed" name = "failed" }  // 失败；带类型化错误
-entity SM_TURN__cancelled: PState { id = "SM_TURN__cancelled" name = "cancelled" }  // 用户取消或超时取消
-entity SM_TURN: PStateMachine { id = "SM-TURN" name = "Turn 回合" field = "status" initial = "queued" states = [SM_TURN__queued, SM_TURN__running, SM_TURN__succeeded, SM_TURN__failed, SM_TURN__cancelled] }
-entity SM_ESCALATION__open: PState { id = "SM_ESCALATION__open" name = "open" }  // 判定需要人，尚未开始通知
-entity SM_ESCALATION__notifying: PState { id = "SM_ESCALATION__notifying" name = "notifying" }  // 选择 Notifier 并投递中
-entity SM_ESCALATION__awaiting_reply: PState { id = "SM_ESCALATION__awaiting_reply" name = "awaiting_reply" }  // 至少一个通知送达，等待人回复
-entity SM_ESCALATION__nudged: PState { id = "SM_ESCALATION__nudged" name = "nudged" }  // 已再次催办，继续等待
-entity SM_ESCALATION__resolved: PState { id = "SM_ESCALATION__resolved" name = "resolved" }  // 收到回复/人工解决/完成声明关闭
-entity SM_ESCALATION__expired: PState { id = "SM_ESCALATION__expired" name = "expired" }  // 超过 expires_at
-entity SM_ESCALATION__cancelled: PState { id = "SM_ESCALATION__cancelled" name = "cancelled" }  // 会话关闭/用户停止监督
-entity SM_ESCALATION: PStateMachine { id = "SM-ESCALATION" name = "Escalation 升级生命周期" field = "status" initial = "open" states = [SM_ESCALATION__open, SM_ESCALATION__notifying, SM_ESCALATION__awaiting_reply, SM_ESCALATION__nudged, SM_ESCALATION__resolved, SM_ESCALATION__expired, SM_ESCALATION__cancelled] }
-entity SM_APPROVAL__pending: PState { id = "SM_APPROVAL__pending" name = "pending" }  // 等待人工或策略决定
-entity SM_APPROVAL__approved: PState { id = "SM_APPROVAL__approved" name = "approved" }  // 允许执行
-entity SM_APPROVAL__denied: PState { id = "SM_APPROVAL__denied" name = "denied" }  // 拒绝执行
-entity SM_APPROVAL__expired: PState { id = "SM_APPROVAL__expired" name = "expired" }  // 超时默认 deny
-entity SM_APPROVAL__cancelled: PState { id = "SM_APPROVAL__cancelled" name = "cancelled" }  // 回合结束撤销未决
-entity SM_APPROVAL: PStateMachine { id = "SM-APPROVAL" name = "Approval 审批" field = "status" initial = "pending" states = [SM_APPROVAL__pending, SM_APPROVAL__approved, SM_APPROVAL__denied, SM_APPROVAL__expired, SM_APPROVAL__cancelled] }
-entity SM_MESSAGE__accepted: PState { id = "SM_MESSAGE__accepted" name = "accepted" }  // 已接收，尚未预留配额
-entity SM_MESSAGE__reserved: PState { id = "SM_MESSAGE__reserved" name = "reserved" }  // 配额已预留，准备投递
-entity SM_MESSAGE__sending: PState { id = "SM_MESSAGE__sending" name = "sending" }  // 投递中
-entity SM_MESSAGE__sent: PState { id = "SM_MESSAGE__sent" name = "sent" }  // 投递方已接受
-entity SM_MESSAGE__delivered: PState { id = "SM_MESSAGE__delivered" name = "delivered" }  // 确认送达（email provider / webhook 2xx）
-entity SM_MESSAGE__retrying: PState { id = "SM_MESSAGE__retrying" name = "retrying" }  // 可重试失败，等待退避
-entity SM_MESSAGE__failed: PState { id = "SM_MESSAGE__failed" name = "failed" }  // 重试耗尽或不可重试
-entity SM_MESSAGE__suppressed: PState { id = "SM_MESSAGE__suppressed" name = "suppressed" }  // email 命中抑制名单
-entity SM_MESSAGE__duplicate: PState { id = "SM_MESSAGE__duplicate" name = "duplicate" }  // 幂等重复，不投递
-entity SM_MESSAGE__quota_exceeded: PState { id = "SM_MESSAGE__quota_exceeded" name = "quota_exceeded" }  // 配额不足，不投递
-entity SM_MESSAGE__bounced: PState { id = "SM_MESSAGE__bounced" name = "bounced" }  // 邮件退信
-entity SM_MESSAGE__complained: PState { id = "SM_MESSAGE__complained" name = "complained" }  // 邮件投诉
-entity SM_MESSAGE: PStateMachine { id = "SM-MESSAGE" name = "Message 出站消息" field = "status" initial = "accepted" states = [SM_MESSAGE__accepted, SM_MESSAGE__reserved, SM_MESSAGE__sending, SM_MESSAGE__sent, SM_MESSAGE__delivered, SM_MESSAGE__retrying, SM_MESSAGE__failed, SM_MESSAGE__suppressed, SM_MESSAGE__duplicate, SM_MESSAGE__quota_exceeded, SM_MESSAGE__bounced, SM_MESSAGE__complained] }
-entity SM_WEBHOOK_DELIVERY__received: PState { id = "SM_WEBHOOK_DELIVERY__received" name = "received" }  // 请求已接收，等待验签/去重
-entity SM_WEBHOOK_DELIVERY__verified: PState { id = "SM_WEBHOOK_DELIVERY__verified" name = "verified" }  // 签名与时间窗通过
-entity SM_WEBHOOK_DELIVERY__rejected: PState { id = "SM_WEBHOOK_DELIVERY__rejected" name = "rejected" }  // 验签/限流/超限失败
-entity SM_WEBHOOK_DELIVERY__duplicate: PState { id = "SM_WEBHOOK_DELIVERY__duplicate" name = "duplicate" }  // 命中去重，返回原 delivery
-entity SM_WEBHOOK_DELIVERY__matched: PState { id = "SM_WEBHOOK_DELIVERY__matched" name = "matched" }  // 至少匹配一个触发器
-entity SM_WEBHOOK_DELIVERY__no_match: PState { id = "SM_WEBHOOK_DELIVERY__no_match" name = "no_match" }  // 无匹配；不是错误，可重放
-entity SM_WEBHOOK_DELIVERY__failed: PState { id = "SM_WEBHOOK_DELIVERY__failed" name = "failed" }  // 匹配后入队失败
-entity SM_WEBHOOK_DELIVERY: PStateMachine { id = "SM-WEBHOOK-DELIVERY" name = "WebhookDelivery 投递" field = "status" initial = "received" states = [SM_WEBHOOK_DELIVERY__received, SM_WEBHOOK_DELIVERY__verified, SM_WEBHOOK_DELIVERY__rejected, SM_WEBHOOK_DELIVERY__duplicate, SM_WEBHOOK_DELIVERY__matched, SM_WEBHOOK_DELIVERY__no_match, SM_WEBHOOK_DELIVERY__failed] }
-entity SM_CHANNEL__stopped: PState { id = "SM_CHANNEL__stopped" name = "stopped" }  // 插件未运行
-entity SM_CHANNEL__running: PState { id = "SM_CHANNEL__running" name = "running" }  // 插件已启动并心跳正常
-entity SM_CHANNEL__failed: PState { id = "SM_CHANNEL__failed" name = "failed" }  // 插件崩溃/版本不兼容
-entity SM_CHANNEL: PStateMachine { id = "SM-CHANNEL" name = "Channel 通道" field = "status" initial = "stopped" states = [SM_CHANNEL__stopped, SM_CHANNEL__running, SM_CHANNEL__failed] }
-entity SM_CHANNEL_BINDING__active: PState { id = "SM_CHANNEL_BINDING__active" name = "active" }  // 绑定生效
-entity SM_CHANNEL_BINDING__paused: PState { id = "SM_CHANNEL_BINDING__paused" name = "paused" }  // 暂停入站/出站
-entity SM_CHANNEL_BINDING__error: PState { id = "SM_CHANNEL_BINDING__error" name = "error" }  // 投递失败或平台错误
-entity SM_CHANNEL_BINDING: PStateMachine { id = "SM-CHANNEL-BINDING" name = "ChannelBinding 绑定" field = "status" initial = "active" states = [SM_CHANNEL_BINDING__active, SM_CHANNEL_BINDING__paused, SM_CHANNEL_BINDING__error] }
-entity SM_TRIGGER__active: PState { id = "SM_TRIGGER__active" name = "active" }  // enabled=true 且未 completed/expired
-entity SM_TRIGGER__disabled: PState { id = "SM_TRIGGER__disabled" name = "disabled" }  // enabled=false；可重新启用
-entity SM_TRIGGER__completed: PState { id = "SM_TRIGGER__completed" name = "completed" }  // one-shot 已执行或达到 max_runs
-entity SM_TRIGGER__expired: PState { id = "SM_TRIGGER__expired" name = "expired" }  // expires_at 已过
-entity SM_TRIGGER: PStateMachine { id = "SM-TRIGGER" name = "Trigger 派生状态" field = "enabled + state" initial = "active" states = [SM_TRIGGER__active, SM_TRIGGER__disabled, SM_TRIGGER__completed, SM_TRIGGER__expired] }
-entity SM_CONFIG_GENERATION__candidate: PState { id = "SM_CONFIG_GENERATION__candidate" name = "candidate" }  // 候选快照，尚未提交
-entity SM_CONFIG_GENERATION__applied: PState { id = "SM_CONFIG_GENERATION__applied" name = "applied" }  // 已原子提交并生效（或仅待回写）
-entity SM_CONFIG_GENERATION__rejected: PState { id = "SM_CONFIG_GENERATION__rejected" name = "rejected" }  // 解析/schema/引用校验失败，整份拒绝
-entity SM_CONFIG_GENERATION__conflict: PState { id = "SM_CONFIG_GENERATION__conflict" name = "conflict" }  // CAS 冲突，保留落败版本
-entity SM_CONFIG_GENERATION__writeback_pending: PState { id = "SM_CONFIG_GENERATION__writeback_pending" name = "writeback_pending" }  // DB 已提交但文件回写失败，重试中
-entity SM_CONFIG_GENERATION: PStateMachine { id = "SM-CONFIG-GENERATION" name = "配置代提交" field = "status" initial = "candidate" states = [SM_CONFIG_GENERATION__candidate, SM_CONFIG_GENERATION__applied, SM_CONFIG_GENERATION__rejected, SM_CONFIG_GENERATION__conflict, SM_CONFIG_GENERATION__writeback_pending] }
-entity SM_SUPERVISION_EPISODE__active: PState { id = "SM_SUPERVISION_EPISODE__active" name = "active" }  // 当前 episode 进行中，可评估/nudge
-entity SM_SUPERVISION_EPISODE__held: PState { id = "SM_SUPERVISION_EPISODE__held" name = "held" }  // 暂停自动决策
-entity SM_SUPERVISION_EPISODE__completed: PState { id = "SM_SUPERVISION_EPISODE__completed" name = "completed" }  // 显式完成声明已应用；不是会话终态
-entity SM_SUPERVISION_EPISODE: PStateMachine { id = "SM-SUPERVISION-EPISODE" name = "监督 episode" field = "episode" initial = "active" states = [SM_SUPERVISION_EPISODE__active, SM_SUPERVISION_EPISODE__held, SM_SUPERVISION_EPISODE__completed] }
-entity SM_WEBHOOK_ENDPOINT__active: PState { id = "SM_WEBHOOK_ENDPOINT__active" name = "active" }  // 接收请求
-entity SM_WEBHOOK_ENDPOINT__paused: PState { id = "SM_WEBHOOK_ENDPOINT__paused" name = "paused" }  // 暂停接收，可恢复
-entity SM_WEBHOOK_ENDPOINT__disabled: PState { id = "SM_WEBHOOK_ENDPOINT__disabled" name = "disabled" }  // 停用；不区分不存在/停用，统一 404
-entity SM_WEBHOOK_ENDPOINT: PStateMachine { id = "SM-WEBHOOK-ENDPOINT" name = "WebhookEndpoint" field = "status" initial = "active" states = [SM_WEBHOOK_ENDPOINT__active, SM_WEBHOOK_ENDPOINT__paused, SM_WEBHOOK_ENDPOINT__disabled] }
-entity SM_ANOMALY__detected: PState { id = "SM_ANOMALY__detected" name = "detected" }  // 阈值命中，已产生 anomaly.detected
-entity SM_ANOMALY__resolved: PState { id = "SM_ANOMALY__resolved" name = "resolved" }  // 后续回合恢复正常
-entity SM_ANOMALY: PStateMachine { id = "SM-ANOMALY" name = "Anomaly 异常" field = "resolved_at" initial = "detected" states = [SM_ANOMALY__detected, SM_ANOMALY__resolved] }
-entity SM_EVENT_SUBSCRIPTION__active: PState { id = "SM_EVENT_SUBSCRIPTION__active" name = "active" }  // 投递回调
-entity SM_EVENT_SUBSCRIPTION__paused: PState { id = "SM_EVENT_SUBSCRIPTION__paused" name = "paused" }  // 暂停投递
-entity SM_EVENT_SUBSCRIPTION__disabled: PState { id = "SM_EVENT_SUBSCRIPTION__disabled" name = "disabled" }  // 停用
-entity SM_EVENT_SUBSCRIPTION: PStateMachine { id = "SM-EVENT-SUBSCRIPTION" name = "EventSubscription" field = "status" initial = "active" states = [SM_EVENT_SUBSCRIPTION__active, SM_EVENT_SUBSCRIPTION__paused, SM_EVENT_SUBSCRIPTION__disabled] }
-entity SM_PLAYBOOK_RUN__queued: PState { id = "SM_PLAYBOOK_RUN__queued" name = "queued" }  // run 已创建，等待加载
-entity SM_PLAYBOOK_RUN__loading: PState { id = "SM_PLAYBOOK_RUN__loading" name = "loading" }  // 解析版本、校验 hash/环境、加载 Python
-entity SM_PLAYBOOK_RUN__running: PState { id = "SM_PLAYBOOK_RUN__running" name = "running" }  // Python run(args) 正在执行并派发 item
-entity SM_PLAYBOOK_RUN__completed: PState { id = "SM_PLAYBOOK_RUN__completed" name = "completed" }  // run 正常返回；不代表业务验收
-entity SM_PLAYBOOK_RUN__failed: PState { id = "SM_PLAYBOOK_RUN__failed" name = "failed" }  // 加载或运行失败；带类型化错误
-entity SM_PLAYBOOK_RUN__stopped: PState { id = "SM_PLAYBOOK_RUN__stopped" name = "stopped" }  // 被显式取消；已完成的 item 保留
-entity SM_PLAYBOOK_RUN__unsupported: PState { id = "SM_PLAYBOOK_RUN__unsupported" name = "unsupported" }  // 缺少 Python/运行时能力；零派发
-entity SM_PLAYBOOK_RUN: PStateMachine { id = "SM-PLAYBOOK-RUN" name = "Playbook 运行生命周期（设计提案）" field = "status" initial = "queued" states = [SM_PLAYBOOK_RUN__queued, SM_PLAYBOOK_RUN__loading, SM_PLAYBOOK_RUN__running, SM_PLAYBOOK_RUN__completed, SM_PLAYBOOK_RUN__failed, SM_PLAYBOOK_RUN__stopped, SM_PLAYBOOK_RUN__unsupported] }
-entity SM_PLAYBOOK_ITEM__pending: PState { id = "SM_PLAYBOOK_ITEM__pending" name = "pending" }  // 尚未派发
-entity SM_PLAYBOOK_ITEM__dispatched: PState { id = "SM_PLAYBOOK_ITEM__dispatched" name = "dispatched" }  // 已投递 turn，等待终态
-entity SM_PLAYBOOK_ITEM__succeeded: PState { id = "SM_PLAYBOOK_ITEM__succeeded" name = "succeeded" }  // 对应 turn 成功；不代表业务验收
-entity SM_PLAYBOOK_ITEM__failed: PState { id = "SM_PLAYBOOK_ITEM__failed" name = "failed" }  // 生命周期失败，可重试或进入 deadletter
-entity SM_PLAYBOOK_ITEM__waiting: PState { id = "SM_PLAYBOOK_ITEM__waiting" name = "waiting" }  // 等待人/审批；不自动批准
-entity SM_PLAYBOOK_ITEM__deadletter: PState { id = "SM_PLAYBOOK_ITEM__deadletter" name = "deadletter" }  // 未解决；run 结束仍保留
-entity SM_PLAYBOOK_ITEM: PStateMachine { id = "SM-PLAYBOOK-ITEM" name = "Playbook 工作项（设计提案）" field = "status" initial = "pending" states = [SM_PLAYBOOK_ITEM__pending, SM_PLAYBOOK_ITEM__dispatched, SM_PLAYBOOK_ITEM__succeeded, SM_PLAYBOOK_ITEM__failed, SM_PLAYBOOK_ITEM__waiting, SM_PLAYBOOK_ITEM__deadletter] }
+entity 状态SMSESSIONprovisioning: 状态 { 编号 = "状态SMSESSIONprovisioning" 名称 = "provisioning" }
+entity 状态SMSESSIONidle: 状态 { 编号 = "状态SMSESSIONidle" 名称 = "idle" }
+entity 状态SMSESSIONrunning: 状态 { 编号 = "状态SMSESSIONrunning" 名称 = "running" }
+entity 状态SMSESSIONwaiting: 状态 { 编号 = "状态SMSESSIONwaiting" 名称 = "waiting" }
+entity 状态SMSESSIONsuspended: 状态 { 编号 = "状态SMSESSIONsuspended" 名称 = "suspended" }
+entity 状态SMSESSIONfailed: 状态 { 编号 = "状态SMSESSIONfailed" 名称 = "failed" }
+entity 状态SMSESSIONclosed: 状态 { 编号 = "状态SMSESSIONclosed" 名称 = "closed" }
+entity 状态机SMSESSION: 状态机 { 编号 = "SM-SESSION" 名称 = "AgentSession 生命周期" 字段 = "status" 初始状态 = "provisioning" 状态列表 = [状态SMSESSIONprovisioning, 状态SMSESSIONidle, 状态SMSESSIONrunning, 状态SMSESSIONwaiting, 状态SMSESSIONsuspended, 状态SMSESSIONfailed, 状态SMSESSIONclosed] }
+entity 状态SMTURNqueued: 状态 { 编号 = "状态SMTURNqueued" 名称 = "queued" }
+entity 状态SMTURNrunning: 状态 { 编号 = "状态SMTURNrunning" 名称 = "running" }
+entity 状态SMTURNsucceeded: 状态 { 编号 = "状态SMTURNsucceeded" 名称 = "succeeded" }
+entity 状态SMTURNfailed: 状态 { 编号 = "状态SMTURNfailed" 名称 = "failed" }
+entity 状态SMTURNcancelled: 状态 { 编号 = "状态SMTURNcancelled" 名称 = "cancelled" }
+entity 状态机SMTURN: 状态机 { 编号 = "SM-TURN" 名称 = "Turn 回合" 字段 = "status" 初始状态 = "queued" 状态列表 = [状态SMTURNqueued, 状态SMTURNrunning, 状态SMTURNsucceeded, 状态SMTURNfailed, 状态SMTURNcancelled] }
+entity 状态SMESCALATIONopen: 状态 { 编号 = "状态SMESCALATIONopen" 名称 = "open" }
+entity 状态SMESCALATIONnotifying: 状态 { 编号 = "状态SMESCALATIONnotifying" 名称 = "notifying" }
+entity 状态SMESCALATIONawaiting_reply: 状态 { 编号 = "状态SMESCALATIONawaiting_reply" 名称 = "awaiting_reply" }
+entity 状态SMESCALATIONnudged: 状态 { 编号 = "状态SMESCALATIONnudged" 名称 = "nudged" }
+entity 状态SMESCALATIONresolved: 状态 { 编号 = "状态SMESCALATIONresolved" 名称 = "resolved" }
+entity 状态SMESCALATIONexpired: 状态 { 编号 = "状态SMESCALATIONexpired" 名称 = "expired" }
+entity 状态SMESCALATIONcancelled: 状态 { 编号 = "状态SMESCALATIONcancelled" 名称 = "cancelled" }
+entity 状态机SMESCALATION: 状态机 { 编号 = "SM-ESCALATION" 名称 = "Escalation 升级生命周期" 字段 = "status" 初始状态 = "open" 状态列表 = [状态SMESCALATIONopen, 状态SMESCALATIONnotifying, 状态SMESCALATIONawaiting_reply, 状态SMESCALATIONnudged, 状态SMESCALATIONresolved, 状态SMESCALATIONexpired, 状态SMESCALATIONcancelled] }
+entity 状态SMAPPROVALpending: 状态 { 编号 = "状态SMAPPROVALpending" 名称 = "pending" }
+entity 状态SMAPPROVALapproved: 状态 { 编号 = "状态SMAPPROVALapproved" 名称 = "approved" }
+entity 状态SMAPPROVALdenied: 状态 { 编号 = "状态SMAPPROVALdenied" 名称 = "denied" }
+entity 状态SMAPPROVALexpired: 状态 { 编号 = "状态SMAPPROVALexpired" 名称 = "expired" }
+entity 状态SMAPPROVALcancelled: 状态 { 编号 = "状态SMAPPROVALcancelled" 名称 = "cancelled" }
+entity 状态机SMAPPROVAL: 状态机 { 编号 = "SM-APPROVAL" 名称 = "Approval 审批" 字段 = "status" 初始状态 = "pending" 状态列表 = [状态SMAPPROVALpending, 状态SMAPPROVALapproved, 状态SMAPPROVALdenied, 状态SMAPPROVALexpired, 状态SMAPPROVALcancelled] }
+entity 状态SMMESSAGEaccepted: 状态 { 编号 = "状态SMMESSAGEaccepted" 名称 = "accepted" }
+entity 状态SMMESSAGEreserved: 状态 { 编号 = "状态SMMESSAGEreserved" 名称 = "reserved" }
+entity 状态SMMESSAGEsending: 状态 { 编号 = "状态SMMESSAGEsending" 名称 = "sending" }
+entity 状态SMMESSAGEsent: 状态 { 编号 = "状态SMMESSAGEsent" 名称 = "sent" }
+entity 状态SMMESSAGEdelivered: 状态 { 编号 = "状态SMMESSAGEdelivered" 名称 = "delivered" }
+entity 状态SMMESSAGEretrying: 状态 { 编号 = "状态SMMESSAGEretrying" 名称 = "retrying" }
+entity 状态SMMESSAGEfailed: 状态 { 编号 = "状态SMMESSAGEfailed" 名称 = "failed" }
+entity 状态SMMESSAGEsuppressed: 状态 { 编号 = "状态SMMESSAGEsuppressed" 名称 = "suppressed" }
+entity 状态SMMESSAGEduplicate: 状态 { 编号 = "状态SMMESSAGEduplicate" 名称 = "duplicate" }
+entity 状态SMMESSAGEquota_exceeded: 状态 { 编号 = "状态SMMESSAGEquota_exceeded" 名称 = "quota_exceeded" }
+entity 状态SMMESSAGEbounced: 状态 { 编号 = "状态SMMESSAGEbounced" 名称 = "bounced" }
+entity 状态SMMESSAGEcomplained: 状态 { 编号 = "状态SMMESSAGEcomplained" 名称 = "complained" }
+entity 状态机SMMESSAGE: 状态机 { 编号 = "SM-MESSAGE" 名称 = "Message 出站消息" 字段 = "status" 初始状态 = "accepted" 状态列表 = [状态SMMESSAGEaccepted, 状态SMMESSAGEreserved, 状态SMMESSAGEsending, 状态SMMESSAGEsent, 状态SMMESSAGEdelivered, 状态SMMESSAGEretrying, 状态SMMESSAGEfailed, 状态SMMESSAGEsuppressed, 状态SMMESSAGEduplicate, 状态SMMESSAGEquota_exceeded, 状态SMMESSAGEbounced, 状态SMMESSAGEcomplained] }
+entity 状态SMWEBHOOKDELIVERYreceived: 状态 { 编号 = "状态SMWEBHOOKDELIVERYreceived" 名称 = "received" }
+entity 状态SMWEBHOOKDELIVERYverified: 状态 { 编号 = "状态SMWEBHOOKDELIVERYverified" 名称 = "verified" }
+entity 状态SMWEBHOOKDELIVERYrejected: 状态 { 编号 = "状态SMWEBHOOKDELIVERYrejected" 名称 = "rejected" }
+entity 状态SMWEBHOOKDELIVERYduplicate: 状态 { 编号 = "状态SMWEBHOOKDELIVERYduplicate" 名称 = "duplicate" }
+entity 状态SMWEBHOOKDELIVERYmatched: 状态 { 编号 = "状态SMWEBHOOKDELIVERYmatched" 名称 = "matched" }
+entity 状态SMWEBHOOKDELIVERYno_match: 状态 { 编号 = "状态SMWEBHOOKDELIVERYno_match" 名称 = "no_match" }
+entity 状态SMWEBHOOKDELIVERYfailed: 状态 { 编号 = "状态SMWEBHOOKDELIVERYfailed" 名称 = "failed" }
+entity 状态机SMWEBHOOKDELIVERY: 状态机 { 编号 = "SM-WEBHOOK-DELIVERY" 名称 = "WebhookDelivery 投递" 字段 = "status" 初始状态 = "received" 状态列表 = [状态SMWEBHOOKDELIVERYreceived, 状态SMWEBHOOKDELIVERYverified, 状态SMWEBHOOKDELIVERYrejected, 状态SMWEBHOOKDELIVERYduplicate, 状态SMWEBHOOKDELIVERYmatched, 状态SMWEBHOOKDELIVERYno_match, 状态SMWEBHOOKDELIVERYfailed] }
+entity 状态SMCHANNELstopped: 状态 { 编号 = "状态SMCHANNELstopped" 名称 = "stopped" }
+entity 状态SMCHANNELrunning: 状态 { 编号 = "状态SMCHANNELrunning" 名称 = "running" }
+entity 状态SMCHANNELfailed: 状态 { 编号 = "状态SMCHANNELfailed" 名称 = "failed" }
+entity 状态机SMCHANNEL: 状态机 { 编号 = "SM-CHANNEL" 名称 = "Channel 通道" 字段 = "status" 初始状态 = "stopped" 状态列表 = [状态SMCHANNELstopped, 状态SMCHANNELrunning, 状态SMCHANNELfailed] }
+entity 状态SMCHANNELBINDINGactive: 状态 { 编号 = "状态SMCHANNELBINDINGactive" 名称 = "active" }
+entity 状态SMCHANNELBINDINGpaused: 状态 { 编号 = "状态SMCHANNELBINDINGpaused" 名称 = "paused" }
+entity 状态SMCHANNELBINDINGerror: 状态 { 编号 = "状态SMCHANNELBINDINGerror" 名称 = "error" }
+entity 状态机SMCHANNELBINDING: 状态机 { 编号 = "SM-CHANNEL-BINDING" 名称 = "ChannelBinding 绑定" 字段 = "status" 初始状态 = "active" 状态列表 = [状态SMCHANNELBINDINGactive, 状态SMCHANNELBINDINGpaused, 状态SMCHANNELBINDINGerror] }
+entity 状态SMTRIGGERactive: 状态 { 编号 = "状态SMTRIGGERactive" 名称 = "active" }
+entity 状态SMTRIGGERdisabled: 状态 { 编号 = "状态SMTRIGGERdisabled" 名称 = "disabled" }
+entity 状态SMTRIGGERcompleted: 状态 { 编号 = "状态SMTRIGGERcompleted" 名称 = "completed" }
+entity 状态SMTRIGGERexpired: 状态 { 编号 = "状态SMTRIGGERexpired" 名称 = "expired" }
+entity 状态机SMTRIGGER: 状态机 { 编号 = "SM-TRIGGER" 名称 = "Trigger 派生状态" 字段 = "enabled + state" 初始状态 = "active" 状态列表 = [状态SMTRIGGERactive, 状态SMTRIGGERdisabled, 状态SMTRIGGERcompleted, 状态SMTRIGGERexpired] }
+entity 状态SMCONFIGGENERATIONcandidate: 状态 { 编号 = "状态SMCONFIGGENERATIONcandidate" 名称 = "candidate" }
+entity 状态SMCONFIGGENERATIONapplied: 状态 { 编号 = "状态SMCONFIGGENERATIONapplied" 名称 = "applied" }
+entity 状态SMCONFIGGENERATIONrejected: 状态 { 编号 = "状态SMCONFIGGENERATIONrejected" 名称 = "rejected" }
+entity 状态SMCONFIGGENERATIONconflict: 状态 { 编号 = "状态SMCONFIGGENERATIONconflict" 名称 = "conflict" }
+entity 状态SMCONFIGGENERATIONwriteback_pending: 状态 { 编号 = "状态SMCONFIGGENERATIONwriteback_pending" 名称 = "writeback_pending" }
+entity 状态机SMCONFIGGENERATION: 状态机 { 编号 = "SM-CONFIG-GENERATION" 名称 = "配置代提交" 字段 = "status" 初始状态 = "candidate" 状态列表 = [状态SMCONFIGGENERATIONcandidate, 状态SMCONFIGGENERATIONapplied, 状态SMCONFIGGENERATIONrejected, 状态SMCONFIGGENERATIONconflict, 状态SMCONFIGGENERATIONwriteback_pending] }
+entity 状态SMSUPERVISIONEPISODEactive: 状态 { 编号 = "状态SMSUPERVISIONEPISODEactive" 名称 = "active" }
+entity 状态SMSUPERVISIONEPISODEheld: 状态 { 编号 = "状态SMSUPERVISIONEPISODEheld" 名称 = "held" }
+entity 状态SMSUPERVISIONEPISODEcompleted: 状态 { 编号 = "状态SMSUPERVISIONEPISODEcompleted" 名称 = "completed" }
+entity 状态机SMSUPERVISIONEPISODE: 状态机 { 编号 = "SM-SUPERVISION-EPISODE" 名称 = "监督 episode" 字段 = "episode" 初始状态 = "active" 状态列表 = [状态SMSUPERVISIONEPISODEactive, 状态SMSUPERVISIONEPISODEheld, 状态SMSUPERVISIONEPISODEcompleted] }
+entity 状态SMWEBHOOKENDPOINTactive: 状态 { 编号 = "状态SMWEBHOOKENDPOINTactive" 名称 = "active" }
+entity 状态SMWEBHOOKENDPOINTpaused: 状态 { 编号 = "状态SMWEBHOOKENDPOINTpaused" 名称 = "paused" }
+entity 状态SMWEBHOOKENDPOINTdisabled: 状态 { 编号 = "状态SMWEBHOOKENDPOINTdisabled" 名称 = "disabled" }
+entity 状态机SMWEBHOOKENDPOINT: 状态机 { 编号 = "SM-WEBHOOK-ENDPOINT" 名称 = "WebhookEndpoint" 字段 = "status" 初始状态 = "active" 状态列表 = [状态SMWEBHOOKENDPOINTactive, 状态SMWEBHOOKENDPOINTpaused, 状态SMWEBHOOKENDPOINTdisabled] }
+entity 状态SMANOMALYdetected: 状态 { 编号 = "状态SMANOMALYdetected" 名称 = "detected" }
+entity 状态SMANOMALYresolved: 状态 { 编号 = "状态SMANOMALYresolved" 名称 = "resolved" }
+entity 状态机SMANOMALY: 状态机 { 编号 = "SM-ANOMALY" 名称 = "Anomaly 异常" 字段 = "resolved_at" 初始状态 = "detected" 状态列表 = [状态SMANOMALYdetected, 状态SMANOMALYresolved] }
+entity 状态SMEVENTSUBSCRIPTIONactive: 状态 { 编号 = "状态SMEVENTSUBSCRIPTIONactive" 名称 = "active" }
+entity 状态SMEVENTSUBSCRIPTIONpaused: 状态 { 编号 = "状态SMEVENTSUBSCRIPTIONpaused" 名称 = "paused" }
+entity 状态SMEVENTSUBSCRIPTIONdisabled: 状态 { 编号 = "状态SMEVENTSUBSCRIPTIONdisabled" 名称 = "disabled" }
+entity 状态机SMEVENTSUBSCRIPTION: 状态机 { 编号 = "SM-EVENT-SUBSCRIPTION" 名称 = "EventSubscription" 字段 = "status" 初始状态 = "active" 状态列表 = [状态SMEVENTSUBSCRIPTIONactive, 状态SMEVENTSUBSCRIPTIONpaused, 状态SMEVENTSUBSCRIPTIONdisabled] }
+entity 状态SMPLAYBOOKRUNqueued: 状态 { 编号 = "状态SMPLAYBOOKRUNqueued" 名称 = "queued" }
+entity 状态SMPLAYBOOKRUNloading: 状态 { 编号 = "状态SMPLAYBOOKRUNloading" 名称 = "loading" }
+entity 状态SMPLAYBOOKRUNrunning: 状态 { 编号 = "状态SMPLAYBOOKRUNrunning" 名称 = "running" }
+entity 状态SMPLAYBOOKRUNcompleted: 状态 { 编号 = "状态SMPLAYBOOKRUNcompleted" 名称 = "completed" }
+entity 状态SMPLAYBOOKRUNfailed: 状态 { 编号 = "状态SMPLAYBOOKRUNfailed" 名称 = "failed" }
+entity 状态SMPLAYBOOKRUNstopped: 状态 { 编号 = "状态SMPLAYBOOKRUNstopped" 名称 = "stopped" }
+entity 状态SMPLAYBOOKRUNunsupported: 状态 { 编号 = "状态SMPLAYBOOKRUNunsupported" 名称 = "unsupported" }
+entity 状态机SMPLAYBOOKRUN: 状态机 { 编号 = "SM-PLAYBOOK-RUN" 名称 = "Playbook 运行生命周期（设计提案）" 字段 = "status" 初始状态 = "queued" 状态列表 = [状态SMPLAYBOOKRUNqueued, 状态SMPLAYBOOKRUNloading, 状态SMPLAYBOOKRUNrunning, 状态SMPLAYBOOKRUNcompleted, 状态SMPLAYBOOKRUNfailed, 状态SMPLAYBOOKRUNstopped, 状态SMPLAYBOOKRUNunsupported] }
+entity 状态SMPLAYBOOKITEMpending: 状态 { 编号 = "状态SMPLAYBOOKITEMpending" 名称 = "pending" }
+entity 状态SMPLAYBOOKITEMdispatched: 状态 { 编号 = "状态SMPLAYBOOKITEMdispatched" 名称 = "dispatched" }
+entity 状态SMPLAYBOOKITEMsucceeded: 状态 { 编号 = "状态SMPLAYBOOKITEMsucceeded" 名称 = "succeeded" }
+entity 状态SMPLAYBOOKITEMfailed: 状态 { 编号 = "状态SMPLAYBOOKITEMfailed" 名称 = "failed" }
+entity 状态SMPLAYBOOKITEMwaiting: 状态 { 编号 = "状态SMPLAYBOOKITEMwaiting" 名称 = "waiting" }
+entity 状态SMPLAYBOOKITEMdeadletter: 状态 { 编号 = "状态SMPLAYBOOKITEMdeadletter" 名称 = "deadletter" }
+entity 状态机SMPLAYBOOKITEM: 状态机 { 编号 = "SM-PLAYBOOK-ITEM" 名称 = "Playbook 工作项（设计提案）" 字段 = "status" 初始状态 = "pending" 状态列表 = [状态SMPLAYBOOKITEMpending, 状态SMPLAYBOOKITEMdispatched, 状态SMPLAYBOOKITEMsucceeded, 状态SMPLAYBOOKITEMfailed, 状态SMPLAYBOOKITEMwaiting, 状态SMPLAYBOOKITEMdeadletter] }
