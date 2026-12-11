@@ -60,6 +60,8 @@ ontology:
 	@if command -v onto >/dev/null; then \
 		for f in docs/ontology/*.onto docs/ontology/layers/*.onto; do onto validate "$$f" || exit 1; done; \
 		for f in docs/ontology/layers/*.onto; do onto render --view schema --out "$${f%.onto}.svg" "$$f" || exit 1; done; \
+		onto render --view schema --out docs/ontology/acp.svg docs/ontology/acp.onto; \
+		onto render --view instance --out docs/ontology/acp.instances.svg docs/ontology/acp.onto; \
 		onto render --view instance --out docs/ontology/process.svg docs/ontology/process.onto; \
 		onto render --view instance --out docs/ontology/states.svg docs/ontology/states.onto; \
 	else echo "SKIP: onto not installed (docs/ontology/README.md)"; fi

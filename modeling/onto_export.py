@@ -283,6 +283,49 @@ def assemble(
     return "\n".join(parts)
 
 
+def write_index(out_dir: Path, check: bool = False) -> None:
+    """One page that embeds every rendered SVG in a scrollable frame (the strips are wide)."""
+    svgs = sorted(out_dir.rglob("*.svg"))
+    rows = []
+    for svg in svgs:
+        text = svg.read_text(encoding="utf-8", errors="replace")[:400]
+        width = re.search(r'width="(\d+)"', text)
+        nodes = re.search(r"nodes=(\d+)", text)
+        rel = svg.relative_to(out_dir).as_posix()
+        rows.append(
+            f'<section><h2>{rel}</h2>'
+            f'<p class="meta">width {width.group(1) if width else "?"}px · '
+            f'nodes {nodes.group(1) if nodes else "?"}</p>'
+            f'<div class="frame"><img src="{rel}" alt="{rel}"></div></section>'
+        )
+    models = sorted(out_dir.rglob("*.onto"))
+    listing = "\n".join(f"<li>{m.relative_to(out_dir).as_posix()}</li>" for m in models)
+    html = f"""<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>ACP Prod 产品本体</title>
+<style>
+body {{ font-family: -apple-system, "SF Pro Text", sans-serif; margin: 0; padding: 24px 32px; background: #0f172a; color: #e2e8f0; }}
+h1 {{ font-size: 22px; margin: 0 0 6px; }}
+h2 {{ font-size: 14px; margin: 0 0 4px; color: #93c5fd; }}
+p.meta, li {{ color: #94a3b8; font-size: 12px; margin: 0 0 8px; }}
+section {{ margin: 28px 0 8px; }}
+.frame {{ overflow: auto; border: 1px solid #334155; border-radius: 6px; background: #f8fafc; max-height: 560px; }}
+img {{ display: block; }}
+ul {{ margin: 6px 0 0 18px; }}
+</style></head><body>
+<h1>ACP Prod 产品本体 · onto 渲染</h1>
+<p class="meta">生成物：<code>python3 modeling/onto_export.py</code>；YAML 是唯一事实源。长条图请横向滚动或缩放。</p>
+<ul>{listing}</ul>
+{"".join(rows)}
+</body></html>
+"""
+    index = out_dir / "index.html"
+    if check:
+        if not index.exists() or index.read_text(encoding="utf-8") != html:
+            print(f"STALE: {index.relative_to(ROOT)}")
+        return
+    index.write_text(html, encoding="utf-8")
+
+
 def main() -> int:
     check = "--check" in sys.argv
     header = (
@@ -322,6 +365,8 @@ def main() -> int:
 
     write(OUT.parent / "process.onto", assemble(None, False, True, False))
     write(OUT.parent / "states.onto", assemble(None, False, False, True))
+
+    write_index(OUT.parent, check=check)
 
     if check:
         for path in stale:

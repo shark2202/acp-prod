@@ -14,10 +14,13 @@ modeling/ontology/process/{processes,state-machines}.yaml
 
 | 文件 | 视图 | 规模 |
 | --- | --- | --- |
-| `acp.onto` | 全量模型（仅查询/校验，不出图） | 44 类型 / 324 实体 / 375 关系 |
+| `acp.onto` | 全量模型：44 类型 / 324 实体 / 375 关系（查询与校验的事实源） | 73 KB |
+| `acp.svg` | 全量 **schema** 视图（类型+字段+关系） | 411 节点 / 372 边，82,707×532 |
+| `acp.instances.svg` | 全量 **instance** 视图（324 个实体及其边） | 324 节点 / 375 边，30,466×2,454 |
 | `layers/<layer>.onto` + `.svg` | 按 YAML 的 `layer` 分层的静态本体（跨层关系带外部引用桩） | 10 层，2–6 类/层 |
 | `process.onto` + `process.svg` | 过程本体：17 个过程 → 步骤 → 事件 | 204 实体 / 293 关系 |
 | `states.onto` + `states.svg` | 状态机：16 个机器 → 状态 → 迁移 | 98 实体 / 82 关系 |
+| `index.html` | 一页嵌入全部 SVG（可滚动/缩放），生成物 | 14 张图 |
 
 ## 映射规则（`modeling/onto_export.py`）
 
@@ -47,7 +50,7 @@ onto query 'PProcess -> PStep -> PEvent' docs/ontology/process.onto
 
 - **布局不换行**：`onto render` 每层排成一行，节点一多就成横向长条——`session.svg` 17,049px、
   `states.svg` 21,470px、`process.svg` 11,254px。浏览器里可缩放阅读，但**不能"一眼看完"**。
-  全量模型出图宽达 82,707px，因此 `acp.onto` 不出 SVG，只做查询与校验。
+  全量模型出图宽达 82,707px（`acp.svg`）；已有图，但请用 `index.html` 滚动查看，不要指望一屏看完。
 - **不变量是散文**：22 条 `invariants.yaml` 的 `statement` 无法转成 onto 约束
   （`require/unique/range/acyclic/...` 都表达不了"跨租户查询一律 404"），因此保留为实体，
   机器可查到、但不会在提交时被自动检查。
