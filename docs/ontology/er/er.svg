@@ -1,0 +1,479 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2340" height="2420" viewBox="0 0 2340 2420" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="many" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12" fill="none" stroke="#2563eb" stroke-width="1.4"/></marker><marker id="one" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,1 L0,9" stroke="#2563eb" stroke-width="1.6"/></marker></defs>
+<rect width="2340" height="2420" fill="#ffffff"/>
+<text x="60" y="36" font-size="20" font-weight="600" fill="#0f172a">ACP Prod 实体关系图（ER）· 37 实体 / 60 关系</text>
+<g><rect x="60" y="70" width="300" height="134" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="60" y="70" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="70" y="92" fill="#ffffff" font-weight="600">工作区</text><text x="350" y="92" fill="#c7d2fe" text-anchor="end" font-size="10">Workspace</text>
+<text x="70" y="118" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="138" fill="#334155" font-weight="400">name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="158" fill="#334155" font-weight="400">plan<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="70" y="178" fill="#334155" font-weight="400">data_region<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="198" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="430" y="70" width="300" height="194" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="430" y="70" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="440" y="92" fill="#ffffff" font-weight="600">环境</text><text x="720" y="92" fill="#c7d2fe" text-anchor="end" font-size="10">Environment</text>
+<text x="440" y="118" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="138" fill="#334155" font-weight="400">workspace_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="158" fill="#334155" font-weight="400">mode<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="178" fill="#334155" font-weight="400">name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="198" fill="#334155" font-weight="400">is_production<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="440" y="218" fill="#334155" font-weight="400">data_region<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="238" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="258" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="800" y="70" width="300" height="94" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="800" y="70" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="810" y="92" fill="#ffffff" font-weight="600">用户</text><text x="1090" y="92" fill="#c7d2fe" text-anchor="end" font-size="10">User</text>
+<text x="810" y="118" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="138" fill="#334155" font-weight="400">email<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="158" fill="#334155" font-weight="400">display_name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1170" y="70" width="300" height="114" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1170" y="70" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1180" y="92" fill="#ffffff" font-weight="600">成员关系</text><text x="1460" y="92" fill="#c7d2fe" text-anchor="end" font-size="10">Membership</text>
+<text x="1180" y="118" fill="#334155" font-weight="400">user_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="138" fill="#334155" font-weight="400">workspace_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="158" fill="#334155" font-weight="400">role<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1180" y="178" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="1540" y="70" width="300" height="174" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1540" y="70" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1550" y="92" fill="#ffffff" font-weight="600">API 密钥</text><text x="1830" y="92" fill="#c7d2fe" text-anchor="end" font-size="10">APIKey</text>
+<text x="1550" y="118" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="138" fill="#334155" font-weight="400">environment_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="158" fill="#334155" font-weight="400">prefix<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="178" fill="#334155" font-weight="400">hash<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="198" fill="#334155" font-weight="400">scopes<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="1550" y="218" fill="#334155" font-weight="400">expires_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1550" y="238" fill="#334155" font-weight="400">last_used_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="1910" y="70" width="300" height="174" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1910" y="70" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1920" y="92" fill="#ffffff" font-weight="600">MCP 令牌</text><text x="2200" y="92" fill="#c7d2fe" text-anchor="end" font-size="10">MCPToken</text>
+<text x="1920" y="118" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="138" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="158" fill="#334155" font-weight="400">preset<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1920" y="178" fill="#334155" font-weight="400">scopes<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="1920" y="198" fill="#334155" font-weight="400">token_hash<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="218" fill="#334155" font-weight="400">expires_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1920" y="238" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+</g>
+<g><rect x="60" y="400" width="300" height="294" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="60" y="400" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="70" y="422" fill="#ffffff" font-weight="600">Agent 注册项</text><text x="350" y="422" fill="#c7d2fe" text-anchor="end" font-size="10">Agent</text>
+<text x="70" y="448" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="468" fill="#334155" font-weight="400">key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="488" fill="#334155" font-weight="400">name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="508" fill="#334155" font-weight="400">adapter<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="528" fill="#334155" font-weight="400">argv<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="70" y="548" fill="#334155" font-weight="400">cwd<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="568" fill="#334155" font-weight="400">env_allow<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="70" y="588" fill="#334155" font-weight="400">env_block<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="70" y="608" fill="#334155" font-weight="400">auth_ref<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="628" fill="#334155" font-weight="400">capabilities<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="70" y="648" fill="#334155" font-weight="400">access_mode<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="70" y="668" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="70" y="688" fill="#334155" font-weight="400">last_error<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="430" y="400" width="300" height="274" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="430" y="400" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="440" y="422" fill="#ffffff" font-weight="600">模块插件</text><text x="720" y="422" fill="#c7d2fe" text-anchor="end" font-size="10">Plugin</text>
+<text x="440" y="448" fill="#334155" font-weight="400">key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="468" fill="#334155" font-weight="400">kind<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="488" fill="#334155" font-weight="400">integration<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="508" fill="#334155" font-weight="400">version<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="528" fill="#334155" font-weight="400">protocol<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="548" fill="#334155" font-weight="400">entrypoint<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="440" y="568" fill="#334155" font-weight="400">platforms<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="440" y="588" fill="#334155" font-weight="400">capabilities<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="440" y="608" fill="#334155" font-weight="400">config_schema<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="628" fill="#334155" font-weight="400">limits<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="440" y="648" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="668" fill="#334155" font-weight="400">enabled<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+</g>
+<g><rect x="800" y="400" width="300" height="454" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="800" y="400" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="810" y="422" fill="#ffffff" font-weight="600">常驻会话</text><text x="1090" y="422" fill="#c7d2fe" text-anchor="end" font-size="10">AgentSession</text>
+<text x="810" y="448" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="468" fill="#334155" font-weight="400">key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="488" fill="#334155" font-weight="400">workspace_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="508" fill="#334155" font-weight="400">environment_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="528" fill="#334155" font-weight="400">agent_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="548" fill="#334155" font-weight="400">name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="568" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="810" y="588" fill="#334155" font-weight="400">mode<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="810" y="608" fill="#334155" font-weight="400">wait_reason<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="810" y="628" fill="#334155" font-weight="400">runtime_node<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="648" fill="#334155" font-weight="400">acp_session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="668" fill="#334155" font-weight="400">workdir<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="688" fill="#334155" font-weight="400">permission_policy<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="810" y="708" fill="#334155" font-weight="400">supervision_enabled<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="810" y="728" fill="#334155" font-weight="400">supervision_state<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="810" y="748" fill="#334155" font-weight="400">metadata<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="810" y="768" fill="#334155" font-weight="400">usage<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="810" y="788" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="810" y="808" fill="#334155" font-weight="400">updated_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="810" y="828" fill="#334155" font-weight="400">last_active_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="810" y="848" fill="#334155" font-weight="400">closed_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="1170" y="400" width="300" height="274" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1170" y="400" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1180" y="422" fill="#ffffff" font-weight="600">回合</text><text x="1460" y="422" fill="#c7d2fe" text-anchor="end" font-size="10">Turn</text>
+<text x="1180" y="448" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="468" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="488" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1180" y="508" fill="#334155" font-weight="400">source<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1180" y="528" fill="#334155" font-weight="400">input<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1180" y="548" fill="#334155" font-weight="400">output<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1180" y="568" fill="#334155" font-weight="400">error<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1180" y="588" fill="#334155" font-weight="400">idempotency_key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="608" fill="#334155" font-weight="400">queued_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1180" y="628" fill="#334155" font-weight="400">started_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1180" y="648" fill="#334155" font-weight="400">ended_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1180" y="668" fill="#334155" font-weight="400">trace_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1540" y="400" width="300" height="294" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1540" y="400" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1550" y="422" fill="#ffffff" font-weight="600">触发器</text><text x="1830" y="422" fill="#c7d2fe" text-anchor="end" font-size="10">Trigger</text>
+<text x="1550" y="448" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="468" fill="#334155" font-weight="400">key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="488" fill="#334155" font-weight="400">name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="508" fill="#334155" font-weight="400">type<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="528" fill="#334155" font-weight="400">target<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1550" y="548" fill="#334155" font-weight="400">schedule<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1550" y="568" fill="#334155" font-weight="400">webhook_filter<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1550" y="588" fill="#334155" font-weight="400">prompt_template<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="608" fill="#334155" font-weight="400">payload_mode<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="628" fill="#334155" font-weight="400">enabled<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="1550" y="648" fill="#334155" font-weight="400">misfire_policy<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="668" fill="#334155" font-weight="400">limits<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1550" y="688" fill="#334155" font-weight="400">state<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+</g>
+<g><rect x="1910" y="400" width="300" height="234" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1910" y="400" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1920" y="422" fill="#ffffff" font-weight="600">触发器运行记录</text><text x="2200" y="422" fill="#c7d2fe" text-anchor="end" font-size="10">TriggerRun</text>
+<text x="1920" y="448" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="468" fill="#334155" font-weight="400">trigger_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="488" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1920" y="508" fill="#334155" font-weight="400">scheduled_for<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1920" y="528" fill="#334155" font-weight="400">catch_up<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="1920" y="548" fill="#334155" font-weight="400">turn_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="568" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="588" fill="#334155" font-weight="400">error<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="608" fill="#334155" font-weight="400">started_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1920" y="628" fill="#334155" font-weight="400">finished_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="60" y="730" width="300" height="274" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="60" y="730" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="70" y="752" fill="#ffffff" font-weight="600">Webhook 入口</text><text x="350" y="752" fill="#c7d2fe" text-anchor="end" font-size="10">WebhookEndpoint</text>
+<text x="70" y="778" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="798" fill="#334155" font-weight="400">name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="818" fill="#334155" font-weight="400">key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="838" fill="#334155" font-weight="400">secret<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="858" fill="#334155" font-weight="400">allowed_methods<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="70" y="878" fill="#334155" font-weight="400">max_body_bytes<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="70" y="898" fill="#334155" font-weight="400">signature_header<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="918" fill="#334155" font-weight="400">timestamp_header<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="938" fill="#334155" font-weight="400">dedup_window_seconds<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="70" y="958" fill="#334155" font-weight="400">rate_limit<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="70" y="978" fill="#334155" font-weight="400">ip_allowlist<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="70" y="998" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+</g>
+<g><rect x="430" y="730" width="300" height="194" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="430" y="730" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="440" y="752" fill="#ffffff" font-weight="600">Webhook 投递</text><text x="720" y="752" fill="#c7d2fe" text-anchor="end" font-size="10">WebhookDelivery</text>
+<text x="440" y="778" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="798" fill="#334155" font-weight="400">endpoint_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="818" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="838" fill="#334155" font-weight="400">request<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="440" y="858" fill="#334155" font-weight="400">signature_ok<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="440" y="878" fill="#334155" font-weight="400">matched_triggers<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="440" y="898" fill="#334155" font-weight="400">error<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="440" y="918" fill="#334155" font-weight="400">received_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="800" y="730" width="300" height="194" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="800" y="730" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="810" y="752" fill="#ffffff" font-weight="600">发件器</text><text x="1090" y="752" fill="#c7d2fe" text-anchor="end" font-size="10">Sender</text>
+<text x="810" y="778" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="798" fill="#334155" font-weight="400">type<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="810" y="818" fill="#334155" font-weight="400">name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="838" fill="#334155" font-weight="400">enabled<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="810" y="858" fill="#334155" font-weight="400">daily_limit<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="810" y="878" fill="#334155" font-weight="400">spec<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="810" y="898" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="810" y="918" fill="#334155" font-weight="400">last_error<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1170" y="730" width="300" height="154" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1170" y="730" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1180" y="752" fill="#ffffff" font-weight="600">发件器池</text><text x="1460" y="752" fill="#c7d2fe" text-anchor="end" font-size="10">SenderPool</text>
+<text x="1180" y="778" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="798" fill="#334155" font-weight="400">type<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1180" y="818" fill="#334155" font-weight="400">sender_ids<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="1180" y="838" fill="#334155" font-weight="400">policy<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1180" y="858" fill="#334155" font-weight="400">weights<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1180" y="878" fill="#334155" font-weight="400">fallback_sender_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1540" y="730" width="300" height="294" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1540" y="730" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1550" y="752" fill="#ffffff" font-weight="600">出站消息</text><text x="1830" y="752" fill="#c7d2fe" text-anchor="end" font-size="10">Message</text>
+<text x="1550" y="778" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="798" fill="#334155" font-weight="400">kind<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="818" fill="#334155" font-weight="400">sender_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="838" fill="#334155" font-weight="400">pool_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="858" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="878" fill="#334155" font-weight="400">target<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1550" y="898" fill="#334155" font-weight="400">conversation_token<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="918" fill="#334155" font-weight="400">provider_message_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="938" fill="#334155" font-weight="400">attempts<tspan fill="#64748b" font-weight="400"> : array&lt;object&gt;</tspan></text>
+<text x="1550" y="958" fill="#334155" font-weight="400">idempotency_key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="978" fill="#334155" font-weight="400">error<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1550" y="998" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1550" y="1018" fill="#334155" font-weight="400">updated_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="1910" y="730" width="300" height="114" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1910" y="730" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1920" y="752" fill="#ffffff" font-weight="600">抑制项</text><text x="2200" y="752" fill="#c7d2fe" text-anchor="end" font-size="10">Suppression</text>
+<text x="1920" y="778" fill="#334155" font-weight="400">address<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="798" fill="#334155" font-weight="400">reason<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1920" y="818" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1920" y="838" fill="#334155" font-weight="400">source<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="60" y="1060" width="300" height="254" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="60" y="1060" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="70" y="1082" fill="#ffffff" font-weight="600">通道</text><text x="350" y="1082" fill="#c7d2fe" text-anchor="end" font-size="10">Channel</text>
+<text x="70" y="1108" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1128" fill="#334155" font-weight="400">kind<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1148" fill="#334155" font-weight="400">name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1168" fill="#334155" font-weight="400">plugin<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1188" fill="#334155" font-weight="400">plugin_version<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1208" fill="#334155" font-weight="400">config<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="70" y="1228" fill="#334155" font-weight="400">direction<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="70" y="1248" fill="#334155" font-weight="400">credential_ref<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1268" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="70" y="1288" fill="#334155" font-weight="400">health<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="70" y="1308" fill="#334155" font-weight="400">capabilities<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+</g>
+<g><rect x="430" y="1060" width="300" height="214" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="430" y="1060" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="440" y="1082" fill="#ffffff" font-weight="600">通道绑定</text><text x="720" y="1082" fill="#c7d2fe" text-anchor="end" font-size="10">ChannelBinding</text>
+<text x="440" y="1108" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="1128" fill="#334155" font-weight="400">channel_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="1148" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="1168" fill="#334155" font-weight="400">target<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="440" y="1188" fill="#334155" font-weight="400">direction<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="1208" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="1228" fill="#334155" font-weight="400">allowlist<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="440" y="1248" fill="#334155" font-weight="400">last_inbound_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="440" y="1268" fill="#334155" font-weight="400">last_outbound_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="800" y="1060" width="300" height="294" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="800" y="1060" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="810" y="1082" fill="#ffffff" font-weight="600">监督策略</text><text x="1090" y="1082" fill="#c7d2fe" text-anchor="end" font-size="10">SupervisionPolicy</text>
+<text x="810" y="1108" fill="#334155" font-weight="400">enabled<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="810" y="1128" fill="#334155" font-weight="400">classify_after_seconds<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="810" y="1148" fill="#334155" font-weight="400">max_nudges<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="810" y="1168" fill="#334155" font-weight="400">escalate_on_hard_blocker<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="810" y="1188" fill="#334155" font-weight="400">notify_order<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="810" y="1208" fill="#334155" font-weight="400">modules<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="810" y="1228" fill="#334155" font-weight="400">classifier_enabled<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="810" y="1248" fill="#334155" font-weight="400">classifier_model<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="1268" fill="#334155" font-weight="400">allow_resume_from_reply<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="810" y="1288" fill="#334155" font-weight="400">quiet_hours<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="810" y="1308" fill="#334155" font-weight="400">response_timeout<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="810" y="1328" fill="#334155" font-weight="400">response_duplicate<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="810" y="1348" fill="#334155" font-weight="400">nudge_append<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1170" y="1060" width="300" height="214" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1170" y="1060" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1180" y="1082" fill="#ffffff" font-weight="600">监督运行态</text><text x="1460" y="1082" fill="#c7d2fe" text-anchor="end" font-size="10">SupervisionState</text>
+<text x="1180" y="1108" fill="#334155" font-weight="400">held<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="1180" y="1128" fill="#334155" font-weight="400">episode_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1148" fill="#334155" font-weight="400">nudge_count<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="1180" y="1168" fill="#334155" font-weight="400">last_report_sig<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1188" fill="#334155" font-weight="400">last_evaluated_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1180" y="1208" fill="#334155" font-weight="400">completed_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1180" y="1228" fill="#334155" font-weight="400">completed_by<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1180" y="1248" fill="#334155" font-weight="400">completion_summary<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1268" fill="#334155" font-weight="400">completion_pending_turn_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1540" y="1060" width="300" height="194" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1540" y="1060" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1550" y="1082" fill="#ffffff" font-weight="600">异常</text><text x="1830" y="1082" fill="#c7d2fe" text-anchor="end" font-size="10">Anomaly</text>
+<text x="1550" y="1108" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1128" fill="#334155" font-weight="400">kind<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="1148" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1168" fill="#334155" font-weight="400">turn_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1188" fill="#334155" font-weight="400">detail<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1550" y="1208" fill="#334155" font-weight="400">action<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="1228" fill="#334155" font-weight="400">detected_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1550" y="1248" fill="#334155" font-weight="400">resolved_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="1910" y="1060" width="300" height="294" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1910" y="1060" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1920" y="1082" fill="#ffffff" font-weight="600">升级</text><text x="2200" y="1082" fill="#c7d2fe" text-anchor="end" font-size="10">Escalation</text>
+<text x="1920" y="1108" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1128" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1148" fill="#334155" font-weight="400">kind<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1920" y="1168" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1920" y="1188" fill="#334155" font-weight="400">resolution<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1920" y="1208" fill="#334155" font-weight="400">reason<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1228" fill="#334155" font-weight="400">question<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1248" fill="#334155" font-weight="400">token<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1268" fill="#334155" font-weight="400">notifications<tspan fill="#64748b" font-weight="400"> : array&lt;object&gt;</tspan></text>
+<text x="1920" y="1288" fill="#334155" font-weight="400">reply<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1920" y="1308" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1920" y="1328" fill="#334155" font-weight="400">updated_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1920" y="1348" fill="#334155" font-weight="400">resolved_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="60" y="1390" width="300" height="194" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="60" y="1390" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="70" y="1412" fill="#ffffff" font-weight="600">升级通知</text><text x="350" y="1412" fill="#c7d2fe" text-anchor="end" font-size="10">EscalationNotification</text>
+<text x="70" y="1438" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1458" fill="#334155" font-weight="400">escalation_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1478" fill="#334155" font-weight="400">channel<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1498" fill="#334155" font-weight="400">target<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1518" fill="#334155" font-weight="400">provider_message_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1538" fill="#334155" font-weight="400">thread_anchor<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1558" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="70" y="1578" fill="#334155" font-weight="400">error<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="430" y="1390" width="300" height="214" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="430" y="1390" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="440" y="1412" fill="#ffffff" font-weight="600">审批</text><text x="720" y="1412" fill="#c7d2fe" text-anchor="end" font-size="10">Approval</text>
+<text x="440" y="1438" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="1458" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="1478" fill="#334155" font-weight="400">turn_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="1498" fill="#334155" font-weight="400">kind<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="1518" fill="#334155" font-weight="400">request<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="440" y="1538" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="1558" fill="#334155" font-weight="400">decided_by<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="1578" fill="#334155" font-weight="400">decided_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="440" y="1598" fill="#334155" font-weight="400">expires_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="800" y="1390" width="300" height="234" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="800" y="1390" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="810" y="1412" fill="#ffffff" font-weight="600">事件</text><text x="1090" y="1412" fill="#c7d2fe" text-anchor="end" font-size="10">Event</text>
+<text x="810" y="1438" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="1458" fill="#334155" font-weight="400">seq<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="810" y="1478" fill="#334155" font-weight="400">workspace_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="1498" fill="#334155" font-weight="400">environment_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="1518" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="1538" fill="#334155" font-weight="400">turn_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="1558" fill="#334155" font-weight="400">type<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="1578" fill="#334155" font-weight="400">occurred_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="810" y="1598" fill="#334155" font-weight="400">data<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="810" y="1618" fill="#334155" font-weight="400">trace_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1170" y="1390" width="300" height="174" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1170" y="1390" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1180" y="1412" fill="#ffffff" font-weight="600">事件订阅</text><text x="1460" y="1412" fill="#c7d2fe" text-anchor="end" font-size="10">EventSubscription</text>
+<text x="1180" y="1438" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1458" fill="#334155" font-weight="400">url<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1478" fill="#334155" font-weight="400">event_types<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="1180" y="1498" fill="#334155" font-weight="400">secret<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1518" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1180" y="1538" fill="#334155" font-weight="400">failure_count<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="1180" y="1558" fill="#334155" font-weight="400">last_error<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1540" y="1390" width="300" height="194" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1540" y="1390" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1550" y="1412" fill="#ffffff" font-weight="600">审计日志</text><text x="1830" y="1412" fill="#c7d2fe" text-anchor="end" font-size="10">AuditLog</text>
+<text x="1550" y="1438" fill="#b45309" font-weight="700">PK id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1458" fill="#334155" font-weight="400">actor<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1478" fill="#334155" font-weight="400">surface<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="1498" fill="#334155" font-weight="400">resource<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1518" fill="#334155" font-weight="400">action<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1538" fill="#334155" font-weight="400">result<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="1558" fill="#334155" font-weight="400">request_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1578" fill="#334155" font-weight="400">occurred_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="1910" y="1390" width="300" height="194" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1910" y="1390" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1920" y="1412" fill="#ffffff" font-weight="600">用量记录</text><text x="2200" y="1412" fill="#c7d2fe" text-anchor="end" font-size="10">UsageRecord</text>
+<text x="1920" y="1438" fill="#334155" font-weight="400">workspace_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1458" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1478" fill="#334155" font-weight="400">day<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1498" fill="#334155" font-weight="400">active_minutes<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="1920" y="1518" fill="#334155" font-weight="400">turns<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="1920" y="1538" fill="#334155" font-weight="400">tokens<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1920" y="1558" fill="#334155" font-weight="400">messages<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="1920" y="1578" fill="#334155" font-weight="400">webhook_deliveries<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+</g>
+<g><rect x="60" y="1720" width="300" height="134" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="60" y="1720" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="70" y="1742" fill="#ffffff" font-weight="600">配额</text><text x="350" y="1742" fill="#c7d2fe" text-anchor="end" font-size="10">Quota</text>
+<text x="70" y="1768" fill="#334155" font-weight="400">workspace_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="1788" fill="#334155" font-weight="400">max_sessions<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="70" y="1808" fill="#334155" font-weight="400">max_daily_turns<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="70" y="1828" fill="#334155" font-weight="400">max_daily_messages<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="70" y="1848" fill="#334155" font-weight="400">max_concurrency<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+</g>
+<g><rect x="430" y="1720" width="300" height="214" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="430" y="1720" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="440" y="1742" fill="#ffffff" font-weight="600">配置代</text><text x="720" y="1742" fill="#c7d2fe" text-anchor="end" font-size="10">ConfigGeneration</text>
+<text x="440" y="1768" fill="#334155" font-weight="400">generation<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="440" y="1788" fill="#334155" font-weight="400">provider<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="1808" fill="#334155" font-weight="400">surface<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="1828" fill="#334155" font-weight="400">file_hash<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="440" y="1848" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="440" y="1868" fill="#334155" font-weight="400">keys<tspan fill="#64748b" font-weight="400"> : array&lt;string&gt;</tspan></text>
+<text x="440" y="1888" fill="#334155" font-weight="400">conflicts<tspan fill="#64748b" font-weight="400"> : array&lt;object&gt;</tspan></text>
+<text x="440" y="1908" fill="#334155" font-weight="400">applied_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="440" y="1928" fill="#334155" font-weight="400">previous_generation<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+</g>
+<g><rect x="800" y="1720" width="300" height="94" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="800" y="1720" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="810" y="1742" fill="#ffffff" font-weight="600">密钥引用</text><text x="1090" y="1742" fill="#c7d2fe" text-anchor="end" font-size="10">SecretRef</text>
+<text x="810" y="1768" fill="#334155" font-weight="400">scheme<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="810" y="1788" fill="#334155" font-weight="400">reference<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="810" y="1808" fill="#334155" font-weight="400">purpose<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1170" y="1720" width="300" height="194" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1170" y="1720" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1180" y="1742" fill="#ffffff" font-weight="600">编排手册（设计提案）</text><text x="1460" y="1742" fill="#c7d2fe" text-anchor="end" font-size="10">Playbook</text>
+<text x="1180" y="1768" fill="#334155" font-weight="400">key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1788" fill="#334155" font-weight="400">name<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1808" fill="#334155" font-weight="400">current_version<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1828" fill="#334155" font-weight="400">runtime<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1180" y="1848" fill="#334155" font-weight="400">enabled<tspan fill="#64748b" font-weight="400"> : bool</tspan></text>
+<text x="1180" y="1868" fill="#334155" font-weight="400">target_policy<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1180" y="1888" fill="#334155" font-weight="400">created_by<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1180" y="1908" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<g><rect x="1540" y="1720" width="300" height="214" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1540" y="1720" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1550" y="1742" fill="#ffffff" font-weight="600">编排手册版本（设计提案）</text><text x="1830" y="1742" fill="#c7d2fe" text-anchor="end" font-size="10">PlaybookVersion</text>
+<text x="1550" y="1768" fill="#334155" font-weight="400">key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1788" fill="#334155" font-weight="400">version<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1808" fill="#334155" font-weight="400">source_sha256<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1828" fill="#334155" font-weight="400">requirements_sha256<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1848" fill="#334155" font-weight="400">runtime<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1868" fill="#334155" font-weight="400">runtime_fingerprint<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1550" y="1888" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1550" y="1908" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1550" y="1928" fill="#334155" font-weight="400">approved_by<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="1910" y="1720" width="300" height="374" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="1910" y="1720" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="1920" y="1742" fill="#ffffff" font-weight="600">编排运行（设计提案）</text><text x="2200" y="1742" fill="#c7d2fe" text-anchor="end" font-size="10">PlaybookRun</text>
+<text x="1920" y="1768" fill="#334155" font-weight="400">run_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1788" fill="#334155" font-weight="400">playbook_key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1808" fill="#334155" font-weight="400">version<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1828" fill="#334155" font-weight="400">source_sha256<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1848" fill="#334155" font-weight="400">workspace_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1868" fill="#334155" font-weight="400">environment_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1888" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="1920" y="1908" fill="#334155" font-weight="400">args<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1920" y="1928" fill="#334155" font-weight="400">dispatched<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="1920" y="1948" fill="#334155" font-weight="400">dead_lettered<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="1920" y="1968" fill="#334155" font-weight="400">executor<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="1988" fill="#334155" font-weight="400">created_by<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="1920" y="2008" fill="#334155" font-weight="400">created_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1920" y="2028" fill="#334155" font-weight="400">started_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1920" y="2048" fill="#334155" font-weight="400">finished_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+<text x="1920" y="2068" fill="#334155" font-weight="400">error<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="1920" y="2088" fill="#334155" font-weight="400">idempotency_key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+</g>
+<g><rect x="60" y="2050" width="300" height="234" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.2"/><rect x="60" y="2050" width="300" height="34" rx="6" fill="#1e3a8a"/><text x="70" y="2072" fill="#ffffff" font-weight="600">编排项（设计提案）</text><text x="350" y="2072" fill="#c7d2fe" text-anchor="end" font-size="10">PlaybookItem</text>
+<text x="70" y="2098" fill="#334155" font-weight="400">run_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="2118" fill="#334155" font-weight="400">item_key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="2138" fill="#334155" font-weight="400">input<tspan fill="#64748b" font-weight="400"> : object</tspan></text>
+<text x="70" y="2158" fill="#334155" font-weight="400">status<tspan fill="#64748b" font-weight="400"> : enum</tspan></text>
+<text x="70" y="2178" fill="#334155" font-weight="400">agent_key<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="2198" fill="#334155" font-weight="400">session_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="2218" fill="#334155" font-weight="400">turn_id<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="2238" fill="#334155" font-weight="400">attempts<tspan fill="#64748b" font-weight="400"> : int</tspan></text>
+<text x="70" y="2258" fill="#334155" font-weight="400">last_error<tspan fill="#64748b" font-weight="400"> : string</tspan></text>
+<text x="70" y="2278" fill="#334155" font-weight="400">updated_at<tspan fill="#64748b" font-weight="400"> : timestamp</tspan></text>
+</g>
+<path d="M210,204 C210,137 580,137 580,70" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="395" y="133" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N has</text>
+<path d="M210,204 C210,137 1320,137 1320,70" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="765" y="133" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N members</text>
+<path d="M950,164 C950,117 1320,117 1320,70" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="113" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N joins</text>
+<path d="M210,204 C210,137 1690,137 1690,70" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="950" y="133" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N issues</text>
+<path d="M580,264 C580,167 1690,167 1690,70" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="163" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N scopes</text>
+<path d="M950,854 C950,462 2060,462 2060,70" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1505" y="458" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N injects</text>
+<path d="M580,264 C580,992 950,992 950,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="765" y="988" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N namespaces</text>
+<path d="M360,137 C360,277 360,277 360,417" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="360" y="273" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N registers</text>
+<path d="M580,264 C580,332 210,332 210,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="395" y="328" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N scopes</text>
+<path d="M210,204 C210,302 580,302 580,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="395" y="298" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N registers</text>
+<path d="M210,204 C210,302 950,302 950,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="580" y="298" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N owns</text>
+<path d="M580,264 C580,332 950,332 950,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="765" y="328" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N isolates</text>
+<path d="M210,694 C210,547 950,547 950,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="580" y="543" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N instantiates</text>
+<path d="M950,854 C950,627 1320,627 1320,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="623" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N runs</text>
+<path d="M1100,627 C1100,852 1100,852 1100,1077" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1100" y="848" fill="#1d4ed8" font-size="10" text-anchor="middle">1:1 supervises</text>
+<path d="M950,854 C950,957 1320,957 1320,1060" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="953" fill="#1d4ed8" font-size="10" text-anchor="middle">1:1 tracks</text>
+<path d="M950,854 C950,1122 580,1122 580,1390" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="765" y="1118" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N requests</text>
+<path d="M950,854 C950,957 2060,957 2060,1060" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1505" y="953" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N opens</text>
+<path d="M950,854 C950,957 1690,957 1690,1060" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1320" y="953" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N detects</text>
+<path d="M2060,1354 C2060,1372 210,1372 210,1390" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="1368" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N notifies</text>
+<path d="M950,854 C950,957 580,957 580,1060" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="765" y="953" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N binds</text>
+<path d="M210,1314 C210,1187 580,1187 580,1060" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="395" y="1183" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N serves</text>
+<path d="M210,1314 C210,857 580,857 580,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="395" y="853" fill="#1d4ed8" font-size="10" text-anchor="middle">N:1 uses</text>
+<path d="M950,854 C950,627 1690,627 1690,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1320" y="623" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N schedules</text>
+<path d="M210,694 C210,547 1690,547 1690,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="950" y="543" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N instantiates</text>
+<path d="M210,1004 C210,702 1690,702 1690,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="950" y="698" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N fans_out</text>
+<path d="M210,1004 C210,867 580,867 580,730" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="395" y="863" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N receives</text>
+<path d="M580,924 C580,662 1690,662 1690,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="658" fill="#1d4ed8" font-size="10" text-anchor="middle">N:M matches</text>
+<path d="M1690,694 C1690,547 2060,547 2060,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1875" y="543" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N executes</text>
+<path d="M2060,634 C2060,517 1320,517 1320,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1690" y="513" fill="#1d4ed8" font-size="10" text-anchor="middle">1:0..1 injects</text>
+<path d="M2060,634 C2060,517 950,517 950,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1505" y="513" fill="#1d4ed8" font-size="10" text-anchor="middle">1:0..1 creates</text>
+<path d="M1320,884 C1320,807 950,807 950,730" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="803" fill="#1d4ed8" font-size="10" text-anchor="middle">N:M contains</text>
+<path d="M950,924 C950,827 1690,827 1690,730" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1320" y="823" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N emits</text>
+<path d="M1320,884 C1320,807 1690,807 1690,730" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1505" y="803" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N allocates</text>
+<path d="M1690,1024 C1690,712 950,712 950,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1320" y="708" fill="#1d4ed8" font-size="10" text-anchor="middle">N:1 routes_reply</text>
+<path d="M1690,1024 C1690,877 2060,877 2060,730" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1875" y="873" fill="#1d4ed8" font-size="10" text-anchor="middle">N:1 checks</text>
+<path d="M1100,827 C1100,1282 1100,1282 1100,1737" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1100" y="1278" fill="#1d4ed8" font-size="10" text-anchor="middle">1:0..1 authenticates</text>
+<path d="M210,694 C210,1207 950,1207 950,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="580" y="1203" fill="#1d4ed8" font-size="10" text-anchor="middle">1:0..1 authenticates</text>
+<path d="M210,1314 C210,1517 950,1517 950,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="580" y="1513" fill="#1d4ed8" font-size="10" text-anchor="middle">1:0..1 authenticates</text>
+<path d="M210,1004 C210,1362 950,1362 950,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="580" y="1358" fill="#1d4ed8" font-size="10" text-anchor="middle">1:1 verifies</text>
+<path d="M1320,1564 C1320,1642 950,1642 950,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="1638" fill="#1d4ed8" font-size="10" text-anchor="middle">1:1 signs</text>
+<path d="M210,204 C210,797 1320,797 1320,1390" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="765" y="793" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N configures</text>
+<path d="M210,204 C210,797 950,797 950,1390" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="580" y="793" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N emits</text>
+<path d="M580,264 C580,827 950,827 950,1390" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="765" y="823" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N scopes</text>
+<path d="M1100,627 C1100,1017 1100,1017 1100,1407" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1100" y="1013" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N streams</text>
+<path d="M1320,674 C1320,1032 950,1032 950,1390" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="1028" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N streams</text>
+<path d="M950,1354 C950,877 580,877 580,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="765" y="873" fill="#1d4ed8" font-size="10" text-anchor="middle">N:M selects_notifier</text>
+<path d="M210,204 C210,797 1690,797 1690,1390" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="950" y="793" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N records</text>
+<path d="M210,204 C210,797 2060,797 2060,1390" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="793" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N aggregates</text>
+<path d="M360,137 C360,937 360,937 360,1737" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="360" y="933" fill="#1d4ed8" font-size="10" text-anchor="middle">1:1 limits</text>
+<path d="M210,204 C210,962 580,962 580,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="395" y="958" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N commits</text>
+<path d="M730,167 C730,952 730,952 730,1737" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="730" y="948" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N isolates</text>
+<path d="M1320,1914 C1320,1817 1690,1817 1690,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1505" y="1813" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N publishes</text>
+<path d="M1690,1934 C1690,1827 2060,1827 2060,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1875" y="1823" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N executes</text>
+<path d="M2060,2094 C2060,2072 210,2072 210,2050" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="2068" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N contains</text>
+<path d="M360,2167 C360,1292 360,1292 360,417" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="360" y="1288" fill="#1d4ed8" font-size="10" text-anchor="middle">N:1 selects</text>
+<path d="M210,2284 C210,1342 950,1342 950,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="580" y="1338" fill="#1d4ed8" font-size="10" text-anchor="middle">N:1 targets</text>
+<path d="M210,2284 C210,1342 1320,1342 1320,400" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="765" y="1338" fill="#1d4ed8" font-size="10" text-anchor="middle">1:0..1 dispatches</text>
+<path d="M210,204 C210,962 2060,962 2060,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1135" y="958" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N owns</text>
+<path d="M580,264 C580,992 2060,992 2060,1720" fill="none" stroke="#2563eb" stroke-width="1.1" opacity="0.55" marker-end="url(#many)"/><text x="1320" y="988" fill="#1d4ed8" font-size="10" text-anchor="middle">1:N isolates</text>
+</svg>

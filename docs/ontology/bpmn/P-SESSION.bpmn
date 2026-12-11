@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-SESSION">
+  <process id="Process_P-SESSION" name="常驻会话建立与多轮对话" isExecutable="false">
+  <laneSet id="LaneSet_P-SESSION">
+    <lane id="Lane_P-SESSION_1" name="User">
+      <flowNodeRef>Start_P-SESSION</flowNodeRef>
+      <flowNodeRef>End_P-SESSION</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SESSION_2" name="API">
+      <flowNodeRef>Task_P-SESSION_S1</flowNodeRef>
+      <flowNodeRef>Gateway_P-SESSION_S1_1</flowNodeRef>
+      <flowNodeRef>Error_P-SESSION_S1_1</flowNodeRef>
+      <flowNodeRef>Gateway_P-SESSION_S1_2</flowNodeRef>
+      <flowNodeRef>Error_P-SESSION_S1_2</flowNodeRef>
+      <flowNodeRef>Task_P-SESSION_S6</flowNodeRef>
+      <flowNodeRef>Task_P-SESSION_S9</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SESSION_3" name="AuthService">
+    </lane>
+    <lane id="Lane_P-SESSION_4" name="ResourceStore">
+      <flowNodeRef>Task_P-SESSION_S2</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SESSION_5" name="Supervisor">
+      <flowNodeRef>Task_P-SESSION_S3</flowNodeRef>
+      <flowNodeRef>Gateway_P-SESSION_S3_1</flowNodeRef>
+      <flowNodeRef>Error_P-SESSION_S3_1</flowNodeRef>
+      <flowNodeRef>Task_P-SESSION_S5</flowNodeRef>
+      <flowNodeRef>Task_P-SESSION_S8</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SESSION_6" name="AgentAdapter">
+      <flowNodeRef>Task_P-SESSION_S4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SESSION_7" name="ACP Agent">
+    </lane>
+    <lane id="Lane_P-SESSION_8" name="EventLog">
+      <flowNodeRef>Task_P-SESSION_S7</flowNodeRef>
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-SESSION" name="触发">
+    <outgoing>Flow_P-SESSION_start</outgoing>
+  </startEvent>
+  <task id="Task_P-SESSION_S1" name="S1 鉴权并解析 workspace/environment；校验 scope、会话配额与 agent 可用性">
+    <incoming>Flow_P-SESSION_in_S1</incoming>
+    <outgoing>Flow_P-SESSION_S1_S2</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-SESSION_S1_1" name="鉴权失败/越权"/>
+  <endEvent id="Error_P-SESSION_S1_1" name="403 或 404；不落资源"/>
+  <exclusiveGateway id="Gateway_P-SESSION_S1_2" name="配额超限"/>
+  <endEvent id="Error_P-SESSION_S1_2" name="429 quota_exceeded；不落资源"/>
+  <task id="Task_P-SESSION_S2" name="S2 持久化 AgentSession(status=provisioning)，写 outbox">
+    <incoming>Flow_P-SESSION_in_S2</incoming>
+    <outgoing>Flow_P-SESSION_S2_S3</outgoing>
+  </task>
+  <task id="Task_P-SESSION_S3" name="S3 启动 agent 子进程（argv 数组，不经 shell）；按连接协商 ACP 版本">
+    <incoming>Flow_P-SESSION_in_S3</incoming>
+    <outgoing>Flow_P-SESSION_S3_S4</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-SESSION_S3_1" name="启动失败/握手失败"/>
+  <endEvent id="Error_P-SESSION_S3_1" name="status=failed，记录 last_error"/>
+  <task id="Task_P-SESSION_S4" name="S4 managed 发起 session/new；gateway 透传外部 ACP client 的会话创建">
+    <incoming>Flow_P-SESSION_in_S4</incoming>
+    <outgoing>Flow_P-SESSION_S4_S5</outgoing>
+  </task>
+  <task id="Task_P-SESSION_S5" name="S5 握手成功进入 idle；能力快照写入 Agent.capabilities">
+    <incoming>Flow_P-SESSION_in_S5</incoming>
+    <outgoing>Flow_P-SESSION_S5_S6</outgoing>
+  </task>
+  <task id="Task_P-SESSION_S6" name="S6 接受 POST turns，交给回合管线（P-TURN）；返回 202 + turn_id">
+    <incoming>Flow_P-SESSION_in_S6</incoming>
+    <outgoing>Flow_P-SESSION_S6_S7</outgoing>
+  </task>
+  <task id="Task_P-SESSION_S7" name="S7 回合与流式增量按 seq 追加，投影到 WS（主）/SSE（降级）">
+    <incoming>Flow_P-SESSION_in_S7</incoming>
+    <outgoing>Flow_P-SESSION_S7_S8</outgoing>
+  </task>
+  <task id="Task_P-SESSION_S8" name="S8 回合结束：成功回 idle；等待输入回 waiting 并记录 wait_reason">
+    <incoming>Flow_P-SESSION_in_S8</incoming>
+    <outgoing>Flow_P-SESSION_S8_S6</outgoing>
+    <outgoing>Flow_P-SESSION_S8_S9</outgoing>
+  </task>
+  <task id="Task_P-SESSION_S9" name="S9 DELETE /v1/sessions/{id} 关闭会话；结束进程、保留审计与事件">
+    <incoming>Flow_P-SESSION_in_S9</incoming>
+  </task>
+  <endEvent id="End_P-SESSION" name="完成"/>
+  <sequenceFlow id="Flow_P-SESSION_start" sourceRef="Start_P-SESSION" targetRef="Task_P-SESSION_S1"/>
+  <sequenceFlow id="Flow_P-SESSION_S1_S2" sourceRef="Task_P-SESSION_S1" targetRef="Task_P-SESSION_S2"/>
+  <sequenceFlow id="Flow_P-SESSION_g1" sourceRef="Task_P-SESSION_S1" targetRef="Gateway_P-SESSION_S1_1"/>
+  <sequenceFlow id="Flow_P-SESSION_e1" sourceRef="Gateway_P-SESSION_S1_1" targetRef="Error_P-SESSION_S1_1"/>
+  <sequenceFlow id="Flow_P-SESSION_g2" sourceRef="Task_P-SESSION_S1" targetRef="Gateway_P-SESSION_S1_2"/>
+  <sequenceFlow id="Flow_P-SESSION_e2" sourceRef="Gateway_P-SESSION_S1_2" targetRef="Error_P-SESSION_S1_2"/>
+  <sequenceFlow id="Flow_P-SESSION_S2_S3" sourceRef="Task_P-SESSION_S2" targetRef="Task_P-SESSION_S3"/>
+  <sequenceFlow id="Flow_P-SESSION_S3_S4" sourceRef="Task_P-SESSION_S3" targetRef="Task_P-SESSION_S4"/>
+  <sequenceFlow id="Flow_P-SESSION_g1" sourceRef="Task_P-SESSION_S3" targetRef="Gateway_P-SESSION_S3_1"/>
+  <sequenceFlow id="Flow_P-SESSION_e1" sourceRef="Gateway_P-SESSION_S3_1" targetRef="Error_P-SESSION_S3_1"/>
+  <sequenceFlow id="Flow_P-SESSION_S4_S5" sourceRef="Task_P-SESSION_S4" targetRef="Task_P-SESSION_S5"/>
+  <sequenceFlow id="Flow_P-SESSION_S5_S6" sourceRef="Task_P-SESSION_S5" targetRef="Task_P-SESSION_S6"/>
+  <sequenceFlow id="Flow_P-SESSION_S6_S7" sourceRef="Task_P-SESSION_S6" targetRef="Task_P-SESSION_S7"/>
+  <sequenceFlow id="Flow_P-SESSION_S7_S8" sourceRef="Task_P-SESSION_S7" targetRef="Task_P-SESSION_S8"/>
+  <sequenceFlow id="Flow_P-SESSION_S8_S6" sourceRef="Task_P-SESSION_S8" targetRef="Task_P-SESSION_S6"/>
+  <sequenceFlow id="Flow_P-SESSION_S8_S9" sourceRef="Task_P-SESSION_S8" targetRef="Task_P-SESSION_S9"/>
+  </process>
+</definitions>

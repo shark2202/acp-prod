@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-PROMOTE">
+  <process id="Process_P-PROMOTE" name="跨环境配置提升" isExecutable="false">
+  <laneSet id="LaneSet_P-PROMOTE">
+    <lane id="Lane_P-PROMOTE_1" name="User">
+      <flowNodeRef>Start_P-PROMOTE</flowNodeRef>
+      <flowNodeRef>End_P-PROMOTE</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-PROMOTE_2" name="CLI">
+      <flowNodeRef>Task_P-PROMOTE_X1</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-PROMOTE_3" name="API">
+    </lane>
+    <lane id="Lane_P-PROMOTE_4" name="ConfigProvider">
+    </lane>
+    <lane id="Lane_P-PROMOTE_5" name="ConfigReconciler">
+      <flowNodeRef>Task_P-PROMOTE_X2</flowNodeRef>
+      <flowNodeRef>Task_P-PROMOTE_X3</flowNodeRef>
+      <flowNodeRef>Task_P-PROMOTE_X4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-PROMOTE_6" name="AuditLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-PROMOTE" name="触发">
+    <outgoing>Flow_P-PROMOTE_start</outgoing>
+  </startEvent>
+  <task id="Task_P-PROMOTE_X1" name="X1 源环境 config/export；默认脱敏，只含声明式定义与引用">
+    <incoming>Flow_P-PROMOTE_in_X1</incoming>
+    <outgoing>Flow_P-PROMOTE_X1_X2</outgoing>
+  </task>
+  <task id="Task_P-PROMOTE_X2" name="X2 目标环境 config/apply --dry-run；输出 diff 与校验结果">
+    <incoming>Flow_P-PROMOTE_in_X2</incoming>
+    <outgoing>Flow_P-PROMOTE_X2_X3</outgoing>
+  </task>
+  <task id="Task_P-PROMOTE_X3" name="X3 config/apply 原子提交；写审计事件（操作者/源/目标/diff 摘要）">
+    <incoming>Flow_P-PROMOTE_in_X3</incoming>
+    <outgoing>Flow_P-PROMOTE_X3_X4</outgoing>
+  </task>
+  <task id="Task_P-PROMOTE_X4" name="X4 运行态（会话/回合/投递/消息/升级）不提升；源/目标环境 key、secret、ingress 各自独立">
+    <incoming>Flow_P-PROMOTE_in_X4</incoming>
+  </task>
+  <endEvent id="End_P-PROMOTE" name="完成"/>
+  <sequenceFlow id="Flow_P-PROMOTE_start" sourceRef="Start_P-PROMOTE" targetRef="Task_P-PROMOTE_X1"/>
+  <sequenceFlow id="Flow_P-PROMOTE_X1_X2" sourceRef="Task_P-PROMOTE_X1" targetRef="Task_P-PROMOTE_X2"/>
+  <sequenceFlow id="Flow_P-PROMOTE_X2_X3" sourceRef="Task_P-PROMOTE_X2" targetRef="Task_P-PROMOTE_X3"/>
+  <sequenceFlow id="Flow_P-PROMOTE_X3_X4" sourceRef="Task_P-PROMOTE_X3" targetRef="Task_P-PROMOTE_X4"/>
+  </process>
+</definitions>

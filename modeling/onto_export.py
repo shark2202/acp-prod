@@ -400,7 +400,8 @@ img {{ display: block; }}
 ul {{ margin: 6px 0 0 18px; }}
 </style></head><body>
 <h1>ACP Prod 产品本体 · onto 渲染</h1>
-<p class="meta">生成物：<code>python3 modeling/onto_export.py</code>；YAML 是唯一事实源。长条图请横向滚动或缩放。</p>
+<p class="meta">生成物：<code>python3 modeling/onto_export.py</code>；YAML 是唯一事实源。长条图请横向滚动或缩放。<br>
+ER 图与 BPMN 流程图：<a href="diagrams.html">diagrams.html</a></p>
 <ul>{listing}</ul>
 {"".join(rows)}
 </body></html>

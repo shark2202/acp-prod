@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-OPS">
+  <process id="Process_P-OPS" name="运维、排障与恢复" isExecutable="false">
+  <laneSet id="LaneSet_P-OPS">
+    <lane id="Lane_P-OPS_1" name="User">
+      <flowNodeRef>Start_P-OPS</flowNodeRef>
+      <flowNodeRef>Task_P-OPS_O5</flowNodeRef>
+      <flowNodeRef>End_P-OPS</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-OPS_2" name="CLI">
+      <flowNodeRef>Task_P-OPS_O2</flowNodeRef>
+      <flowNodeRef>Task_P-OPS_O4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-OPS_3" name="Observer">
+      <flowNodeRef>Task_P-OPS_O1</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-OPS_4" name="ResourceStore">
+    </lane>
+    <lane id="Lane_P-OPS_5" name="Supervisor">
+      <flowNodeRef>Task_P-OPS_O3</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-OPS_6" name="ObjectStore">
+    </lane>
+    <lane id="Lane_P-OPS_7" name="AuditLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-OPS" name="触发">
+    <outgoing>Flow_P-OPS_start</outgoing>
+  </startEvent>
+  <task id="Task_P-OPS_O1" name="O1 暴露 /metrics /healthz /readyz 与 OTel trace；关键告警覆盖会话/投递/升级">
+    <incoming>Flow_P-OPS_in_O1</incoming>
+    <outgoing>Flow_P-OPS_O1_O2</outgoing>
+  </task>
+  <task id="Task_P-OPS_O2" name="O2 sessions ls / events tail / escalations ls / messages replay">
+    <incoming>Flow_P-OPS_in_O2</incoming>
+    <outgoing>Flow_P-OPS_O2_O3</outgoing>
+  </task>
+  <task id="Task_P-OPS_O3" name="O3 必要时 cancel 回合、resume 会话、重放死信；保留审计">
+    <incoming>Flow_P-OPS_in_O3</incoming>
+    <outgoing>Flow_P-OPS_O3_O4</outgoing>
+  </task>
+  <task id="Task_P-OPS_O4" name="O4 db backup（VACUUM INTO）+ 配置/对象目录；db check/migrate；恢复演练留书面记录">
+    <incoming>Flow_P-OPS_in_O4</incoming>
+    <outgoing>Flow_P-OPS_O4_O5</outgoing>
+  </task>
+  <task id="Task_P-OPS_O5" name="O5 数据库不可用：快速失败 503 + retry_after；supervisor 停止领取；恢复后 outbox 幂等重">
+    <incoming>Flow_P-OPS_in_O5</incoming>
+  </task>
+  <endEvent id="End_P-OPS" name="完成"/>
+  <sequenceFlow id="Flow_P-OPS_start" sourceRef="Start_P-OPS" targetRef="Task_P-OPS_O1"/>
+  <sequenceFlow id="Flow_P-OPS_O1_O2" sourceRef="Task_P-OPS_O1" targetRef="Task_P-OPS_O2"/>
+  <sequenceFlow id="Flow_P-OPS_O2_O3" sourceRef="Task_P-OPS_O2" targetRef="Task_P-OPS_O3"/>
+  <sequenceFlow id="Flow_P-OPS_O3_O4" sourceRef="Task_P-OPS_O3" targetRef="Task_P-OPS_O4"/>
+  <sequenceFlow id="Flow_P-OPS_O4_O5" sourceRef="Task_P-OPS_O4" targetRef="Task_P-OPS_O5"/>
+  </process>
+</definitions>

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-TRIGGER">
+  <process id="Process_P-TRIGGER" name="触发器调度与注入" isExecutable="false">
+  <laneSet id="LaneSet_P-TRIGGER">
+    <lane id="Lane_P-TRIGGER_1" name="Scheduler">
+      <flowNodeRef>Start_P-TRIGGER</flowNodeRef>
+      <flowNodeRef>Task_P-TRIGGER_G1</flowNodeRef>
+      <flowNodeRef>Task_P-TRIGGER_G2</flowNodeRef>
+      <flowNodeRef>Gateway_P-TRIGGER_G2_1</flowNodeRef>
+      <flowNodeRef>Error_P-TRIGGER_G2_1</flowNodeRef>
+      <flowNodeRef>Task_P-TRIGGER_G3</flowNodeRef>
+      <flowNodeRef>Task_P-TRIGGER_G6</flowNodeRef>
+      <flowNodeRef>Task_P-TRIGGER_G7</flowNodeRef>
+      <flowNodeRef>End_P-TRIGGER</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-TRIGGER_2" name="ResourceStore">
+      <flowNodeRef>Task_P-TRIGGER_G5</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-TRIGGER_3" name="TurnQueue">
+      <flowNodeRef>Task_P-TRIGGER_G4</flowNodeRef>
+      <flowNodeRef>Gateway_P-TRIGGER_G4_1</flowNodeRef>
+      <flowNodeRef>Error_P-TRIGGER_G4_1</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-TRIGGER_4" name="Supervisor">
+    </lane>
+    <lane id="Lane_P-TRIGGER_5" name="AgentAdapter">
+    </lane>
+    <lane id="Lane_P-TRIGGER_6" name="EventLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-TRIGGER" name="触发">
+    <outgoing>Flow_P-TRIGGER_start</outgoing>
+  </startEvent>
+  <task id="Task_P-TRIGGER_G1" name="G1 按 UTC 计算 next_run_at（cron/interval/at/delay），不做本地时区换算">
+    <incoming>Flow_P-TRIGGER_in_G1</incoming>
+    <outgoing>Flow_P-TRIGGER_G1_G2</outgoing>
+  </task>
+  <task id="Task_P-TRIGGER_G2" name="G2 到点触发；按 concurrency=queue|skip|replace 处理会话忙">
+    <incoming>Flow_P-TRIGGER_in_G2</incoming>
+    <outgoing>Flow_P-TRIGGER_G2_G3</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-TRIGGER_G2_1" name="concurrency=skip 且会话忙"/>
+  <endEvent id="Error_P-TRIGGER_G2_1" name="记录 skipped，不产生第二个回合"/>
+  <task id="Task_P-TRIGGER_G3" name="G3 渲染 prompt_template（仅字符串替换）；组装 payload（json_block/template_on">
+    <incoming>Flow_P-TRIGGER_in_G3</incoming>
+    <outgoing>Flow_P-TRIGGER_G3_G4</outgoing>
+  </task>
+  <task id="Task_P-TRIGGER_G4" name="G4 target=session 向既有会话注入回合；target=ephemeral 先 session/new 再 pr">
+    <incoming>Flow_P-TRIGGER_in_G4</incoming>
+    <outgoing>Flow_P-TRIGGER_G4_G5</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-TRIGGER_G4_1" name="ephemeral session/new 或握手失败"/>
+  <endEvent id="Error_P-TRIGGER_G4_1" name="本次 failed，记录 last_error；不 resume"/>
+  <task id="Task_P-TRIGGER_G5" name="G5 写 TriggerRun 与 state（last_run_at/run_count/next_run_at）；一次性触">
+    <incoming>Flow_P-TRIGGER_in_G5</incoming>
+    <outgoing>Flow_P-TRIGGER_G5_G6</outgoing>
+  </task>
+  <task id="Task_P-TRIGGER_G6" name="G6 错过策略：skip / run_once / run_all（at/delay 不允许 run_all；补跑默认上限 1">
+    <incoming>Flow_P-TRIGGER_in_G6</incoming>
+    <outgoing>Flow_P-TRIGGER_G6_G7</outgoing>
+  </task>
+  <task id="Task_P-TRIGGER_G7" name="G7 达到 max_runs/expires_at 自动停用；agent 自建触发器连续自触达预算上限转 paused_bud">
+    <incoming>Flow_P-TRIGGER_in_G7</incoming>
+  </task>
+  <endEvent id="End_P-TRIGGER" name="完成"/>
+  <sequenceFlow id="Flow_P-TRIGGER_start" sourceRef="Start_P-TRIGGER" targetRef="Task_P-TRIGGER_G1"/>
+  <sequenceFlow id="Flow_P-TRIGGER_G1_G2" sourceRef="Task_P-TRIGGER_G1" targetRef="Task_P-TRIGGER_G2"/>
+  <sequenceFlow id="Flow_P-TRIGGER_G2_G3" sourceRef="Task_P-TRIGGER_G2" targetRef="Task_P-TRIGGER_G3"/>
+  <sequenceFlow id="Flow_P-TRIGGER_g1" sourceRef="Task_P-TRIGGER_G2" targetRef="Gateway_P-TRIGGER_G2_1"/>
+  <sequenceFlow id="Flow_P-TRIGGER_e1" sourceRef="Gateway_P-TRIGGER_G2_1" targetRef="Error_P-TRIGGER_G2_1"/>
+  <sequenceFlow id="Flow_P-TRIGGER_G3_G4" sourceRef="Task_P-TRIGGER_G3" targetRef="Task_P-TRIGGER_G4"/>
+  <sequenceFlow id="Flow_P-TRIGGER_G4_G5" sourceRef="Task_P-TRIGGER_G4" targetRef="Task_P-TRIGGER_G5"/>
+  <sequenceFlow id="Flow_P-TRIGGER_g1" sourceRef="Task_P-TRIGGER_G4" targetRef="Gateway_P-TRIGGER_G4_1"/>
+  <sequenceFlow id="Flow_P-TRIGGER_e1" sourceRef="Gateway_P-TRIGGER_G4_1" targetRef="Error_P-TRIGGER_G4_1"/>
+  <sequenceFlow id="Flow_P-TRIGGER_G5_G6" sourceRef="Task_P-TRIGGER_G5" targetRef="Task_P-TRIGGER_G6"/>
+  <sequenceFlow id="Flow_P-TRIGGER_G6_G7" sourceRef="Task_P-TRIGGER_G6" targetRef="Task_P-TRIGGER_G7"/>
+  </process>
+</definitions>

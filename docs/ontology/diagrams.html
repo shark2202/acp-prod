@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>ACP Prod · ER 与 BPMN</title>
+<style>
+body { font-family: -apple-system, "PingFang SC", sans-serif; margin: 0; padding: 24px 32px; background: #0f172a; color: #e2e8f0; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 28px 0 8px; color: #93c5fd; }
+p.meta, li { color: #94a3b8; font-size: 12px; }
+a { color: #93c5fd; }
+.frame { overflow: auto; border: 1px solid #334155; border-radius: 6px; background: #fff; max-height: 620px; }
+img { display: block; }
+</style></head><body>
+<h1>ACP Prod · 实体关系图与 BPMN 流程</h1>
+<p class="meta">生成物：<code>python3 modeling/diagram_export.py</code>；源是 <code>modeling/ontology/*.yaml</code>。</p>
+<h2>ER 图（2340×2420，可滚动）</h2>
+<div class="frame"><img src="er/er.svg" alt="ER"></div>
+<h2>BPMN 流程（17 个）</h2>
+<ul><li><a href="bpmn/P-SESSION.svg">常驻会话建立与多轮对话（P-SESSION）</a></li>
+<li><a href="bpmn/P-TURN.svg">回合执行管线（单执行原语）（P-TURN）</a></li>
+<li><a href="bpmn/P-RESUME.svg">会话回收与恢复（P-RESUME）</a></li>
+<li><a href="bpmn/P-TRIGGER.svg">触发器调度与注入（P-TRIGGER）</a></li>
+<li><a href="bpmn/P-WEBHOOK.svg">Webhook 入站与匹配（P-WEBHOOK）</a></li>
+<li><a href="bpmn/P-SENDER.svg">出站投递与回复接回（P-SENDER）</a></li>
+<li><a href="bpmn/P-CHANNEL.svg">双向通道接入与出站（P-CHANNEL）</a></li>
+<li><a href="bpmn/P-SENTINEL.svg">监督评估、升级与回复（P-SENTINEL）</a></li>
+<li><a href="bpmn/P-NUDGE-COMPLETE.svg">nudge 注入与完成声明（P-NUDGE-COMPLETE）</a></li>
+<li><a href="bpmn/P-APPROVAL.svg">权限审批（P-APPROVAL）</a></li>
+<li><a href="bpmn/P-CONFIG.svg">配置三面热更新（P-CONFIG）</a></li>
+<li><a href="bpmn/P-MCP.svg">MCP 自服务（P-MCP）</a></li>
+<li><a href="bpmn/P-EVENTS.svg">事件流、续传与订阅（P-EVENTS）</a></li>
+<li><a href="bpmn/P-PROMOTE.svg">跨环境配置提升（P-PROMOTE）</a></li>
+<li><a href="bpmn/P-OPS.svg">运维、排障与恢复（P-OPS）</a></li>
+<li><a href="bpmn/P-PLAYBOOK.svg">Playbook 编排（设计提案）（P-PLAYBOOK）</a></li>
+<li><a href="bpmn/P-PLAYBOOK-DISPATCH.svg">Playbook 单项派发（设计提案）（P-PLAYBOOK-DISPATCH）</a></li></ul>
+<p class="meta">索引与 Mermaid 版本：<a href="bpmn/index.md">bpmn/index.md</a> · 本体总览：<a href="index.html">index.html</a></p>
+</body></html>

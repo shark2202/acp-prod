@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="770" viewBox="0 0 1640 770" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#0f172a"/></marker><marker id="arrowFail" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#b91c1c"/></marker></defs>
+<rect width="1640" height="770" fill="#ffffff"/>
+<text x="40" y="34" font-size="18" font-weight="600" fill="#0f172a">运维、排障与恢复</text>
+<text x="40" y="56" fill="#475569" font-size="11">P-OPS · ops · 触发：人经 CLI/API 查看状态、取消、重放、备份</text>
+<rect x="40" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="90" fill="#0f172a" font-weight="600" font-size="11">User</text>
+<rect x="260" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="270" y="90" fill="#0f172a" font-weight="600" font-size="11">CLI</text>
+<rect x="480" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="490" y="90" fill="#0f172a" font-weight="600" font-size="11">Observer</text>
+<rect x="700" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="710" y="90" fill="#0f172a" font-weight="600" font-size="11">ResourceStore</text>
+<rect x="920" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="930" y="90" fill="#0f172a" font-weight="600" font-size="11">Supervisor</text>
+<rect x="1140" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1150" y="90" fill="#0f172a" font-weight="600" font-size="11">ObjectStore</text>
+<rect x="1360" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1370" y="90" fill="#0f172a" font-weight="600" font-size="11">AuditLog</text>
+<circle cx="145.0" cy="132" r="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="145.0" y="112" text-anchor="middle" font-size="10" fill="#15803d">Start</text>
+<path d="M145.0,144 L145.0,162 L575.0,162 L575.0,180" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<g><rect x="480" y="180" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="200" font-weight="600" fill="#1e3a8a">O1 · Observer</text><text x="490" y="218" fill="#334155" font-size="11">暴露 /metrics /healthz /readyz 与 OTe</text></g>
+<g><rect x="260" y="280" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="300" font-weight="600" fill="#1e3a8a">O2 · CLI</text><text x="270" y="318" fill="#334155" font-size="11">sessions ls / events tail / escala</text></g>
+<g><rect x="920" y="380" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="930" y="400" font-weight="600" fill="#1e3a8a">O3 · Supervisor</text><text x="930" y="418" fill="#334155" font-size="11">必要时 cancel 回合、resume 会话、重放死信；保留审计</text></g>
+<g><rect x="260" y="480" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="500" font-weight="600" fill="#1e3a8a">O4 · CLI</text><text x="270" y="518" fill="#334155" font-size="11">db backup（VACUUM INTO）+ 配置/对象目录；db</text></g>
+<g><rect x="40" y="580" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="600" font-weight="600" fill="#1e3a8a">O5 · API</text><text x="50" y="618" fill="#334155" font-size="11">数据库不可用：快速失败 503 + retry_after；supe</text></g>
+<path d="M575.0,234 L575.0,257.0 L355.0,257.0 L355.0,280" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M355.0,334 L355.0,357.0 L1015.0,357.0 L1015.0,380" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1015.0,434 L1015.0,457.0 L355.0,457.0 L355.0,480" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M355.0,534 L355.0,557.0 L135.0,557.0 L135.0,580" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+</svg>

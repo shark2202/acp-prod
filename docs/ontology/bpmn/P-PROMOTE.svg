@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1420" height="670" viewBox="0 0 1420 670" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#0f172a"/></marker><marker id="arrowFail" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#b91c1c"/></marker></defs>
+<rect width="1420" height="670" fill="#ffffff"/>
+<text x="40" y="34" font-size="18" font-weight="600" fill="#0f172a">跨环境配置提升</text>
+<text x="40" y="56" fill="#475569" font-size="11">P-PROMOTE · control · 触发：人在源环境 config/export，在目标环境 config/apply</text>
+<rect x="40" y="72" width="210" height="538" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="90" fill="#0f172a" font-weight="600" font-size="11">User</text>
+<rect x="260" y="72" width="210" height="538" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="270" y="90" fill="#0f172a" font-weight="600" font-size="11">CLI</text>
+<rect x="480" y="72" width="210" height="538" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="490" y="90" fill="#0f172a" font-weight="600" font-size="11">API</text>
+<rect x="700" y="72" width="210" height="538" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="710" y="90" fill="#0f172a" font-weight="600" font-size="11">ConfigProvider</text>
+<rect x="920" y="72" width="210" height="538" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="930" y="90" fill="#0f172a" font-weight="600" font-size="11">ConfigReconciler</text>
+<rect x="1140" y="72" width="210" height="538" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1150" y="90" fill="#0f172a" font-weight="600" font-size="11">AuditLog</text>
+<circle cx="145.0" cy="132" r="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="145.0" y="112" text-anchor="middle" font-size="10" fill="#15803d">Start</text>
+<path d="M145.0,144 L145.0,162 L355.0,162 L355.0,180" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<g><rect x="260" y="180" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="200" font-weight="600" fill="#1e3a8a">X1 · CLI</text><text x="270" y="218" fill="#334155" font-size="11">源环境 config/export；默认脱敏，只含声明式定义与引用</text></g>
+<g><rect x="920" y="280" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="930" y="300" font-weight="600" fill="#1e3a8a">X2 · ConfigReconciler</text><text x="930" y="318" fill="#334155" font-size="11">目标环境 config/apply --dry-run；输出 dif</text></g>
+<g><rect x="920" y="380" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="930" y="400" font-weight="600" fill="#1e3a8a">X3 · ConfigReconciler</text><text x="930" y="418" fill="#334155" font-size="11">config/apply 原子提交；写审计事件（操作者/源/目标/d</text></g>
+<g><rect x="920" y="480" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="930" y="500" font-weight="600" fill="#1e3a8a">X4 · ConfigReconciler</text><text x="930" y="518" fill="#334155" font-size="11">运行态（会话/回合/投递/消息/升级）不提升；源/目标环境 key、</text></g>
+<path d="M355.0,234 L355.0,257.0 L1015.0,257.0 L1015.0,280" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<line x1="1015.0" y1="334" x2="1015.0" y2="380" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<line x1="1015.0" y1="434" x2="1015.0" y2="480" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+</svg>

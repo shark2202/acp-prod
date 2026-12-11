@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="870" viewBox="0 0 1920 870" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#0f172a"/></marker><marker id="arrowFail" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#b91c1c"/></marker></defs>
+<rect width="1920" height="870" fill="#ffffff"/>
+<text x="40" y="34" font-size="18" font-weight="600" fill="#0f172a">出站投递与回复接回</text>
+<text x="40" y="56" fill="#475569" font-size="11">P-SENDER · mechanism · 触发：POST /v1/messages（API/MCP/agent）</text>
+<rect x="40" y="72" width="210" height="738" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="90" fill="#0f172a" font-weight="600" font-size="11">User</text>
+<rect x="260" y="72" width="210" height="738" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="270" y="90" fill="#0f172a" font-weight="600" font-size="11">API</text>
+<rect x="480" y="72" width="210" height="738" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="490" y="90" fill="#0f172a" font-weight="600" font-size="11">SenderWorker</text>
+<rect x="700" y="72" width="210" height="738" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="710" y="90" fill="#0f172a" font-weight="600" font-size="11">ResourceStore</text>
+<rect x="920" y="72" width="210" height="738" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="930" y="90" fill="#0f172a" font-weight="600" font-size="11">Sender</text>
+<rect x="1140" y="72" width="210" height="738" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1150" y="90" fill="#0f172a" font-weight="600" font-size="11">SenderPool</text>
+<rect x="1360" y="72" width="210" height="738" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1370" y="90" fill="#0f172a" font-weight="600" font-size="11">External Provider</text>
+<rect x="1580" y="72" width="210" height="738" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1590" y="90" fill="#0f172a" font-weight="600" font-size="11">EventLog</text>
+<circle cx="145.0" cy="132" r="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="145.0" y="112" text-anchor="middle" font-size="10" fill="#15803d">Start</text>
+<path d="M145.0,144 L145.0,162 L355.0,162 L355.0,180" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<g><rect x="260" y="180" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="200" font-weight="600" fill="#1e3a8a">M1 · API</text><text x="270" y="218" fill="#334155" font-size="11">校验 kind==sender.type；按 (workspace,</text></g>
+<g><rect x="480" y="280" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="300" font-weight="600" fill="#1e3a8a">M2 · SenderWorker</text><text x="490" y="318" fill="#334155" font-size="11">事务性 reserve：抑制(email)/URL 策略(webho</text></g>
+<g><rect x="480" y="380" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="400" font-weight="600" fill="#1e3a8a">M3 · SenderWorker</text><text x="490" y="418" fill="#334155" font-size="11">status=sending；email 走 SMTP/ESP，we</text></g>
+<g><rect x="1360" y="480" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1370" y="500" font-weight="600" fill="#1e3a8a">M4 · External Provider</text><text x="1370" y="518" fill="#334155" font-size="11">返回 provider message id / HTTP 状态；响</text></g>
+<g><rect x="480" y="580" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="600" font-weight="600" fill="#1e3a8a">M5 · SenderWorker</text><text x="490" y="618" fill="#334155" font-size="11">email 回复经 provider webhook/IMAP 匹配</text></g>
+<g><rect x="260" y="680" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="700" font-weight="600" fill="#1e3a8a">M6 · API</text><text x="270" y="718" fill="#334155" font-size="11">死信 replay：沿用原 message_id 重投，记审计</text></g>
+<path d="M355.0,234 L355.0,257.0 L575.0,257.0 L575.0,280" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M450,207.0 L494,207.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="510,207.0 526,193.0 542,207.0 526,221.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="550" y="203.0" fill="#b91c1c" font-size="10">kind 与 sender.type 不一致</text><text x="550" y="219.0" fill="#7f1d1d" font-size="10">422 拒绝；不落消息</text>
+<line x1="575.0" y1="334" x2="575.0" y2="380" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M670,307.0 L714,307.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="730,307.0 746,293.0 762,307.0 746,321.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="770" y="303.0" fill="#b91c1c" font-size="10">命中抑制/重复/配额不足/无 sender</text><text x="770" y="319.0" fill="#7f1d1d" font-size="10">置 suppressed/duplicate/quota_excee</text>
+<path d="M575.0,434 L575.0,457.0 L1455.0,457.0 L1455.0,480" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1455.0,534 L1455.0,557.0 L575.0,557.0 L575.0,580" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1550,507.0 L1594,507.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="1610,507.0 1626,493.0 1642,507.0 1626,521.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="1650" y="503.0" fill="#b91c1c" font-size="10">timeout/5xx/429</text><text x="1650" y="519.0" fill="#7f1d1d" font-size="10">指数退避重试（有上限）；耗尽→failed 进死信</text>
+<path d="M1550,507.0 L1594,507.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="1610,507.0 1626,493.0 1642,507.0 1626,521.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="1650" y="503.0" fill="#b91c1c" font-size="10">4xx（除 429）</text><text x="1650" y="519.0" fill="#7f1d1d" font-size="10">不重试，直接 failed</text>
+<path d="M575.0,634 L575.0,657.0 L355.0,657.0 L355.0,680" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M670,607.0 L714,607.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="730,607.0 746,593.0 762,607.0 746,621.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="770" y="603.0" fill="#b91c1c" font-size="10">找不到 conversation_token</text><text x="770" y="619.0" fill="#7f1d1d" font-size="10">进入 unrouted 队列，可人工关联，不丢弃</text>
+</svg>

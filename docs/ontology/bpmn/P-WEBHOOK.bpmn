@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-WEBHOOK">
+  <process id="Process_P-WEBHOOK" name="Webhook 入站与匹配" isExecutable="false">
+  <laneSet id="LaneSet_P-WEBHOOK">
+    <lane id="Lane_P-WEBHOOK_1" name="WebhookIngress">
+      <flowNodeRef>Start_P-WEBHOOK</flowNodeRef>
+      <flowNodeRef>Task_P-WEBHOOK_W1</flowNodeRef>
+      <flowNodeRef>Gateway_P-WEBHOOK_W1_1</flowNodeRef>
+      <flowNodeRef>Error_P-WEBHOOK_W1_1</flowNodeRef>
+      <flowNodeRef>Task_P-WEBHOOK_W2</flowNodeRef>
+      <flowNodeRef>Task_P-WEBHOOK_W3</flowNodeRef>
+      <flowNodeRef>Gateway_P-WEBHOOK_W3_1</flowNodeRef>
+      <flowNodeRef>Error_P-WEBHOOK_W3_1</flowNodeRef>
+      <flowNodeRef>Task_P-WEBHOOK_W4</flowNodeRef>
+      <flowNodeRef>Task_P-WEBHOOK_W8</flowNodeRef>
+      <flowNodeRef>End_P-WEBHOOK</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-WEBHOOK_2" name="ResourceStore">
+      <flowNodeRef>Task_P-WEBHOOK_W5</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-WEBHOOK_3" name="WebhookMatcher">
+      <flowNodeRef>Task_P-WEBHOOK_W6</flowNodeRef>
+      <flowNodeRef>Task_P-WEBHOOK_W9</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-WEBHOOK_4" name="TurnQueue">
+      <flowNodeRef>Task_P-WEBHOOK_W7</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-WEBHOOK_5" name="EventLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-WEBHOOK" name="触发">
+    <outgoing>Flow_P-WEBHOOK_start</outgoing>
+  </startEvent>
+  <task id="Task_P-WEBHOOK_W1" name="W1 限流、方法校验、body 上限检查；超限快速拒绝">
+    <incoming>Flow_P-WEBHOOK_in_W1</incoming>
+    <outgoing>Flow_P-WEBHOOK_W1_W2</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-WEBHOOK_W1_1" name="超限/方法不允许"/>
+  <endEvent id="Error_P-WEBHOOK_W1_1" name="413/405/429；不持久化 delivery"/>
+  <task id="Task_P-WEBHOOK_W2" name="W2 校验时间戳在 ±5 min 窗口">
+    <incoming>Flow_P-WEBHOOK_in_W2</incoming>
+    <outgoing>Flow_P-WEBHOOK_W2_W3</outgoing>
+  </task>
+  <task id="Task_P-WEBHOOK_W3" name="W3 HMAC-SHA256 常量时间比较；失败 401">
+    <incoming>Flow_P-WEBHOOK_in_W3</incoming>
+    <outgoing>Flow_P-WEBHOOK_W3_W4</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-WEBHOOK_W3_1" name="错签/过期"/>
+  <endEvent id="Error_P-WEBHOOK_W3_1" name="401；记录 rejected"/>
+  <task id="Task_P-WEBHOOK_W4" name="W4 去重键优先级 X-ACP-Delivery &gt; Idempotency-Key &gt; body sha256（默认 24h">
+    <incoming>Flow_P-WEBHOOK_in_W4</incoming>
+    <outgoing>Flow_P-WEBHOOK_W4_W5</outgoing>
+  </task>
+  <task id="Task_P-WEBHOOK_W5" name="W5 持久化 WebhookDelivery（request 摘要 + 原文引用）；验签通过置 verified">
+    <incoming>Flow_P-WEBHOOK_in_W5</incoming>
+    <outgoing>Flow_P-WEBHOOK_W5_W6</outgoing>
+  </task>
+  <task id="Task_P-WEBHOOK_W6" name="W6 按 endpoint+method+JSONPath 条件匹配多个触发器；无匹配记 no_match（非错误）">
+    <incoming>Flow_P-WEBHOOK_in_W6</incoming>
+    <outgoing>Flow_P-WEBHOOK_W6_W7</outgoing>
+  </task>
+  <task id="Task_P-WEBHOOK_W7" name="W7 为每个匹配触发器注入回合（P-TURN）；单 endpoint 可扇出多条">
+    <incoming>Flow_P-WEBHOOK_in_W7</incoming>
+    <outgoing>Flow_P-WEBHOOK_W7_W8</outgoing>
+  </task>
+  <task id="Task_P-WEBHOOK_W8" name="W8 返回 202 accepted + delivery 状态；ingress 不调用 agent">
+    <incoming>Flow_P-WEBHOOK_in_W8</incoming>
+    <outgoing>Flow_P-WEBHOOK_W8_W9</outgoing>
+  </task>
+  <task id="Task_P-WEBHOOK_W9" name="W9 人工重放：重新匹配并注入，不重新验签；新 run_id 沿用 delivery_id">
+    <incoming>Flow_P-WEBHOOK_in_W9</incoming>
+  </task>
+  <endEvent id="End_P-WEBHOOK" name="完成"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_start" sourceRef="Start_P-WEBHOOK" targetRef="Task_P-WEBHOOK_W1"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_W1_W2" sourceRef="Task_P-WEBHOOK_W1" targetRef="Task_P-WEBHOOK_W2"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_g1" sourceRef="Task_P-WEBHOOK_W1" targetRef="Gateway_P-WEBHOOK_W1_1"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_e1" sourceRef="Gateway_P-WEBHOOK_W1_1" targetRef="Error_P-WEBHOOK_W1_1"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_W2_W3" sourceRef="Task_P-WEBHOOK_W2" targetRef="Task_P-WEBHOOK_W3"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_W3_W4" sourceRef="Task_P-WEBHOOK_W3" targetRef="Task_P-WEBHOOK_W4"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_g1" sourceRef="Task_P-WEBHOOK_W3" targetRef="Gateway_P-WEBHOOK_W3_1"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_e1" sourceRef="Gateway_P-WEBHOOK_W3_1" targetRef="Error_P-WEBHOOK_W3_1"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_W4_W5" sourceRef="Task_P-WEBHOOK_W4" targetRef="Task_P-WEBHOOK_W5"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_W5_W6" sourceRef="Task_P-WEBHOOK_W5" targetRef="Task_P-WEBHOOK_W6"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_W6_W7" sourceRef="Task_P-WEBHOOK_W6" targetRef="Task_P-WEBHOOK_W7"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_W7_W8" sourceRef="Task_P-WEBHOOK_W7" targetRef="Task_P-WEBHOOK_W8"/>
+  <sequenceFlow id="Flow_P-WEBHOOK_W8_W9" sourceRef="Task_P-WEBHOOK_W8" targetRef="Task_P-WEBHOOK_W9"/>
+  </process>
+</definitions>

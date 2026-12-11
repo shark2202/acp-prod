@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-NUDGE-COMPLETE">
+  <process id="Process_P-NUDGE-COMPLETE" name="nudge 注入与完成声明" isExecutable="false">
+  <laneSet id="LaneSet_P-NUDGE-COMPLETE">
+    <lane id="Lane_P-NUDGE-COMPLETE_1" name="SentinelEvaluator">
+      <flowNodeRef>Start_P-NUDGE-COMPLETE</flowNodeRef>
+      <flowNodeRef>Task_P-NUDGE-COMPLETE_N1</flowNodeRef>
+      <flowNodeRef>Task_P-NUDGE-COMPLETE_N2</flowNodeRef>
+      <flowNodeRef>Gateway_P-NUDGE-COMPLETE_N2_1</flowNodeRef>
+      <flowNodeRef>Error_P-NUDGE-COMPLETE_N2_1</flowNodeRef>
+      <flowNodeRef>Task_P-NUDGE-COMPLETE_N4</flowNodeRef>
+      <flowNodeRef>Task_P-NUDGE-COMPLETE_N7</flowNodeRef>
+      <flowNodeRef>End_P-NUDGE-COMPLETE</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-NUDGE-COMPLETE_2" name="Supervisor">
+      <flowNodeRef>Task_P-NUDGE-COMPLETE_N6</flowNodeRef>
+      <flowNodeRef>Task_P-NUDGE-COMPLETE_N8</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-NUDGE-COMPLETE_3" name="TurnQueue">
+      <flowNodeRef>Task_P-NUDGE-COMPLETE_N3</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-NUDGE-COMPLETE_4" name="AgentSession">
+    </lane>
+    <lane id="Lane_P-NUDGE-COMPLETE_5" name="MCPAdapter">
+      <flowNodeRef>Task_P-NUDGE-COMPLETE_N5</flowNodeRef>
+      <flowNodeRef>Gateway_P-NUDGE-COMPLETE_N5_1</flowNodeRef>
+      <flowNodeRef>Error_P-NUDGE-COMPLETE_N5_1</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-NUDGE-COMPLETE_6" name="API">
+    </lane>
+    <lane id="Lane_P-NUDGE-COMPLETE_7" name="EventLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-NUDGE-COMPLETE" name="触发">
+    <outgoing>Flow_P-NUDGE-COMPLETE_start</outgoing>
+  </startEvent>
+  <task id="Task_P-NUDGE-COMPLETE_N1" name="N1 拼固定信封：wait_reason/stop_reason/最后 assistant/最近输入/已暴露 plan/最近错">
+    <incoming>Flow_P-NUDGE-COMPLETE_in_N1</incoming>
+    <outgoing>Flow_P-NUDGE-COMPLETE_N1_N2</outgoing>
+  </task>
+  <task id="Task_P-NUDGE-COMPLETE_N2" name="N2 可选 nudge_append 仅做白名单变量替换（无 goal、无表达式、≤2 KiB）">
+    <incoming>Flow_P-NUDGE-COMPLETE_in_N2</incoming>
+    <outgoing>Flow_P-NUDGE-COMPLETE_N2_N3</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-NUDGE-COMPLETE_N2_1" name="未知变量/表达式/超长"/>
+  <endEvent id="Error_P-NUDGE-COMPLETE_N2_1" name="写入时整份拒绝并给 JSON Pointer；运行时不得静默失败"/>
+  <task id="Task_P-NUDGE-COMPLETE_N3" name="N3 向同一 per-session FIFO 注入 source=supervision 回合；nudge_count++">
+    <incoming>Flow_P-NUDGE-COMPLETE_in_N3</incoming>
+    <outgoing>Flow_P-NUDGE-COMPLETE_N3_N4</outgoing>
+  </task>
+  <task id="Task_P-NUDGE-COMPLETE_N4" name="N4 达到 max_nudges 转 escalate(heartbeat)；nudge 不创建 Escalation、不通知">
+    <incoming>Flow_P-NUDGE-COMPLETE_in_N4</incoming>
+    <outgoing>Flow_P-NUDGE-COMPLETE_N4_N5</outgoing>
+  </task>
+  <task id="Task_P-NUDGE-COMPLETE_N5" name="N5 acp_session_complete（scope=self，无 Approval）或人经 API/CLI POST ">
+    <incoming>Flow_P-NUDGE-COMPLETE_in_N5</incoming>
+    <outgoing>Flow_P-NUDGE-COMPLETE_N5_N6</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-NUDGE-COMPLETE_N5_1" name="存在 open permission escalation"/>
+  <endEvent id="Error_P-NUDGE-COMPLETE_N5_1" name="409 approval_pending；完成不能代替审批"/>
+  <task id="Task_P-NUDGE-COMPLETE_N6" name="N6 回合内声明记录 completion_pending_turn_id；仅 succeeded 时应用，failed/ca">
+    <incoming>Flow_P-NUDGE-COMPLETE_in_N6</incoming>
+    <outgoing>Flow_P-NUDGE-COMPLETE_N6_N7</outgoing>
+  </task>
+  <task id="Task_P-NUDGE-COMPLETE_N7" name="N7 写 completed_at/completed_by/summary；发事件；关闭 open escalation（r">
+    <incoming>Flow_P-NUDGE-COMPLETE_in_N7</incoming>
+    <outgoing>Flow_P-NUDGE-COMPLETE_N7_N8</outgoing>
+  </task>
+  <task id="Task_P-NUDGE-COMPLETE_N8" name="N8 同一 episode 幂等；任何外部来源新回合开启新 episode 并清空完成/催办状态">
+    <incoming>Flow_P-NUDGE-COMPLETE_in_N8</incoming>
+  </task>
+  <endEvent id="End_P-NUDGE-COMPLETE" name="完成"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_start" sourceRef="Start_P-NUDGE-COMPLETE" targetRef="Task_P-NUDGE-COMPLETE_N1"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_N1_N2" sourceRef="Task_P-NUDGE-COMPLETE_N1" targetRef="Task_P-NUDGE-COMPLETE_N2"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_N2_N3" sourceRef="Task_P-NUDGE-COMPLETE_N2" targetRef="Task_P-NUDGE-COMPLETE_N3"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_g1" sourceRef="Task_P-NUDGE-COMPLETE_N2" targetRef="Gateway_P-NUDGE-COMPLETE_N2_1"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_e1" sourceRef="Gateway_P-NUDGE-COMPLETE_N2_1" targetRef="Error_P-NUDGE-COMPLETE_N2_1"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_N3_N4" sourceRef="Task_P-NUDGE-COMPLETE_N3" targetRef="Task_P-NUDGE-COMPLETE_N4"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_N4_N5" sourceRef="Task_P-NUDGE-COMPLETE_N4" targetRef="Task_P-NUDGE-COMPLETE_N5"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_N5_N6" sourceRef="Task_P-NUDGE-COMPLETE_N5" targetRef="Task_P-NUDGE-COMPLETE_N6"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_g1" sourceRef="Task_P-NUDGE-COMPLETE_N5" targetRef="Gateway_P-NUDGE-COMPLETE_N5_1"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_e1" sourceRef="Gateway_P-NUDGE-COMPLETE_N5_1" targetRef="Error_P-NUDGE-COMPLETE_N5_1"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_N6_N7" sourceRef="Task_P-NUDGE-COMPLETE_N6" targetRef="Task_P-NUDGE-COMPLETE_N7"/>
+  <sequenceFlow id="Flow_P-NUDGE-COMPLETE_N7_N8" sourceRef="Task_P-NUDGE-COMPLETE_N7" targetRef="Task_P-NUDGE-COMPLETE_N8"/>
+  </process>
+</definitions>

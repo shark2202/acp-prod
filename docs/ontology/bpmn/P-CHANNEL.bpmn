@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-CHANNEL">
+  <process id="Process_P-CHANNEL" name="双向通道接入与出站" isExecutable="false">
+  <laneSet id="LaneSet_P-CHANNEL">
+    <lane id="Lane_P-CHANNEL_1" name="ChannelHost">
+      <flowNodeRef>Start_P-CHANNEL</flowNodeRef>
+      <flowNodeRef>Task_P-CHANNEL_C1</flowNodeRef>
+      <flowNodeRef>Task_P-CHANNEL_C2</flowNodeRef>
+      <flowNodeRef>Gateway_P-CHANNEL_C2_1</flowNodeRef>
+      <flowNodeRef>Error_P-CHANNEL_C2_1</flowNodeRef>
+      <flowNodeRef>Task_P-CHANNEL_C6</flowNodeRef>
+      <flowNodeRef>Task_P-CHANNEL_C7</flowNodeRef>
+      <flowNodeRef>End_P-CHANNEL</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-CHANNEL_2" name="Channel">
+      <flowNodeRef>Task_P-CHANNEL_C5</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-CHANNEL_3" name="ChannelBinding">
+    </lane>
+    <lane id="Lane_P-CHANNEL_4" name="TurnQueue">
+      <flowNodeRef>Task_P-CHANNEL_C3</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-CHANNEL_5" name="Supervisor">
+      <flowNodeRef>Task_P-CHANNEL_C4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-CHANNEL_6" name="EventLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-CHANNEL" name="触发">
+    <outgoing>Flow_P-CHANNEL_start</outgoing>
+  </startEvent>
+  <task id="Task_P-CHANNEL_C1" name="C1 启动 builtin/source/process 模块；协商 acp-channel/1 版本与能力">
+    <incoming>Flow_P-CHANNEL_in_C1</incoming>
+    <outgoing>Flow_P-CHANNEL_C1_C2</outgoing>
+  </task>
+  <task id="Task_P-CHANNEL_C2" name="C2 入站归一为 channel.inbound；按 (binding_id, platform_message_id) 去重">
+    <incoming>Flow_P-CHANNEL_in_C2</incoming>
+    <outgoing>Flow_P-CHANNEL_C2_C3</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-CHANNEL_C2_1" name="重复或不在 allowlist"/>
+  <endEvent id="Error_P-CHANNEL_C2_1" name="不注入；记录 rejected"/>
+  <task id="Task_P-CHANNEL_C3" name="C3 向绑定会话注入回合（source=channel）；一个目标同一时刻只绑定一个会话">
+    <incoming>Flow_P-CHANNEL_in_C3</incoming>
+    <outgoing>Flow_P-CHANNEL_C3_C4</outgoing>
+  </task>
+  <task id="Task_P-CHANNEL_C4" name="C4 回合输出归一为 5 类出站（message/question/error/files/idle），进入每绑定有序有界队列">
+    <incoming>Flow_P-CHANNEL_in_C4</incoming>
+    <outgoing>Flow_P-CHANNEL_C4_C5</outgoing>
+  </task>
+  <task id="Task_P-CHANNEL_C5" name="C5 插件投递到平台目标；慢插件不阻塞 agent；队列溢出产生 gap 事件">
+    <incoming>Flow_P-CHANNEL_in_C5</incoming>
+    <outgoing>Flow_P-CHANNEL_C5_C6</outgoing>
+  </task>
+  <task id="Task_P-CHANNEL_C6" name="C6 绑定变更：目标重复绑定替换旧绑定并审计；绑定只暴露 binding id/thread anchor">
+    <incoming>Flow_P-CHANNEL_in_C6</incoming>
+    <outgoing>Flow_P-CHANNEL_C6_C7</outgoing>
+  </task>
+  <task id="Task_P-CHANNEL_C7" name="C7 模块崩溃/版本不兼容只影响本通道，置 failed 并记录 health；其他通道继续">
+    <incoming>Flow_P-CHANNEL_in_C7</incoming>
+  </task>
+  <endEvent id="End_P-CHANNEL" name="完成"/>
+  <sequenceFlow id="Flow_P-CHANNEL_start" sourceRef="Start_P-CHANNEL" targetRef="Task_P-CHANNEL_C1"/>
+  <sequenceFlow id="Flow_P-CHANNEL_C1_C2" sourceRef="Task_P-CHANNEL_C1" targetRef="Task_P-CHANNEL_C2"/>
+  <sequenceFlow id="Flow_P-CHANNEL_C2_C3" sourceRef="Task_P-CHANNEL_C2" targetRef="Task_P-CHANNEL_C3"/>
+  <sequenceFlow id="Flow_P-CHANNEL_g1" sourceRef="Task_P-CHANNEL_C2" targetRef="Gateway_P-CHANNEL_C2_1"/>
+  <sequenceFlow id="Flow_P-CHANNEL_e1" sourceRef="Gateway_P-CHANNEL_C2_1" targetRef="Error_P-CHANNEL_C2_1"/>
+  <sequenceFlow id="Flow_P-CHANNEL_C3_C4" sourceRef="Task_P-CHANNEL_C3" targetRef="Task_P-CHANNEL_C4"/>
+  <sequenceFlow id="Flow_P-CHANNEL_C4_C5" sourceRef="Task_P-CHANNEL_C4" targetRef="Task_P-CHANNEL_C5"/>
+  <sequenceFlow id="Flow_P-CHANNEL_C5_C6" sourceRef="Task_P-CHANNEL_C5" targetRef="Task_P-CHANNEL_C6"/>
+  <sequenceFlow id="Flow_P-CHANNEL_C6_C7" sourceRef="Task_P-CHANNEL_C6" targetRef="Task_P-CHANNEL_C7"/>
+  </process>
+</definitions>

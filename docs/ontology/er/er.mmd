@@ -1,0 +1,512 @@
+erDiagram
+  %% 工作区（Workspace）
+  Workspace {
+    string id PK "ws_<ULID>"
+    string name
+    string plan
+    string data_region
+    datetime created_at
+  }
+  %% 环境（Environment）
+  Environment {
+    string id PK "env_<ULID>"
+    string workspace_id
+    string mode
+    string name
+    bool is_production
+    string data_region
+    string status
+    datetime created_at
+  }
+  %% 用户（User）
+  User {
+    string id PK "usr_<ULID>"
+    string email "email"
+    string display_name
+  }
+  %% 成员关系（Membership）
+  Membership {
+    string user_id
+    string workspace_id
+    string role
+    datetime created_at
+  }
+  %% API 密钥（APIKey）
+  APIKey {
+    string id PK "key_<ULID>"
+    string environment_id
+    string prefix
+    string hash
+    string scopes
+    datetime expires_at
+    datetime last_used_at
+  }
+  %% MCP 令牌（MCPToken）
+  MCPToken {
+    string id PK "mcp_<ULID>"
+    string session_id
+    string preset
+    string scopes
+    string token_hash
+    datetime expires_at
+    string status
+  }
+  %% Agent 注册项（Agent）
+  Agent {
+    string id PK "agent_<ULID>"
+    string key
+    string name
+    string adapter
+    string argv
+    string cwd
+    string env_allow
+    string env_block
+    string auth_ref
+    string capabilities
+    string access_mode
+    string status
+    string last_error
+  }
+  %% 模块插件（Plugin）
+  Plugin {
+    string key
+    string kind
+    string integration
+    string version "semver"
+    string protocol
+    string entrypoint
+    string platforms
+    string capabilities
+    string config_schema
+    string limits
+    string status
+    bool enabled
+  }
+  %% 常驻会话（AgentSession）
+  AgentSession {
+    string id PK "sess_<ULID>"
+    string key
+    string workspace_id
+    string environment_id
+    string agent_id
+    string name
+    string status
+    string mode
+    string wait_reason
+    string runtime_node
+    string acp_session_id
+    string workdir
+    string permission_policy
+    bool supervision_enabled
+    string supervision_state
+    string metadata
+    string usage
+    datetime created_at
+    datetime updated_at
+    datetime last_active_at
+    datetime closed_at
+  }
+  %% 回合（Turn）
+  Turn {
+    string id PK "turn_<ULID>"
+    string session_id
+    string status
+    string source
+    string input
+    string output
+    string error
+    string idempotency_key
+    datetime queued_at
+    datetime started_at
+    datetime ended_at
+    string trace_id
+  }
+  %% 触发器（Trigger）
+  Trigger {
+    string id PK "trg_<ULID>"
+    string key
+    string name
+    string type
+    string target
+    string schedule
+    string webhook_filter
+    string prompt_template
+    string payload_mode
+    bool enabled
+    string misfire_policy
+    string limits
+    string state
+  }
+  %% 触发器运行记录（TriggerRun）
+  TriggerRun {
+    string id PK "run_<ULID>"
+    string trigger_id
+    string status
+    datetime scheduled_for
+    bool catch_up
+    string turn_id
+    string session_id
+    string error
+    datetime started_at
+    datetime finished_at
+  }
+  %% Webhook 入口（WebhookEndpoint）
+  WebhookEndpoint {
+    string id PK "whk_<ULID>"
+    string name
+    string key
+    string secret
+    string allowed_methods
+    number max_body_bytes
+    string signature_header
+    string timestamp_header
+    number dedup_window_seconds
+    string rate_limit
+    string ip_allowlist
+    string status
+  }
+  %% Webhook 投递（WebhookDelivery）
+  WebhookDelivery {
+    string id PK "whd_<ULID>"
+    string endpoint_id
+    string status
+    string request
+    bool signature_ok
+    string matched_triggers
+    string error
+    datetime received_at
+  }
+  %% 发件器（Sender）
+  Sender {
+    string id PK "snd_<ULID>"
+    string type
+    string name
+    bool enabled
+    number daily_limit
+    string spec
+    string status
+    string last_error
+  }
+  %% 发件器池（SenderPool）
+  SenderPool {
+    string id PK "pool_<ULID>"
+    string type
+    string sender_ids
+    string policy
+    string weights
+    string fallback_sender_id
+  }
+  %% 出站消息（Message）
+  Message {
+    string id PK "msg_<ULID>"
+    string kind
+    string sender_id
+    string pool_id
+    string status
+    string target
+    string conversation_token
+    string provider_message_id
+    string attempts
+    string idempotency_key
+    string error
+    datetime created_at
+    datetime updated_at
+  }
+  %% 抑制项（Suppression）
+  Suppression {
+    string address
+    string reason
+    datetime created_at
+    string source
+  }
+  %% 通道（Channel）
+  Channel {
+    string id PK "chn_<ULID>"
+    string kind
+    string name
+    string plugin
+    string plugin_version
+    string config
+    string direction
+    string credential_ref
+    string status
+    string health
+    string capabilities
+  }
+  %% 通道绑定（ChannelBinding）
+  ChannelBinding {
+    string id PK "cbd_<ULID>"
+    string channel_id
+    string session_id
+    string target
+    string direction
+    string status
+    string allowlist
+    datetime last_inbound_at
+    datetime last_outbound_at
+  }
+  %% 监督策略（SupervisionPolicy）
+  SupervisionPolicy {
+    bool enabled
+    number classify_after_seconds
+    number max_nudges
+    bool escalate_on_hard_blocker
+    string notify_order
+    string modules
+    bool classifier_enabled
+    string classifier_model
+    bool allow_resume_from_reply
+    string quiet_hours
+    string response_timeout
+    string response_duplicate
+    string nudge_append
+  }
+  %% 监督运行态（SupervisionState）
+  SupervisionState {
+    bool held
+    string episode_id
+    number nudge_count
+    string last_report_sig
+    datetime last_evaluated_at
+    datetime completed_at
+    string completed_by
+    string completion_summary
+    string completion_pending_turn_id
+  }
+  %% 异常（Anomaly）
+  Anomaly {
+    string id PK "anm_<ULID>"
+    string kind
+    string session_id
+    string turn_id
+    string detail
+    string action
+    datetime detected_at
+    datetime resolved_at
+  }
+  %% 升级（Escalation）
+  Escalation {
+    string id PK "esc_<ULID>"
+    string session_id
+    string kind
+    string status
+    string resolution
+    string reason
+    string question
+    string token
+    string notifications
+    string reply
+    datetime created_at
+    datetime updated_at
+    datetime resolved_at
+  }
+  %% 升级通知（EscalationNotification）
+  EscalationNotification {
+    string id PK "ntf_<ULID>"
+    string escalation_id
+    string channel
+    string target
+    string provider_message_id
+    string thread_anchor
+    string status
+    string error
+  }
+  %% 审批（Approval）
+  Approval {
+    string id PK "apr_<ULID>"
+    string session_id
+    string turn_id
+    string kind
+    string request
+    string status
+    string decided_by
+    datetime decided_at
+    datetime expires_at
+  }
+  %% 事件（Event）
+  Event {
+    string id PK "evt_<ULID>"
+    number seq
+    string workspace_id
+    string environment_id
+    string session_id
+    string turn_id
+    string type "lower.dot.case"
+    datetime occurred_at
+    string data
+    string trace_id
+  }
+  %% 事件订阅（EventSubscription）
+  EventSubscription {
+    string id PK "sub_<ULID>"
+    string url
+    string event_types
+    string secret
+    string status
+    number failure_count
+    string last_error
+  }
+  %% 审计日志（AuditLog）
+  AuditLog {
+    string id PK
+    string actor
+    string surface
+    string resource
+    string action
+    string result
+    string request_id
+    datetime occurred_at
+  }
+  %% 用量记录（UsageRecord）
+  UsageRecord {
+    string workspace_id
+    string session_id
+    string day "YYYY-MM-DD"
+    number active_minutes
+    number turns
+    string tokens
+    number messages
+    number webhook_deliveries
+  }
+  %% 配额（Quota）
+  Quota {
+    string workspace_id
+    number max_sessions
+    number max_daily_turns
+    number max_daily_messages
+    number max_concurrency
+  }
+  %% 配置代（ConfigGeneration）
+  ConfigGeneration {
+    number generation
+    string provider
+    string surface
+    string file_hash
+    string status
+    string keys
+    string conflicts
+    datetime applied_at
+    number previous_generation
+  }
+  %% 密钥引用（SecretRef）
+  SecretRef {
+    string scheme
+    string reference
+    string purpose
+  }
+  %% 编排手册（设计提案）（Playbook）
+  Playbook {
+    string key
+    string name
+    string current_version
+    string runtime
+    bool enabled
+    string target_policy
+    string created_by
+    datetime created_at
+  }
+  %% 编排手册版本（设计提案）（PlaybookVersion）
+  PlaybookVersion {
+    string key
+    string version
+    string source_sha256
+    string requirements_sha256
+    string runtime
+    string runtime_fingerprint
+    string status
+    datetime created_at
+    string approved_by
+  }
+  %% 编排运行（设计提案）（PlaybookRun）
+  PlaybookRun {
+    string run_id
+    string playbook_key
+    string version
+    string source_sha256
+    string workspace_id
+    string environment_id
+    string status
+    string args
+    number dispatched
+    number dead_lettered
+    string executor
+    string created_by
+    datetime created_at
+    datetime started_at
+    datetime finished_at
+    string error
+    string idempotency_key
+  }
+  %% 编排项（设计提案）（PlaybookItem）
+  PlaybookItem {
+    string run_id
+    string item_key
+    string input
+    string status
+    string agent_key
+    string session_id
+    string turn_id
+    number attempts
+    string last_error
+    datetime updated_at
+  }
+  Workspace ||--o{ Environment : "1:N has"
+  Workspace ||--o{ Membership : "1:N members"
+  User ||--o{ Membership : "1:N joins"
+  Workspace ||--o{ APIKey : "1:N issues"
+  Environment ||--o{ APIKey : "1:N scopes"
+  AgentSession ||--o{ MCPToken : "1:N injects"
+  Environment ||--o{ SecretRef : "1:N namespaces"
+  Workspace ||--o{ Agent : "1:N registers"
+  Environment ||--o{ Agent : "1:N scopes"
+  Workspace ||--o{ Plugin : "1:N registers"
+  Workspace ||--o{ AgentSession : "1:N owns"
+  Environment ||--o{ AgentSession : "1:N isolates"
+  Agent ||--o{ AgentSession : "1:N instantiates"
+  AgentSession ||--o{ Turn : "1:N runs"
+  AgentSession ||--o{ SupervisionPolicy : "1:1 supervises"
+  AgentSession ||--o{ SupervisionState : "1:1 tracks"
+  AgentSession ||--o{ Approval : "1:N requests"
+  AgentSession ||--o{ Escalation : "1:N opens"
+  AgentSession ||--o{ Anomaly : "1:N detects"
+  Escalation ||--o{ EscalationNotification : "1:N notifies"
+  AgentSession ||--o{ ChannelBinding : "1:N binds"
+  Channel ||--o{ ChannelBinding : "1:N serves"
+  Channel ||--o{ Plugin : "N:1 uses"
+  AgentSession ||--o{ Trigger : "1:N schedules"
+  Agent ||--o{ Trigger : "1:N instantiates"
+  WebhookEndpoint ||--o{ Trigger : "1:N fans_out"
+  WebhookEndpoint ||--o{ WebhookDelivery : "1:N receives"
+  WebhookDelivery ||--o{ Trigger : "N:M matches"
+  Trigger ||--o{ TriggerRun : "1:N executes"
+  TriggerRun ||--o{ Turn : "1:0..1 injects"
+  TriggerRun ||--o{ AgentSession : "1:0..1 creates"
+  SenderPool ||--o{ Sender : "N:M contains"
+  Sender ||--o{ Message : "1:N emits"
+  SenderPool ||--o{ Message : "1:N allocates"
+  Message ||--o{ AgentSession : "N:1 routes_reply"
+  Message ||--o{ Suppression : "N:1 checks"
+  Sender ||--o{ SecretRef : "1:0..1 authenticates"
+  Agent ||--o{ SecretRef : "1:0..1 authenticates"
+  Channel ||--o{ SecretRef : "1:0..1 authenticates"
+  WebhookEndpoint ||--o{ SecretRef : "1:1 verifies"
+  EventSubscription ||--o{ SecretRef : "1:1 signs"
+  Workspace ||--o{ EventSubscription : "1:N configures"
+  Workspace ||--o{ Event : "1:N emits"
+  Environment ||--o{ Event : "1:N scopes"
+  AgentSession ||--o{ Event : "1:N streams"
+  Turn ||--o{ Event : "1:N streams"
+  SupervisionPolicy ||--o{ Plugin : "N:M selects_notifier"
+  Workspace ||--o{ AuditLog : "1:N records"
+  Workspace ||--o{ UsageRecord : "1:N aggregates"
+  Workspace ||--o{ Quota : "1:1 limits"
+  Workspace ||--o{ ConfigGeneration : "1:N commits"
+  Environment ||--o{ ConfigGeneration : "1:N isolates"
+  Playbook ||--o{ PlaybookVersion : "1:N publishes"
+  PlaybookVersion ||--o{ PlaybookRun : "1:N executes"
+  PlaybookRun ||--o{ PlaybookItem : "1:N contains"
+  PlaybookItem ||--o{ Agent : "N:1 selects"
+  PlaybookItem ||--o{ AgentSession : "N:1 targets"
+  PlaybookItem ||--o{ Turn : "1:0..1 dispatches"
+  Workspace ||--o{ PlaybookRun : "1:N owns"
+  Environment ||--o{ PlaybookRun : "1:N isolates"

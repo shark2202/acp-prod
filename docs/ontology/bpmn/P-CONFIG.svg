@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2080" height="1070" viewBox="0 0 2080 1070" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#0f172a"/></marker><marker id="arrowFail" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#b91c1c"/></marker></defs>
+<rect width="2080" height="1070" fill="#ffffff"/>
+<text x="40" y="34" font-size="18" font-weight="600" fill="#0f172a">配置三面热更新</text>
+<text x="40" y="56" fill="#475569" font-size="11">P-CONFIG · control · 触发：文件变更（500ms 防抖）、PATCH/PUT /v1 资源、MCP 工具写入</text>
+<rect x="40" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="90" fill="#0f172a" font-weight="600" font-size="11">User</text>
+<rect x="260" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="270" y="90" fill="#0f172a" font-weight="600" font-size="11">CLI</text>
+<rect x="480" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="490" y="90" fill="#0f172a" font-weight="600" font-size="11">API</text>
+<rect x="700" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="710" y="90" fill="#0f172a" font-weight="600" font-size="11">MCPAdapter</text>
+<rect x="920" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="930" y="90" fill="#0f172a" font-weight="600" font-size="11">ConfigProvider</text>
+<rect x="1140" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1150" y="90" fill="#0f172a" font-weight="600" font-size="11">ConfigReconciler</text>
+<rect x="1360" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1370" y="90" fill="#0f172a" font-weight="600" font-size="11">ResourceStore</text>
+<rect x="1580" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1590" y="90" fill="#0f172a" font-weight="600" font-size="11">EventLog</text>
+<rect x="1800" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1810" y="90" fill="#0f172a" font-weight="600" font-size="11">SecretResolver</text>
+<circle cx="145.0" cy="132" r="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="145.0" y="112" text-anchor="middle" font-size="10" fill="#15803d">Start</text>
+<path d="M145.0,144 L145.0,162 L1015.0,162 L1015.0,180" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<g><rect x="920" y="180" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="930" y="200" font-weight="600" fill="#1e3a8a">F1 · ConfigProvider</text><text x="930" y="218" fill="#334155" font-size="11">从统一入口收取候选：file 监听/API 请求/MCP 调用；pr</text></g>
+<g><rect x="1140" y="280" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1150" y="300" font-weight="600" fill="#1e3a8a">F2 · ConfigReconciler</text><text x="1150" y="318" fill="#334155" font-size="11">解析+JSON Schema+语义+跨文件引用校验；任一非法整份拒绝</text></g>
+<g><rect x="1140" y="380" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1150" y="400" font-weight="600" fill="#1e3a8a">F3 · ConfigReconciler</text><text x="1150" y="418" fill="#334155" font-size="11">与当前资源逐 key diff；读 expected_generat</text></g>
+<g><rect x="1360" y="480" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1370" y="500" font-weight="600" fill="#1e3a8a">F4 · ResourceStore</text><text x="1370" y="518" fill="#334155" font-size="11">单事务更新资源行、generation++、领域事件与 outbox</text></g>
+<g><rect x="1140" y="580" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1150" y="600" font-weight="600" fill="#1e3a8a">F5 · ConfigReconciler</text><text x="1150" y="618" fill="#334155" font-size="11">发布 config.changed；worker 失效缓存；单机即时</text></g>
+<g><rect x="920" y="680" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="930" y="700" font-weight="600" fill="#1e3a8a">F6 · ConfigProvider</text><text x="930" y="718" fill="#334155" font-size="11">file provider 原子回写 applied.json；失败</text></g>
+<g><rect x="1140" y="780" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1150" y="800" font-weight="600" fill="#1e3a8a">F7 · ConfigReconciler</text><text x="1150" y="818" fill="#334155" font-size="11">安全点生效：只影响未来调度/reserve/评估，不撕裂进行中回合、</text></g>
+<g><rect x="480" y="880" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="900" font-weight="600" fill="#1e3a8a">F8 · API</text><text x="490" y="918" fill="#334155" font-size="11">GET config/status 暴露 provider/gene</text></g>
+<path d="M1015.0,234 L1015.0,257.0 L1235.0,257.0 L1235.0,280" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<line x1="1235.0" y1="334" x2="1235.0" y2="380" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1235.0,434 L1235.0,457.0 L1455.0,457.0 L1455.0,480" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1330,407.0 L1374,407.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="1390,407.0 1406,393.0 1422,407.0 1406,421.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="1430" y="403.0" fill="#b91c1c" font-size="10">CAS 不一致且非幂等</text><text x="1430" y="419.0" fill="#7f1d1d" font-size="10">409 config_conflict；两版都保留</text>
+<path d="M1455.0,534 L1455.0,557.0 L1235.0,557.0 L1235.0,580" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1235.0,634 L1235.0,657.0 L1015.0,657.0 L1015.0,680" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1015.0,734 L1015.0,757.0 L1235.0,757.0 L1235.0,780" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1110,707.0 L1154,707.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="1170,707.0 1186,693.0 1202,707.0 1186,721.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="1210" y="703.0" fill="#b91c1c" font-size="10">回写失败</text><text x="1210" y="719.0" fill="#7f1d1d" font-size="10">DB 已提交；标记 writeback_pending，不把陈旧文件</text>
+<path d="M1235.0,834 L1235.0,857.0 L575.0,857.0 L575.0,880" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+</svg>

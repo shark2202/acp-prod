@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="770" viewBox="0 0 1640 770" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#0f172a"/></marker><marker id="arrowFail" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#b91c1c"/></marker></defs>
+<rect width="1640" height="770" fill="#ffffff"/>
+<text x="40" y="34" font-size="18" font-weight="600" fill="#0f172a">权限审批</text>
+<text x="40" y="56" fill="#475569" font-size="11">P-APPROVAL · mechanism · 触发：agent 发 session/request_permission</text>
+<rect x="40" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="90" fill="#0f172a" font-weight="600" font-size="11">ACP Agent</text>
+<rect x="260" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="270" y="90" fill="#0f172a" font-weight="600" font-size="11">ApprovalService</text>
+<rect x="480" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="490" y="90" fill="#0f172a" font-weight="600" font-size="11">User</text>
+<rect x="700" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="710" y="90" fill="#0f172a" font-weight="600" font-size="11">API</text>
+<rect x="920" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="930" y="90" fill="#0f172a" font-weight="600" font-size="11">WS</text>
+<rect x="1140" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1150" y="90" fill="#0f172a" font-weight="600" font-size="11">Supervisor</text>
+<rect x="1360" y="72" width="210" height="638" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1370" y="90" fill="#0f172a" font-weight="600" font-size="11">EventLog</text>
+<circle cx="145.0" cy="132" r="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="145.0" y="112" text-anchor="middle" font-size="10" fill="#15803d">Start</text>
+<path d="M145.0,144 L145.0,162 L355.0,162 L355.0,180" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<g><rect x="260" y="180" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="200" font-weight="600" fill="#1e3a8a">A1 · ApprovalService</text><text x="270" y="218" fill="#334155" font-size="11">创建 Approval(kind=permission)，记录工具、</text></g>
+<g><rect x="260" y="280" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="300" font-weight="600" fill="#1e3a8a">A2 · ApprovalService</text><text x="270" y="318" fill="#334155" font-size="11">策略裁决：读类按 approve-reads 自动批准；写/执行进入</text></g>
+<g><rect x="480" y="380" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="400" font-weight="600" fill="#1e3a8a">A3 · User</text><text x="490" y="418" fill="#334155" font-size="11">经 API/WS/CLI 决定 allow/deny；可带 reme</text></g>
+<g><rect x="260" y="480" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="500" font-weight="600" fill="#1e3a8a">A4 · ApprovalService</text><text x="270" y="518" fill="#334155" font-size="11">超时默认 deny（5 min）；回合结束撤销未决；迟到批准不能授权</text></g>
+<g><rect x="1140" y="580" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1150" y="600" font-weight="600" fill="#1e3a8a">A5 · Supervisor</text><text x="1150" y="618" fill="#334155" font-size="11">把决定回给 agent：allow→工具继续；deny→拒绝；审批记</text></g>
+<line x1="355.0" y1="234" x2="355.0" y2="280" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M355.0,334 L355.0,357.0 L575.0,357.0 L575.0,380" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M575.0,434 L575.0,457.0 L355.0,457.0 L355.0,480" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M355.0,534 L355.0,557.0 L1235.0,557.0 L1235.0,580" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+</svg>

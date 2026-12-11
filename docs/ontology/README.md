@@ -57,10 +57,30 @@ modeling/ontology/process/{processes,state-machines}.yaml
 
 保留字（`type`、`state` 等）作字段名时加 `_` 后缀；`Event` 与产品类 `Event` 冲突，过程侧类型统一加 `P` 前缀。
 
+## ER 图与 BPMN 流程图
+
+由 `modeling/diagram_export.py` 从同一份 YAML 生成，不引入新的绘图依赖（纯 SVG，无 graphviz/mermaid-cli）：
+
+| 产物 | 内容 |
+| --- | --- |
+| `er/er.svg` | ER 图：37 个实体（含全部属性，`PK` 高亮）、60 条关系的基数与动词，2,340×2,420 |
+| `er/er.mmd` | Mermaid `erDiagram`，GitHub/GitLab 可直接渲染 |
+| `bpmn/<id>.bpmn` | BPMN 2.0 XML（池 + 泳道 `laneSet` + task + `exclusiveGateway` 失败分支 + `sequenceFlow`），可导入 bpmn.io / Camunda |
+| `bpmn/<id>.svg` | 同一流程的泳道视图：Start 圆点、任务框、失败菱形与文字、按 `next` 连的箭头（含跨泳道折线） |
+| `bpmn/index.md` | 17 个流程的 Mermaid flowchart 索引 |
+| `diagrams.html` | 一页放 ER 图 + 全部 BPMN 链接 |
+
+生成时自检：每份 BPMN 必须是良构 XML，且每条 `sequenceFlow` 的 `sourceRef`/`targetRef` 都能找到对应 id
+（改坏了会直接断言失败，实测把 `targetRef="Task_` 改成 `targetRef="Nope_` 会报 `Flow_P-SESSION_start.targetRef` 悬空）。
+
+限度：BPMN 的 `on_failure` 用「排他网关 + 结束事件」表达，没有画补偿事件/消息流；`trigger` 只写在
+`<startEvent>` 名称与流程标题里，没有建模成消息流（消息流属于跨池协作，本模型里没有第二个池）。
+
 ## 命令
 
 ```bash
 make ontology         # 重新生成 .onto + 全部 SVG（需要 onto 二进制，缺失时 SKIP）
+make diagrams         # 重新生成 ER 图 + BPMN（不依赖 onto 二进制）
 make ontology-check   # 生成物是否落后于 YAML + 模型是否合法（缺 onto 时只做前半段）
 onto query 'Workspace -> Environment' docs/ontology/acp.onto
 onto query 'PProcess -> PStep -> PEvent' docs/ontology/process.onto

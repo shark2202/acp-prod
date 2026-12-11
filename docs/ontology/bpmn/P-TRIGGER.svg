@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1420" height="970" viewBox="0 0 1420 970" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#0f172a"/></marker><marker id="arrowFail" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#b91c1c"/></marker></defs>
+<rect width="1420" height="970" fill="#ffffff"/>
+<text x="40" y="34" font-size="18" font-weight="600" fill="#0f172a">触发器调度与注入</text>
+<text x="40" y="56" fill="#475569" font-size="11">P-TRIGGER · mechanism · 触发：Scheduler 到点；或 POST /v1/triggers/{id}/run</text>
+<rect x="40" y="72" width="210" height="838" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="90" fill="#0f172a" font-weight="600" font-size="11">Scheduler</text>
+<rect x="260" y="72" width="210" height="838" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="270" y="90" fill="#0f172a" font-weight="600" font-size="11">ResourceStore</text>
+<rect x="480" y="72" width="210" height="838" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="490" y="90" fill="#0f172a" font-weight="600" font-size="11">TurnQueue</text>
+<rect x="700" y="72" width="210" height="838" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="710" y="90" fill="#0f172a" font-weight="600" font-size="11">Supervisor</text>
+<rect x="920" y="72" width="210" height="838" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="930" y="90" fill="#0f172a" font-weight="600" font-size="11">AgentAdapter</text>
+<rect x="1140" y="72" width="210" height="838" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1150" y="90" fill="#0f172a" font-weight="600" font-size="11">EventLog</text>
+<circle cx="145.0" cy="132" r="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="145.0" y="112" text-anchor="middle" font-size="10" fill="#15803d">Start</text>
+<path d="M145.0,144 L145.0,162 L135.0,162 L135.0,180" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<g><rect x="40" y="180" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="200" font-weight="600" fill="#1e3a8a">G1 · Scheduler</text><text x="50" y="218" fill="#334155" font-size="11">按 UTC 计算 next_run_at（cron/interval</text></g>
+<g><rect x="40" y="280" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="300" font-weight="600" fill="#1e3a8a">G2 · Scheduler</text><text x="50" y="318" fill="#334155" font-size="11">到点触发；按 concurrency=queue|skip|repl</text></g>
+<g><rect x="40" y="380" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="400" font-weight="600" fill="#1e3a8a">G3 · Scheduler</text><text x="50" y="418" fill="#334155" font-size="11">渲染 prompt_template（仅字符串替换）；组装 payl</text></g>
+<g><rect x="480" y="480" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="500" font-weight="600" fill="#1e3a8a">G4 · TurnQueue</text><text x="490" y="518" fill="#334155" font-size="11">target=session 向既有会话注入回合；target=ep</text></g>
+<g><rect x="260" y="580" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="600" font-weight="600" fill="#1e3a8a">G5 · ResourceStore</text><text x="270" y="618" fill="#334155" font-size="11">写 TriggerRun 与 state（last_run_at/r</text></g>
+<g><rect x="40" y="680" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="700" font-weight="600" fill="#1e3a8a">G6 · Scheduler</text><text x="50" y="718" fill="#334155" font-size="11">错过策略：skip / run_once / run_all（at/</text></g>
+<g><rect x="40" y="780" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="800" font-weight="600" fill="#1e3a8a">G7 · Scheduler</text><text x="50" y="818" fill="#334155" font-size="11">达到 max_runs/expires_at 自动停用；agent </text></g>
+<line x1="135.0" y1="234" x2="135.0" y2="280" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<line x1="135.0" y1="334" x2="135.0" y2="380" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M230,307.0 L274,307.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="290,307.0 306,293.0 322,307.0 306,321.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="330" y="303.0" fill="#b91c1c" font-size="10">concurrency=skip 且会话忙</text><text x="330" y="319.0" fill="#7f1d1d" font-size="10">记录 skipped，不产生第二个回合</text>
+<path d="M135.0,434 L135.0,457.0 L575.0,457.0 L575.0,480" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M575.0,534 L575.0,557.0 L355.0,557.0 L355.0,580" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M670,507.0 L714,507.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="730,507.0 746,493.0 762,507.0 746,521.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="770" y="503.0" fill="#b91c1c" font-size="10">ephemeral session/new 或握手失败</text><text x="770" y="519.0" fill="#7f1d1d" font-size="10">本次 failed，记录 last_error；不 resume</text>
+<path d="M355.0,634 L355.0,657.0 L135.0,657.0 L135.0,680" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<line x1="135.0" y1="734" x2="135.0" y2="780" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+</svg>

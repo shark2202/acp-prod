@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-MCP">
+  <process id="Process_P-MCP" name="MCP 自服务" isExecutable="false">
+  <laneSet id="LaneSet_P-MCP">
+    <lane id="Lane_P-MCP_1" name="AgentSession">
+      <flowNodeRef>Start_P-MCP</flowNodeRef>
+      <flowNodeRef>Task_P-MCP_Q1</flowNodeRef>
+      <flowNodeRef>Gateway_P-MCP_Q1_1</flowNodeRef>
+      <flowNodeRef>Error_P-MCP_Q1_1</flowNodeRef>
+      <flowNodeRef>End_P-MCP</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-MCP_2" name="MCPAdapter">
+      <flowNodeRef>Task_P-MCP_Q2</flowNodeRef>
+      <flowNodeRef>Task_P-MCP_Q3</flowNodeRef>
+      <flowNodeRef>Task_P-MCP_Q5</flowNodeRef>
+      <flowNodeRef>Gateway_P-MCP_Q5_1</flowNodeRef>
+      <flowNodeRef>Error_P-MCP_Q5_1</flowNodeRef>
+      <flowNodeRef>Task_P-MCP_Q7</flowNodeRef>
+      <flowNodeRef>Task_P-MCP_Q8</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-MCP_3" name="API">
+    </lane>
+    <lane id="Lane_P-MCP_4" name="ApprovalService">
+      <flowNodeRef>Task_P-MCP_Q6</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-MCP_5" name="ResourceStore">
+    </lane>
+    <lane id="Lane_P-MCP_6" name="AuthService">
+      <flowNodeRef>Task_P-MCP_Q4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-MCP_7" name="EventLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-MCP" name="触发">
+    <outgoing>Flow_P-MCP_start</outgoing>
+  </startEvent>
+  <task id="Task_P-MCP_Q1" name="Q1 session/new 时经 mcpServers 注入 acp_prod；下发 scoped token（默认 mcp">
+    <incoming>Flow_P-MCP_in_Q1</incoming>
+    <outgoing>Flow_P-MCP_Q1_Q2</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-MCP_Q1_1" name="MCP server 连接/握手失败"/>
+  <endEvent id="Error_P-MCP_Q1_1" name="不阻塞会话；记录事件并允许会话继续"/>
+  <task id="Task_P-MCP_Q2" name="Q2 acp_whoami 返回 principal/workspace/env/scopes；不含 token">
+    <incoming>Flow_P-MCP_in_Q2</incoming>
+    <outgoing>Flow_P-MCP_Q2_Q3</outgoing>
+  </task>
+  <task id="Task_P-MCP_Q3" name="Q3 工具目录由 OpenAPI 生成（acp_*），参数/scope/风险一致；surface=mcp 审计">
+    <incoming>Flow_P-MCP_in_Q3</incoming>
+    <outgoing>Flow_P-MCP_Q3_Q4</outgoing>
+  </task>
+  <task id="Task_P-MCP_Q4" name="Q4 scope 门控：self/operator/admin；不足 403；acp_escalation_reply 不存在">
+    <incoming>Flow_P-MCP_in_Q4</incoming>
+    <outgoing>Flow_P-MCP_Q4_Q5</outgoing>
+  </task>
+  <task id="Task_P-MCP_Q5" name="Q5 自建 trigger/webhook endpoint；服务端填 max_runs/expires_at，连续自触达预算">
+    <incoming>Flow_P-MCP_in_Q5</incoming>
+    <outgoing>Flow_P-MCP_Q5_Q6</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-MCP_Q5_1" name="mcp:self 尝试发消息/建发件器/改监督策略"/>
+  <endEvent id="Error_P-MCP_Q5_1" name="403；不落资源"/>
+  <task id="Task_P-MCP_Q6" name="Q6 高风险动作（如 supervision_set、高风险管理）进入 Approval；agent 不能自批">
+    <incoming>Flow_P-MCP_in_Q6</incoming>
+    <outgoing>Flow_P-MCP_Q6_Q7</outgoing>
+  </task>
+  <task id="Task_P-MCP_Q7" name="Q7 acp_session_complete 只作用于本会话；越权 404；回合内声明按 pending 规则应用">
+    <incoming>Flow_P-MCP_in_Q7</incoming>
+    <outgoing>Flow_P-MCP_Q7_Q8</outgoing>
+  </task>
+  <task id="Task_P-MCP_Q8" name="Q8 结果有界、脱敏、提示注入安全；限流降级只读；不返回 secret/内部路径/跨租户数据">
+    <incoming>Flow_P-MCP_in_Q8</incoming>
+  </task>
+  <endEvent id="End_P-MCP" name="完成"/>
+  <sequenceFlow id="Flow_P-MCP_start" sourceRef="Start_P-MCP" targetRef="Task_P-MCP_Q1"/>
+  <sequenceFlow id="Flow_P-MCP_Q1_Q2" sourceRef="Task_P-MCP_Q1" targetRef="Task_P-MCP_Q2"/>
+  <sequenceFlow id="Flow_P-MCP_g1" sourceRef="Task_P-MCP_Q1" targetRef="Gateway_P-MCP_Q1_1"/>
+  <sequenceFlow id="Flow_P-MCP_e1" sourceRef="Gateway_P-MCP_Q1_1" targetRef="Error_P-MCP_Q1_1"/>
+  <sequenceFlow id="Flow_P-MCP_Q2_Q3" sourceRef="Task_P-MCP_Q2" targetRef="Task_P-MCP_Q3"/>
+  <sequenceFlow id="Flow_P-MCP_Q3_Q4" sourceRef="Task_P-MCP_Q3" targetRef="Task_P-MCP_Q4"/>
+  <sequenceFlow id="Flow_P-MCP_Q4_Q5" sourceRef="Task_P-MCP_Q4" targetRef="Task_P-MCP_Q5"/>
+  <sequenceFlow id="Flow_P-MCP_Q5_Q6" sourceRef="Task_P-MCP_Q5" targetRef="Task_P-MCP_Q6"/>
+  <sequenceFlow id="Flow_P-MCP_g1" sourceRef="Task_P-MCP_Q5" targetRef="Gateway_P-MCP_Q5_1"/>
+  <sequenceFlow id="Flow_P-MCP_e1" sourceRef="Gateway_P-MCP_Q5_1" targetRef="Error_P-MCP_Q5_1"/>
+  <sequenceFlow id="Flow_P-MCP_Q6_Q7" sourceRef="Task_P-MCP_Q6" targetRef="Task_P-MCP_Q7"/>
+  <sequenceFlow id="Flow_P-MCP_Q7_Q8" sourceRef="Task_P-MCP_Q7" targetRef="Task_P-MCP_Q8"/>
+  </process>
+</definitions>

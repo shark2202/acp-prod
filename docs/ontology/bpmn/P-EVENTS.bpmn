@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-EVENTS">
+  <process id="Process_P-EVENTS" name="事件流、续传与订阅" isExecutable="false">
+  <laneSet id="LaneSet_P-EVENTS">
+    <lane id="Lane_P-EVENTS_1" name="EventLog">
+      <flowNodeRef>Start_P-EVENTS</flowNodeRef>
+      <flowNodeRef>Task_P-EVENTS_V1</flowNodeRef>
+      <flowNodeRef>End_P-EVENTS</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-EVENTS_2" name="EventBus">
+      <flowNodeRef>Task_P-EVENTS_V2</flowNodeRef>
+      <flowNodeRef>Task_P-EVENTS_V4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-EVENTS_3" name="WS">
+      <flowNodeRef>Task_P-EVENTS_V3</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-EVENTS_4" name="SSE">
+    </lane>
+    <lane id="Lane_P-EVENTS_5" name="EventSubscription">
+    </lane>
+    <lane id="Lane_P-EVENTS_6" name="Outbox">
+      <flowNodeRef>Task_P-EVENTS_V5</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-EVENTS_7" name="ResourceStore">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-EVENTS" name="触发">
+    <outgoing>Flow_P-EVENTS_start</outgoing>
+  </startEvent>
+  <task id="Task_P-EVENTS_V1" name="V1 事件追加写，workspace 内 seq 单调；写 outbox">
+    <incoming>Flow_P-EVENTS_in_V1</incoming>
+    <outgoing>Flow_P-EVENTS_V1_V2</outgoing>
+  </task>
+  <task id="Task_P-EVENTS_V2" name="V2 WS 双向主通道 / SSE 单向降级；按类型前缀、会话、debug 权限过滤">
+    <incoming>Flow_P-EVENTS_in_V2</incoming>
+    <outgoing>Flow_P-EVENTS_V2_V3</outgoing>
+  </task>
+  <task id="Task_P-EVENTS_V3" name="V3 ack + resume_from 续传；SSE 用 Last-Event-ID；超出窗口返回 resync">
+    <incoming>Flow_P-EVENTS_in_V3</incoming>
+    <outgoing>Flow_P-EVENTS_V3_V4</outgoing>
+  </task>
+  <task id="Task_P-EVENTS_V4" name="V4 每连接/会话/客户端有界缓冲；溢出显式 lag/resync，绝不阻塞写者">
+    <incoming>Flow_P-EVENTS_in_V4</incoming>
+    <outgoing>Flow_P-EVENTS_V4_V5</outgoing>
+  </task>
+  <task id="Task_P-EVENTS_V5" name="V5 客户订阅 HMAC 投递；失败退出重试，连续失败进死信，可 replay">
+    <incoming>Flow_P-EVENTS_in_V5</incoming>
+  </task>
+  <endEvent id="End_P-EVENTS" name="完成"/>
+  <sequenceFlow id="Flow_P-EVENTS_start" sourceRef="Start_P-EVENTS" targetRef="Task_P-EVENTS_V1"/>
+  <sequenceFlow id="Flow_P-EVENTS_V1_V2" sourceRef="Task_P-EVENTS_V1" targetRef="Task_P-EVENTS_V2"/>
+  <sequenceFlow id="Flow_P-EVENTS_V2_V3" sourceRef="Task_P-EVENTS_V2" targetRef="Task_P-EVENTS_V3"/>
+  <sequenceFlow id="Flow_P-EVENTS_V3_V4" sourceRef="Task_P-EVENTS_V3" targetRef="Task_P-EVENTS_V4"/>
+  <sequenceFlow id="Flow_P-EVENTS_V4_V5" sourceRef="Task_P-EVENTS_V4" targetRef="Task_P-EVENTS_V5"/>
+  </process>
+</definitions>

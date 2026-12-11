@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1860" height="1070" viewBox="0 0 1860 1070" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#0f172a"/></marker><marker id="arrowFail" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#b91c1c"/></marker></defs>
+<rect width="1860" height="1070" fill="#ffffff"/>
+<text x="40" y="34" font-size="18" font-weight="600" fill="#0f172a">回合执行管线（单执行原语）</text>
+<text x="40" y="56" fill="#475569" font-size="11">P-TURN · core · 触发：POST /v1/sessions/{id}/turns，或内部机制等价入队</text>
+<rect x="40" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="90" fill="#0f172a" font-weight="600" font-size="11">User</text>
+<rect x="260" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="270" y="90" fill="#0f172a" font-weight="600" font-size="11">API</text>
+<rect x="480" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="490" y="90" fill="#0f172a" font-weight="600" font-size="11">TurnQueue</text>
+<rect x="700" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="710" y="90" fill="#0f172a" font-weight="600" font-size="11">Supervisor</text>
+<rect x="920" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="930" y="90" fill="#0f172a" font-weight="600" font-size="11">ACP Agent</text>
+<rect x="1140" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1150" y="90" fill="#0f172a" font-weight="600" font-size="11">ApprovalService</text>
+<rect x="1360" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1370" y="90" fill="#0f172a" font-weight="600" font-size="11">EventLog</text>
+<rect x="1580" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1590" y="90" fill="#0f172a" font-weight="600" font-size="11">ResourceStore</text>
+<circle cx="145.0" cy="132" r="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="145.0" y="112" text-anchor="middle" font-size="10" fill="#15803d">Start</text>
+<path d="M145.0,144 L145.0,162 L355.0,162 L355.0,180" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<g><rect x="260" y="180" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="200" font-weight="600" fill="#1e3a8a">T1 · API</text><text x="270" y="218" fill="#334155" font-size="11">鉴权；按 (session_id, idempotency_key)</text></g>
+<g><rect x="1580" y="280" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1590" y="300" font-weight="600" fill="#1e3a8a">T2 · ResourceStore</text><text x="1590" y="318" fill="#334155" font-size="11">INSERT turn(status=queued) + outbo</text></g>
+<g><rect x="480" y="380" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="400" font-weight="600" fill="#1e3a8a">T3 · TurnQueue</text><text x="490" y="418" fill="#334155" font-size="11">Supervisor 按 FIFO 领取 queued 回合；保证每</text></g>
+<g><rect x="700" y="480" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="710" y="500" font-weight="600" fill="#1e3a8a">T4 · Supervisor</text><text x="710" y="518" fill="#334155" font-size="11">向 agent 发 session/prompt；记录首内容增量计时</text></g>
+<g><rect x="920" y="580" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="930" y="600" font-weight="600" fill="#1e3a8a">T5 · ACP Agent</text><text x="930" y="618" fill="#334155" font-size="11">产出 session/update（text/thought/too</text></g>
+<g><rect x="1140" y="680" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1150" y="700" font-weight="600" fill="#1e3a8a">T6 · ApprovalService</text><text x="1150" y="718" fill="#334155" font-size="11">收到 session/request_permission 时创建 </text></g>
+<g><rect x="700" y="780" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="710" y="800" font-weight="600" fill="#1e3a8a">T7 · Supervisor</text><text x="710" y="818" fill="#334155" font-size="11">prompt response 到达：按 stopReason / </text></g>
+<g><rect x="480" y="880" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="900" font-weight="600" fill="#1e3a8a">T8 · TurnQueue</text><text x="490" y="918" fill="#334155" font-size="11">释放活跃槽；领取下一条 queued 回合；队列保留其余条目</text></g>
+<path d="M355.0,234 L355.0,257.0 L1675.0,257.0 L1675.0,280" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M450,207.0 L494,207.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="510,207.0 526,193.0 542,207.0 526,221.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="550" y="203.0" fill="#b91c1c" font-size="10">队列满</text><text x="550" y="219.0" fill="#7f1d1d" font-size="10">429 queue_full</text>
+<path d="M450,207.0 L494,207.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="510,207.0 526,193.0 542,207.0 526,221.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="550" y="203.0" fill="#b91c1c" font-size="10">相同幂等键不同 body</text><text x="550" y="219.0" fill="#7f1d1d" font-size="10">409 idempotency_conflict</text>
+<path d="M1675.0,334 L1675.0,357.0 L575.0,357.0 L575.0,380" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M575.0,434 L575.0,457.0 L795.0,457.0 L795.0,480" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M795.0,534 L795.0,557.0 L1015.0,557.0 L1015.0,580" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1015.0,634 L1015.0,657.0 L1235.0,657.0 L1235.0,680" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1015.0,634 L1015.0,657.0 L795.0,657.0 L795.0,780" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1235.0,734 L1235.0,757.0 L1015.0,757.0 L1015.0,580" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M795.0,834 L795.0,857.0 L575.0,857.0 L575.0,880" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M890,807.0 L934,807.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="950,807.0 966,793.0 982,807.0 966,821.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="990" y="803.0" fill="#b91c1c" font-size="10">turn_timeout（默认 30 min）</text><text x="990" y="819.0" fill="#7f1d1d" font-size="10">session/cancel；cancel_grace 后杀进程组；</text>
+<path d="M890,807.0 L934,807.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="950,807.0 966,793.0 982,807.0 966,821.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="990" y="803.0" fill="#b91c1c" font-size="10">agent 崩溃</text><text x="990" y="819.0" fill="#7f1d1d" font-size="10">回合 failed；会话 failed；退避重试后下次输入 resu</text>
+<line x1="575.0" y1="934" x2="575.0" y2="380" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+</svg>

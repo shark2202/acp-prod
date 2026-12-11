@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-RESUME">
+  <process id="Process_P-RESUME" name="会话回收与恢复" isExecutable="false">
+  <laneSet id="LaneSet_P-RESUME">
+    <lane id="Lane_P-RESUME_1" name="Supervisor">
+      <flowNodeRef>Start_P-RESUME</flowNodeRef>
+      <flowNodeRef>Task_P-RESUME_R1</flowNodeRef>
+      <flowNodeRef>Task_P-RESUME_R3</flowNodeRef>
+      <flowNodeRef>Task_P-RESUME_R5</flowNodeRef>
+      <flowNodeRef>Task_P-RESUME_R6</flowNodeRef>
+      <flowNodeRef>End_P-RESUME</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-RESUME_2" name="ResourceStore">
+      <flowNodeRef>Task_P-RESUME_R2</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-RESUME_3" name="AgentAdapter">
+      <flowNodeRef>Task_P-RESUME_R4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-RESUME_4" name="ACP Agent">
+    </lane>
+    <lane id="Lane_P-RESUME_5" name="EventLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-RESUME" name="触发">
+    <outgoing>Flow_P-RESUME_start</outgoing>
+  </startEvent>
+  <task id="Task_P-RESUME_R1" name="R1 按 idle_ttl（默认 15 min）、max_lifetime（12 h）或 LRU 结束 agent 进程">
+    <incoming>Flow_P-RESUME_in_R1</incoming>
+    <outgoing>Flow_P-RESUME_R1_R2</outgoing>
+  </task>
+  <task id="Task_P-RESUME_R2" name="R2 保留会话记录、事件、升级、绑定与触发器；状态置 suspended">
+    <incoming>Flow_P-RESUME_in_R2</incoming>
+    <outgoing>Flow_P-RESUME_R2_R3</outgoing>
+  </task>
+  <task id="Task_P-RESUME_R3" name="R3 收到新输入：状态回 provisioning，准备恢复">
+    <incoming>Flow_P-RESUME_in_R3</incoming>
+    <outgoing>Flow_P-RESUME_R3_R4</outgoing>
+  </task>
+  <task id="Task_P-RESUME_R4" name="R4 优先 session/resume（v1/v2）；仅不支持时回退 v1 session/load">
+    <incoming>Flow_P-RESUME_in_R4</incoming>
+    <outgoing>Flow_P-RESUME_R4_R5</outgoing>
+  </task>
+  <task id="Task_P-RESUME_R5" name="R5 恢复成功进入 idle/running；重建 MCP 连接">
+    <incoming>Flow_P-RESUME_in_R5</incoming>
+    <outgoing>Flow_P-RESUME_R5_R6</outgoing>
+  </task>
+  <task id="Task_P-RESUME_R6" name="R6 resume/load 都不可用：明确失败，不静默新建『看起来一样』的会话">
+    <incoming>Flow_P-RESUME_in_R6</incoming>
+  </task>
+  <endEvent id="End_P-RESUME" name="完成"/>
+  <sequenceFlow id="Flow_P-RESUME_start" sourceRef="Start_P-RESUME" targetRef="Task_P-RESUME_R1"/>
+  <sequenceFlow id="Flow_P-RESUME_R1_R2" sourceRef="Task_P-RESUME_R1" targetRef="Task_P-RESUME_R2"/>
+  <sequenceFlow id="Flow_P-RESUME_R2_R3" sourceRef="Task_P-RESUME_R2" targetRef="Task_P-RESUME_R3"/>
+  <sequenceFlow id="Flow_P-RESUME_R3_R4" sourceRef="Task_P-RESUME_R3" targetRef="Task_P-RESUME_R4"/>
+  <sequenceFlow id="Flow_P-RESUME_R4_R5" sourceRef="Task_P-RESUME_R4" targetRef="Task_P-RESUME_R5"/>
+  <sequenceFlow id="Flow_P-RESUME_R5_R6" sourceRef="Task_P-RESUME_R5" targetRef="Task_P-RESUME_R6"/>
+  </process>
+</definitions>

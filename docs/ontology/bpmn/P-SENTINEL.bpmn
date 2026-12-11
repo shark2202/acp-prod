@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-SENTINEL">
+  <process id="Process_P-SENTINEL" name="监督评估、升级与回复" isExecutable="false">
+  <laneSet id="LaneSet_P-SENTINEL">
+    <lane id="Lane_P-SENTINEL_1" name="SentinelEvaluator">
+      <flowNodeRef>Start_P-SENTINEL</flowNodeRef>
+      <flowNodeRef>Task_P-SENTINEL_E1</flowNodeRef>
+      <flowNodeRef>Task_P-SENTINEL_E2</flowNodeRef>
+      <flowNodeRef>Task_P-SENTINEL_E3</flowNodeRef>
+      <flowNodeRef>Task_P-SENTINEL_E4</flowNodeRef>
+      <flowNodeRef>Gateway_P-SENTINEL_E4_1</flowNodeRef>
+      <flowNodeRef>Error_P-SENTINEL_E4_1</flowNodeRef>
+      <flowNodeRef>Task_P-SENTINEL_E5</flowNodeRef>
+      <flowNodeRef>Task_P-SENTINEL_E6</flowNodeRef>
+      <flowNodeRef>Task_P-SENTINEL_E10</flowNodeRef>
+      <flowNodeRef>End_P-SENTINEL</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SENTINEL_2" name="Supervisor">
+      <flowNodeRef>Task_P-SENTINEL_E9</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SENTINEL_3" name="Escalation">
+    </lane>
+    <lane id="Lane_P-SENTINEL_4" name="Notifier">
+      <flowNodeRef>Task_P-SENTINEL_E7</flowNodeRef>
+      <flowNodeRef>Gateway_P-SENTINEL_E7_1</flowNodeRef>
+      <flowNodeRef>Error_P-SENTINEL_E7_1</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SENTINEL_5" name="ApprovalService">
+    </lane>
+    <lane id="Lane_P-SENTINEL_6" name="ChannelHost">
+      <flowNodeRef>Task_P-SENTINEL_E8</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SENTINEL_7" name="Sender">
+    </lane>
+    <lane id="Lane_P-SENTINEL_8" name="EventLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-SENTINEL" name="触发">
+    <outgoing>Flow_P-SENTINEL_start</outgoing>
+  </startEvent>
+  <task id="Task_P-SENTINEL_E1" name="E1 选取候选会话；completed_at 非空或 enabled=false 直接 NOOP">
+    <incoming>Flow_P-SENTINEL_in_E1</incoming>
+    <outgoing>Flow_P-SENTINEL_E1_E2</outgoing>
+  </task>
+  <task id="Task_P-SENTINEL_E2" name="E2 确定性命中：硬阻塞→BLOCKED；nudge_count ≥ max_nudges→STUCK；不调 LLM">
+    <incoming>Flow_P-SENTINEL_in_E2</incoming>
+    <outgoing>Flow_P-SENTINEL_E2_E3</outgoing>
+  </task>
+  <task id="Task_P-SENTINEL_E3" name="E3 按 wait_reason 分流：ask_user→question；permission→permission；cha">
+    <incoming>Flow_P-SENTINEL_in_E3</incoming>
+    <outgoing>Flow_P-SENTINEL_E3_E4</outgoing>
+  </task>
+  <task id="Task_P-SENTINEL_E4" name="E4 仅模糊停车调分类器：严格 JSON continue|needs_human|errored；done 视为未知→err">
+    <incoming>Flow_P-SENTINEL_in_E4</incoming>
+    <outgoing>Flow_P-SENTINEL_E4_E5</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-SENTINEL_E4_1" name="分类器坏 JSON/异常/限速"/>
+  <endEvent id="Error_P-SENTINEL_E4_1" name="errored：不动作、记指标；确定性路径仍工作"/>
+  <task id="Task_P-SENTINEL_E5" name="E5 动作选择：continue→nudge（若启用）；needs_human/blocker→escalate；errore">
+    <incoming>Flow_P-SENTINEL_in_E5</incoming>
+    <outgoing>Flow_P-SENTINEL_E5_E6</outgoing>
+  </task>
+  <task id="Task_P-SENTINEL_E6" name="E6 创建 Escalation（同会话最多一个 open）；新升级把旧 open 置 superseded">
+    <incoming>Flow_P-SENTINEL_in_E6</incoming>
+    <outgoing>Flow_P-SENTINEL_E6_E7</outgoing>
+  </task>
+  <task id="Task_P-SENTINEL_E7" name="E7 按 notify_order（inbox/callback/email/channel）投递；至少一个成功→awaiti">
+    <incoming>Flow_P-SENTINEL_in_E7</incoming>
+    <outgoing>Flow_P-SENTINEL_E7_E8</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-SENTINEL_E7_1" name="全部通知失败"/>
+  <endEvent id="Error_P-SENTINEL_E7_1" name="升级仍 open；退避重试，不回滚"/>
+  <task id="Task_P-SENTINEL_E8" name="E8 回复解析 token→唯一 open→thread→丢弃；allowlist 校验；去除引用内容">
+    <incoming>Flow_P-SENTINEL_in_E8</incoming>
+    <outgoing>Flow_P-SENTINEL_E8_E9</outgoing>
+  </task>
+  <task id="Task_P-SENTINEL_E9" name="E9 回复作为新回合注入（source=supervision_reply）；会话已回收则 resume，失败明确报错">
+    <incoming>Flow_P-SENTINEL_in_E9</incoming>
+    <outgoing>Flow_P-SENTINEL_E9_E10</outgoing>
+  </task>
+  <task id="Task_P-SENTINEL_E10" name="E10 升级终态：resolved/expired/cancelled；通知失败不改变升级状态">
+    <incoming>Flow_P-SENTINEL_in_E10</incoming>
+  </task>
+  <endEvent id="End_P-SENTINEL" name="完成"/>
+  <sequenceFlow id="Flow_P-SENTINEL_start" sourceRef="Start_P-SENTINEL" targetRef="Task_P-SENTINEL_E1"/>
+  <sequenceFlow id="Flow_P-SENTINEL_E1_E2" sourceRef="Task_P-SENTINEL_E1" targetRef="Task_P-SENTINEL_E2"/>
+  <sequenceFlow id="Flow_P-SENTINEL_E2_E3" sourceRef="Task_P-SENTINEL_E2" targetRef="Task_P-SENTINEL_E3"/>
+  <sequenceFlow id="Flow_P-SENTINEL_E3_E4" sourceRef="Task_P-SENTINEL_E3" targetRef="Task_P-SENTINEL_E4"/>
+  <sequenceFlow id="Flow_P-SENTINEL_E4_E5" sourceRef="Task_P-SENTINEL_E4" targetRef="Task_P-SENTINEL_E5"/>
+  <sequenceFlow id="Flow_P-SENTINEL_g1" sourceRef="Task_P-SENTINEL_E4" targetRef="Gateway_P-SENTINEL_E4_1"/>
+  <sequenceFlow id="Flow_P-SENTINEL_e1" sourceRef="Gateway_P-SENTINEL_E4_1" targetRef="Error_P-SENTINEL_E4_1"/>
+  <sequenceFlow id="Flow_P-SENTINEL_E5_E6" sourceRef="Task_P-SENTINEL_E5" targetRef="Task_P-SENTINEL_E6"/>
+  <sequenceFlow id="Flow_P-SENTINEL_E6_E7" sourceRef="Task_P-SENTINEL_E6" targetRef="Task_P-SENTINEL_E7"/>
+  <sequenceFlow id="Flow_P-SENTINEL_E7_E8" sourceRef="Task_P-SENTINEL_E7" targetRef="Task_P-SENTINEL_E8"/>
+  <sequenceFlow id="Flow_P-SENTINEL_g1" sourceRef="Task_P-SENTINEL_E7" targetRef="Gateway_P-SENTINEL_E7_1"/>
+  <sequenceFlow id="Flow_P-SENTINEL_e1" sourceRef="Gateway_P-SENTINEL_E7_1" targetRef="Error_P-SENTINEL_E7_1"/>
+  <sequenceFlow id="Flow_P-SENTINEL_E8_E9" sourceRef="Task_P-SENTINEL_E8" targetRef="Task_P-SENTINEL_E9"/>
+  <sequenceFlow id="Flow_P-SENTINEL_E9_E10" sourceRef="Task_P-SENTINEL_E9" targetRef="Task_P-SENTINEL_E10"/>
+  </process>
+</definitions>

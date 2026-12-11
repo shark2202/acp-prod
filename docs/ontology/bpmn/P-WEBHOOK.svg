@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1170" viewBox="0 0 1200 1170" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#0f172a"/></marker><marker id="arrowFail" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#b91c1c"/></marker></defs>
+<rect width="1200" height="1170" fill="#ffffff"/>
+<text x="40" y="34" font-size="18" font-weight="600" fill="#0f172a">Webhook 入站与匹配</text>
+<text x="40" y="56" fill="#475569" font-size="11">P-WEBHOOK · mechanism · 触发：POST /hooks/{endpoint_key}</text>
+<rect x="40" y="72" width="210" height="1038" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="90" fill="#0f172a" font-weight="600" font-size="11">WebhookIngress</text>
+<rect x="260" y="72" width="210" height="1038" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="270" y="90" fill="#0f172a" font-weight="600" font-size="11">ResourceStore</text>
+<rect x="480" y="72" width="210" height="1038" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="490" y="90" fill="#0f172a" font-weight="600" font-size="11">WebhookMatcher</text>
+<rect x="700" y="72" width="210" height="1038" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="710" y="90" fill="#0f172a" font-weight="600" font-size="11">TurnQueue</text>
+<rect x="920" y="72" width="210" height="1038" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="930" y="90" fill="#0f172a" font-weight="600" font-size="11">EventLog</text>
+<circle cx="145.0" cy="132" r="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="145.0" y="112" text-anchor="middle" font-size="10" fill="#15803d">Start</text>
+<path d="M145.0,144 L145.0,162 L135.0,162 L135.0,180" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<g><rect x="40" y="180" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="200" font-weight="600" fill="#1e3a8a">W1 · WebhookIngress</text><text x="50" y="218" fill="#334155" font-size="11">限流、方法校验、body 上限检查；超限快速拒绝</text></g>
+<g><rect x="40" y="280" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="300" font-weight="600" fill="#1e3a8a">W2 · WebhookIngress</text><text x="50" y="318" fill="#334155" font-size="11">校验时间戳在 ±5 min 窗口</text></g>
+<g><rect x="40" y="380" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="400" font-weight="600" fill="#1e3a8a">W3 · WebhookIngress</text><text x="50" y="418" fill="#334155" font-size="11">HMAC-SHA256 常量时间比较；失败 401</text></g>
+<g><rect x="40" y="480" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="500" font-weight="600" fill="#1e3a8a">W4 · WebhookIngress</text><text x="50" y="518" fill="#334155" font-size="11">去重键优先级 X-ACP-Delivery &gt; Idempot</text></g>
+<g><rect x="260" y="580" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="600" font-weight="600" fill="#1e3a8a">W5 · ResourceStore</text><text x="270" y="618" fill="#334155" font-size="11">持久化 WebhookDelivery（request 摘要 + 原</text></g>
+<g><rect x="480" y="680" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="700" font-weight="600" fill="#1e3a8a">W6 · WebhookMatcher</text><text x="490" y="718" fill="#334155" font-size="11">按 endpoint+method+JSONPath 条件匹配多个触</text></g>
+<g><rect x="700" y="780" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="710" y="800" font-weight="600" fill="#1e3a8a">W7 · TurnQueue</text><text x="710" y="818" fill="#334155" font-size="11">为每个匹配触发器注入回合（P-TURN）；单 endpoint 可扇</text></g>
+<g><rect x="40" y="880" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="900" font-weight="600" fill="#1e3a8a">W8 · WebhookIngress</text><text x="50" y="918" fill="#334155" font-size="11">返回 202 accepted + delivery 状态；ingr</text></g>
+<g><rect x="480" y="980" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="490" y="1000" font-weight="600" fill="#1e3a8a">W9 · WebhookMatcher</text><text x="490" y="1018" fill="#334155" font-size="11">人工重放：重新匹配并注入，不重新验签；新 run_id 沿用 del</text></g>
+<line x1="135.0" y1="234" x2="135.0" y2="280" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M230,207.0 L274,207.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="290,207.0 306,193.0 322,207.0 306,221.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="330" y="203.0" fill="#b91c1c" font-size="10">超限/方法不允许</text><text x="330" y="219.0" fill="#7f1d1d" font-size="10">413/405/429；不持久化 delivery</text>
+<line x1="135.0" y1="334" x2="135.0" y2="380" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<line x1="135.0" y1="434" x2="135.0" y2="480" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M230,407.0 L274,407.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="290,407.0 306,393.0 322,407.0 306,421.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="330" y="403.0" fill="#b91c1c" font-size="10">错签/过期</text><text x="330" y="419.0" fill="#7f1d1d" font-size="10">401；记录 rejected</text>
+<path d="M135.0,534 L135.0,557.0 L355.0,557.0 L355.0,580" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M355.0,634 L355.0,657.0 L575.0,657.0 L575.0,680" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M575.0,734 L575.0,757.0 L795.0,757.0 L795.0,780" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M795.0,834 L795.0,857.0 L135.0,857.0 L135.0,880" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M135.0,934 L135.0,957.0 L575.0,957.0 L575.0,980" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+</svg>

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-CONFIG">
+  <process id="Process_P-CONFIG" name="配置三面热更新" isExecutable="false">
+  <laneSet id="LaneSet_P-CONFIG">
+    <lane id="Lane_P-CONFIG_1" name="User">
+      <flowNodeRef>Start_P-CONFIG</flowNodeRef>
+      <flowNodeRef>End_P-CONFIG</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-CONFIG_2" name="CLI">
+    </lane>
+    <lane id="Lane_P-CONFIG_3" name="API">
+      <flowNodeRef>Task_P-CONFIG_F8</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-CONFIG_4" name="MCPAdapter">
+    </lane>
+    <lane id="Lane_P-CONFIG_5" name="ConfigProvider">
+      <flowNodeRef>Task_P-CONFIG_F1</flowNodeRef>
+      <flowNodeRef>Task_P-CONFIG_F6</flowNodeRef>
+      <flowNodeRef>Gateway_P-CONFIG_F6_1</flowNodeRef>
+      <flowNodeRef>Error_P-CONFIG_F6_1</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-CONFIG_6" name="ConfigReconciler">
+      <flowNodeRef>Task_P-CONFIG_F2</flowNodeRef>
+      <flowNodeRef>Task_P-CONFIG_F3</flowNodeRef>
+      <flowNodeRef>Gateway_P-CONFIG_F3_1</flowNodeRef>
+      <flowNodeRef>Error_P-CONFIG_F3_1</flowNodeRef>
+      <flowNodeRef>Task_P-CONFIG_F5</flowNodeRef>
+      <flowNodeRef>Task_P-CONFIG_F7</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-CONFIG_7" name="ResourceStore">
+      <flowNodeRef>Task_P-CONFIG_F4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-CONFIG_8" name="EventLog">
+    </lane>
+    <lane id="Lane_P-CONFIG_9" name="SecretResolver">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-CONFIG" name="触发">
+    <outgoing>Flow_P-CONFIG_start</outgoing>
+  </startEvent>
+  <task id="Task_P-CONFIG_F1" name="F1 从统一入口收取候选：file 监听/API 请求/MCP 调用；provider 串行化并发入口">
+    <incoming>Flow_P-CONFIG_in_F1</incoming>
+    <outgoing>Flow_P-CONFIG_F1_F2</outgoing>
+  </task>
+  <task id="Task_P-CONFIG_F2" name="F2 解析+JSON Schema+语义+跨文件引用校验；任一非法整份拒绝并给 JSON Pointer">
+    <incoming>Flow_P-CONFIG_in_F2</incoming>
+    <outgoing>Flow_P-CONFIG_F2_F3</outgoing>
+  </task>
+  <task id="Task_P-CONFIG_F3" name="F3 与当前资源逐 key diff；读 expected_generation/file_hash；未变则幂等跳过">
+    <incoming>Flow_P-CONFIG_in_F3</incoming>
+    <outgoing>Flow_P-CONFIG_F3_F4</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-CONFIG_F3_1" name="CAS 不一致且非幂等"/>
+  <endEvent id="Error_P-CONFIG_F3_1" name="409 config_conflict；两版都保留"/>
+  <task id="Task_P-CONFIG_F4" name="F4 单事务更新资源行、generation++、领域事件与 outbox；全有或全无">
+    <incoming>Flow_P-CONFIG_in_F4</incoming>
+    <outgoing>Flow_P-CONFIG_F4_F5</outgoing>
+  </task>
+  <task id="Task_P-CONFIG_F5" name="F5 发布 config.changed；worker 失效缓存；单机即时、规模化轮询收敛">
+    <incoming>Flow_P-CONFIG_in_F5</incoming>
+    <outgoing>Flow_P-CONFIG_F5_F6</outgoing>
+  </task>
+  <task id="Task_P-CONFIG_F6" name="F6 file provider 原子回写 applied.json；失败标 writeback_pending 重试，重启对">
+    <incoming>Flow_P-CONFIG_in_F6</incoming>
+    <outgoing>Flow_P-CONFIG_F6_F7</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-CONFIG_F6_1" name="回写失败"/>
+  <endEvent id="Error_P-CONFIG_F6_1" name="DB 已提交；标记 writeback_pending，不把陈旧文件再 apply"/>
+  <task id="Task_P-CONFIG_F7" name="F7 安全点生效：只影响未来调度/reserve/评估，不撕裂进行中回合、已 reserve 消息、已开升级">
+    <incoming>Flow_P-CONFIG_in_F7</incoming>
+    <outgoing>Flow_P-CONFIG_F7_F8</outgoing>
+  </task>
+  <task id="Task_P-CONFIG_F8" name="F8 GET config/status 暴露 provider/generation/冲突/file_missing/wri">
+    <incoming>Flow_P-CONFIG_in_F8</incoming>
+  </task>
+  <endEvent id="End_P-CONFIG" name="完成"/>
+  <sequenceFlow id="Flow_P-CONFIG_start" sourceRef="Start_P-CONFIG" targetRef="Task_P-CONFIG_F1"/>
+  <sequenceFlow id="Flow_P-CONFIG_F1_F2" sourceRef="Task_P-CONFIG_F1" targetRef="Task_P-CONFIG_F2"/>
+  <sequenceFlow id="Flow_P-CONFIG_F2_F3" sourceRef="Task_P-CONFIG_F2" targetRef="Task_P-CONFIG_F3"/>
+  <sequenceFlow id="Flow_P-CONFIG_F3_F4" sourceRef="Task_P-CONFIG_F3" targetRef="Task_P-CONFIG_F4"/>
+  <sequenceFlow id="Flow_P-CONFIG_g1" sourceRef="Task_P-CONFIG_F3" targetRef="Gateway_P-CONFIG_F3_1"/>
+  <sequenceFlow id="Flow_P-CONFIG_e1" sourceRef="Gateway_P-CONFIG_F3_1" targetRef="Error_P-CONFIG_F3_1"/>
+  <sequenceFlow id="Flow_P-CONFIG_F4_F5" sourceRef="Task_P-CONFIG_F4" targetRef="Task_P-CONFIG_F5"/>
+  <sequenceFlow id="Flow_P-CONFIG_F5_F6" sourceRef="Task_P-CONFIG_F5" targetRef="Task_P-CONFIG_F6"/>
+  <sequenceFlow id="Flow_P-CONFIG_F6_F7" sourceRef="Task_P-CONFIG_F6" targetRef="Task_P-CONFIG_F7"/>
+  <sequenceFlow id="Flow_P-CONFIG_g1" sourceRef="Task_P-CONFIG_F6" targetRef="Gateway_P-CONFIG_F6_1"/>
+  <sequenceFlow id="Flow_P-CONFIG_e1" sourceRef="Gateway_P-CONFIG_F6_1" targetRef="Error_P-CONFIG_F6_1"/>
+  <sequenceFlow id="Flow_P-CONFIG_F7_F8" sourceRef="Task_P-CONFIG_F7" targetRef="Task_P-CONFIG_F8"/>
+  </process>
+</definitions>

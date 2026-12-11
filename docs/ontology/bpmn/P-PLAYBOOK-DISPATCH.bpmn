@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-PLAYBOOK-DISPATCH">
+  <process id="Process_P-PLAYBOOK-DISPATCH" name="Playbook 单项派发（设计提案）" isExecutable="false">
+  <laneSet id="LaneSet_P-PLAYBOOK-DISPATCH">
+    <lane id="Lane_P-PLAYBOOK-DISPATCH_1" name="PlaybookService">
+      <flowNodeRef>Start_P-PLAYBOOK-DISPATCH</flowNodeRef>
+      <flowNodeRef>Task_P-PLAYBOOK-DISPATCH_PD1</flowNodeRef>
+      <flowNodeRef>Task_P-PLAYBOOK-DISPATCH_PD3</flowNodeRef>
+      <flowNodeRef>Task_P-PLAYBOOK-DISPATCH_PD6</flowNodeRef>
+      <flowNodeRef>End_P-PLAYBOOK-DISPATCH</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-PLAYBOOK-DISPATCH_2" name="ResourceStore">
+      <flowNodeRef>Task_P-PLAYBOOK-DISPATCH_PD2</flowNodeRef>
+      <flowNodeRef>Gateway_P-PLAYBOOK-DISPATCH_PD2_1</flowNodeRef>
+      <flowNodeRef>Error_P-PLAYBOOK-DISPATCH_PD2_1</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-PLAYBOOK-DISPATCH_3" name="Supervisor">
+      <flowNodeRef>Task_P-PLAYBOOK-DISPATCH_PD5</flowNodeRef>
+      <flowNodeRef>Gateway_P-PLAYBOOK-DISPATCH_PD5_1</flowNodeRef>
+      <flowNodeRef>Error_P-PLAYBOOK-DISPATCH_PD5_1</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-PLAYBOOK-DISPATCH_4" name="AgentSession">
+    </lane>
+    <lane id="Lane_P-PLAYBOOK-DISPATCH_5" name="TurnQueue">
+      <flowNodeRef>Task_P-PLAYBOOK-DISPATCH_PD4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-PLAYBOOK-DISPATCH_6" name="ApprovalService">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-PLAYBOOK-DISPATCH" name="触发">
+    <outgoing>Flow_P-PLAYBOOK-DISPATCH_start</outgoing>
+  </startEvent>
+  <task id="Task_P-PLAYBOOK-DISPATCH_PD1" name="PD1 选择 pending item；确定 target.session_id 或 target.agent_key">
+    <incoming>Flow_P-PLAYBOOK-DISPATCH_in_PD1</incoming>
+    <outgoing>Flow_P-PLAYBOOK-DISPATCH_PD1_PD2</outgoing>
+  </task>
+  <task id="Task_P-PLAYBOOK-DISPATCH_PD2" name="PD2 校验已有 session 的归属/状态/权限；若只有 agent_key，则走 P-SESSION 创建受管会话">
+    <incoming>Flow_P-PLAYBOOK-DISPATCH_in_PD2</incoming>
+    <outgoing>Flow_P-PLAYBOOK-DISPATCH_PD2_PD3</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-PLAYBOOK-DISPATCH_PD2_1" name="agent 未注册/不可用"/>
+  <endEvent id="Error_P-PLAYBOOK-DISPATCH_PD2_1" name="item=failed 或 deadletter；不启动未知 agent"/>
+  <task id="Task_P-PLAYBOOK-DISPATCH_PD3" name="PD3 以 item 的 idempotency key 调 dispatch_turn；记录 session_id/turn_">
+    <incoming>Flow_P-PLAYBOOK-DISPATCH_in_PD3</incoming>
+    <outgoing>Flow_P-PLAYBOOK-DISPATCH_PD3_PD4</outgoing>
+  </task>
+  <task id="Task_P-PLAYBOOK-DISPATCH_PD4" name="PD4 通过 P-TURN 入队并执行；同 session 保持单活跃，不同 session 可并行">
+    <incoming>Flow_P-PLAYBOOK-DISPATCH_in_PD4</incoming>
+    <outgoing>Flow_P-PLAYBOOK-DISPATCH_PD4_PD5</outgoing>
+  </task>
+  <task id="Task_P-PLAYBOOK-DISPATCH_PD5" name="PD5 等待 turn 终态；waiting 标记 blocked，不自动批准；失败只按生命周期重试">
+    <incoming>Flow_P-PLAYBOOK-DISPATCH_in_PD5</incoming>
+    <outgoing>Flow_P-PLAYBOOK-DISPATCH_PD5_PD6</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-PLAYBOOK-DISPATCH_PD5_1" name="turn 超时/崩溃/取消"/>
+  <endEvent id="Error_P-PLAYBOOK-DISPATCH_PD5_1" name="item=failed；按 attempts 重试或 deadletter"/>
+  <task id="Task_P-PLAYBOOK-DISPATCH_PD6" name="PD6 把 output/turn_id/session_id 返回给 Python run；后续 item 可复用 sessi">
+    <incoming>Flow_P-PLAYBOOK-DISPATCH_in_PD6</incoming>
+  </task>
+  <endEvent id="End_P-PLAYBOOK-DISPATCH" name="完成"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_start" sourceRef="Start_P-PLAYBOOK-DISPATCH" targetRef="Task_P-PLAYBOOK-DISPATCH_PD1"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_PD1_PD2" sourceRef="Task_P-PLAYBOOK-DISPATCH_PD1" targetRef="Task_P-PLAYBOOK-DISPATCH_PD2"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_PD2_PD3" sourceRef="Task_P-PLAYBOOK-DISPATCH_PD2" targetRef="Task_P-PLAYBOOK-DISPATCH_PD3"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_g1" sourceRef="Task_P-PLAYBOOK-DISPATCH_PD2" targetRef="Gateway_P-PLAYBOOK-DISPATCH_PD2_1"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_e1" sourceRef="Gateway_P-PLAYBOOK-DISPATCH_PD2_1" targetRef="Error_P-PLAYBOOK-DISPATCH_PD2_1"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_PD3_PD4" sourceRef="Task_P-PLAYBOOK-DISPATCH_PD3" targetRef="Task_P-PLAYBOOK-DISPATCH_PD4"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_PD4_PD5" sourceRef="Task_P-PLAYBOOK-DISPATCH_PD4" targetRef="Task_P-PLAYBOOK-DISPATCH_PD5"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_PD5_PD6" sourceRef="Task_P-PLAYBOOK-DISPATCH_PD5" targetRef="Task_P-PLAYBOOK-DISPATCH_PD6"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_g1" sourceRef="Task_P-PLAYBOOK-DISPATCH_PD5" targetRef="Gateway_P-PLAYBOOK-DISPATCH_PD5_1"/>
+  <sequenceFlow id="Flow_P-PLAYBOOK-DISPATCH_e1" sourceRef="Gateway_P-PLAYBOOK-DISPATCH_PD5_1" targetRef="Error_P-PLAYBOOK-DISPATCH_PD5_1"/>
+  </process>
+</definitions>

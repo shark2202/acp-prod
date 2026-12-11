@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1070" viewBox="0 0 1640 1070" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Menlo, monospace" font-size="12">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#0f172a"/></marker><marker id="arrowFail" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="#b91c1c"/></marker></defs>
+<rect width="1640" height="1070" fill="#ffffff"/>
+<text x="40" y="34" font-size="18" font-weight="600" fill="#0f172a">MCP 自服务</text>
+<text x="40" y="56" fill="#475569" font-size="11">P-MCP · control · 触发：会话注入 acp_prod MCP server 后 agent 调用 acp_* 工具</text>
+<rect x="40" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="90" fill="#0f172a" font-weight="600" font-size="11">AgentSession</text>
+<rect x="260" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="270" y="90" fill="#0f172a" font-weight="600" font-size="11">MCPAdapter</text>
+<rect x="480" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="490" y="90" fill="#0f172a" font-weight="600" font-size="11">API</text>
+<rect x="700" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="710" y="90" fill="#0f172a" font-weight="600" font-size="11">ApprovalService</text>
+<rect x="920" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="930" y="90" fill="#0f172a" font-weight="600" font-size="11">ResourceStore</text>
+<rect x="1140" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1150" y="90" fill="#0f172a" font-weight="600" font-size="11">AuthService</text>
+<rect x="1360" y="72" width="210" height="938" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1370" y="90" fill="#0f172a" font-weight="600" font-size="11">EventLog</text>
+<circle cx="145.0" cy="132" r="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="145.0" y="112" text-anchor="middle" font-size="10" fill="#15803d">Start</text>
+<path d="M145.0,144 L145.0,162 L135.0,162 L135.0,180" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<g><rect x="40" y="180" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="50" y="200" font-weight="600" fill="#1e3a8a">Q1 · Supervisor</text><text x="50" y="218" fill="#334155" font-size="11">session/new 时经 mcpServers 注入 acp_p</text></g>
+<g><rect x="260" y="280" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="300" font-weight="600" fill="#1e3a8a">Q2 · MCPAdapter</text><text x="270" y="318" fill="#334155" font-size="11">acp_whoami 返回 principal/workspace/</text></g>
+<g><rect x="260" y="380" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="400" font-weight="600" fill="#1e3a8a">Q3 · MCPAdapter</text><text x="270" y="418" fill="#334155" font-size="11">工具目录由 OpenAPI 生成（acp_*），参数/scope/风</text></g>
+<g><rect x="1140" y="480" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="1150" y="500" font-weight="600" fill="#1e3a8a">Q4 · AuthService</text><text x="1150" y="518" fill="#334155" font-size="11">scope 门控：self/operator/admin；不足 40</text></g>
+<g><rect x="260" y="580" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="600" font-weight="600" fill="#1e3a8a">Q5 · MCPAdapter</text><text x="270" y="618" fill="#334155" font-size="11">自建 trigger/webhook endpoint；服务端填 m</text></g>
+<g><rect x="700" y="680" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="710" y="700" font-weight="600" fill="#1e3a8a">Q6 · ApprovalService</text><text x="710" y="718" fill="#334155" font-size="11">高风险动作（如 supervision_set、高风险管理）进入 A</text></g>
+<g><rect x="260" y="780" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="800" font-weight="600" fill="#1e3a8a">Q7 · MCPAdapter</text><text x="270" y="818" fill="#334155" font-size="11">acp_session_complete 只作用于本会话；越权 40</text></g>
+<g><rect x="260" y="880" width="190" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/><text x="270" y="900" font-weight="600" fill="#1e3a8a">Q8 · MCPAdapter</text><text x="270" y="918" fill="#334155" font-size="11">结果有界、脱敏、提示注入安全；限流降级只读；不返回 secret/内</text></g>
+<path d="M135.0,234 L135.0,257.0 L355.0,257.0 L355.0,280" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M230,207.0 L274,207.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="290,207.0 306,193.0 322,207.0 306,221.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="330" y="203.0" fill="#b91c1c" font-size="10">MCP server 连接/握手失败</text><text x="330" y="219.0" fill="#7f1d1d" font-size="10">不阻塞会话；记录事件并允许会话继续</text>
+<line x1="355.0" y1="334" x2="355.0" y2="380" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M355.0,434 L355.0,457.0 L1235.0,457.0 L1235.0,480" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M1235.0,534 L1235.0,557.0 L355.0,557.0 L355.0,580" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M355.0,634 L355.0,657.0 L795.0,657.0 L795.0,680" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M450,607.0 L494,607.0" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowFail)" fill="none"/><polygon points="510,607.0 526,593.0 542,607.0 526,621.0" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.2"/><text x="550" y="603.0" fill="#b91c1c" font-size="10">mcp:self 尝试发消息/建发件器/改监督策略</text><text x="550" y="619.0" fill="#7f1d1d" font-size="10">403；不落资源</text>
+<path d="M795.0,734 L795.0,757.0 L355.0,757.0 L355.0,780" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+<line x1="355.0" y1="834" x2="355.0" y2="880" stroke="#0f172a" stroke-width="1.4" marker-end="url(#arrow)"/>
+</svg>

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-SENDER">
+  <process id="Process_P-SENDER" name="出站投递与回复接回" isExecutable="false">
+  <laneSet id="LaneSet_P-SENDER">
+    <lane id="Lane_P-SENDER_1" name="User">
+      <flowNodeRef>Start_P-SENDER</flowNodeRef>
+      <flowNodeRef>End_P-SENDER</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SENDER_2" name="API">
+      <flowNodeRef>Task_P-SENDER_M1</flowNodeRef>
+      <flowNodeRef>Gateway_P-SENDER_M1_1</flowNodeRef>
+      <flowNodeRef>Error_P-SENDER_M1_1</flowNodeRef>
+      <flowNodeRef>Task_P-SENDER_M6</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SENDER_3" name="SenderWorker">
+      <flowNodeRef>Task_P-SENDER_M2</flowNodeRef>
+      <flowNodeRef>Gateway_P-SENDER_M2_1</flowNodeRef>
+      <flowNodeRef>Error_P-SENDER_M2_1</flowNodeRef>
+      <flowNodeRef>Task_P-SENDER_M3</flowNodeRef>
+      <flowNodeRef>Task_P-SENDER_M5</flowNodeRef>
+      <flowNodeRef>Gateway_P-SENDER_M5_1</flowNodeRef>
+      <flowNodeRef>Error_P-SENDER_M5_1</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SENDER_4" name="ResourceStore">
+    </lane>
+    <lane id="Lane_P-SENDER_5" name="Sender">
+    </lane>
+    <lane id="Lane_P-SENDER_6" name="SenderPool">
+    </lane>
+    <lane id="Lane_P-SENDER_7" name="External Provider">
+      <flowNodeRef>Task_P-SENDER_M4</flowNodeRef>
+      <flowNodeRef>Gateway_P-SENDER_M4_1</flowNodeRef>
+      <flowNodeRef>Error_P-SENDER_M4_1</flowNodeRef>
+      <flowNodeRef>Gateway_P-SENDER_M4_2</flowNodeRef>
+      <flowNodeRef>Error_P-SENDER_M4_2</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-SENDER_8" name="EventLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-SENDER" name="触发">
+    <outgoing>Flow_P-SENDER_start</outgoing>
+  </startEvent>
+  <task id="Task_P-SENDER_M1" name="M1 校验 kind==sender.type；按 (workspace, idempotency_key) 查重；INSER">
+    <incoming>Flow_P-SENDER_in_M1</incoming>
+    <outgoing>Flow_P-SENDER_M1_M2</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-SENDER_M1_1" name="kind 与 sender.type 不一致"/>
+  <endEvent id="Error_P-SENDER_M1_1" name="422 拒绝；不落消息"/>
+  <task id="Task_P-SENDER_M2" name="M2 事务性 reserve：抑制(email)/URL 策略(webhook)/日配额/可用性；失败释放配额">
+    <incoming>Flow_P-SENDER_in_M2</incoming>
+    <outgoing>Flow_P-SENDER_M2_M3</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-SENDER_M2_1" name="命中抑制/重复/配额不足/无 sender"/>
+  <endEvent id="Error_P-SENDER_M2_1" name="置 suppressed/duplicate/quota_exceeded；不投递"/>
+  <task id="Task_P-SENDER_M3" name="M3 status=sending；email 走 SMTP/ESP，webhook 发签名 POST（固定 URL、TLS、">
+    <incoming>Flow_P-SENDER_in_M3</incoming>
+    <outgoing>Flow_P-SENDER_M3_M4</outgoing>
+  </task>
+  <task id="Task_P-SENDER_M4" name="M4 返回 provider message id / HTTP 状态；响应体有界且按不可信处理">
+    <incoming>Flow_P-SENDER_in_M4</incoming>
+    <outgoing>Flow_P-SENDER_M4_M5</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-SENDER_M4_1" name="timeout/5xx/429"/>
+  <endEvent id="Error_P-SENDER_M4_1" name="指数退避重试（有上限）；耗尽→failed 进死信"/>
+  <exclusiveGateway id="Gateway_P-SENDER_M4_2" name="4xx（除 429）"/>
+  <endEvent id="Error_P-SENDER_M4_2" name="不重试，直接 failed"/>
+  <task id="Task_P-SENDER_M5" name="M5 email 回复经 provider webhook/IMAP 匹配 conversation_token；找到则注入 ">
+    <incoming>Flow_P-SENDER_in_M5</incoming>
+    <outgoing>Flow_P-SENDER_M5_M6</outgoing>
+  </task>
+  <exclusiveGateway id="Gateway_P-SENDER_M5_1" name="找不到 conversation_token"/>
+  <endEvent id="Error_P-SENDER_M5_1" name="进入 unrouted 队列，可人工关联，不丢弃"/>
+  <task id="Task_P-SENDER_M6" name="M6 死信 replay：沿用原 message_id 重投，记审计">
+    <incoming>Flow_P-SENDER_in_M6</incoming>
+  </task>
+  <endEvent id="End_P-SENDER" name="完成"/>
+  <sequenceFlow id="Flow_P-SENDER_start" sourceRef="Start_P-SENDER" targetRef="Task_P-SENDER_M1"/>
+  <sequenceFlow id="Flow_P-SENDER_M1_M2" sourceRef="Task_P-SENDER_M1" targetRef="Task_P-SENDER_M2"/>
+  <sequenceFlow id="Flow_P-SENDER_g1" sourceRef="Task_P-SENDER_M1" targetRef="Gateway_P-SENDER_M1_1"/>
+  <sequenceFlow id="Flow_P-SENDER_e1" sourceRef="Gateway_P-SENDER_M1_1" targetRef="Error_P-SENDER_M1_1"/>
+  <sequenceFlow id="Flow_P-SENDER_M2_M3" sourceRef="Task_P-SENDER_M2" targetRef="Task_P-SENDER_M3"/>
+  <sequenceFlow id="Flow_P-SENDER_g1" sourceRef="Task_P-SENDER_M2" targetRef="Gateway_P-SENDER_M2_1"/>
+  <sequenceFlow id="Flow_P-SENDER_e1" sourceRef="Gateway_P-SENDER_M2_1" targetRef="Error_P-SENDER_M2_1"/>
+  <sequenceFlow id="Flow_P-SENDER_M3_M4" sourceRef="Task_P-SENDER_M3" targetRef="Task_P-SENDER_M4"/>
+  <sequenceFlow id="Flow_P-SENDER_M4_M5" sourceRef="Task_P-SENDER_M4" targetRef="Task_P-SENDER_M5"/>
+  <sequenceFlow id="Flow_P-SENDER_g1" sourceRef="Task_P-SENDER_M4" targetRef="Gateway_P-SENDER_M4_1"/>
+  <sequenceFlow id="Flow_P-SENDER_e1" sourceRef="Gateway_P-SENDER_M4_1" targetRef="Error_P-SENDER_M4_1"/>
+  <sequenceFlow id="Flow_P-SENDER_g2" sourceRef="Task_P-SENDER_M4" targetRef="Gateway_P-SENDER_M4_2"/>
+  <sequenceFlow id="Flow_P-SENDER_e2" sourceRef="Gateway_P-SENDER_M4_2" targetRef="Error_P-SENDER_M4_2"/>
+  <sequenceFlow id="Flow_P-SENDER_M5_M6" sourceRef="Task_P-SENDER_M5" targetRef="Task_P-SENDER_M6"/>
+  <sequenceFlow id="Flow_P-SENDER_g1" sourceRef="Task_P-SENDER_M5" targetRef="Gateway_P-SENDER_M5_1"/>
+  <sequenceFlow id="Flow_P-SENDER_e1" sourceRef="Gateway_P-SENDER_M5_1" targetRef="Error_P-SENDER_M5_1"/>
+  </process>
+</definitions>

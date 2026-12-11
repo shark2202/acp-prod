@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="https://acp.prod/ontology" id="Defs_P-APPROVAL">
+  <process id="Process_P-APPROVAL" name="权限审批" isExecutable="false">
+  <laneSet id="LaneSet_P-APPROVAL">
+    <lane id="Lane_P-APPROVAL_1" name="ACP Agent">
+      <flowNodeRef>Start_P-APPROVAL</flowNodeRef>
+      <flowNodeRef>End_P-APPROVAL</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-APPROVAL_2" name="ApprovalService">
+      <flowNodeRef>Task_P-APPROVAL_A1</flowNodeRef>
+      <flowNodeRef>Task_P-APPROVAL_A2</flowNodeRef>
+      <flowNodeRef>Task_P-APPROVAL_A4</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-APPROVAL_3" name="User">
+      <flowNodeRef>Task_P-APPROVAL_A3</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-APPROVAL_4" name="API">
+    </lane>
+    <lane id="Lane_P-APPROVAL_5" name="WS">
+    </lane>
+    <lane id="Lane_P-APPROVAL_6" name="Supervisor">
+      <flowNodeRef>Task_P-APPROVAL_A5</flowNodeRef>
+    </lane>
+    <lane id="Lane_P-APPROVAL_7" name="EventLog">
+    </lane>
+  </laneSet>
+  <startEvent id="Start_P-APPROVAL" name="触发">
+    <outgoing>Flow_P-APPROVAL_start</outgoing>
+  </startEvent>
+  <task id="Task_P-APPROVAL_A1" name="A1 创建 Approval(kind=permission)，记录工具、参数摘要、风险与原始请求引用">
+    <incoming>Flow_P-APPROVAL_in_A1</incoming>
+    <outgoing>Flow_P-APPROVAL_A1_A2</outgoing>
+  </task>
+  <task id="Task_P-APPROVAL_A2" name="A2 策略裁决：读类按 approve-reads 自动批准；写/执行进入人工；无人值守默认 deny">
+    <incoming>Flow_P-APPROVAL_in_A2</incoming>
+    <outgoing>Flow_P-APPROVAL_A2_A3</outgoing>
+  </task>
+  <task id="Task_P-APPROVAL_A3" name="A3 经 API/WS/CLI 决定 allow/deny；可带 remember per-tool 规则；agent 无 d">
+    <incoming>Flow_P-APPROVAL_in_A3</incoming>
+    <outgoing>Flow_P-APPROVAL_A3_A4</outgoing>
+  </task>
+  <task id="Task_P-APPROVAL_A4" name="A4 超时默认 deny（5 min）；回合结束撤销未决；迟到批准不能授权新操作">
+    <incoming>Flow_P-APPROVAL_in_A4</incoming>
+    <outgoing>Flow_P-APPROVAL_A4_A5</outgoing>
+  </task>
+  <task id="Task_P-APPROVAL_A5" name="A5 把决定回给 agent：allow→工具继续；deny→拒绝；审批记录保留审计">
+    <incoming>Flow_P-APPROVAL_in_A5</incoming>
+  </task>
+  <endEvent id="End_P-APPROVAL" name="完成"/>
+  <sequenceFlow id="Flow_P-APPROVAL_start" sourceRef="Start_P-APPROVAL" targetRef="Task_P-APPROVAL_A1"/>
+  <sequenceFlow id="Flow_P-APPROVAL_A1_A2" sourceRef="Task_P-APPROVAL_A1" targetRef="Task_P-APPROVAL_A2"/>
+  <sequenceFlow id="Flow_P-APPROVAL_A2_A3" sourceRef="Task_P-APPROVAL_A2" targetRef="Task_P-APPROVAL_A3"/>
+  <sequenceFlow id="Flow_P-APPROVAL_A3_A4" sourceRef="Task_P-APPROVAL_A3" targetRef="Task_P-APPROVAL_A4"/>
+  <sequenceFlow id="Flow_P-APPROVAL_A4_A5" sourceRef="Task_P-APPROVAL_A4" targetRef="Task_P-APPROVAL_A5"/>
+  </process>
+</definitions>
