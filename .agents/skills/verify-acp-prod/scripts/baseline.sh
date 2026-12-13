@@ -33,6 +33,7 @@ if command -v onto >/dev/null; then
 else
   skip G7 "make ontology-check" "onto binary not installed"
 fi
+run G8 "ATDD 判据矩阵 is fresh"            python3 scripts/gen_acceptance_criteria.py --check
 ff=0
 if [ "${BASELINE_ACCEPTANCE:-0}" = 1 ]; then
   run G6 "make acceptance (slow)" make acceptance

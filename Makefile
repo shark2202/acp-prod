@@ -1,7 +1,7 @@
 # ACP Prod — A0 architecture baseline gates.
 # Every target is a reproducible command (OPCTEAM.md 准则 1/4).
 
-.PHONY: a0 build vet fmt-check test deps migrate-check acceptance acceptance-list app-build app-test app-acceptance model model-check ontology ontology-check diagrams closure-check
+.PHONY: a0 build vet fmt-check test deps migrate-check acceptance acceptance-list acceptance-criteria app-build app-test app-acceptance model model-check ontology ontology-check diagrams closure-check
 
 # Full A0 gate: A0-1 (build/vet) + fmt + A0-2/A0-3 (deps) + A0-4/A0-5/A0-6 (tests).
 a0: build vet fmt-check deps test
@@ -72,7 +72,13 @@ diagrams:
 	python3 modeling/arch_diagrams.py
 
 # 闭环体检：关系/过程/状态机/不变量/对外面/FR 追溯。硬缺口才失败。
+# ATDD 判据矩阵：把 PRD 判据 / 用例覆盖 / 断言 / 结果渲染成一页给业务方读。
+acceptance-criteria:
+	python3 scripts/gen_acceptance_criteria.py --write
+	python3 scripts/gen_acceptance_matrix.py --write
+
 closure-check:
+	python3 scripts/gen_acceptance_criteria.py --check
 	python3 modeling/closure_check.py
 
 ontology-check:

@@ -12,6 +12,7 @@
 | G4 | 本体与 YAML 同步 `modeling/build.py --check` | `ONTOLOGY CHECK OK` | **OK**（37 类 / 60 关系 / 17 过程 / 120 步 / 16 状态机 / 82 状态 / 123 迁移 / 76 事件 / FR 116/116） | `python3 modeling/build.py --check` | 非零 = FAIL；dist 过期也算 FAIL |
 | G5 | 闭环体检 `modeling/closure_check.py` | 硬缺口 = 0 | **硬 2 / 需裁定 4**（`P-PLAYBOOK`、`P-PLAYBOOK-DISPATCH` 无 FR 追溯） | `python3 modeling/closure_check.py` | 硬缺口 > 0 = FAIL |
 | G6 | 黑盒验收 `make acceptance` | 87/87 且 FR ≥ 114/116 | **87/87 PASS**，114/116（2 WAIVED） | `make acceptance`（约 6 min） | 任一用例 FAIL = FAIL；报告须绑定当前 `prod_tree_hash` |
+| G8 | ATDD 判据矩阵新鲜度 `scripts/gen_acceptance_criteria.py --check` | 与 PRD/用例/报告一致 | 通过（87 例） | `python3 scripts/gen_acceptance_criteria.py --check`（过期则 `--write`） | 不一致 = FAIL |
 | G7 | onto 模型校验 `make ontology-check` | 全部 `.onto` 可 validate | 通过（本机有 `onto`；无则打印 SKIP） | `make ontology-check` | validate 失败 = FAIL；`onto` 缺失 = SKIP（不算通过） |
 
 基准值怎么定：**门槛就是"全绿 + 可复现"**，不设百分比。理由：这是布尔门禁，不是指标。
