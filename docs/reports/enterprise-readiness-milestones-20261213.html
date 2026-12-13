@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACP Prod · 企业交付就绪度与里程碑（倒推）</title>
+<style>
+  :root{--bg:#0f172a;--panel:#1e293b;--line:#334155;--text:#e2e8f0;--muted:#94a3b8;--accent:#93c5fd;--ok:#7ee787;--warn:#e3b341;--bad:#ff8585}
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 40px 64px;background:var(--bg);color:var(--text);font:14px/1.75 -apple-system,"SF Pro Text","PingFang SC","Hiragino Sans GB",sans-serif;max-width:1180px}
+  h1{font-size:24px;margin:0 0 6px}
+  h2{font-size:17px;margin:36px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);color:var(--accent)}
+  h3{font-size:14px;margin:22px 0 6px;color:#cbd5e1}
+  p,li{color:var(--text)}
+  .meta{color:var(--muted);font-size:12px;margin:0 0 4px}
+  table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:#172033;color:var(--muted);font-weight:600}
+  td code,p code,li code{background:#172033;border:1px solid #263247;border-radius:4px;padding:1px 5px;font-size:12px;color:#dbeafe}
+  .tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap}
+  .t-ok{background:#12351d;color:var(--ok);border:1px solid #2ea043}
+  .t-warn{background:#3a2a0e;color:var(--warn);border:1px solid #9e6a03}
+  .t-bad{background:#3d1417;color:var(--bad);border:1px solid #da3633}
+  .t-neutral{background:#1f2a3d;color:#cbd5e1;border:1px solid #334155}
+  ul{margin:6px 0 14px 20px;padding:0}
+  li{margin:3px 0}
+  .box{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;padding:12px 16px;margin:14px 0}
+  .box.warn{border-left-color:var(--warn)}
+  .box.bad{border-left-color:var(--bad)}
+  pre{background:#0b1220;border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow:auto;font-size:12px;line-height:1.55;color:#cbd5e1}
+  footer{margin-top:44px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+
+<h1>ACP Prod · 企业交付就绪度与里程碑（倒推）</h1>
+<p class="meta">日期 2026-12-13 · 依据：仓库内可复核证据（`make a0`、`acceptance/reports/latest.json`、`contracts/check_closure.py`、`.github/`、`app/Dockerfile`、`alerts.yml`、`internal/*`）</p>
+<p class="meta">结论摘要：整体处于 <strong>L2（可交付）与 L3（企业级）之间</strong>，硬阻塞是「没有任何 CI」与「a0 门禁红」。</p>
+
+<div class="box warn">
+<strong>标准是提案，不是既成事实。</strong>本文先定义标准再评分；标准基于多租户 agent 控制面的通用交付惯例，若目标客户有等保 / SOC2 / GDPR 等特定要求，L4 列需按那套重写。
+</div>
+
+<h2>一、企业交付标准（8 域 × 4 级）</h2>
+<table>
+<tr><th>域</th><th>L1 可用</th><th>L2 可交付</th><th>L3 企业级</th><th>L4 受监管级</th></tr>
+<tr><td><strong>D1 质量门禁</strong></td><td>能构建、能跑</td><td>单测 + 契约 + E2E 全自动</td><td>每次合并强制门禁、无红</td><td>门禁自身有变异测试 / 元检查</td></tr>
+<tr><td><strong>D2 契约与版本</strong></td><td>有 API 文档</td><td>机器契约 + 兼容性检查</td><td>版本策略、废弃流程、CHANGELOG</td><td>长期支持分支、弃用期承诺</td></tr>
+<tr><td><strong>D3 安全与合规</strong></td><td>有鉴权</td><td>租户隔离 + 密钥管理</td><td>依赖漏洞扫描、SBOM、许可证、威胁模型</td><td>渗透报告、审计合规认证</td></tr>
+<tr><td><strong>D4 可观测与 SLO</strong></td><td>有日志</td><td>指标 + 告警</td><td>SLO / 错误预算 + 容量模型</td><td>全链路追踪 + 事故复盘制度</td></tr>
+<tr><td><strong>D5 部署与运维</strong></td><td>能起服务</td><td>镜像 + 迁移</td><td>编排清单、TLS 边界、备份恢复演练、回滚</td><td>多活 / 灾备、灰度发布</td></tr>
+<tr><td><strong>D6 数据与多租户</strong></td><td>数据落盘</td><td>隔离有测试</td><td>保留期、导出 / 删除、备份加密</td><td>数据驻留、合规审计</td></tr>
+<tr><td><strong>D7 文档与支持</strong></td><td>README</td><td>安装 + 架构文档</td><td>运维 runbook、故障树、升级指南、SLA</td><td>支持门户、值班轮值</td></tr>
+<tr><td><strong>D8 交付治理</strong></td><td>能发版</td><td>验收证据链</td><td>可复现构建 + 制品签名 + 发布审批</td><td>供应链证明（SLSA）</td></tr>
+</table>
+
+<h2>二、现状评分（证据驱动）</h2>
+<table>
+<tr><th>域</th><th>级别</th><th>证据</th><th>判定</th></tr>
+<tr><td>D1</td><td><span class="tag t-bad">L1.5</span></td><td><code>make a0</code> 红（<code>internal/app</code> <code>TestReadSurfacesTurnsAgentsTriggerRuns</code>）；<code>.github/workflows</code> = <strong>0 个</strong>，门禁靠 <code>scripts/release_gate.sh</code> 本地跑</td><td>不可交付</td></tr>
+<tr><td>D2</td><td><span class="tag t-warn">L2</span></td><td><code>contracts/</code> 六件套齐全、<code>openapi.yaml</code> 59 path / 80 op；但 <code>info.version: 0.1.0-draft</code>、无 CHANGELOG、<code>oasdiff</code> 仅在 README 里"规划"</td><td>差版本策略</td></tr>
+<tr><td>D3</td><td><span class="tag t-bad">L1.5</span></td><td>强项：认证授权、跨租户 404、HMAC ±5min、<code>secret_ref</code> 四 scheme；缺口：<strong>无 LICENSE</strong>、无依赖漏洞扫描、无 SBOM、1 条 P0 残余（<code>senders:write</code> 可用 <code>env:</code>/<code>file:</code> 选服务端密钥）</td><td>法律与供应链空白</td></tr>
+<tr><td>D4</td><td><span class="tag t-warn">L2.5</span></td><td><code>/healthz</code>、<code>/readyz</code>、<code>/metrics</code>（<code>internal/observer</code>）+ <code>alerts.yml</code>（指标名与代码对得上）+ 只追加审计；缺 SLO / 错误预算、缺追踪、压测仅"单机 20 并发"</td><td>能告警，不能承诺</td></tr>
+<tr><td>D5</td><td><span class="tag t-warn">L2</span></td><td><code>app/Dockerfile</code> 为 distroless nonroot 多阶段；迁移门禁 + <code>VACUUM INTO</code> 备份（<code>internal/platform/db/maintenance.go</code>）；缺编排清单（无 k8s / helm / systemd）、无 TLS 终结说明、无恢复演练记录</td><td>能起容器，不能运维</td></tr>
+<tr><td>D6</td><td><span class="tag t-warn">L2</span></td><td>租户 / 环境隔离有 FR 与用例；审计只追加；缺保留期、导出 / 删除流程、备份加密</td><td>隔离够，生命周期缺</td></tr>
+<tr><td>D7</td><td><span class="tag t-warn">L2.5</span></td><td>19 篇 docs + 21 篇模块详设 + 追溯矩阵 116/116；缺安装 / 升级 / 故障树 / SLA 文档</td><td>设计文档优秀，运维文档缺</td></tr>
+<tr><td>D8</td><td><span class="tag t-warn">L2</span></td><td>87 例黑盒 + 书面豁免 + 10 步 gate；但无 CI 强制执行、无制品签名、无发布审批留档</td><td>有证据，无执行</td></tr>
+</table>
+
+<h2>三、缺口清单（按阻断性排序）</h2>
+
+<h3>P0 — 不做完不能叫"企业可交付"</h3>
+<table>
+<tr><th>#</th><th>缺口</th><th>最小动作</th></tr>
+<tr><td>1</td><td><strong>没有任何 CI</strong></td><td>加 workflow：<code>make a0</code> → <code>check_consistency</code> → <code>check_closure</code> → <code>make acceptance</code>，PR 必绿</td></tr>
+<tr><td>2</td><td><strong>a0 红</strong></td><td><code>internal/app/d_read_surfaces.go</code> 的 <code>turnMap</code> 补 <code>output</code>，并补一条覆盖 app 层读取面的 ACC</td></tr>
+<tr><td>3</td><td>契约无版本</td><td><code>openapi.yaml</code> → <code>1.0.0</code>；写废弃窗口；<code>oasdiff</code> 进 CI 拦破坏性变更</td></tr>
+<tr><td>4</td><td>无 LICENSE / NOTICE</td><td>定许可（MIT / Apache-2.0 / 商业），补第三方许可清单</td></tr>
+<tr><td>5</td><td>P0 安全残余</td><td>sender secret 只允许租户级 allowlist 或 admin-only 写面，关闭 MAC oracle</td></tr>
+<tr><td>6</td><td>TLS 边界未声明</td><td>文档 + 启动期校验：非 loopback 且无 TLS 配置时拒绝启动</td></tr>
+</table>
+
+<h3>P1 — 企业采购 / 上线会问</h3>
+<table>
+<tr><th>#</th><th>缺口</th><th>最小动作</th></tr>
+<tr><td>7</td><td>依赖漏洞扫描 + SBOM</td><td><code>govulncheck</code> + <code>trivy fs</code>，产物随 release 附 SBOM</td></tr>
+<tr><td>8</td><td>SLO 与错误预算</td><td>turn 成功率 / webhook 投递成功率 / approval 超时率三条，告警阈值与 SLO 同源</td></tr>
+<tr><td>9</td><td>备份 / 恢复演练</td><td><code>Backup()</code> 已有，补演练记录与 RTO / RPO 实际数字</td></tr>
+<tr><td>10</td><td>数据保留与删除</td><td>保留期策略 + 租户导出 / 删除流程（注销时数据去哪）</td></tr>
+<tr><td>11</td><td>部署产物</td><td>helm chart 或 systemd unit + 探针 + 滚动升级 / 回滚步骤</td></tr>
+<tr><td>12</td><td>CHANGELOG 与升级指南</td><td>迁移门禁已有，补对外说明</td></tr>
+</table>
+
+<h3>P2 — 走向受监管 / 大客户</h3>
+<table>
+<tr><th>#</th><th>缺口</th><th>最小动作</th></tr>
+<tr><td>13</td><td>追踪</td><td><code>X-Trace</code> 已串联，补 OTel 导出</td></tr>
+<tr><td>14</td><td>威胁模型 / 渗透</td><td>一页威胁模型 + 一次外部安全评审</td></tr>
+<tr><td>15</td><td>支持流程</td><td>SLA、值班 runbook、状态页</td></tr>
+<tr><td>16</td><td>清单矩阵漂移</td><td>修 <code>check_closure</code> C21（auto block 过期）并纳入 CI</td></tr>
+</table>
+
+<h2>四、倒推里程碑</h2>
+
+<p><strong>目标定义</strong>：v1.0 GA = 8 域全部 L3（D6 / D8 允许 L2.5+），且连续 30 天无 P0 / P1 缺口。倒推顺序即依赖顺序：</p>
+
+<pre>M5 GA ─ 需要 M4 的供应链与安全证据（不能事后补）
+      ─ 需要 M3 的 SLO 与运维演练（没有历史数据就无法承诺）
+      ─ 需要 M2 的强制流水线（否则前面所有绿都是自觉）
+      ─ 需要 M1 的基线绿（流水线没法在红基线上证明自己）</pre>
+
+<table>
+<tr><th>#</th><th>里程碑</th><th>出口判据（可机检）</th><th>内含缺口</th><th>目标级别</th></tr>
+<tr>
+  <td>M1</td><td>基线转绿<br>（约 T+2 周）</td>
+  <td>① <code>make a0</code> 绿（含新 ACC 覆盖 app 读面）② <code>make acceptance</code> 87/87 ③ <code>check_closure</code> 37/37</td>
+  <td>P0-2、P2-16</td><td>D1 → L2</td>
+</tr>
+<tr>
+  <td>M2</td><td>流水线落地<br>（T+4~6 周）</td>
+  <td>① CI 四个 job 绿 ② 用一次故意失败的 PR 证明阻断 ③ <code>openapi</code> 定版 <code>1.0.0</code> + 废弃窗口 ④ <code>oasdiff</code> 拦一次破坏性变更 ⑤ LICENSE / NOTICE 存在</td>
+  <td>P0-1、P0-3、P0-4</td><td>D1 L3、D2 L3</td>
+</tr>
+<tr>
+  <td>M3</td><td>安全与边界<br>（T+8~10 周）</td>
+  <td>① <code>govulncheck</code> + <code>trivy</code> 0 High ② SBOM 随 release 附上 ③ 非 loopback 且无 TLS 配置时启动拒绝 ④ sender secret 选择面收窄 ⑤ 一页威胁模型</td>
+  <td>P0-5、P0-6、P1-7、P2-14</td><td>D3 L3</td>
+</tr>
+<tr>
+  <td>M4</td><td>可运维<br>（T+12~14 周）</td>
+  <td>① 三条 SLO + 告警阈值对齐 ② 备份恢复演练记录（RTO / RPO 写实数）③ helm / systemd + 探针 + 回滚 ④ 保留期与导出 / 删除 ⑤ 容量报告替代"20 并发"</td>
+  <td>P1-8、9、10、11、P2-15</td><td>D4 L3、D5 L3、D6 L3</td>
+</tr>
+<tr>
+  <td>M5</td><td>GA<br>（T+16 周）</td>
+  <td>① <code>release_gate.sh</code> 10 步<strong>在 CI 里</strong>全绿 ② 制品签名 + 可复现构建 ③ CHANGELOG + 升级指南 ④ 8 域评分表逐条 L3（写进 <code>check_closure</code>）⑤ 两条 waiver 复核（<code>review_by 2027-06-30</code>）</td>
+  <td>P1-12、P2-13、D8 L3</td><td>全部 L3</td>
+</tr>
+</table>
+
+<h3>关键路径</h3>
+<pre>M1(1 行 + 1 个测试) ──► M2(CI) ──► M3 ──► M4 ──► M5
+        ▲                 │
+        └── 不先做 M1，M2 的流水线第一次跑就是红的，等于没有流水线</pre>
+<ul>
+  <li><strong>M1 工作量最小但是唯一硬阻塞</strong>：修 <code>turnMap</code> 漏 <code>output</code>（1 行）+ 补一条 ACC；它拖住 M2，M2 拖住全部。</li>
+  <li><strong>M2 杠杆最大</strong>：CI 一旦强制，后续里程碑才能"用门禁证明自己"。现在 0 个 workflow，所有绿都是自觉。</li>
+  <li><strong>M3 有外部依赖</strong>：渗透测试 vendor 排期 2–4 周，必须从 M2 结束就约。</li>
+  <li><strong>M4 有数据依赖</strong>：SLO 需要真实运行数据，GA 前若无预生产流量会滑期。</li>
+</ul>
+
+<h3>每个里程碑的棘轮约定（不许回退）</h3>
+<table>
+<tr><th>之后</th><th>约定</th></tr>
+<tr><td>M2</td><td>CI 红即阻断合并；不允许 <code>continue-on-error</code> 或用"本地跑通"代替</td></tr>
+<tr><td>M3</td><td><code>govulncheck</code> / <code>trivy</code> 阈值不许上调；SBOM 缺失即失败</td></tr>
+<tr><td>M4</td><td>SLO 与告警阈值必须同源（改 SLO 必须同时改告警，由 <code>check_closure</code> 比对）</td></tr>
+<tr><td>M5</td><td>评分表与 waivers 都是可机检项，到期自动红</td></tr>
+</table>
+
+<div class="box bad">
+<strong>如果只能做一件事：先做 M1。</strong>它不产生对客价值，但当前"黑盒 87/87 全绿 + 单测红 + 零 CI"这个组合，是企业评审最容易一句话否掉的状态。M1 是让后面 15 周计划不塌的地基。
+</div>
+
+<h2>五、待你决定</h2>
+<ul>
+  <li><strong>投入模型</strong>：时间轴按"1 人兼任、每周 2–3 天"估算；若有专职 SRE，M3–M4 可并行，整体压到约 10 周。</li>
+  <li><strong>许可证</strong>：MIT / Apache-2.0 / 商业，属法律决定，不由工程侧代选。</li>
+  <li><strong>目标等级</strong>：L3 不要求 SLSA 与多活，L4 要求；若客户要求 L4，M5 需追加供应链证明，工期 +4~6 周。</li>
+  <li><strong>是否门禁化</strong>：可以把这份评分表与 M1–M5 出口判据写成 <code>check_closure</code> 的检查项，避免它变成又一份会腐烂的文档。</li>
+</ul>
+
+<h2>六、未验证边界</h2>
+<ul>
+  <li>评分是"证据驱动但单点抽样"：D3 未做真实漏洞扫描（只看工具链是否存在），D4 未审全部告警阈值是否合理，D5 未验证 Dockerfile 构建可复现。</li>
+  <li>D4 的 <code>/metrics</code> 与 <code>alerts.yml</code> 指标名对齐是静态比对，未在真实 Prometheus 里跑过一次抓取。</li>
+  <li>里程碑工期为缺口数量 + 外部依赖估算，<strong>未做逐条工时估算</strong>。</li>
+</ul>
+
+<footer>
+生成于 2026-12-13 · 证据来源：<code>make a0</code>、<code>acceptance/reports/latest.json</code>、<code>contracts/check_closure.py</code>、<code>contracts/check_consistency.py</code>、<code>.github/</code>（0 workflow）、<code>app/Dockerfile</code>、<code>alerts.yml</code>、<code>internal/observer</code>、<code>internal/platform/db/maintenance.go</code>、<code>acceptance/waivers/</code>。
+</footer>
+
+</body>
+</html>
