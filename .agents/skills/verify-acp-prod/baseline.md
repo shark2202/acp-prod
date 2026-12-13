@@ -35,7 +35,8 @@
 
 **怎么测**：`python3 scripts/acceptance_metrics.py --db <data>/acp.db --since 7d [--check]`。
 它按 GLOSSARY 的口径从 SQLite 计算；回合数 < 50 时输出 `UNMEASURED`，绝不当成 0% 或 100%。
-无人率与审批介入率当前标注为 **proxy**（用"已决审批"近似"人工介入"），报告里必须保留这个标签。
+无人率的判定改为**按 `turn.source` 归因**：`api`/`channel`/`email`/`supervision_reply` 视为人工来源，其余（`trigger`/`webhook`/`supervision` 等）为机器来源；另外叠加"`decided_by=human` 的审批"。
+残余风险写进脚本：用静态 API key 的自动化也会被算成人工（没有 actor 列），真修需要 person-bound 身份（迁移 0010）。
 
 **判定规则**：第 2 层任何指标"未测"时，不得在验收结论里写成"达标"；只能写"未测"。
 

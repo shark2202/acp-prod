@@ -11,10 +11,14 @@ HONESTY RULES
 Metrics (definitions per GLOSSARY.md / docs/00-product-brief.md §7):
   turns_total        turns queued in the window
   success_rate       succeeded / (succeeded + failed)          [cancelled excluded: "非用户取消"]
-  unattended_rate    1 - human_touched / turns_total           [PROXY: see human_touched]
-  approval_rate      turns with >=1 decided approval / total    [PROXY: policy-decided approvals count]
-  human_touched      turns having a decided approval row whose decided_by is a human actor
-                     (decided_by not empty and not starting with "rule:"/"policy:")
+  unattended_rate    1 - human_touched / turns_total           [measured from turn.source]
+  approval_rate      turns with >=1 approval / total
+  human_touched      turns whose source is human-originated (api / channel / email / supervision_reply)
+                     OR that carry an approval decided by "human"
+  unattributed       approvals decided by "human" whose turn_id is NULL (cannot be attributed)
+  Residual risk       source=api also covers automation driven by a static API key, so a bot posting
+                     turns without an actor is counted as human. There is no actor column to fix that;
+                     the real fix is a person-bound identity (migration 0010) — out of scope here.
   parked_ask_user    sessions currently waiting with wait_reason=ask_user
 """
 
@@ -47,27 +51,34 @@ def metric(db: Path, since: str) -> dict:
     where = "WHERE queued_at >= ?" if since else ""
     args = (since,) if since else ()
 
-    rows = con.execute(f"SELECT status, id FROM turn {where}", args).fetchall()
+    rows = con.execute(f"SELECT status, id, source FROM turn {where}", args).fetchall()
     total = len(rows)
     by_status: dict[str, int] = {}
+    human_sources = {"api", "channel", "email", "supervision_reply"}
+    human_turns = {r["id"] for r in rows if r["source"] in human_sources}
     for r in rows:
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
     succeeded = by_status.get("succeeded", 0)
     failed = by_status.get("failed", 0)
     denom = succeeded + failed
 
-    human_touched, approval_touched = 0, 0
+    human_touched, approval_touched, unattributed = 0, 0, 0
     try:
         awhere = "AND queued_at >= ?" if since else ""
-        q = (
-            "SELECT COUNT(DISTINCT a.turn_id) FROM approval a JOIN turn t ON t.id = a.turn_id "
-            "WHERE a.decided_at IS NOT NULL AND a.turn_id IS NOT NULL " + awhere +
-            " AND (a.decided_by IS NULL OR (a.decided_by NOT LIKE 'rule:%' AND a.decided_by NOT LIKE 'policy:%'))"
-        )
-        human_touched = con.execute(q, args).fetchone()[0] or 0
+        decided_human = con.execute(
+            "SELECT DISTINCT a.turn_id FROM approval a JOIN turn t ON t.id = a.turn_id "
+            "WHERE a.decided_at IS NOT NULL AND a.decided_by = 'human' AND a.turn_id IS NOT NULL " + awhere,
+            args,
+        ).fetchall()
+        human_turns |= {r[0] for r in decided_human if r[0]}
+        human_touched = len(human_turns)
         approval_touched = con.execute(
             "SELECT COUNT(DISTINCT a.turn_id) FROM approval a JOIN turn t ON t.id = a.turn_id "
             "WHERE a.turn_id IS NOT NULL " + awhere, args
+        ).fetchone()[0] or 0
+        unattributed = con.execute(
+            "SELECT COUNT(*) FROM approval WHERE decided_by = 'human' AND decided_at IS NOT NULL "
+            "AND (turn_id IS NULL OR turn_id = '')"
         ).fetchone()[0] or 0
     except sqlite3.Error:
         human_touched = approval_touched = -1
@@ -83,6 +94,8 @@ def metric(db: Path, since: str) -> dict:
         "unattended_rate": (1 - human_touched / total) if total and human_touched >= 0 else None,
         "approval_rate": (approval_touched / total) if total and approval_touched >= 0 else None,
         "human_touched_turns": human_touched,
+        "unattributed_human_decisions": unattributed,
+        "human_sources": sorted(human_sources),
         "parked_ask_user": parked,
         "measured": total >= MIN_TURNS,
         "min_turns": MIN_TURNS,
@@ -128,8 +141,9 @@ def main() -> int:
         print("| 指标 | 值 | 口径 |\n|---|---|---|")
         print(f"| 回合总数 | {m['turns_total']} | measured |")
         print(f"| 回合成功率 | {fmt(m['success_rate'])} | measured：succeeded/(succeeded+failed) |")
-        print(f"| 无人率 | {fmt(m['unattended_rate'])} | **proxy**：1−有已决审批的回合/总回合 |")
-        print(f"| 审批介入率 | {fmt(m['approval_rate'])} | **proxy**：含审批的回合/总回合 |")
+        print(f"| 无人率 | {fmt(m['unattended_rate'])} | measured：1−人工来源回合/总回合（来源：{'/'.join(m['human_sources'])}） |")
+        print(f"| 审批介入率 | {fmt(m['approval_rate'])} | measured：含审批的回合/总回合 |")
+        print(f"| 无法归属的人工决定 | {m['unattributed_human_decisions']} | 已由 human 决定但没有 turn_id 的审批 |")
         print(f"| 当前 park 等人工 | {m['parked_ask_user']} | measured |")
         print(f"\n状态：{'MEASURED' if m['measured'] else 'UNMEASURED'}（门槛 {m['min_turns']} 回合）")
         print("判定：" + "；".join(notes))
