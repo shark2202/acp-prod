@@ -26,6 +26,9 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "modeling" / "ontology"
 FR_RE = re.compile(r"FR-[A-Z]+\d+")
+# 已按书面豁免移除的外部集成（acceptance/waivers/FR-C6.json）：模型与代码里不得再出现，
+# 否则"移除"只做了一半 —— 代码删了、本体还在对外承诺。
+REMOVED_INTEGRATIONS = ("telegram", "slack")
 # 硬缺口：引用断裂、不可达、无追溯。软缺口：需要人裁定的"形态"问题（循环过程/控制型状态机本来就没有终态）。
 HARD = {
     "静态·孤儿类", "静态·悬空关系",
@@ -33,7 +36,7 @@ HARD = {
     "过程·不可达步骤", "过程·无 FR 追溯",
     "状态机·subject 非类", "状态机·initial 不在状态中", "状态机·迁移起点未知",
     "状态机·迁移终点未知", "状态机·不可达状态",
-    "不变量·scope 非类", "对外面·字段缺失", "追溯·FR 未定义",
+    "不变量·scope 非类", "对外面·字段缺失", "追溯·FR 未定义", "移除未闭环",
 }
 
 
@@ -150,6 +153,21 @@ def main() -> int:
                 add("对外面·字段缺失", f"{surface['id']}.{field}")
         if not surface.get("requirements"):
             add("对外面·无 FR 追溯", surface["id"])
+
+    scan_roots = [ROOT / name for name in ("internal", "cmd", "app", "scripts", "acceptance")]
+    for path in sorted(p for root in scan_roots for p in root.rglob("*")):
+        if not path.is_file() or "node_modules" in path.parts:
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        if rel.startswith(("docs/", "modeling/", "acceptance/reports/")) or path.name == "Makefile":
+            continue
+        if any(name in path.name.lower() for name in REMOVED_INTEGRATIONS):
+            add("移除未闭环", f"已移除集成的文件仍在：{rel}")
+        if path.suffix in {".go", ".ts", ".tsx", ".js", ".sh"} and path.stat().st_size < 400_000:
+            text = path.read_text(encoding="utf-8", errors="replace").lower()
+            for name in REMOVED_INTEGRATIONS:
+                if name in text:
+                    add("移除未闭环", f"{rel} 仍实现/引用已移除的 {name}")
 
     frs = defined_frs()
     for name in ("classes", "relations"):
