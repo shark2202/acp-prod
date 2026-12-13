@@ -7,8 +7,8 @@ export function AgentsView() {
   const agents = useAgentsStore();
 
   useEffect(() => {
-    void agents.load();
-  }, [agents]);
+    void useAgentsStore.getState().load();
+  }, []);
 
   return (
     <section className="acp-page">

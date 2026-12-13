@@ -41,4 +41,31 @@ describe("events", () => {
     expect(screen.getByText("approval.requested")).toBeInTheDocument();
     expect(screen.queryByText("turn.completed")).not.toBeInTheDocument();
   });
+
+  it("redacts dead-letter payloads", () => {
+    useEventsStore.setState({
+      buffer: [],
+      visible: [],
+      httpLog: [],
+      deadLetters: [
+        { at: "2026-12-13T00:00:02Z", raw: { id: "e3", event: "message", data: '{"token":"secret","ok":"visible"}' } },
+      ],
+      paused: false,
+      dedupDropped: 0,
+      bufferDropped: 0,
+      unknownCount: 0,
+      cursor: 2,
+      resyncToken: 0,
+      lastResync: null,
+      initialized: true,
+    });
+    render(
+      <AppProviders>
+        <EventsView />
+      </AppProviders>,
+    );
+    expect(screen.getByRole("heading", { name: "死信" })).toBeInTheDocument();
+    expect(screen.queryByText(/secret/)).not.toBeInTheDocument();
+    expect(screen.getByText(/\[redacted\]/)).toBeInTheDocument();
+  });
 });

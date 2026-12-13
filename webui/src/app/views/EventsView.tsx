@@ -15,6 +15,19 @@ export function EventsView() {
     event.type.toLowerCase().includes(filter.toLowerCase()),
   );
 
+  const deadLetters = events.deadLetters.map((letter) => {
+    const raw = (letter.raw ?? {}) as { id?: string; event?: string; data?: string };
+    let data: unknown = "[unparseable data]";
+    if (typeof raw.data === "string") {
+      try {
+        data = redactEvent(JSON.parse(raw.data));
+      } catch {
+        data = "[unparseable data]";
+      }
+    }
+    return { at: letter.at, frame: { id: raw.id, event: raw.event, data } };
+  });
+
   function togglePause() {
     if (events.paused) {
       setFrozen(null);
@@ -61,10 +74,10 @@ export function EventsView() {
           </li>
         ))}
       </ul>
-      {events.deadLetters.length > 0 ? (
+      {deadLetters.length > 0 ? (
         <>
           <h2>{t("events.deadLetters")}</h2>
-          <pre>{JSON.stringify(events.deadLetters, null, 2)}</pre>
+          <pre>{JSON.stringify(deadLetters, null, 2)}</pre>
         </>
       ) : null}
       <h2>{t("events.httpLog")}</h2>
