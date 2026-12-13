@@ -1,3 +1,11 @@
+---
+type: Reference
+title: "能力矩阵（平台拥有 vs 引擎保障）"
+description: "ACP 与 MCP 由平台拥有；skill / filesystem / bash 由 agent 引擎保障，并区分事前可拦与事后可观察。"
+tags: [capability, governance, adr]
+status: stable
+---
+
 # 能力矩阵（平台拥有 vs 引擎保障）
 
 一句话：**平台拥有 ACP 与 MCP；skill / filesystem / bash 由 agent 引擎负责。**

@@ -10,4 +10,7 @@
 | 权限审批 | [approvals.md](approvals.md) | `GET /v1/approvals`、`POST /v1/approvals/{id}/decide` | FR-A1..A5 |
 | Webhook 入站 | [webhook-ingest.md](webhook-ingest.md) | `POST /hooks/{endpoint_key}` | FR-W1..W8 |
 
+验收基准（门禁阈值 / 指标阈值 / 证据契约）：[../baseline.md](../baseline.md)；一键复跑：
+`bash .agents/skills/verify-acp-prod/scripts/baseline.sh`。
+
 新功能先加文件再驱动；不要改 journey 去迁就实现——失败就写在 Gotchas 里。

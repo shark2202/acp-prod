@@ -83,6 +83,7 @@ flowchart LR
 | [10-acp-capabilities.md](docs/10-acp-capabilities.md) | ACP 协议能力清单与协作边界（v1 稳定 / v2 Preview、子会话、MCP、权限、终端） |
 | [11-prd.md](docs/11-prd.md) | 产品需求文档：编号 FR、优先级、里程碑、验收、指标与发布范围（需求单一事实源） |
 | [12-access-plane.md](docs/12-access-plane.md) | 接入平面：CLI / HTTP API / WebSocket / JSON 文件 / SQLite 五面统一契约与跨面一致性 |
+| [capability-matrix.md](docs/capability-matrix.md) | 能力矩阵：平台拥有 ACP/MCP，引擎保障 skill/文件/bash；事前可拦 vs 事后可观察 |
 | [13-cfg-dfg.md](docs/13-cfg-dfg.md) | 控制流图（CFG）与数据流图（DFG）：回合、生命周期、五大机制、热更新、失败恢复、信任边界、接入面全生命周期 |
 | [14-config-reference.md](docs/14-config-reference.md) | 配置项与环境变量全量参考：每个配置文件字段、默认值、引用规则与环境变量清单 |
 | [15-pause-vs-done.md](docs/15-pause-vs-done.md) | 暂停 / 完成判定：Sentinel 如何区分待处理与可继续；**完成判定归 agent**（显式声明、信号、判序、分类器、动作、去重、验收） |

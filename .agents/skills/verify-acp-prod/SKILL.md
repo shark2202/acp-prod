@@ -80,12 +80,11 @@ last response), and verify the side effect separately — `GET /v1/sessions/{id}
 the turn that `POST` returned, and the turn's `output` must be the agent's reply text. A 202 alone
 proves only that the request was accepted.
 
-Known gap to record honestly: the **public API** returns `output` on both `GET /v1/turns/{id}` and
-the list (verified: `"output": "fake reply"`), but `internal/app/d_read_surfaces.go:turnMap` — the
-`internal/app` read projection behind `TestReadSurfacesTurnsAgentsTriggerRuns` — still omits it, so
-`make a0` is red while `make acceptance` is green. When a journey needs turn text, assert on the
-public API's `output`; do not claim the API is broken, and do not treat the unit test as covering
-this route.
+Known gap to record honestly: `make a0` is **flaky**, not stably red. Two tests fail depending on
+machine load — `TestRuntimeSSEResumeLargeBacklogNoLoss` (SSE backlog: 1492/1500 seqs within 20 s) and
+`TestReadSurfacesTurnsAgentsTriggerRuns` (passed once, failed on `-count=5`). The public API does return
+`output` (verified `"output": "fake reply"`), so a turn-text journey should assert on the API; do not
+report a flaky unit test as a product defect, and do not report it as green either.
 
 ## Cleanup
 
@@ -97,6 +96,18 @@ ls .verify/acp-prod/            # must still contain the proof
 `down.sh` kills only the pid it recorded. Never `pkill acp-prod` — that kills the user's own dev
 server. Never delete `.verify/`.
 
+## Baseline
+
+`baseline.md` is the acceptance baseline: gate thresholds (layer 1), product metrics (layer 2 — **not
+measured today**, do not report them as met), and the evidence contract (layer 3).
+
+```bash
+bash .agents/skills/verify-acp-prod/scripts/baseline.sh                  # G2–G7, ~10 s
+BASELINE_A0=1 BASELINE_ACCEPTANCE=1 bash .agents/skills/verify-acp-prod/scripts/baseline.sh
+```
+
+Exit 0 only when every gate passes; `SKIP` is printed as SKIP and never counted as a pass.
+
 ## Helpers
 
 | Script | Invocation | Purpose |
@@ -104,6 +115,7 @@ server. Never delete `.verify/`.
 | `scripts/up.sh` | `bash .agents/skills/verify-acp-prod/scripts/up.sh` | build + start + write `$WORK_DIR/env.sh` |
 | `scripts/doctor.sh` | `bash .agents/skills/verify-acp-prod/scripts/doctor.sh` | read-only health/auth verdict |
 | `scripts/down.sh` | `bash .agents/skills/verify-acp-prod/scripts/down.sh` | stop the instance we started |
+| `scripts/baseline.sh` | `bash .agents/skills/verify-acp-prod/scripts/baseline.sh` | run the gate baseline and record it under `.verify/` |
 
 ## Feature map
 
