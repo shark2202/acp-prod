@@ -7003,7 +7003,7 @@ Only if authorized.
 - Create: `webui/src/app/views/AgentsView.tsx`
 - Create: `webui/src/app/views/EventsView.tsx`
 - Create: `webui/src/app/views/SettingsView.tsx`
-- Create: `webui/src/app/features/events/redact.ts`
+- Use existing: `webui/src/app/features/events/redact.ts` (created in Task 15; do not recreate)
 - Modify: `webui/src/app/router.tsx`
 - Create: `webui/tests/component/events.spec.tsx`
 - Create: `webui/tests/component/settings.spec.tsx`
@@ -7012,7 +7012,9 @@ Only if authorized.
 - Consumes: `useAgentsStore`, `useEventsStore`, `useAuthStore`, `useUiStore`, `useI18nValue`.
 - Produces: `/agents`, `/events`, `/settings`; `redactEvent(value)`.
 
-- [ ] **Step 1: Write the failing redaction test**
+- [ ] **Step 1: Write the redaction and events test**
+
+`webui/src/app/features/events/redact.ts` already exists from Task 15. The redaction assertion below is coverage of existing code, so it may pass immediately; that is expected. Do not recreate or modify the helper.
 
 Create `tests/component/events.spec.tsx`:
 
@@ -7071,23 +7073,9 @@ npx vitest run tests/component/events.spec.tsx
 
 Expected: FAIL with "Cannot find module '../../src/app/views/EventsView'".
 
-- [ ] **Step 3: Implement redaction and the events view**
+- [ ] **Step 3: Use the existing redaction helper and implement the events view**
 
-Create `src/app/features/events/redact.ts`:
-
-```ts
-const SECRET_KEYS = new Set(["authorization", "token", "secret", "password", "api_key", "apikey"]);
-
-export function redactEvent(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redactEvent);
-  if (!value || typeof value !== "object") return value;
-  const out: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-    out[key] = SECRET_KEYS.has(key.toLowerCase()) ? "[redacted]" : redactEvent(item);
-  }
-  return out;
-}
-```
+Use `src/app/features/events/redact.ts` as-is. Do not recreate or modify it; Task 15 already committed the helper.
 
 Create `src/app/views/EventsView.tsx`:
 
