@@ -10,7 +10,7 @@ status: stable
 
 生成物：`python3 scripts/gen_acceptance_criteria.py --write`。判据原文来自 `docs/11-prd.md`（第 5 列），覆盖关系来自 `acceptance/cases.py`，结果来自 `acceptance/reports/latest.json`。
 
-最近一次运行：`20261213T110246Z` · 代码树指纹 `dab5d2b71ff38a62`（任何 `.go` 改动都会让该结果失效）。
+最近一次运行：`20261213T122725Z` · 代码树指纹 `fe1ac6bb77ffe31e`（任何 `.go` 改动都会让该结果失效）。
 
 | 用例 | 标题 | 覆盖 FR | 判据原文（首个 FR） | 断言摘要 | 结果 |
 | --- | --- | --- | --- | --- | --- |
