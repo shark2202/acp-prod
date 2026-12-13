@@ -202,7 +202,14 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
     const existing = state.items.find((item) => item.id === id);
     if (existing) {
       const next = applySessionEvent(existing, event);
-      if (next) set({ items: upsert(state.items, next) });
+      if (!next) return;
+      const current = state.current;
+      if (current?.id === id) {
+        const nextCurrent = applySessionEvent(current, event) ?? current;
+        set({ items: upsert(state.items, next), current: nextCurrent });
+      } else {
+        set({ items: upsert(state.items, next) });
+      }
       return;
     }
     if (state.current?.id === id) {

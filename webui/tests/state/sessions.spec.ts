@@ -60,6 +60,25 @@ describe("sessions store", () => {
     expect(useSessionsStore.getState().items[0]?.wait_reason).toBe("supervision");
   });
 
+  it("updates current alongside items for the open session", () => {
+    useSessionsStore.setState({
+      items: [{ id: "s1", agent_id: "a1", status: "idle" }],
+      current: { id: "s1", agent_id: "a1", status: "idle", name: "Open" },
+    });
+    useSessionsStore.getState().applyEvent({
+      id: "evt_2",
+      seq: 2,
+      session_id: "s1",
+      type: "session.parked",
+      occurred_at: "2026-12-13T00:00:00Z",
+      data: { wait_reason: "supervision" },
+    });
+    expect(useSessionsStore.getState().items[0]?.status).toBe("waiting");
+    expect(useSessionsStore.getState().current?.status).toBe("waiting");
+    expect(useSessionsStore.getState().current?.wait_reason).toBe("supervision");
+    expect(useSessionsStore.getState().current?.name).toBe("Open");
+  });
+
   it("creates a session and applies name via PATCH", async () => {
     const fetchMock = vi
       .fn()
