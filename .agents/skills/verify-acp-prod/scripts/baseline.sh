@@ -34,6 +34,11 @@ else
   skip G7 "make ontology-check" "onto binary not installed"
 fi
 run G8 "ATDD 判据矩阵 is fresh"            python3 scripts/gen_acceptance_criteria.py --check
+if [ -n "${BASELINE_DB:-}" ]; then
+  run G9 "layer-2 产品指标 (${BASELINE_DB})" python3 scripts/acceptance_metrics.py --db "$BASELINE_DB" --since "${BASELINE_SINCE:-7d}" --check
+else
+  skip G9 "layer-2 产品指标" "set BASELINE_DB=<data>/acp.db after driving traffic (UNMEASURED without it)"
+fi
 ff=0
 if [ "${BASELINE_ACCEPTANCE:-0}" = 1 ]; then
   run G6 "make acceptance (slow)" make acceptance
