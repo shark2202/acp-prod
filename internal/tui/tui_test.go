@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeRunner answers the four CLI calls the dashboard makes and records them.
@@ -69,5 +70,58 @@ func TestFetchSurfacesExitCode(t *testing.T) {
 	_, err := fetch(context.Background(), &fakeRunner{}, []string{"bogus"}, "")
 	if err == nil {
 		t.Fatal("expected an error for a failing CLI call")
+	}
+}
+
+// chatRunner answers turns create/get so Chat's send-and-follow loop can run
+// without a server.
+type chatRunner struct {
+	sent  []string
+	calls int
+}
+
+func (c *chatRunner) Run(_ context.Context, args []string, _ io.Reader, stdout, _ io.Writer) (int, error) {
+	c.calls++
+	switch args[0] {
+	case "turns":
+		if args[1] == "create" {
+			for i := 0; i+1 < len(args); i++ {
+				if args[i] == "--text" {
+					c.sent = append(c.sent, args[i+1])
+				}
+			}
+			io.WriteString(stdout, `{"turn_id":"turn_1"}`)
+			return 0, nil
+		}
+		io.WriteString(stdout, `{"id":"turn_1","status":"succeeded","output":"pong from agent"}`)
+		return 0, nil
+	}
+	return 2, nil
+}
+
+func TestChatSendsMessageAndPrintsReply(t *testing.T) {
+	c := &chatRunner{}
+	var out bytes.Buffer
+	if err := Chat(context.Background(), c, "sess_1", "ping", &out, time.Millisecond); err != nil {
+		t.Fatalf("Chat: %v", err)
+	}
+	if len(c.sent) != 1 || c.sent[0] != "ping" {
+		t.Fatalf("message not sent: %v", c.sent)
+	}
+	got := out.String()
+	if !strings.Contains(got, "you › ping") || !strings.Contains(got, "agent › pong from agent") {
+		t.Fatalf("transcript incomplete:\n%s", got)
+	}
+}
+
+func TestChatLoopSendsEachLineUntilBlank(t *testing.T) {
+	c := &chatRunner{}
+	var out bytes.Buffer
+	in := strings.NewReader("first\nsecond\n\n")
+	if err := ChatLoop(context.Background(), c, "sess_1", in, &out); err != nil {
+		t.Fatalf("ChatLoop: %v", err)
+	}
+	if len(c.sent) != 2 || c.sent[0] != "first" || c.sent[1] != "second" {
+		t.Fatalf("want two messages, got %v", c.sent)
 	}
 }
