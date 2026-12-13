@@ -63,4 +63,17 @@ describe("ConnectView", () => {
     await waitFor(() => expect(useAuthStore.getState().phase).toBe("reauth"));
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
+
+  it("shows the local error when connect rejects before setting store error", async () => {
+    render(
+      <AppProviders>
+        <MemoryRouter initialEntries={["/connect"]}>
+          <ConnectView />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "连接" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Token must not be empty"));
+    expect(screen.getByRole("alert")).not.toHaveTextContent("无法连接服务");
+  });
 });

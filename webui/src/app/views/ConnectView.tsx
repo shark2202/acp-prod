@@ -68,7 +68,7 @@ export function ConnectView() {
         </div>
         {error || auth.error ? (
           <div className="acp-error" role="alert">
-            <strong>{auth.error?.title ?? t("error.network")}</strong>
+            <strong>{auth.error?.title ?? error ?? t("error.network")}</strong>
             {auth.error?.detail ? <p>{auth.error.detail}</p> : null}
             {auth.error?.requestId ? <p className="acp-mono">request_id {auth.error.requestId}</p> : null}
             {auth.error?.code === "network_error" ? <p>{t("connect.networkHint")}</p> : null}
