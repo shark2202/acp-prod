@@ -339,6 +339,11 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		copyOpt(body, p, "workspace", "workspace_id")
 		return c.write(ctx, g, p, http.MethodPost, "/v1/sessions", body, stdout, stderr)
 
+	case "sessions list":
+		return c.read(ctx, g, "/v1/sessions", stdout, stderr)
+	case "sessions get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/sessions/", "", stdout, stderr)
+
 	case "sessions snapshot":
 		return c.getByFlag(ctx, g, p, "id", "/v1/sessions/", "/snapshot", stdout, stderr)
 	case "sessions complete":
@@ -354,6 +359,16 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		}
 		body := map[string]any{"text": text}
 		return c.write(ctx, g, p, http.MethodPost, "/v1/sessions/"+esc(sid)+"/turns", body, stdout, stderr)
+
+	case "turns list":
+		sid := p.flags["session"]
+		if sid == "" {
+			_, _ = io.WriteString(stderr, "usage: turns list --session <id> [--limit N]\n")
+			return ExitUsage, nil
+		}
+		return c.read(ctx, g, "/v1/sessions/"+esc(sid)+"/turns", stdout, stderr)
+	case "turns get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/turns/", "", stdout, stderr)
 
 	case "turns cancel":
 		return c.postByFlag(ctx, g, p, "id", "/v1/turns/", "/cancel", nil, stdout, stderr)
