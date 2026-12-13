@@ -1,0 +1,261 @@
+@layer app-base, openui, app-components;
+
+@import "@openuidev/react-ui/layered/styles/index.css";
+
+@layer app-base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--openui-background, #f8fafc);
+    color: var(--openui-text-neutral-primary, #0f172a);
+  }
+}
+
+@layer app-components {
+  .acp-shell {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: 100%;
+  }
+
+  .acp-sidebar {
+    border-right: 1px solid #e2e8f0;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .acp-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .acp-brand-mark {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-weight: 700;
+  }
+
+  .acp-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .acp-nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 6px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .acp-nav-item.active {
+    background: #dbeafe;
+    font-weight: 600;
+  }
+
+  .acp-badge {
+    background: #e11d48;
+    color: white;
+    border-radius: 999px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+
+  .acp-nav-sep {
+    height: 1px;
+    background: #e2e8f0;
+    margin: 8px 0;
+  }
+
+  .acp-sidebar-foot {
+    margin-top: auto;
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  .acp-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .acp-topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .acp-content {
+    flex: 1;
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .acp-connection[data-state="open"] {
+    color: #047857;
+  }
+
+  .acp-connection[data-state="stale"],
+  .acp-connection[data-state="reconnecting"] {
+    color: #b45309;
+  }
+
+  .acp-connection[data-state="auth_error"] {
+    color: #b91c1c;
+  }
+
+  .acp-button,
+  .acp-icon-btn {
+    border: 1px solid #cbd5e1;
+    background: white;
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+
+  .acp-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+  }
+
+  .acp-toasts {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .acp-toast {
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #2563eb;
+    border-radius: 6px;
+    padding: 10px 12px;
+    min-width: 240px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  }
+
+  .acp-toast[data-tone="danger"] {
+    border-left-color: #dc2626;
+  }
+
+  .acp-toast[data-tone="success"] {
+    border-left-color: #059669;
+  }
+
+  .acp-toast[data-tone="warning"] {
+    border-left-color: #d97706;
+  }
+
+  .acp-skip {
+    position: absolute;
+    left: -999px;
+  }
+
+  .acp-skip:focus {
+    left: 8px;
+    top: 8px;
+    z-index: 10;
+    background: white;
+    padding: 8px;
+  }
+
+  .acp-backdrop {
+    display: none;
+  }
+
+  .acp-genui-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .acp-genui-meta {
+    font-size: 12px;
+    color: #64748b;
+    margin-left: 8px;
+  }
+
+  .acp-genui-tag {
+    font-size: 12px;
+    background: #f1f5f9;
+    border-radius: 999px;
+    padding: 2px 8px;
+    width: fit-content;
+  }
+
+  .acp-genui-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .acp-genui-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .acp-genui-plan,
+  .acp-genui-events {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .acp-fallback-note {
+    color: #b45309;
+    font-size: 12px;
+  }
+
+  @media (max-width: 900px) {
+    .acp-shell {
+      grid-template-columns: 1fr;
+    }
+
+    .acp-sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 280px;
+      background: white;
+      transform: translateX(-100%);
+      transition: transform 160ms ease;
+      z-index: 5;
+    }
+
+    .sidebar-open .acp-sidebar {
+      transform: translateX(0);
+    }
+
+    .sidebar-open .acp-backdrop {
+      display: block;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      z-index: 4;
+    }
+  }
+}

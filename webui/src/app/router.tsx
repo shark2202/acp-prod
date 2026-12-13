@@ -1,0 +1,31 @@
+import { Navigate, createBrowserRouter, useLocation } from "react-router-dom";
+import { AppShell } from "./AppShell";
+import { useAuthStore } from "../state/auth";
+import { NotFoundView } from "./views/NotFoundView";
+
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const connected = useAuthStore((state) => state.connected);
+  const location = useLocation();
+  if (!connected) {
+    return <Navigate to="/connect" replace state={{ next: location.pathname }} />;
+  }
+  return <>{children}</>;
+}
+
+export const routes = [
+  { path: "/connect", element: <Navigate to="/" replace /> },
+  {
+    path: "/",
+    element: (
+      <RequireAuth>
+        <AppShell />
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <div /> },
+      { path: "*", element: <NotFoundView /> },
+    ],
+  },
+];
+
+export const router = createBrowserRouter(routes);
