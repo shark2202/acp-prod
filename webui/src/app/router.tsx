@@ -1,6 +1,7 @@
 import { Navigate, createBrowserRouter, useLocation } from "react-router-dom";
 import { AppShell } from "./AppShell";
 import { useAuthStore } from "../state/auth";
+import { ConnectView } from "./views/ConnectView";
 import { NotFoundView } from "./views/NotFoundView";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -13,7 +14,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 export const routes = [
-  { path: "/connect", element: <Navigate to="/" replace /> },
+  { path: "/connect", element: <ConnectView /> },
   {
     path: "/",
     element: (
