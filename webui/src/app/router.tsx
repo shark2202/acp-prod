@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, createBrowserRouter, useLocation } from "react-router-dom";
 import { AppShell } from "./AppShell";
 import { useAuthStore } from "../state/auth";
@@ -5,6 +6,10 @@ import { ConnectView } from "./views/ConnectView";
 import { HomeView } from "./views/HomeView";
 import { NotFoundView } from "./views/NotFoundView";
 import { SessionsView } from "./views/SessionsView";
+
+const SessionView = lazy(() =>
+  import("./views/SessionView").then((module) => ({ default: module.SessionView })),
+);
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const connected = useAuthStore((state) => state.connected);
@@ -27,6 +32,14 @@ export const routes = [
     children: [
       { index: true, element: <HomeView /> },
       { path: "sessions", element: <SessionsView /> },
+      {
+        path: "sessions/:id",
+        element: (
+          <Suspense fallback={<p>Loading…</p>}>
+            <SessionView />
+          </Suspense>
+        ),
+      },
       { path: "*", element: <NotFoundView /> },
     ],
   },

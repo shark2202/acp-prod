@@ -443,4 +443,94 @@
       z-index: 4;
     }
   }
+
+  .acp-page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .acp-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .acp-button.danger {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+  }
+
+  .acp-turn-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin: 16px 0;
+    overflow: auto;
+    min-height: 0;
+  }
+
+  .acp-turn {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .acp-turn-user {
+    align-self: flex-end;
+    max-width: 760px;
+    background: #dbeafe;
+    border-radius: 12px;
+    padding: 8px 12px;
+  }
+
+  .acp-turn-assistant {
+    max-width: 860px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+  }
+
+  .acp-turn-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  .acp-turn-tools,
+  .acp-turn-plan {
+    margin: 8px 0;
+  }
+
+  .acp-composer {
+    position: sticky;
+    bottom: 0;
+    background: #f8fafc;
+    padding-top: 8px;
+  }
+
+  .acp-composer textarea {
+    width: 100%;
+    resize: vertical;
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+  }
+
+  .acp-composer-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 6px;
+  }
+
+  .acp-meta {
+    font-size: 12px;
+    color: #64748b;
+  }
 }
