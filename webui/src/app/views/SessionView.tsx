@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../features/chat/ConfirmDialog";
 import { NativeActionStrip } from "../features/chat/NativeActionStrip";
 import { TurnList } from "../features/chat/TurnList";
 import { useSessionData } from "../features/chat/useSessionData";
+import { Inspector } from "../features/inspector/Inspector";
 import { OpenUITheme } from "../OpenUITheme";
 import { AcpUiProvider } from "../../openui/acpContext";
 import { createToolProvider, handleGeneratedAction } from "../../openui/actions";
@@ -74,6 +75,13 @@ export function SessionView() {
         </div>
         <div className="acp-page-actions">
           <button className="acp-button" type="button" onClick={() => void sessions.open(id)}>{t("session.refresh")}</button>
+          <button
+            className="acp-button"
+            type="button"
+            onClick={() => useInspectorStore.getState().setOpen(!useInspectorStore.getState().open)}
+          >
+            {t("session.title")}
+          </button>
           {canSessions && session ? (
             <>
               <button
@@ -117,19 +125,28 @@ export function SessionView() {
 
       {sessions.currentError ? <p className="acp-error" role="alert">{sessions.currentError.title}</p> : null}
       {turns.state(id).error ? <p className="acp-error" role="alert">{turns.state(id).error?.title}</p> : null}
-      <NativeActionStrip sessionId={id} />
-      <TurnList turns={list} toolProvider={toolProvider} onAction={(event) => void handleGeneratedAction(event, acpActions)} />
-      {turns.state(id).loading && list.length === 0 ? <p className="acp-meta">{t("common.loading")}</p> : null}
-      {list.length === 0 && !turns.state(id).loading ? <p className="acp-meta">{t("session.empty")}</p> : null}
-      <Composer
-        sessionId={id}
-        disabled={!canTurns || closed}
-        running={!!running}
-        onSend={send}
-        onCancel={() => {
-          if (running) void turns.cancel(running.id).catch((error) => ui.toast(String(error), "danger"));
-        }}
-      />
+      <div className={`acp-session-layout${inspectorOpen ? "" : " inspector-closed"}`}>
+        <div className="acp-session-chat">
+          <NativeActionStrip sessionId={id} />
+          <TurnList
+            turns={list}
+            toolProvider={toolProvider}
+            onAction={(event) => void handleGeneratedAction(event, acpActions)}
+          />
+          {turns.state(id).loading && list.length === 0 ? <p className="acp-meta">{t("common.loading")}</p> : null}
+          {list.length === 0 && !turns.state(id).loading ? <p className="acp-meta">{t("session.empty")}</p> : null}
+          <Composer
+            sessionId={id}
+            disabled={!canTurns || closed}
+            running={!!running}
+            onSend={send}
+            onCancel={() => {
+              if (running) void turns.cancel(running.id).catch((error) => ui.toast(String(error), "danger"));
+            }}
+          />
+        </div>
+        <Inspector sessionId={id} />
+      </div>
       {confirm ? (
         <ConfirmDialog
           title={confirm.title}

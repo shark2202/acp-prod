@@ -6,6 +6,8 @@ import { ConnectView } from "./views/ConnectView";
 import { HomeView } from "./views/HomeView";
 import { NotFoundView } from "./views/NotFoundView";
 import { SessionsView } from "./views/SessionsView";
+import { ApprovalsView } from "./views/ApprovalsView";
+import { EscalationsView } from "./views/EscalationsView";
 
 const SessionView = lazy(() =>
   import("./views/SessionView").then((module) => ({ default: module.SessionView })),
@@ -40,6 +42,8 @@ export const routes = [
           </Suspense>
         ),
       },
+      { path: "inbox/approvals", element: <ApprovalsView /> },
+      { path: "inbox/escalations", element: <EscalationsView /> },
       { path: "*", element: <NotFoundView /> },
     ],
   },
