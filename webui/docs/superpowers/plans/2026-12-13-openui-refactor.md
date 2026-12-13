@@ -6083,7 +6083,7 @@ describe("TurnBlock", () => {
   it("renders a running state", () => {
     render(
       <TestProviders>
-        <TurnBlock turn={{ ...base, status: "running" }} onAction={() => undefined} toolProvider={{}} />
+        <TurnBlock turn={{ ...base, status: "running" }} />
       </TestProviders>,
     );
     expect(screen.getByText("回合运行中…")).toBeInTheDocument();
@@ -6092,7 +6092,7 @@ describe("TurnBlock", () => {
   it("renders markdown output", () => {
     render(
       <TestProviders>
-        <TurnBlock turn={{ ...base, status: "succeeded", output: "**done**" }} onAction={() => undefined} toolProvider={{}} />
+        <TurnBlock turn={{ ...base, status: "succeeded", output: "**done**" }} />
       </TestProviders>,
     );
     expect(screen.getByText("done")).toBeInTheDocument();
@@ -6101,7 +6101,7 @@ describe("TurnBlock", () => {
   it("shows the degraded notice for a terminal empty output", () => {
     render(
       <TestProviders>
-        <TurnBlock turn={{ ...base, status: "succeeded" }} onAction={() => undefined} toolProvider={{}} />
+        <TurnBlock turn={{ ...base, status: "succeeded" }} />
       </TestProviders>,
     );
     expect(screen.getByText("运行时未返回输出（G-02）")).toBeInTheDocument();
@@ -6132,6 +6132,7 @@ Only if authorized.
 - Create: `webui/src/state/inspector.ts`
 - Modify: `webui/src/app/features/chat/TurnBlock.tsx`
 - Modify: `webui/src/app/views/SessionView.tsx`
+- Modify: `webui/tests/component/turn-block.spec.tsx`
 - Create: `webui/tests/component/openui-message.spec.tsx`
 
 **Interfaces:**
@@ -6321,7 +6322,7 @@ Add `import { useState } from "react";` to the top of `NativeActionStrip.tsx`.
 
 - [ ] **Step 5: Wire AssistantMessage into TurnBlock**
 
-Modify `src/app/features/chat/TurnBlock.tsx`. Keep the existing `useI18nValue`, `stripOpenUIPrompt`, `usageCost`, and `usageText` imports; remove the `MarkDownRenderer` import; add `ActionEvent` and `AssistantMessage`:
+Modify `src/app/features/chat/TurnBlock.tsx`. Keep the existing `useI18nValue`, `stripOpenUIPrompt`, `usageCost`, and `usageText` imports; remove the `MarkDownRenderer` import; add `ActionEvent` and `AssistantMessage`. Also update `tests/component/turn-block.spec.tsx` to pass `onAction={() => undefined}` and `toolProvider={{}}` to each `TurnBlock`, because the props become required in this task:
 
 ```tsx
 import type { ActionEvent } from "@openuidev/react-lang";
