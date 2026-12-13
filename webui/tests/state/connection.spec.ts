@@ -26,4 +26,20 @@ describe("connection store", () => {
     useConnectionStore.getState().start();
     expect(useConnectionStore.getState().state).toBe("idle");
   });
+
+  it("keeps auth_error when the connection closes after a 401", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      useConnectionStore.getState().start();
+      await vi.waitFor(() => {
+        expect(useConnectionStore.getState().state).toBe("auth_error");
+      });
+      expect(useConnectionStore.getState().state).toBe("auth_error");
+      expect(useConnectionStore.getState().statusText()).toBe("connection.authError");
+    } finally {
+      useConnectionStore.getState().stop();
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -63,6 +63,7 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
       },
       onState: (next, why) => {
         const previous = get().state;
+        if (next === "closed" && previous === "auth_error") return;
         set({
           state: next,
           detail: why ?? "",
