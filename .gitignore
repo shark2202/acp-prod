@@ -48,3 +48,6 @@ app/delivery/
 
 # Local browser profiles from report runs (contain cookies/credentials)
 .chrome-report-*/
+
+# Verification evidence (survives cleanup, never published)
+.verify/
