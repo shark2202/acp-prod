@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AppProviders } from "../../src/app/Providers";
 import { SessionList } from "../../src/app/features/sessions/SessionList";
+import { SessionsView } from "../../src/app/views/SessionsView";
 import { useAgentsStore } from "../../src/state/agents";
 import { useSessionsStore } from "../../src/state/sessions";
 
@@ -36,5 +37,17 @@ describe("SessionList", () => {
     expect(screen.getByText("Alpha")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "新建会话" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("does not render a second session list on the sessions page", () => {
+    render(
+      <AppProviders>
+        <MemoryRouter>
+          <SessionsView />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+    expect(screen.getByText("选择一个会话开始")).toBeInTheDocument();
+    expect(screen.queryByLabelText("按状态过滤")).toBeNull();
   });
 });
