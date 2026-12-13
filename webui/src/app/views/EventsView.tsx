@@ -48,6 +48,12 @@ export function EventsView() {
           <button className="acp-button" type="button" onClick={() => { setFrozen(null); events.clearBuffer(); }}>{t("events.clear")}</button>
         </div>
       </header>
+      {events.lastResync ? (
+        <div className="acp-error" role="status" data-testid="resync-notice">
+          {t("events.resyncGap")}: {events.lastResync.reason}
+          {` (last_seq ${events.lastResync.lastSeq ?? "—"}, ${formatDate(events.lastResync.at)})`}
+        </div>
+      ) : null}
       <input
         className="acp-session-search"
         aria-label={t("events.filter")}
