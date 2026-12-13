@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { AppProviders } from "../../src/app/Providers";
 import { Composer } from "../../src/app/features/chat/Composer";
 
@@ -13,11 +13,13 @@ function setup(onSend = vi.fn()) {
 }
 
 describe("Composer", () => {
-  it("sends on Enter", () => {
+  it("sends on Enter", async () => {
     const { onSend } = setup();
     const textarea = screen.getByRole("textbox");
     fireEvent.change(textarea, { target: { value: "hello" } });
-    fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+    });
     expect(onSend).toHaveBeenCalledWith(expect.stringContaining("hello"), expect.any(Boolean), expect.any(String));
   });
 
