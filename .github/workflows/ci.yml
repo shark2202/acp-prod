@@ -1,0 +1,61 @@
+name: CI
+
+# What this pipeline enforces today, and what it deliberately does not yet.
+#
+# Included (all verified green on a clean clone of HEAD):
+#   make a0                build / vet / fmt / dependency direction / unit tests
+#   check_consistency.py   contracts ↔ behaviour consistency
+#   build.py --check       ontology source ↔ dist
+#   closure_check.py       dangling refs, unreachable steps, FR trace, retained mechanisms
+#
+# Blocked on committed generated artifacts (red on HEAD today, so not wired yet):
+#   check_closure.py C21        acceptance-checklist auto block is stale
+#   docs/acceptance-criteria.md STALE vs HEAD (regenerated from a worktree that holds
+#                               uncommitted playbook modelling)
+#   onto/diagram/arch --check   docs/ontology + docs/diagrams were regenerated from that
+#                               same worktree and are not committed
+# Add those three steps in the same PR that lands the playbook modelling changes;
+# do not add them with continue-on-error — a gate that cannot fail is not a gate.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gates:
+    name: Gates (a0 + contracts + model)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: A0 gate (build, vet, fmt, deps, unit tests)
+        run: make a0
+      - name: Contract consistency
+        run: python3 contracts/check_consistency.py
+      - name: Ontology source matches dist
+        run: python3 modeling/build.py --check
+      - name: Closure (dangling refs, FR trace, retained mechanisms)
+        run: python3 modeling/closure_check.py
+
+  acceptance:
+    name: Acceptance (87 black-box cases)
+    runs-on: ubuntu-latest
+    needs: gates
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Run the acceptance suite against a real server
+        run: make acceptance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acceptance-report
+          path: acceptance/reports/latest.*
+          if-no-files-found: warn
