@@ -6,14 +6,19 @@ test.beforeEach(async ({ request }) => {
 });
 
 test("NFR-UI-RESP1 mobile viewport has no horizontal scroll and a usable drawer", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 360, height: 844 });
   await connect(page);
-  const noHorizontalScroll = await page.evaluate(
-    () => document.documentElement.scrollWidth <= window.innerWidth + 1,
-  );
-  expect(noHorizontalScroll).toBe(true);
-  await expect(page.locator(".menu-btn")).toBeVisible();
-  await page.locator(".menu-btn").click();
-  await expect(page.locator(".app-shell")).toHaveClass(/sidebar-open/);
+  for (const width of [360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const noHorizontalScroll = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+    );
+    expect(noHorizontalScroll, `viewport ${width}px`).toBe(true);
+  }
+  await page.setViewportSize({ width: 360, height: 844 });
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  await expect(menu).toBeVisible();
+  await menu.click();
+  await expect(page.locator(".acp-shell")).toHaveClass(/sidebar-open/);
   await expect(page.getByTestId("nav-sessions")).toBeVisible();
 });
