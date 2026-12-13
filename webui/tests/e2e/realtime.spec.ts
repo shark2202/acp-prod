@@ -9,8 +9,14 @@ test("FR-UI-RT3 handles a server resync without silently continuing", async ({ p
   await connect(page, { remember: true });
   await page.getByTestId("nav-events").click();
   await expect(page.getByRole("heading", { name: "事件检查器" })).toBeVisible();
+  await expect(page.getByText("实时已连接").first()).toBeVisible();
+  await page.route("**/v1/agents*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
   await page.request.post("/__test__/resync");
   await expect(page.getByTestId("resync-notice")).toContainText("事件缺口");
+  await expect(page.getByTestId("resync-notice")).toHaveCount(0, { timeout: 10_000 });
 });
 
 test("FR-UI-RT6 FR-UI-RT7 shows live events and a stream status", async ({ page }) => {

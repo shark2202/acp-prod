@@ -42,4 +42,11 @@ describe("events store", () => {
     expect(useEventsStore.getState().resyncToken).toBe(1);
     expect(useEventsStore.getState().lastResync?.reason).toBe("gap_too_old");
   });
+
+  it("clears the resync banner while keeping the token", () => {
+    useEventsStore.getState().noteResync({ reason: "gap_too_old", last_seq: 9 });
+    useEventsStore.getState().clearResync();
+    expect(useEventsStore.getState().lastResync).toBeNull();
+    expect(useEventsStore.getState().resyncToken).toBe(1);
+  });
 });

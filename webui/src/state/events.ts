@@ -50,6 +50,7 @@ interface EventsState {
   init: () => void;
   ingest: (frame: SseFrame) => void;
   noteResync: (payload: unknown) => void;
+  clearResync: () => void;
   clearBuffer: () => void;
   togglePause: () => void;
 }
@@ -115,8 +116,10 @@ export const useEventsStore = create<EventsState>((set, get) => ({
       lastResync: { ...info, at: new Date().toISOString() },
       resyncToken: state.resyncToken + 1,
     }));
-    refreshAfterResync();
+    void refreshAfterResync();
   },
+
+  clearResync: () => set({ lastResync: null }),
 
   clearBuffer: () => {
     seen.clear();
