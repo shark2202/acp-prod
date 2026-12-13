@@ -69,6 +69,7 @@ ontology:
 # ER 图 + BPMN：与 onto 模型同源（modeling/ontology/*.yaml）。
 diagrams:
 	python3 modeling/diagram_export.py
+	python3 modeling/arch_diagrams.py
 
 # 闭环体检：关系/过程/状态机/不变量/对外面/FR 追溯。硬缺口才失败。
 closure-check:
@@ -77,4 +78,5 @@ closure-check:
 ontology-check:
 	python3 modeling/onto_export.py --check
 	python3 modeling/diagram_export.py --check
+	python3 modeling/arch_diagrams.py --check
 	@if command -v onto >/dev/null; then onto validate docs/ontology/acp.onto; else echo "SKIP: onto not installed"; fi
