@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useI18nValue } from "./Providers";
+import { SessionList } from "./features/sessions/SessionList";
 import { useApprovalsStore } from "../state/approvals";
 import { useAuthStore } from "../state/auth";
 import { useConnectionStore } from "../state/connection";
@@ -43,6 +44,8 @@ export function AppShell() {
           <NavLink to="/events" className={linkClass} data-testid="nav-events">{t("nav.events")}</NavLink>
           <NavLink to="/settings" className={linkClass} data-testid="nav-settings">{t("nav.settings")}</NavLink>
         </nav>
+        <div className="acp-nav-sep" />
+        <SessionList />
         <div className="acp-sidebar-foot">
           <span className="acp-mono">{auth.workspace}/{auth.environment}</span>
         </div>

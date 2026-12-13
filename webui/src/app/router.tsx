@@ -4,6 +4,7 @@ import { useAuthStore } from "../state/auth";
 import { ConnectView } from "./views/ConnectView";
 import { HomeView } from "./views/HomeView";
 import { NotFoundView } from "./views/NotFoundView";
+import { SessionsView } from "./views/SessionsView";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const connected = useAuthStore((state) => state.connected);
@@ -25,6 +26,7 @@ export const routes = [
     ),
     children: [
       { index: true, element: <HomeView /> },
+      { path: "sessions", element: <SessionsView /> },
       { path: "*", element: <NotFoundView /> },
     ],
   },
