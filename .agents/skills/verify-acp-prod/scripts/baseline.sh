@@ -22,7 +22,7 @@ printf 'baseline %s\nrepo %s\nhead %s\n\n' "$TS" "$REPO" "$(git rev-parse --shor
 if [ "${BASELINE_A0:-0}" = 1 ]; then
   run G1 "make a0 (slow, flaky today)" make a0
 else
-  skip G1 "make a0" "set BASELINE_A0=1 (known flaky: SSE backlog + turn read surface)"
+  skip G1 "make a0" "set BASELINE_A0=1 (fixed 2026-12-13; run to confirm)"
 fi
 run G2 "contracts/check_closure.py"        python3 contracts/check_closure.py
 run G3 "contracts/check_consistency.py"    python3 contracts/check_consistency.py

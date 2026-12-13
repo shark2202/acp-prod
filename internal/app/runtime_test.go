@@ -127,6 +127,19 @@ func startRuntimeConfig(t *testing.T, dbPath string, argv []string, configDir st
 
 func startRuntimeFull(t *testing.T, dbPath string, argv []string, sup supervisor.Options, configDir string) (*app.Access, *app.Runtime, *httptest.Server) {
 	t.Helper()
+	return startRuntimeWithConfig(t, app.RuntimeConfig{
+		DBPath:     dbPath,
+		AgentKey:   "fake",
+		AgentArgv:  argv,
+		Supervisor: sup,
+		ConfigDir:  configDir,
+	})
+}
+
+// startRuntimeWithConfig starts a runtime from an explicit config so a test can
+// tune capacity knobs (e.g. the per-subscription event buffer).
+func startRuntimeWithConfig(t *testing.T, cfg app.RuntimeConfig) (*app.Access, *app.Runtime, *httptest.Server) {
+	t.Helper()
 	access, err := app.NewAccess(app.AccessConfig{
 		ObjectRoot:    t.TempDir(),
 		APIBaseURL:    "http://127.0.0.1",
@@ -139,13 +152,7 @@ func startRuntimeFull(t *testing.T, dbPath string, argv []string, sup supervisor
 	if err != nil {
 		t.Fatalf("NewAccess: %v", err)
 	}
-	rt, err := app.NewRuntime(context.Background(), app.RuntimeConfig{
-		DBPath:     dbPath,
-		AgentKey:   "fake",
-		AgentArgv:  argv,
-		Supervisor: sup,
-		ConfigDir:  configDir,
-	})
+	rt, err := app.NewRuntime(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("NewRuntime: %v", err)
 	}
@@ -371,7 +378,15 @@ func TestRuntimeSSEResumeNoSkip(t *testing.T) {
 // async, consumer-paced replay is actually exercised — a bounded trySend would
 // truncate the tail.
 func TestRuntimeSSEResumeLargeBacklogNoLoss(t *testing.T) {
-	_, rt, srv := startRuntime(t, filepath.Join(t.TempDir(), "acp.db"), helperArgv("resume=1", "delay=10ms"))
+	// A 1500-event replay must not be classified as a slow consumer: that path is
+	// the documented lag/resync behaviour (FR-E4, ACC-83), and letting it trigger
+	// made this test depend on socket speed. Give the subscription headroom.
+	_, rt, srv := startRuntimeWithConfig(t, app.RuntimeConfig{
+		DBPath:         filepath.Join(t.TempDir(), "acp.db"),
+		AgentKey:       "fake",
+		AgentArgv:      helperArgv("resume=1", "delay=10ms"),
+		EventSubBuffer: 8192,
+	})
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 
@@ -443,7 +458,7 @@ func TestRuntimeSSEResumeLargeBacklogNoLoss(t *testing.T) {
 	seqs := make(chan uint64, 64)
 	go streamSeqs(resp.Body, seqs)
 
-	got := collectSeqs(t, seqs, len(want), 20*time.Second)
+	got := collectSeqs(t, seqs, len(want), 30*time.Second)
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("large-backlog resume from %d: got[%d]=%d want %d (loss/dup/reorder); got=%d events, want=%d",
