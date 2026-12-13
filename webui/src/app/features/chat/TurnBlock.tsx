@@ -1,10 +1,19 @@
-import { MarkDownRenderer } from "@openuidev/react-ui";
+import type { ActionEvent } from "@openuidev/react-lang";
+import { AssistantMessage } from "./AssistantMessage";
 import { useI18nValue } from "../../Providers";
 import { stripOpenUIPrompt } from "../../../openui/prompt";
 import { usageCost, usageText } from "../../../core/format";
 import type { TurnView } from "../../../core/types";
 
-export function TurnBlock({ turn }: { turn: TurnView }) {
+export function TurnBlock({
+  turn,
+  onAction,
+  toolProvider,
+}: {
+  turn: TurnView;
+  onAction: (event: ActionEvent) => void;
+  toolProvider: Record<string, (args: unknown) => Promise<unknown>>;
+}) {
   const { t, formatDate } = useI18nValue();
   const running = turn.status === "running" || turn.status === "queued" || turn.status === "sending";
   const userText = stripOpenUIPrompt(turn.inputText);
@@ -16,8 +25,15 @@ export function TurnBlock({ turn }: { turn: TurnView }) {
         {turn.queuedAt ? <time className="acp-meta">{formatDate(turn.queuedAt)}</time> : null}
       </div>
       <div className="acp-turn-assistant">
-        {running ? <p className="acp-meta">{t("turn.running")}</p> : null}
-        {!running && turn.output ? <MarkDownRenderer textMarkdown={turn.output} /> : null}
+        {running && !turn.output ? <p className="acp-meta">{t("turn.running")}</p> : null}
+        {turn.output ? (
+          <AssistantMessage
+            output={turn.output}
+            onAction={onAction}
+            toolProvider={toolProvider}
+            isStreaming={running}
+          />
+        ) : null}
         {!running && !turn.output && !turn.error ? <p className="acp-meta">{t("turn.emptyOutput")}</p> : null}
         {turn.error ? (
           <p className="acp-error" role="alert">

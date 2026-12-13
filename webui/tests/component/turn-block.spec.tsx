@@ -17,7 +17,7 @@ describe("TurnBlock", () => {
   it("renders a running state", () => {
     render(
       <TestProviders>
-        <TurnBlock turn={{ ...base, status: "running" }} />
+        <TurnBlock turn={{ ...base, status: "running" }} onAction={() => undefined} toolProvider={{}} />
       </TestProviders>,
     );
     expect(screen.getByText("回合运行中…")).toBeInTheDocument();
@@ -26,7 +26,7 @@ describe("TurnBlock", () => {
   it("renders markdown output", () => {
     render(
       <TestProviders>
-        <TurnBlock turn={{ ...base, status: "succeeded", output: "**done**" }} />
+        <TurnBlock turn={{ ...base, status: "succeeded", output: "**done**" }} onAction={() => undefined} toolProvider={{}} />
       </TestProviders>,
     );
     expect(screen.getByText("done")).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe("TurnBlock", () => {
   it("shows the degraded notice for a terminal empty output", () => {
     render(
       <TestProviders>
-        <TurnBlock turn={{ ...base, status: "succeeded" }} />
+        <TurnBlock turn={{ ...base, status: "succeeded" }} onAction={() => undefined} toolProvider={{}} />
       </TestProviders>,
     );
     expect(screen.getByText("运行时未返回输出（G-02）")).toBeInTheDocument();

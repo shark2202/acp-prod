@@ -1,12 +1,18 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useI18nValue } from "../Providers";
 import { Composer } from "../features/chat/Composer";
 import { ConfirmDialog } from "../features/chat/ConfirmDialog";
+import { NativeActionStrip } from "../features/chat/NativeActionStrip";
 import { TurnList } from "../features/chat/TurnList";
 import { useSessionData } from "../features/chat/useSessionData";
 import { OpenUITheme } from "../OpenUITheme";
+import { AcpUiProvider } from "../../openui/acpContext";
+import { createToolProvider, handleGeneratedAction } from "../../openui/actions";
+import { useApprovalsStore } from "../../state/approvals";
 import { useAuthStore } from "../../state/auth";
+import { useEscalationsStore } from "../../state/escalations";
+import { useInspectorStore, type InspectorTab } from "../../state/inspector";
 import { useSessionsStore } from "../../state/sessions";
 import { useTurnsStore } from "../../state/turns";
 import { useUiStore } from "../../state/ui";
@@ -22,6 +28,24 @@ export function SessionView() {
   const ui = useUiStore();
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   useSessionData(id);
+
+  const navigate = useNavigate();
+  const approvalsStore = useApprovalsStore();
+  const escalationsStore = useEscalationsStore();
+  const authState = useAuthStore();
+  const inspectorOpen = useInspectorStore((state) => state.open);
+  const toolProvider = createToolProvider(() => authState.client(), authState.can);
+
+  const acpActions = {
+    decideApproval: (approvalId: string, decision: "approve" | "deny") =>
+      approvalsStore.decide(approvalId, decision),
+    replyEscalation: (escalationId: string, text: string) =>
+      escalationsStore.reply(escalationId, text),
+    openSession: (sessionId: string) => navigate(`/sessions/${sessionId}`),
+    openInspector: (tab: InspectorTab) => useInspectorStore.getState().setTab(tab),
+    sendMessage: (text: string) => void turns.send(id, text),
+    toast: ui.toast,
+  };
 
   const session = sessions.current?.id === id ? sessions.current : sessions.items.find((item) => item.id === id) ?? null;
   const list = turns.turnsFor(id);
@@ -41,6 +65,7 @@ export function SessionView() {
 
   return (
     <OpenUITheme>
+      <AcpUiProvider actions={acpActions}>
       <section className="acp-page acp-session-page">
       <header className="acp-page-head">
         <div>
@@ -92,7 +117,8 @@ export function SessionView() {
 
       {sessions.currentError ? <p className="acp-error" role="alert">{sessions.currentError.title}</p> : null}
       {turns.state(id).error ? <p className="acp-error" role="alert">{turns.state(id).error?.title}</p> : null}
-      <TurnList turns={list} />
+      <NativeActionStrip sessionId={id} />
+      <TurnList turns={list} toolProvider={toolProvider} onAction={(event) => void handleGeneratedAction(event, acpActions)} />
       {turns.state(id).loading && list.length === 0 ? <p className="acp-meta">{t("common.loading")}</p> : null}
       {list.length === 0 && !turns.state(id).loading ? <p className="acp-meta">{t("session.empty")}</p> : null}
       <Composer
@@ -121,6 +147,7 @@ export function SessionView() {
         />
       ) : null}
       </section>
+      </AcpUiProvider>
     </OpenUITheme>
   );
 }
