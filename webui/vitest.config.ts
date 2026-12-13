@@ -16,6 +16,7 @@ export default defineConfig({
       "tests/core/**/*.spec.ts",
       "tests/i18n/**/*.spec.ts",
       "tests/openui/**/*.spec.ts",
+      "tests/openui/**/*.spec.tsx",
       "tests/state/**/*.spec.ts",
       "tests/component/**/*.spec.tsx",
       "tests/contract/**/*.spec.ts",
