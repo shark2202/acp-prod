@@ -29,6 +29,29 @@ FR_RE = re.compile(r"FR-[A-Z]+\d+")
 # 已按书面豁免移除的外部集成（acceptance/waivers/FR-C6.json）：模型与代码里不得再出现，
 # 否则"移除"只做了一半 —— 代码删了、本体还在对外承诺。
 REMOVED_INTEGRATIONS = ("telegram", "slack")
+# 用户明确保留的机制：FR-C6 只移除 Telegram/Slack 连接器，这四族机制不能跟着消失。
+RETAINED = {
+    "sender": (
+        {"Sender", "SenderPool", "Message", "Suppression"},
+        {"P-SENDER"},
+        {"SND"},
+    ),
+    "channel": (
+        {"Channel", "ChannelBinding"},
+        {"P-CHANNEL"},
+        {"C"},
+    ),
+    "sentinel": (
+        {"SupervisionPolicy", "SupervisionState", "Anomaly", "Escalation", "EscalationNotification", "Approval"},
+        {"P-SENTINEL", "P-APPROVAL", "P-NUDGE-COMPLETE"},
+        {"SEN", "A"},
+    ),
+    "trigger": (
+        {"Trigger", "TriggerRun", "WebhookEndpoint", "WebhookDelivery"},
+        {"P-TRIGGER", "P-WEBHOOK"},
+        {"TR", "W"},
+    ),
+}
 # 硬缺口：引用断裂、不可达、无追溯。软缺口：需要人裁定的"形态"问题（循环过程/控制型状态机本来就没有终态）。
 HARD = {
     "静态·孤儿类", "静态·悬空关系",
@@ -37,6 +60,7 @@ HARD = {
     "状态机·subject 非类", "状态机·initial 不在状态中", "状态机·迁移起点未知",
     "状态机·迁移终点未知", "状态机·不可达状态",
     "不变量·scope 非类", "对外面·字段缺失", "追溯·FR 未定义", "移除未闭环",
+    "保留机制·类缺失", "保留机制·过程缺失", "保留机制·FR 组缺失",
 }
 
 
@@ -168,6 +192,19 @@ def main() -> int:
             for name in REMOVED_INTEGRATIONS:
                 if name in text:
                     add("移除未闭环", f"{rel} 仍实现/引用已移除的 {name}")
+
+    fr_groups: set[str] = set()
+    report = ROOT / "acceptance" / "reports" / "latest.json"
+    if report.exists():
+        fr_groups = {r["group"] for r in json.loads(report.read_text(encoding="utf-8")).get("requirements", [])}
+    for name, (class_set, process_set, groups) in RETAINED.items():
+        for cls_id in sorted(class_set - class_ids):
+            add("保留机制·类缺失", f"{name}: {cls_id} 不在 classes.yaml")
+        for pid in sorted(process_set - process_ids):
+            add("保留机制·过程缺失", f"{name}: {pid} 不在 processes.yaml")
+        if fr_groups:
+            for group in sorted(groups - fr_groups):
+                add("保留机制·FR 组缺失", f"{name}: {group} 组在验收报告里没有需求")
 
     frs = defined_frs()
     for name in ("classes", "relations"):
