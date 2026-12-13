@@ -2,6 +2,7 @@ import { Navigate, createBrowserRouter, useLocation } from "react-router-dom";
 import { AppShell } from "./AppShell";
 import { useAuthStore } from "../state/auth";
 import { ConnectView } from "./views/ConnectView";
+import { HomeView } from "./views/HomeView";
 import { NotFoundView } from "./views/NotFoundView";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -23,7 +24,7 @@ export const routes = [
       </RequireAuth>
     ),
     children: [
-      { index: true, element: <div /> },
+      { index: true, element: <HomeView /> },
       { path: "*", element: <NotFoundView /> },
     ],
   },
