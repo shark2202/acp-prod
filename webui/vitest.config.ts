@@ -1,9 +1,8 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
-import vue from "@vitejs/plugin-vue";
 
 export default defineConfig({
-  plugins: [react(), vue()],
+  plugins: [react()],
   define: {
     __APP_VERSION__: JSON.stringify("test"),
   },
@@ -11,8 +10,6 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     include: [
-      "tests/unit/**/*.spec.ts",
-      "tests/component/**/*.spec.ts",
       "tests/core/**/*.spec.ts",
       "tests/i18n/**/*.spec.ts",
       "tests/openui/**/*.spec.ts",
@@ -21,7 +18,7 @@ export default defineConfig({
       "tests/component/**/*.spec.tsx",
       "tests/contract/**/*.spec.ts",
     ],
-    setupFiles: ["tests/setup.ts", "tests/setup.react.ts"],
+    setupFiles: ["tests/setup.react.ts"],
     restoreMocks: true,
   },
 });

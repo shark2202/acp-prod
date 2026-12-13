@@ -6,9 +6,9 @@
   "description": "Independent web console for ACP Prod (public /v1 API only)",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "vue-tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "mkdir -p acceptance && vitest run --reporter=json --outputFile=acceptance/vitest.json",
     "test:e2e": "mkdir -p acceptance && playwright test",
@@ -18,15 +18,10 @@
     "@openuidev/react-headless": "0.20.3",
     "@openuidev/react-lang": "1.3.0",
     "@openuidev/react-ui": "0.20.3",
-    "dompurify": "^3.2.7",
     "lucide-react": "^0.562.0",
-    "marked": "^17.0.1",
-    "pinia": "^3.0.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.6",
-    "vue": "^3.5.13",
-    "vue-router": "^4.5.0",
     "zod": "^4.1.12",
     "zustand": "^4.5.7"
   },
@@ -39,13 +34,10 @@
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.0.4",
-    "@vitejs/plugin-vue": "^5.2.1",
-    "@vue/test-utils": "^2.4.6",
     "axe-core": "^4.10.3",
     "jsdom": "^25.0.1",
     "typescript": "~5.6.2",
     "vite": "^6.0.3",
-    "vitest": "^2.1.8",
-    "vue-tsc": "^2.1.10"
+    "vitest": "^2.1.8"
   }
 }
