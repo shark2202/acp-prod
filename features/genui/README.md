@@ -1,6 +1,8 @@
 # 应用级 GenUI 需求
 
-状态为设计提案。适用于独立 WebUI 与 TUI。关联 [产品 PRD](../../docs/11-prd.md)、[WebUI 基线](../../webui/docs/02-requirements.md)、[设计](design.md) 和 [证明](proof.md)。
+状态为设计提案。适用于独立 WebUI 与 TUI。
+
+权威需求来源：[docs/11-prd.md](../../docs/11-prd.md)（GenUI 优先 / 跨端呈现 / MCP Apps）；终端需求见 [terminal.md](terminal.md)。关联 [产品 PRD](../../docs/11-prd.md)、[WebUI 基线](../../webui/docs/02-requirements.md)、[设计](design.md) 和 [证明](proof.md)。
 
 用户说“给我一个只看失败任务的工作台，导航放顶部，手机上改成单列”，系统应能重建整个工作环境。保存后第二天直接打开，数据更新不重新生成页面。用户可回到原布局，期间进行的任务和已做的决定保持不变。
 

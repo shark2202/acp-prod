@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -84,6 +85,9 @@ type Deps struct {
 	// ApprovalAdmin is the approval request/decide/list surface. Structural for
 	// the same reason.
 	ApprovalAdmin ApprovalAdmin
+	// GenUI is the shared GenUI semantic contract (definitions, snapshots,
+	// intents, handoff tickets). Structural; nil degrades closed.
+	GenUI GenUIAdmin
 
 	// SenderAdmin is the outbound message / suppression / reply routing surface
 	// (B). Structural so api never imports the sender implementation.
@@ -257,6 +261,7 @@ func (s *Server) routes() {
 	// tool and no /v1 credential that can reach it — A3-5).
 	s.mux.HandleFunc("POST /v1/approvals", s.handleRequestApproval)
 	s.mux.HandleFunc("GET /v1/approvals", s.handleListApprovals)
+	s.mux.HandleFunc("GET /v1/approvals/{id}", s.handleGetApproval)
 	s.mux.HandleFunc("POST /v1/approvals/{id}/decide", s.handleDecideApproval)
 	// FR-A5: effective remembered rules are visible and revocable.
 	s.mux.HandleFunc("GET /v1/approval-rules", s.handleListApprovalRules)
@@ -284,6 +289,22 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/event-subscriptions/{id}/test", s.handleTestEventSubscription)
 	s.mux.HandleFunc("POST /v1/event-subscriptions/{id}/replay", s.handleReplayEventSubscription)
 	s.mux.HandleFunc("GET /v1/event-subscriptions/{id}/deliveries", s.handleEventSubscriptionDeliveries)
+
+	// Shared GenUI semantic contract (definitions, snapshots, intents, handoff).
+	s.mux.HandleFunc("GET /v1/genui/registry", s.handleGenUIRegistry)
+	s.mux.HandleFunc("GET /v1/genui/templates", s.handleGenUITemplates)
+	s.mux.HandleFunc("GET /v1/genui/workbench", s.handleGenUIWorkbenchGet)
+	s.mux.HandleFunc("PUT /v1/genui/workbench/{workbench}", s.handleGenUIWorkbenchPublish)
+	s.mux.HandleFunc("POST /v1/genui/workbench/{workbench}/rollback", s.handleGenUIWorkbenchRollback)
+	s.mux.HandleFunc("POST /v1/genui/query", s.handleGenUIQuery)
+	s.mux.HandleFunc("POST /v1/genui/intents/confirm", s.handleGenUIIntentConfirm)
+	s.mux.HandleFunc("POST /v1/genui/intents", s.handleGenUIIntentSubmit)
+	s.mux.HandleFunc("PUT /v1/genui/results/{call_id}", s.handleGenUIResultPut)
+	s.mux.HandleFunc("GET /v1/genui/results/{call_id}", s.handleGenUIResultGet)
+	s.mux.HandleFunc("POST /v1/genui/handoff/tickets", s.handleGenUIHandoffIssue)
+	s.mux.HandleFunc("POST /v1/genui/handoff/tickets/{id}/redeem", s.handleGenUIHandoffRedeem)
+	s.mux.HandleFunc("DELETE /v1/genui/handoff/tickets/{id}", s.handleGenUIHandoffRevoke)
+	s.mux.HandleFunc("POST /v1/genui/epoch/switch", s.handleGenUIEpochSwitch)
 
 	s.routesB()
 }
@@ -1084,11 +1105,17 @@ func writeProblem(w http.ResponseWriter, r *http.Request, err error) {
 
 	var pe *ports.Error
 	if errors.As(err, &pe) {
-		if pe.HTTPStatus > 0 {
-			status = pe.HTTPStatus
-		}
 		if pe.Code != "" {
 			code = pe.Code
+		}
+		switch {
+		case pe.HTTPStatus > 0:
+			status = pe.HTTPStatus
+		case codeStatus[code] > 0:
+			status = codeStatus[code]
+		default:
+			status = http.StatusInternalServerError
+			log.Printf("api: unmapped error code %q -> 500", code)
 		}
 		detail = pe.Message
 		ptrs = pe.Pointers

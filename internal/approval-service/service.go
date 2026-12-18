@@ -13,6 +13,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"acpprod/internal/platform/db"
@@ -70,7 +71,7 @@ func (s *Service) SetOnDecide(fn func(ctx context.Context, a ports.Approval) err
 // rule writes a denied row. Only an unmatched request stays pending.
 func (s *Service) Request(ctx context.Context, req ports.ApprovalRequest) (ports.ApprovalID, error) {
 	if req.SessionID == "" {
-		return "", ports.New("validation_failed", "session_id is required")
+		return "", &ports.Error{Code: "invalid_request", Message: "session_id is required", HTTPStatus: 400, Pointers: []string{"/session_id"}}
 	}
 	ws, eid, ok, err := s.sessionScope(ctx, req.SessionID)
 	if err != nil {
@@ -108,11 +109,15 @@ func (s *Service) Request(ctx context.Context, req ports.ApprovalRequest) (ports
 			status = "denied"
 		}
 	}
+	version := 0
+	if ruleDecision != "" {
+		version = 1
+	}
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO approval (id, session_id, turn_id, workspace_id, environment_id, kind, request, status, decided_by, decided_at, expires_at, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		INSERT INTO approval (id, session_id, turn_id, workspace_id, environment_id, kind, request, status, decided_by, decided_at, expires_at, created_at, version)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, req.SessionID, nullable(req.TurnID), ws, eid, kind, string(raw), status,
-		decidedBy, decidedAt, nowRFC(expires), now); err != nil {
+		decidedBy, decidedAt, nowRFC(expires), now, version); err != nil {
 		return "", err
 	}
 	events := []ports.Event{{
@@ -167,15 +172,32 @@ func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.Appro
 	if d.Approved {
 		status = "approved"
 	}
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE approval SET status = ?, decided_by = ?, decided_at = ?
-		 WHERE id = ? AND status = 'pending'`,
-		status, d.By, nowRFC(s.opt.Now()), string(id))
+	if d.ExpectedVersion != nil && *d.ExpectedVersion != appr.Version {
+		s.auditDecision(ctx, appr, "approval.decide", "rejected", map[string]any{
+			"decision": status, "by": d.By, "expected_version": *d.ExpectedVersion, "current_status": appr.Status, "current_version": appr.Version,
+		})
+		return &ports.Error{Code: "precondition_failed", Message: fmt.Sprintf("stale_version: approval is at version %d", appr.Version), HTTPStatus: 412}
+	}
+	key := d.Key
+	if key == "" {
+		key = "legacy:" + status + ":" + d.By
+	}
+	query := `UPDATE approval SET status = ?, decided_by = ?, decided_at = ?, version = version + 1, decision_key = ?
+		 WHERE id = ? AND status = 'pending'`
+	args := []any{status, d.By, nowRFC(s.opt.Now()), key, string(id)}
+	if d.ExpectedVersion != nil {
+		query += ` AND version = ?`
+		args = append(args, *d.ExpectedVersion)
+	}
+	res, err := s.db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
 	affected, _ := res.RowsAffected()
 	if affected == 0 {
+		s.auditDecision(ctx, appr, "approval.decide", "rejected", map[string]any{
+			"decision": status, "by": d.By, "decision_key": key, "current_status": appr.Status, "current_version": appr.Version,
+		})
 		// Idempotent: repeating the same decision on an already-decided row is a
 		// no-op; a conflicting decision is a precondition failure. A remember
 		// retry on the same decision still converges on the rule.
@@ -185,8 +207,13 @@ func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.Appro
 			}
 			return nil
 		}
-		return &ports.Error{Code: "precondition_failed", Message: "approval is " + appr.Status, HTTPStatus: 412}
+		return &ports.Error{Code: "precondition_failed", Message: fmt.Sprintf("approval is %s (version %d)", appr.Status, appr.Version), HTTPStatus: 412}
 	}
+	detail := map[string]any{"decision": status, "by": d.By, "decision_key": key}
+	if d.ExpectedVersion != nil {
+		detail["expected_version"] = *d.ExpectedVersion
+	}
+	s.auditDecision(ctx, appr, "approval.decide", status, detail)
 	s.emit(ctx, []ports.Event{{
 		WorkspaceID: appr.WorkspaceID, EnvironmentID: appr.EnvironmentID, SessionID: appr.SessionID, TurnID: appr.TurnID,
 		Type: "approval.decided",
@@ -242,7 +269,7 @@ func (s *Service) Expire(ctx context.Context, now time.Time) error {
 	var events []ports.Event
 	for _, id := range ids {
 		res, uerr := s.db.ExecContext(ctx,
-			`UPDATE approval SET status = 'expired', decided_by = 'system', decided_at = ? WHERE id = ? AND status = 'pending'`,
+			`UPDATE approval SET status = 'expired', decided_by = 'system', decided_at = ?, version = version + 1 WHERE id = ? AND status = 'pending'`,
 			nowRFC(now), id)
 		if uerr != nil {
 			return uerr
@@ -282,7 +309,8 @@ func (s *Service) List(ctx context.Context, env ports.EnvScope, status, sessionI
 		limit = 100
 	}
 	query := `SELECT id, session_id, COALESCE(turn_id, ''), workspace_id, environment_id, kind, request,
-	                 status, COALESCE(decided_by, ''), decided_at, expires_at, created_at
+	                 status, COALESCE(decided_by, ''), decided_at, expires_at, created_at,
+	                 COALESCE(version, 0), COALESCE(decision_key, '')
 	            FROM approval WHERE workspace_id = ? AND environment_id = ?`
 	args := []any{env.WorkspaceID, env.EnvironmentID}
 	if status != "" {
@@ -410,6 +438,11 @@ func (s *Service) RequestAPI(ctx context.Context, env ports.EnvScope, body map[s
 	return s.approvalMap(ctx, string(id), env)
 }
 
+// GetAPI returns one approval in the caller's scope (GET /v1/approvals/{id}).
+func (s *Service) GetAPI(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error) {
+	return s.approvalMap(ctx, id, env)
+}
+
 // DecideAPI applies a human decision from the access plane.
 func (s *Service) DecideAPI(ctx context.Context, env ports.EnvScope, id string, body map[string]any) (map[string]any, error) {
 	appr, err := s.load(ctx, id)
@@ -420,6 +453,20 @@ func (s *Service) DecideAPI(ctx context.Context, env ports.EnvScope, id string, 
 		return nil, ports.ErrNotFound
 	}
 	decision, _ := body["decision"].(string)
+	var expectedVersion *int64
+	if raw, ok := body["expected_version"]; ok {
+		switch n := raw.(type) {
+		case float64:
+			v := int64(n)
+			if float64(v) != n {
+				return nil, &ports.Error{Code: "validation_failed", Message: "expected_version must be an integer", HTTPStatus: 422, Pointers: []string{"/expected_version"}}
+			}
+			expectedVersion = &v
+		default:
+			return nil, &ports.Error{Code: "validation_failed", Message: "expected_version must be an integer", HTTPStatus: 422, Pointers: []string{"/expected_version"}}
+		}
+	}
+	decisionKey, _ := body["decision_key"].(string)
 	remember := false
 	if raw, ok := body["remember"]; ok {
 		b, isBool := raw.(bool)
@@ -433,15 +480,15 @@ func (s *Service) DecideAPI(ctx context.Context, env ports.EnvScope, id string, 
 	}
 	switch decision {
 	case "approve":
-		if err := s.Decide(ctx, ports.ApprovalID(id), ports.ApprovalDecision{Approved: true, By: "human", Remember: remember}); err != nil {
+		if err := s.Decide(ctx, ports.ApprovalID(id), ports.ApprovalDecision{Approved: true, By: "human", Remember: remember, ExpectedVersion: expectedVersion, Key: decisionKey}); err != nil {
 			return nil, err
 		}
 	case "deny":
-		if err := s.Decide(ctx, ports.ApprovalID(id), ports.ApprovalDecision{Approved: false, By: "human", Remember: remember}); err != nil {
+		if err := s.Decide(ctx, ports.ApprovalID(id), ports.ApprovalDecision{Approved: false, By: "human", Remember: remember, ExpectedVersion: expectedVersion, Key: decisionKey}); err != nil {
 			return nil, err
 		}
 	default:
-		return nil, ports.New("validation_failed", "decision must be approve or deny")
+		return nil, &ports.Error{Code: "invalid_request", Message: "decision must be approve or deny", HTTPStatus: 400, Pointers: []string{"/decision"}}
 	}
 	return s.approvalMap(ctx, id, env)
 }
@@ -470,6 +517,8 @@ type approvalRow struct {
 	DecidedAt     *time.Time
 	ExpiresAt     time.Time
 	CreatedAt     time.Time
+	Version       int64
+	DecisionKey   string
 }
 
 func (a approvalRow) projection() ports.Approval {
@@ -490,6 +539,10 @@ func (a approvalRow) toMap() map[string]any {
 		"request":    a.projection().Request,
 		"expires_at": a.ExpiresAt.UTC().Format(time.RFC3339),
 		"created_at": a.CreatedAt.UTC().Format(time.RFC3339),
+		"version":    a.Version,
+	}
+	if a.DecisionKey != "" {
+		m["decision_key"] = a.DecisionKey
 	}
 	if a.TurnID != "" {
 		m["turn_id"] = a.TurnID
@@ -506,7 +559,8 @@ func (a approvalRow) toMap() map[string]any {
 func (s *Service) load(ctx context.Context, id string) (*approvalRow, error) {
 	row := s.db.QueryRowContext(ctx, `
 		SELECT id, session_id, COALESCE(turn_id, ''), workspace_id, environment_id, kind, request,
-		       status, COALESCE(decided_by, ''), decided_at, expires_at, created_at
+		       status, COALESCE(decided_by, ''), decided_at, expires_at, created_at,
+		       COALESCE(version, 0), COALESCE(decision_key, '')
 		  FROM approval WHERE id = ?`, id)
 	a, err := scanApproval(row)
 	if err == sql.ErrNoRows {
@@ -529,7 +583,7 @@ func scanApproval(sc scanner) (approvalRow, error) {
 		expires, created string
 	)
 	if err := sc.Scan(&a.ID, &a.SessionID, &a.TurnID, &a.WorkspaceID, &a.EnvironmentID, &a.Kind,
-		&a.RequestRaw, &a.Status, &a.DecidedBy, &decidedAt, &expires, &created); err != nil {
+		&a.RequestRaw, &a.Status, &a.DecidedBy, &decidedAt, &expires, &created, &a.Version, &a.DecisionKey); err != nil {
 		return approvalRow{}, err
 	}
 	a.DecidedAt = parseTimePtr(decidedAt)
@@ -623,4 +677,21 @@ func nullable(s string) any {
 		return nil
 	}
 	return s
+}
+
+// auditDecision appends a decision audit row carrying the actual outcome
+// (approved/denied/rejected), the decision key and the expected version so
+// approvals can be reconciled from the audit log alone.
+func (s *Service) auditDecision(ctx context.Context, appr *approvalRow, action, result string, detail map[string]any) {
+	if s.db == nil || appr == nil {
+		return
+	}
+	raw, _ := json.Marshal(detail)
+	var idb [8]byte
+	_, _ = rand.Read(idb[:])
+	_, _ = s.db.ExecContext(ctx, `
+		INSERT INTO audit_log (id, workspace_id, environment_id, surface, actor, action, resource, result, detail, created_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		"aud_"+hex.EncodeToString(idb[:]), appr.WorkspaceID, appr.EnvironmentID, "approval",
+		fmt.Sprint(detail["by"]), action, appr.ID, result, string(raw), nowRFC(s.opt.Now()))
 }

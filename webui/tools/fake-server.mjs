@@ -450,16 +450,23 @@ export async function startFakeServer(options = {}) {
       record.started_at = new Date().toISOString();
       eventEnvelope("turn.started", { source: "api" }, sessionId, turnId);
     }, 120);
-    const chunks = text.includes("XSS")
-      ? ['<img src=x onerror="window.__acpXss=1">']
-      : ["这是", "模拟的", "流式回复。"];
-    chunks.forEach((chunk, index) => {
-      setTimeout(() => {
-        if (record.status === "cancelled") return;
-        record.output += chunk;
-        eventEnvelope("turn.output.delta", { index, text: chunk }, sessionId, turnId);
-      }, 260 + index * 120);
-    });
+    if (text.includes("OPENUI_DEMO")) {
+      record.output =
+        'root = Card([MarkDownRenderer("Generative UI"), ApprovalCard("ap_1", "permission", "run_tests", "Demo approval", "high")])';
+    } else if (text.includes("OPENUI_BROKEN")) {
+      record.output = "not a program";
+    } else {
+      const chunks = text.includes("XSS")
+        ? ['<img src=x onerror="window.__acpXss=1">']
+        : ["这是", "模拟的", "流式回复。"];
+      chunks.forEach((chunk, index) => {
+        setTimeout(() => {
+          if (record.status === "cancelled") return;
+          record.output += chunk;
+          eventEnvelope("turn.output.delta", { index, text: chunk }, sessionId, turnId);
+        }, 260 + index * 120);
+      });
+    }
     const finishDelay = text.includes("SLOW") ? 3000 : 800;
     setTimeout(() => {
       if (record.status === "cancelled") return;

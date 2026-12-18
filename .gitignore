@@ -51,3 +51,12 @@ app/delivery/
 
 # Verification evidence (survives cleanup, never published)
 .verify/
+
+# Build artifacts (never commit compiled binaries or bundles)
+/acp-tui
+/acp
+/acp-prod
+/acp-mcp
+/fake-agent
+*.test
+webui/dist/

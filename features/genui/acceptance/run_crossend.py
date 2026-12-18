@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Cross-end (WebUI <-> TUI/CLI) real-machine acceptance for GenUI.
+
+Builds the real Go binaries and the real WebUI bundle, starts an isolated
+multi-tenant acp-prod on a clean data dir, serves the built WebUI through a
+same-origin reverse proxy, drives a real Chromium browser (Playwright) plus the
+real acp CLI and acp-tui, then verifies restart persistence, tenant isolation,
+audit records and configurable L3 adapters. Evidence goes to
+.verify/acp-prod/<UTC-ts>-crossend/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import http.server
+import json
+import os
+import pty
+import select
+import shutil
+import socket
+import socketserver
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+TOKEN_A = "cross-a-" + datetime.datetime.now().strftime("%H%M%S")
+TOKEN_B = "cross-b-" + datetime.datetime.now().strftime("%H%M%S")
+
+
+def free_port() -> int:
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+class Proxy(http.server.BaseHTTPRequestHandler):
+    dist = ""
+    upstream = ""
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):  # quiet
+        return
+
+    def _proxy(self, method: str) -> None:
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        body = self.rfile.read(length) if length else None
+        req = urllib.request.Request(self.upstream + self.path, data=body, method=method)
+        for h in ("Authorization", "Content-Type", "Accept", "X-Request-ID", "Idempotency-Key"):
+            if self.headers.get(h):
+                req.add_header(h, self.headers[h])
+        try:
+            with urllib.request.urlopen(req, timeout=30) as res:
+                data = res.read()
+                self.send_response(res.status)
+                self.send_header("Content-Type", res.headers.get("Content-Type", "application/json"))
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+        except urllib.error.HTTPError as e:
+            data = e.read()
+            self.send_response(e.code)
+            self.send_header("Content-Type", e.headers.get("Content-Type", "application/problem+json"))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    def _static(self) -> None:
+        path = self.path.split("?")[0]
+        root = Path(self.dist)
+        target = (root / path.lstrip("/")).resolve()
+        if not str(target).startswith(str(root.resolve())) or not target.is_file():
+            target = root / "index.html"
+        data = target.read_bytes()
+        ctype = {
+            ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
+            ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png",
+        }.get(target.suffix, "application/octet-stream")
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path.startswith("/v1/") or self.path in ("/healthz", "/readyz"):
+            self._proxy("GET")
+        else:
+            self._static()
+
+    def do_POST(self):
+        self._proxy("POST")
+
+    def do_PUT(self):
+        self._proxy("PUT")
+
+    def do_DELETE(self):
+        self._proxy("DELETE")
+
+    def do_PATCH(self):
+        self._proxy("PATCH")
+
+
+class Harness:
+    def __init__(self, repo: Path):
+        self.repo = repo
+        self.work = Path(tempfile.mkdtemp(prefix="acp-cross-"))
+        self.bin = self.work / "bin"
+        self.data = self.work / "data"
+        self.cfg = self.work / "config"
+        for d in (self.bin, self.data, self.cfg):
+            d.mkdir(parents=True, exist_ok=True)
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        self.ev = repo / ".verify" / "acp-prod" / f"{ts}-crossend"
+        self.ev.mkdir(parents=True, exist_ok=True)
+        self.results: list[tuple[str, str, bool, str]] = []
+        self.cmds: list[str] = []
+        self.port = free_port()
+        self.base = f"http://127.0.0.1:{self.port}"
+        self.proxy_url = ""
+        self.server: subprocess.Popen | None = None
+        self.httpd: socketserver.TCPServer | None = None
+
+    def build(self) -> None:
+        for name, pkg in (("acp-prod", "./cmd/server"), ("acp", "./cmd/acp"), ("acp-tui", "./cmd/acp-tui"), ("fake-agent", "./cmd/fake-agent")):
+            r = subprocess.run(["go", "build", "-o", str(self.bin / name), pkg], cwd=self.repo,
+                               env={**os.environ, "CGO_ENABLED": "0"}, capture_output=True, text=True)
+            if r.returncode != 0:
+                raise SystemExit(f"build {name} failed:\n{r.stderr}")
+        webui = self.repo / "webui"
+        if not (webui / "node_modules").is_dir():
+            raise SystemExit("webui/node_modules missing: run `npm ci` in webui first")
+        r = subprocess.run(["npm", "run", "build"], cwd=webui, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise SystemExit(f"webui build failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+
+    def start(self) -> None:
+        log = open(self.work / "server.log", "a")
+        env = {
+            **os.environ,
+            "ACP_PROD_TOKEN": TOKEN_A,
+            "ACP_PROD_RATE_LIMIT": "1200",
+            "ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE": "1",
+            "ACP_PROD_EXTRA_KEYS": json.dumps([
+                {"token": TOKEN_B, "workspace_id": "ws_b", "environment_id": "dev", "scopes": ["admin:*"]}
+            ]),
+        }
+        self.server = subprocess.Popen([
+            str(self.bin / "acp-prod"), "--listen", f"127.0.0.1:{self.port}",
+            "--db", str(self.data / "acp.db"), "--object-root", str(self.data / "objects"),
+            "--config-root", str(self.cfg), "--agent-key", "fake", "--agent-cmd", str(self.bin / "fake-agent"),
+        ], env=env, stdout=log, stderr=log)
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                if urllib.request.urlopen(self.base + "/healthz", timeout=1).status == 200 and \
+                   urllib.request.urlopen(self.base + "/readyz", timeout=1).status == 200:
+                    return
+            except Exception:
+                time.sleep(0.1)
+        raise SystemExit("server never became ready")
+
+    def stop(self) -> None:
+        if self.server is not None:
+            self.server.terminate()
+            try:
+                self.server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.server.kill()
+            self.server = None
+
+    def start_proxy(self) -> None:
+        port = free_port()
+        handler = type("BoundProxy", (Proxy,), {"dist": str(self.repo / "webui" / "dist"), "upstream": self.base})
+        self.httpd = socketserver.ThreadingTCPServer(("127.0.0.1", port), handler)
+        self.httpd.daemon_threads = True
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.proxy_url = f"http://127.0.0.1:{port}"
+
+    def http(self, method: str, path: str, body=None, token: str | None = None):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(self.base + path, data=data, method=method)
+        req.add_header("Authorization", "Bearer " + (token or TOKEN_A))
+        if data is not None:
+            req.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(req, timeout=15) as res:
+                raw = res.read().decode()
+                try:
+                    return res.status, json.loads(raw)
+                except json.JSONDecodeError:
+                    return res.status, raw
+        except urllib.error.HTTPError as e:
+            raw = e.read().decode()
+            try:
+                return e.code, json.loads(raw)
+            except json.JSONDecodeError:
+                return e.code, raw
+
+    def cli(self, *args: str, token: str | None = None, extra_env: dict | None = None):
+        env = {**os.environ, "ACP_PROD_API_URL": self.base, "ACP_PROD_TOKEN": token or TOKEN_A, "NO_COLOR": "1"}
+        if extra_env:
+            env.update(extra_env)
+        self.cmds.append("acp " + " ".join(args))
+        r = subprocess.run([str(self.bin / "acp"), *args], env=env, capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout, r.stderr
+
+    def tui(self, *args: str, extra_env: dict | None = None):
+        env = {**os.environ, "ACP_PROD_API_URL": self.base, "ACP_PROD_TOKEN": TOKEN_A, "NO_COLOR": "1"}
+        if extra_env:
+            env.update(extra_env)
+        self.cmds.append("acp-tui " + " ".join(args))
+        r = subprocess.run([str(self.bin / "acp-tui"), *args], env=env, capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout, r.stderr
+
+    def tui_pty(self, *args: str, timeout: float = 10.0) -> str:
+        env = {**os.environ, "ACP_PROD_API_URL": self.base, "ACP_PROD_TOKEN": TOKEN_A, "NO_COLOR": "1", "TERM": "xterm"}
+        master, slave = pty.openpty()
+        proc = subprocess.Popen([str(self.bin / "acp-tui"), *args], env=env, stdin=slave, stdout=slave, stderr=slave, close_fds=True)
+        os.close(slave)
+        out = b""
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            r, _, _ = select.select([master], [], [], 0.2)
+            if r:
+                try:
+                    chunk = os.read(master, 65536)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                out += chunk
+            if proc.poll() is not None and not r:
+                break
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        os.close(master)
+        return out.decode(errors="replace")
+
+    def check(self, tu: str, name: str, ok: bool, detail: str = "") -> bool:
+        self.results.append((tu, name, bool(ok), detail))
+        print(f"[{'PASS' if ok else 'FAIL'}] {tu} {name}" + (f" — {detail}" if detail and not ok else ""))
+        return bool(ok)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[3]))
+    args = ap.parse_args()
+    h = Harness(Path(args.repo).resolve())
+    print(f"work={h.work}\nevidence={h.ev}")
+    h.build()
+    h.start()
+    try:
+        run(h)
+    finally:
+        h.stop()
+        if h.httpd:
+            h.httpd.shutdown()
+        (h.ev / "server.log").write_text((h.work / "server.log").read_text()[-8000:])
+        shutil.rmtree(h.work, ignore_errors=True)
+    passed = sum(1 for r in h.results if r[2])
+    (h.ev / "summary.json").write_text(json.dumps({"passed": passed, "total": len(h.results), "results": [
+        {"id": tu, "check": n, "pass": ok, "detail": d} for tu, n, ok, d in h.results]}, ensure_ascii=False, indent=2))
+    (h.ev / "cmd.txt").write_text("\n".join(h.cmds) + "\n")
+    print(f"cross-end acceptance: {passed}/{len(h.results)} passed · evidence {h.ev}")
+    return 0 if passed == len(h.results) else 1
+
+
+def run(h: Harness) -> None:
+    # --- seed -------------------------------------------------------------
+    code, sess = h.http("POST", "/v1/sessions", {"agent": "fake", "name": "cross-seed"})
+    sid = sess.get("session_id") or sess.get("id")
+    apr1 = h.http("POST", "/v1/approvals", {"session_id": sid, "kind": "permission", "request": {"tool": "shell"}})[1]["id"]
+    apr2 = h.http("POST", "/v1/approvals", {"session_id": sid, "kind": "permission", "request": {"tool": "net"}})[1]["id"]
+    code, _ = h.http("PUT", "/v1/genui/results/call_browser", {"structured": {"value": 5, "unit": "条", "note": "mounted"}, "safe_text": "browser handoff result"})
+    h.check("SEED", "session, two pending approvals and a result are registered", bool(sid) and bool(apr1) and bool(apr2) and code == 200, f"{code}")
+    code, pub = h.http("PUT", "/v1/genui/workbench/ops", {"base": 0, "template": "sessions-approvals"})
+    h.check("SEED", "workbench ops published at rev 1", code == 200 and pub.get("revision") == 1, str(pub))
+    code, conflict = h.http("PUT", "/v1/genui/workbench/ops", {"base": 0, "template": "incident-triage"})
+    diff = conflict.get("diff") if isinstance(conflict, dict) else None
+    h.check("G02", "409 revision conflict returns current revision and a field-level structural diff",
+            code == 409 and conflict.get("current_revision") == 1 and isinstance(diff, list) and
+            any(d.get("pointer") == "/theme" for d in diff) and any(d.get("pointer") == "/home" for d in diff),
+            f"{code} {str(conflict)[:300]}")
+    code, one = h.http("GET", f"/v1/approvals/{apr1}")
+    h.check("GAP-5", "GET /v1/approvals/{id} returns the single approval with version/status",
+            code == 200 and one.get("id") == apr1 and one.get("status") == "pending" and one.get("version") == 0, f"{code} {one}")
+    code, missing = h.http("GET", "/v1/approvals/apr_missing")
+    h.check("GAP-5", "GET /v1/approvals/{id} unknown id is 404", code == 404, f"{code} {missing}")
+    code, bad_req = h.http("POST", "/v1/approvals", {"kind": "permission", "request": {"tool": "shell"}})
+    h.check("ERRMAP", "POST /v1/approvals missing session_id is 400 invalid_request (not 500)",
+            code == 400 and isinstance(bad_req, dict) and bad_req.get("code") == "invalid_request"
+            and bad_req.get("title") != "Internal Server Error" and bad_req.get("status") == 400,
+            f"{code} {bad_req}")
+    code, bad_decide = h.http("POST", f"/v1/approvals/{apr1}/decide", {"decision": "maybe"})
+    h.check("ERRMAP", "decide with invalid decision is 400 invalid_request",
+            code == 400 and isinstance(bad_decide, dict) and bad_decide.get("code") == "invalid_request", f"{code} {bad_decide}")
+    code, bad_intent = h.http("POST", "/v1/genui/intents", {"operation": "nope", "resource_id": "x", "args": {}})
+    h.check("ERRMAP", "unknown intent operation is 400 invalid_request", code == 400 and isinstance(bad_intent, dict) and bad_intent.get("code") == "invalid_request", f"{code} {bad_intent}")
+    code, bad_confirm = h.http("POST", "/v1/genui/intents/confirm", {"resource_id": "x"})
+    h.check("ERRMAP", "confirm missing operation is 400 invalid_request", code == 400 and isinstance(bad_confirm, dict) and bad_confirm.get("code") == "invalid_request", f"{code} {bad_confirm}")
+    code, bad_confirm_args = h.http("POST", "/v1/genui/intents/confirm", {"operation": "approval.decide", "resource_id": apr1, "expected_version": 0, "args": {"approval_id": apr1}})
+    h.check("ERRMAP", "confirm missing required arg is 400 invalid_request", code == 400 and isinstance(bad_confirm_args, dict) and bad_confirm_args.get("code") == "invalid_request", f"{code} {bad_confirm_args}")
+    code, bad_confirm_enum = h.http("POST", "/v1/genui/intents/confirm", {"operation": "approval.decide", "resource_id": apr1, "expected_version": 0, "args": {"approval_id": apr1, "decision": "maybe"}})
+    h.check("ERRMAP", "confirm bad enum stays 422 validation_failed", code == 422 and isinstance(bad_confirm_enum, dict) and bad_confirm_enum.get("code") == "validation_failed", f"{code} {bad_confirm_enum}")
+
+    # --- TU02: real TUI projection (interactive PTY) ----------------------
+    tui_proj_out = h.tui_pty("--project", "--template", "sessions-approvals")
+    try:
+        tui_proj = json.loads(tui_proj_out[tui_proj_out.index("["):tui_proj_out.rindex("]") + 1])
+    except Exception:
+        tui_proj = []
+    (h.ev / "tui-projection.json").write_text(json.dumps(tui_proj, ensure_ascii=False, indent=2))
+
+    # --- browser cross-end scenario --------------------------------------
+    h.start_proxy()
+    cfg_path = h.work / "browser-config.json"
+    cfg_path.write_text(json.dumps({
+        "repo": str(h.repo), "base": h.proxy_url, "api": h.base, "token": TOKEN_A, "tokenB": TOKEN_B,
+        "bin": str(h.bin), "evidence": str(h.ev), "sid": sid, "apr1": apr1, "apr2": apr2, "callId": "call_browser",
+    }))
+    r = subprocess.run(["node", str(h.repo / "features/genui/acceptance/browser_crossend.cjs"), str(cfg_path)],
+                       capture_output=True, text=True, timeout=300)
+    (h.ev / "browser.log").write_text(r.stdout + "\n" + r.stderr)
+    for line in r.stdout.splitlines():
+        print("  " + line)
+    h.check("BROWSER", "real-browser scenario exited 0", r.returncode == 0, r.stderr[-500:])
+
+    # TU02 cross-end diff: browser projection vs real TUI projection
+    web_proj_path = h.ev / "web-projection.json"
+    web_proj = json.loads(web_proj_path.read_text()) if web_proj_path.exists() else []
+
+    def norm(items):
+        return sorted((i["operation"], i["resource_id"], int(i["expected_version"]), i["canonical_args"], i.get("intent_id", "")) for i in items)
+
+    h.check("TU02", "browser and TUI derive identical intents for the same definition+snapshot",
+            bool(norm(web_proj)) and norm(web_proj) == norm(tui_proj),
+            f"web={norm(web_proj)} tui={norm(tui_proj)}")
+
+    # --- restart persistence ---------------------------------------------
+    used_file = h.ev / "tu07-used-ticket.txt"
+    used_ticket = used_file.read_text().strip() if used_file.exists() else ""
+    code, issued_unused = h.http("POST", "/v1/genui/handoff/tickets", {"session_id": sid, "call_id": "call_browser", "result_version": 1, "host": "webui"})
+    unused_ticket = issued_unused.get("ticket_id")
+    intent_replay = {"operation": "approval.decide", "resource_id": apr1, "expected_version": 0,
+                     "args": {"approval_id": apr1, "decision": "approve"}}
+    h.stop()
+    h.start()
+    h.check("PERSIST", "server restarted on the same database", True)
+    code, wb = h.http("GET", "/v1/genui/workbench?workbench=ops")
+    h.check("PERSIST", "workbench revision survives restart", code == 200 and wb.get("revision") == 1, str(wb)[:200])
+    code, conflict = h.http("PUT", "/v1/genui/workbench/ops", {"base": 0, "template": "incident-triage"})
+    h.check("PERSIST", "stale revision CAS still rejects after restart", code == 409, f"{code} {conflict}")
+    code, replay = h.http("POST", "/v1/genui/intents", intent_replay)
+    h.check("PERSIST", "intent receipt survives restart (replayed=true, no second decision)",
+            code == 200 and replay.get("replayed") is True, f"{code} {replay}")
+    code, approvals = h.http("GET", "/v1/approvals")
+    rows = {a["id"]: a for a in approvals.get("data", [])}
+    h.check("PERSIST", "approval decisions survive restart",
+            rows.get(apr1, {}).get("status") == "approved" and rows.get(apr1, {}).get("version") == 1 and
+            rows.get(apr2, {}).get("status") == "denied" and rows.get(apr2, {}).get("version") == 1,
+            json.dumps({apr1: rows.get(apr1), apr2: rows.get(apr2)}, ensure_ascii=False))
+    if used_ticket:
+        code, dup = h.http("POST", f"/v1/genui/handoff/tickets/{used_ticket}/redeem", {"host": "webui"})
+        h.check("PERSIST", "consumed ticket stays consumed after restart", code == 412, f"{code} {dup}")
+    else:
+        h.check("PERSIST", "consumed ticket stays consumed after restart", False, "no ticket evidence from browser run")
+    code, ok_redeem = h.http("POST", f"/v1/genui/handoff/tickets/{unused_ticket}/redeem", {"host": "webui"})
+    h.check("PERSIST", "unused ticket remains redeemable after restart", code == 200, f"{code} {ok_redeem}")
+
+    # --- multi-tenant isolation ------------------------------------------
+    code, tenant_b = h.http("GET", "/v1/approvals", token=TOKEN_B)
+    h.check("TENANT", "tenant B list sees none of tenant A's approvals",
+            code == 200 and not any(a["id"] in (apr1, apr2) for a in tenant_b.get("data", [])), f"{code} {tenant_b}")
+    code, cross = h.http("POST", f"/v1/approvals/{apr1}/decide", {"decision": "deny"}, token=TOKEN_B)
+    h.check("TENANT", "tenant B cannot decide tenant A's approval", code in (404, 403), f"{code} {cross}")
+    code, cross_ticket = h.http("POST", f"/v1/genui/handoff/tickets/{unused_ticket}/redeem", {"host": "webui"}, token=TOKEN_B)
+    h.check("TENANT", "tenant B cannot redeem tenant A's ticket", code in (404, 403), f"{code} {cross_ticket}")
+    code, cross_get = h.http("GET", f"/v1/approvals/{apr1}", token=TOKEN_B)
+    h.check("TENANT", "tenant B GET /v1/approvals/{id} for tenant A is 404", code == 404 or cross_get.get("code") == "not_found", f"{code} {cross_get}")
+    confirm_body = {"operation": "approval.decide", "resource_id": apr1, "expected_version": 0,
+                    "args": {"approval_id": apr1, "decision": "approve"}}
+    code, cross_confirm = h.http("POST", "/v1/genui/intents/confirm", confirm_body, token=TOKEN_B)
+    h.check("TENANT", "tenant B confirm on tenant A approval id is 404 (no 201)", code == 404, f"{code} {cross_confirm}")
+    code, bpub = h.http("PUT", "/v1/genui/workbench/ops", {"base": 0, "template": "incident-triage"}, token=TOKEN_B)
+    code_a, awb = h.http("GET", "/v1/genui/workbench?workbench=ops")
+    h.check("TENANT", "tenant B workbench is isolated from tenant A", code == 200 and code_a == 200 and awb.get("plan", {}).get("home") == "sessions", f"{code} {bpub}")
+
+    # --- audit trail ------------------------------------------------------
+    code, audit = h.http("GET", "/v1/audit?limit=500")
+    actions = {(a.get("action"), a.get("result")) for a in audit.get("data", []) if isinstance(a, dict)}
+    genui_actions = {a.get("action") for a in audit.get("data", []) if isinstance(a, dict) and a.get("surface") == "genui"}
+    (h.ev / "audit.json").write_text(json.dumps(audit, ensure_ascii=False, indent=2)[:20000])
+    h.check("AUDIT", "intent and approval decisions leave genui audit rows",
+            code == 200 and "genui.intent.submit" in genui_actions and "approval.decide" in genui_actions,
+            f"actions={sorted(str(x) for x in genui_actions)}")
+    h.check("AUDIT", "handoff issue/redeem leave audit rows",
+            "genui.handoff.issue" in genui_actions and "genui.handoff.redeem" in genui_actions,
+            f"actions={sorted(str(x) for x in genui_actions)}")
+    code_b, audit_b = h.http("GET", "/v1/audit?limit=500", token=TOKEN_B)
+    leaked = [a for a in audit_b.get("data", []) if isinstance(a, dict) and a.get("surface") == "genui"
+              and a.get("resource") in (apr1, apr2) and str(a.get("result")) in ("approved", "denied", "decided", "replayed", "redeemed")]
+    rejected_b = [a for a in audit_b.get("data", []) if isinstance(a, dict) and a.get("surface") == "genui"
+                  and a.get("resource") in (apr1, apr2) and str(a.get("result")) in ("not_found", "rejected", "precondition_failed")]
+    h.check("AUDIT", "tenant audit lists are isolated (tenant B sees none of tenant A's decisions, but its own refused attempts are audited)",
+            code_b == 200 and not leaked and bool(rejected_b) and any(a.get("surface") == "genui" for a in audit.get("data", []) if isinstance(a, dict)),
+            f"code={code_b} leaked={len(leaked)} rejected_b={len(rejected_b)}")
+
+    # --- configurable L3 adapters (no recompile) --------------------------
+    adapters_file = h.work / "adapters.json"
+    adapters_file.write_text(json.dumps({"adapters": [
+        {"app_id": "thirdparty.widgets", "version": "3", "schema": "widgets-v1", "kind": "metrics"},
+    ]}))
+    sig = hashlib.sha256(b"thirdparty.widgets|3|widgets-v1").hexdigest()
+    payload = {"structured": {"title": "Widgets", "unit": "件", "items": [{"label": "open", "value": 4}], "script": "<script>alert(1)</script>"},
+               "app_ref": {"app_id": "thirdparty.widgets", "version": "3", "signature": sig}}
+    code, _ = h.http("PUT", "/v1/genui/results/call_cfg", payload)
+    code, out, err = h.tui("--result", "call_cfg", "--adapters", str(adapters_file), "--color", "never", "--width", "100")
+    (h.ev / "a3-3-adapter-configured.txt").write_text(out)
+    h.check("A3-3", "configured third-party adapter resolves L3 without recompiling",
+            code == 0 and "L3/adapter" in out and "open: 4 件" in out, err or out)
+    h.check("A3-3", "configured adapter never executes app scripts", "<script" not in out)
+    bad = json.loads(json.dumps(payload))
+    bad["app_ref"]["signature"] = "deadbeef"
+    h.http("PUT", "/v1/genui/results/call_cfg_bad", bad)
+    code, out_bad, err = h.tui("--result", "call_cfg_bad", "--adapters", str(adapters_file), "--color", "never", "--width", "100")
+    h.check("A3-3", "bad signature falls back to L1", code == 0 and "L1/structured" in out_bad, err or out_bad)
+    code, out_env, err = h.tui("--result", "call_cfg", "--color", "never", "--width", "100",
+                               extra_env={"ACP_PROD_GENUI_ADAPTERS": str(adapters_file)})
+    h.check("A3-3", "ACP_PROD_GENUI_ADAPTERS env registers the same adapter",
+            code == 0 and "L3/adapter" in out_env and "open: 4 件" in out_env, err or out_env)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

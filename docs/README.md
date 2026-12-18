@@ -7,6 +7,7 @@
 | 要回答的问题 | 维护位置 | 变更规则 |
 | --- | --- | --- |
 | 为什么做、怎样验收 | [产品简报](00-product-brief.md)、[PRD](11-prd.md) | 区分 v1 FR 与拟议的 AU、FL、API。质量、时限达标后比较单位成果成本 |
+| 怎么用 / 怎么接 GenUI | [features/genui/user-guide.md](../features/genui/user-guide.md) | 安装、启动 TUI 与 WebUI、第三方适配器接入 |
 | 正在评审什么 | [features](../features/README.md) | 每个专题一个目录。标明状态、边界、权威需求与验收方法。草案不得作为可调用接口 |
 | 现行接口如何使用 | [API 规范](04-api-contract.md)、[MCP](09-config-and-mcp.md)、[契约](../contracts/index.md) | 发布前同步操作、权限、错误、事件、实现与测试。不能只把草案加入现行契约来消除报错 |
 | 谁负责实现 | [架构](../architecture/index.md)、[详细设计](../detailed-design/index.md)、[Go 端口](../internal/ports/ports.go) | architecture 记录模块边界与需求追踪，detailed-design 记录模块内部行为。代码签名以对应版本源码为准 |

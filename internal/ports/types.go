@@ -486,6 +486,11 @@ type ApprovalDecision struct {
 	// stores deny; the next request for the same tool is decided without a
 	// human pending row.
 	Remember bool
+	// ExpectedVersion, when non-nil, requires the row to still be at that
+	// version; a stale version fails with precondition_failed.
+	ExpectedVersion *int64
+	// Key is the winning request key recorded on the decision.
+	Key string
 }
 
 // ApprovalRule is a remembered per-tool allow/deny rule. Scope is exactly one

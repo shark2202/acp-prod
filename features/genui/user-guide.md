@@ -1,0 +1,170 @@
+# GenUI 用户与接入指南
+
+面向使用者与第三方接入方：如何安装、启动终端工作台与 WebUI，以及如何不重新编译就接入第三方 MCP App 适配器。
+
+权威需求来源：[docs/11-prd.md](../../docs/11-prd.md)（GenUI 追踪表）、[features/genui/README.md](README.md)（G01–G10）、[features/genui/terminal.md](terminal.md)（TU01–TU08）。设计见 [design.md](design.md)、[terminal.md](terminal.md)。
+
+## 1. 安装与构建
+
+需要 Go 1.22+、Node 20+（仅 WebUI）、Python 3.9+（仅验收脚本）。
+
+```bash
+# 服务端 + CLI + 终端工作台
+CGO_ENABLED=0 go build -o bin/acp-prod ./cmd/server
+CGO_ENABLED=0 go build -o bin/acp      ./cmd/acp
+CGO_ENABLED=0 go build -o bin/acp-tui  ./cmd/acp-tui
+CGO_ENABLED=0 go build -o bin/fake-agent ./cmd/fake-agent   # 可选：本地演示 agent
+
+# WebUI（React/OpenUI）
+cd webui && npm ci && npm run build      # 产物在 webui/dist
+```
+
+> 编译产物（`acp-tui` 等）已被 `.gitignore` 忽略，不要提交进仓库。
+
+## 2. 启动 Headless 服务
+
+```bash
+export ACP_PROD_TOKEN="$(openssl rand -hex 24)"
+./bin/acp-prod --listen 127.0.0.1:8080 \
+  --db ./data/acp.db --object-root ./data/objects --config-root ./config \
+  --agent-key fake --agent-cmd ./bin/fake-agent
+```
+
+- `GET /healthz` 与 `GET /readyz` 都返回 200 才算可用。
+- 多租户：`ACP_PROD_EXTRA_KEYS='[{"token":"tok-b","workspace_id":"ws_b","environment_id":"dev","scopes":["admin:*"]}]'` 让同一进程服务多个工作空间（各自隔离审批、工作台与审计）。
+- CLI/TUI 通过 `ACP_PROD_API_URL` 与 `ACP_PROD_TOKEN` 访问服务。
+
+## 3. 终端工作台（acp-tui）
+
+```bash
+export ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_TOKEN=$ACP_PROD_TOKEN
+
+./bin/acp-tui                                   # 交互：单键 1/2/3 切屏，j/k 移动，r 刷新，q 退出
+./bin/acp-tui --once                            # 单帧输出（脚本/CI）
+./bin/acp-tui --template incident-triage --once # 切换内置模板（会话与审批 / 异常排查）
+./bin/acp-tui --workbench ops --once            # 渲染已发布工作台（含回滚后的版本）
+./bin/acp-tui --width 40 --color never --unicode never --once   # 窄屏 / 无色 / ASCII
+./bin/acp-tui --plan --once                     # 输出编译后的计划（含摘要）
+./bin/acp-tui --project                         # 输出共享意图投影（交互式 TTY）
+```
+
+- 终端能力由客户端本地计算（`--width`、`COLUMNS`、真实 TTY 宽度、`NO_COLOR`、`LANG`、是否交互），模型无法声明。
+- 只读重排、分页、重连只调用 `genui query`，不产生业务写入或模型调用。
+- 模型文本/工具返回中的 C0/C1/ESC/OSC/双向控制符会被可见转义（`\x1b`、`\u202e`）。
+- 风险动作走可信 CLI，页脚给出可直接复制的完整命令（窄屏自动折行，不截断）。
+- 表格/列表行可用 Tab 聚焦，↑/↓ 在行间移动并选中，Enter/空格 选中当前行；可信动作作用于当前选中行。
+- 对话模式：`./bin/acp-tui --session <id> --send "hello"` 或 `./bin/acp-tui --session <id>`。
+
+### 3.1 MCP Apps 结果（L1/L3）与显式交接（L2）
+
+```bash
+# 注册一条工具结果（真实服务提供 /v1/genui/results/{call_id}）
+./bin/acp genui result put --id call_1 --data '{"structured":{"value":5,"unit":"条"},"safe_text":"摘要"}'
+./bin/acp-tui --result call_1                   # 有结构化结果本地展示，否则安全摘要；仅应用资源时明确提示不可显示
+./bin/acp-tui --result call_1 --trusted-bridge webui --session <session_id>
+                                                # 打印显式交接命令（不会自动开浏览器/审批/重调工具）
+```
+
+浏览器侧兑换：WebUI 打开 `/handoff/redeem?ticket=<ticket_id>`，必须点击“兑换并查看原结果”才会兑换；过期、取消、已兑换、换会话/代际、不同账户均显示明确拒绝原因。
+
+## 4. WebUI（React/OpenUI）
+
+WebUI 只消费公开 `/v1`，必须与 API 同源（反向代理）或由集成包 `./app` 托管：
+
+```bash
+# 开发：vite dev server 代理 /v1（见 webui/vite.config.ts）
+cd webui && npm run dev
+# 生产：把 webui/dist 交给同源反向代理，/v1、/healthz、/readyz 转发到 acp-prod
+# 或使用集成包：CGO_ENABLED=0 go build -o bin/app ./app && ./bin/app serve
+```
+
+打开 WebUI → 输入 API Base URL 与 Bearer token → 连接。左侧导航：
+
+- **工作台**（`/workbench`）：用共享 GenUI 定义驱动动态页面（模板切换、`?workbench=ops` 读取已发布工作台；路由 search 变化时立即切换/回到安全默认模板）。页面内“可信动作”区不在生成树内：选中待决审批后可“批准/拒绝”，先显示服务端规范化目标、参数、期望版本与后果的确认框，确认后才提交意图；服务端拒绝（412/403）会在界面呈现并刷新权威状态。
+- **交接兑换**（`/handoff/redeem?ticket=...`）：L2 浏览器侧一次性票据兑换与拒绝路径。
+- 其余页面（总览、会话、审批、升级、Agents、事件、设置）保持原有 React/OpenUI 能力。
+
+## 5. 第三方接入：GenUI 定义与 MCP App 适配器
+
+### 5.0 审批读取与决定
+
+```bash
+./bin/acp approvals list --output json              # 列表（可按 status/session 过滤）
+./bin/acp approvals get --id apr_1 --output json    # 单条详情：GET /v1/approvals/{id}
+./bin/acp approvals decide --id apr_1 --data '{"decision":"approve","expected_version":0,"decision_key":"web-key-1"}'
+```
+
+- 错误码遵循 [contracts/error-catalog.md](../../contracts/error-catalog.md)：缺必填字段（如 `POST /v1/approvals` 缺 `session_id`、`POST /v1/genui/intents/confirm` 缺 `operation`/`resource_id`/必填 `args`、非法枚举）返回 `400 invalid_request`；字段语义校验失败返回 `422 validation_failed`；版本/状态冲突 `412 precondition_failed`；未知资源或跨租户 `404 not_found`；不再把校验错误落成 500。
+- 工作台发布冲突的 `409` 使用 `application/problem+json`（与其它错误响应一致），响应体带 `code`/`detail` 与 `current_revision`/`current_digest`/`diff`。
+- `GET /v1/approvals/{id}` 需要 `approvals:read`；返回 `id`、`session_id`、`kind`、`status`、`version`、`decision_key`、`decided_by`、`decided_at`、`expires_at`、`request`。未知 id 或跨租户一律 404。
+- 决定走版本化 CAS：`expected_version` 过期或审批已终态返回 412（`precondition_failed`），响应与审计都记录实际结果（approved/denied/rejected）、`decision_key` 与期望版本。
+
+### 5.1 工作台定义与发布
+
+定义协议见 [design.md](design.md)（`schema`、`theme`、`home`、`navigation`、`pages`、`nodes`、`queries`、`actions`）。发布走乐观并发（`base` 必须等于当前修订）：
+
+```bash
+./bin/acp genui registry                                  # 受信符号表（组件/查询/动作/限制）
+./bin/acp genui templates                                 # 内置模板定义（两端共用）
+./bin/acp genui publish --workbench ops --data '{"base":0,"template":"sessions-approvals"}'
+./bin/acp genui workbench --workbench ops                 # 当前计划（含 digest / generation）
+./bin/acp genui rollback --workbench ops --data '{"to_revision":1}'   # 回滚复制为新修订
+./bin/acp genui query --query approvals.pending --args '{"limit":20}'
+```
+
+未知组件、重复键、环、共享子树、悬空引用、HTML/脚本/URL、超限定义在编译期被拒绝（422），不会部分生效。
+
+发布冲突（`base` 不等于当前修订）返回 **409**，响应体除 `code: "revision_conflict"` 外还带 `current_revision`、`current_digest` 与字段级 `diff`（JSON pointer + `added/removed/changed` + before/after，仅结构/符号）。WebUI 的工作台页在“可信动作”区提供“编辑 / 发布定义”：可编辑定义 JSON、设置 base、发布、查看冲突差异并“载入当前修订并重新应用”或回滚到上一修订。
+
+### 5.2 动作意图（授权 + 确认 + 幂等）
+
+```bash
+# 1) 取得绑定到该意图的一次性确认（显示真实资源、参数、期望版本、后果、有效期）
+./bin/acp genui confirm --data '{"operation":"approval.decide","resource_id":"apr_1","expected_version":0,"args":{"approval_id":"apr_1","decision":"approve"}}'
+# 2) 提交（带 confirmation_id）；相同意图重放返回原回执（replayed=true），不会二次生效
+./bin/acp genui act --data '{"operation":"approval.decide","resource_id":"apr_1","expected_version":0,"args":{"approval_id":"apr_1","decision":"approve"},"confirmation_id":"cnf_..."}'
+```
+
+服务端在单一事务中完成授权（scope）、确认消费、版本 CAS 与幂等回执；决定内容（approved/denied、decision_key、expected_version）写入审计（`GET /v1/audit?action=approval.decide`），拒绝也会留审计行。
+
+### 5.3 注册第三方 MCP App 适配器（无需重新编译）
+
+适配器是声明式 JSON 文件，按 `(app_id, version, signature)` 匹配；签名不符或版本未知自动退回 L1（结构化/安全摘要/明确不可显示）。适配器只读取白名单字段，不执行应用脚本。
+
+```json
+{
+  "adapters": [
+    {
+      "app_id": "thirdparty.widgets",
+      "version": "3",
+      "schema": "widgets-v1",
+      "kind": "metrics",
+      "title_field": "title",
+      "unit_field": "unit",
+      "items_field": "items",
+      "label_field": "label",
+      "value_field": "value"
+    },
+    { "app_id": "thirdparty.kv", "version": "1", "schema": "kv-v1", "kind": "keyvalue", "text_field": "note" },
+    { "app_id": "thirdparty.list", "version": "1", "schema": "list-v1", "kind": "list", "items_field": "entries", "label_field": "name" }
+  ]
+}
+```
+
+- 签名：`signature` 为 64 位 sha256 hex；省略时按 `sha256(app_id + "|" + version + "|" + schema)` 推导（`schema` 必填）。服务端 `app_ref.signature` 必须与适配器签名一致。
+- 映射种类：`metrics`（标题 + 指标项，保留数值与单位）、`keyvalue`（可选文本 + 全部字段）、`list`（条目列表）。
+- 启用方式（任选其一）：
+  - `./bin/acp-tui --result <call_id> --adapters /path/adapters.json`
+  - `ACP_PROD_GENUI_ADAPTERS=/path/a.json:/path/b.json ./bin/acp-tui --result <call_id>`
+- 配置错误（未知 kind、非法签名、缺字段、文件不存在）只打印“适配器配置警告”并退回 L1，不影响其他任务。
+
+## 6. 验证与排障
+
+```bash
+make a0 && make genui-proof && make docs-check     # 门禁三件套
+python3 features/genui/acceptance/run_tu.py --repo .        # TU01–TU08 真机验收
+python3 features/genui/acceptance/run_crossend.py --repo .  # WebUI↔TUI 跨端、重启持久化、多租户、审计、适配器配置
+python3 scripts/check_traceability.py --self-test           # 追踪门禁自检（证明能红）
+```
+
+证据写入 `.verify/acp-prod/<UTC-ts>*/`（已被 git 忽略）。验收摘要见 [terminal-acceptance.md](terminal-acceptance.md)。

@@ -579,6 +579,8 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		return c.read(ctx, g, "/v1/approvals", stdout, stderr)
 	case "approvals request":
 		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/approvals", stdout, stderr)
+	case "approvals get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/approvals/", "", stdout, stderr)
 	case "approvals decide":
 		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/approvals/", http.MethodPost, stdout, stderr, "/decide")
 
@@ -587,6 +589,92 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		return c.usageShow(ctx, g, p, stdout, stderr)
 	case "audit export":
 		return c.auditExport(ctx, g, p, stdout, stderr)
+
+	// --- shared GenUI semantic contract ----------------------------------------
+	case "genui registry":
+		return c.read(ctx, g, "/v1/genui/registry", stdout, stderr)
+	case "genui templates":
+		return c.read(ctx, g, "/v1/genui/templates", stdout, stderr)
+	case "genui workbench":
+		wb := p.flags["workbench"]
+		if wb == "" {
+			wb = "default"
+		}
+		return c.read(ctx, g, "/v1/genui/workbench?workbench="+url.QueryEscape(wb), stdout, stderr)
+	case "genui publish":
+		wb := p.flags["workbench"]
+		if wb == "" {
+			return usageErr(stderr, "usage: genui publish --workbench <name> --file <definition.json>")
+		}
+		return c.writeBody(ctx, g, p, http.MethodPut, "/v1/genui/workbench/"+esc(wb), stdout, stderr)
+	case "genui rollback":
+		wb := p.flags["workbench"]
+		if wb == "" {
+			return usageErr(stderr, "usage: genui rollback --workbench <name> --data '{\"to_revision\":N}'")
+		}
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/genui/workbench/"+esc(wb)+"/rollback", stdout, stderr)
+	case "genui query":
+		if q := p.flags["query"]; q != "" {
+			body := map[string]any{"query": q}
+			if raw := p.flags["args"]; raw != "" {
+				var args map[string]any
+				if err := json.Unmarshal([]byte(raw), &args); err != nil {
+					_, _ = io.WriteString(stderr, "--args must be a JSON object\n")
+					return ExitUsage, nil
+				}
+				body["args"] = args
+			}
+			return c.write(ctx, g, p, http.MethodPost, "/v1/genui/query", body, stdout, stderr)
+		}
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/genui/query", stdout, stderr)
+	case "genui confirm":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/genui/intents/confirm", stdout, stderr)
+	case "genui act":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/genui/intents", stdout, stderr)
+	case "genui handoff":
+		verb := ""
+		if len(p.pos) > 2 {
+			verb = p.pos[2]
+		}
+		switch verb {
+		case "issue":
+			return c.writeBody(ctx, g, p, http.MethodPost, "/v1/genui/handoff/tickets", stdout, stderr)
+		case "redeem":
+			id := p.flags["id"]
+			if id == "" {
+				return usageErr(stderr, "usage: genui handoff redeem --id <ticket> [--data '{\"host\":\"webui\"}']")
+			}
+			return c.write(ctx, g, p, http.MethodPost, "/v1/genui/handoff/tickets/"+esc(id)+"/redeem", bodyOrNil(p), stdout, stderr)
+		case "revoke":
+			id := p.flags["id"]
+			if id == "" {
+				return usageErr(stderr, "usage: genui handoff revoke --id <ticket>")
+			}
+			return c.write(ctx, g, p, http.MethodDelete, "/v1/genui/handoff/tickets/"+esc(id), nil, stdout, stderr)
+		default:
+			_, _ = io.WriteString(stderr, "usage: genui handoff <issue|redeem|revoke> [--id <ticket>] [--file <body.json>]\n")
+			return ExitUsage, nil
+		}
+	case "genui epoch":
+		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/genui/epoch/switch", stdout, stderr)
+	case "genui result":
+		verb := ""
+		if len(p.pos) > 2 {
+			verb = p.pos[2]
+		}
+		switch verb {
+		case "put":
+			id := p.flags["id"]
+			if id == "" {
+				return usageErr(stderr, "usage: genui result put --id <call_id> --file <result.json>")
+			}
+			return c.writeBodyByFlag(ctx, g, p, "id", "/v1/genui/results/", http.MethodPut, stdout, stderr)
+		case "get":
+			return c.getByFlag(ctx, g, p, "id", "/v1/genui/results/", "", stdout, stderr)
+		default:
+			_, _ = io.WriteString(stderr, "usage: genui result <put|get> --id <call_id> [--file <result.json>]\n")
+			return ExitUsage, nil
+		}
 
 	// --- local db maintenance (CLI6) ------------------------------------------
 	case "db backup":
