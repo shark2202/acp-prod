@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<!--
+  Report: acp_prod-side MCP / Skill governance while keeping external agent engines
+  Date: 2026-12-07
+  Scope: control-plane design; no engine fork, no runtime implementation.
+  Basis: acp_prod @ 3c1832b, docs/09 §5.2/§5.8, docs/14 §3.2, Claude Code CLI docs,
+         MCP Skills extension (SEP-2640, beta).
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acp_prod：保留 Agent 引擎的 MCP / Skill 管控</title>
+<style>
+:root{--bg:#0b1117;--panel:#121b24;--panel2:#0f1720;--line:#26384b;--ink:#e7eef6;
+--muted:#94a8bb;--accent:#5cc8ff;--ok:#63d69b;--warn:#ffbd66;--bad:#ff7b7b;--code:#091017}
+*{box-sizing:border-box}
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1100px 500px at 15% -5%,rgba(92,200,255,.14),transparent 60%),
+radial-gradient(900px 450px at 95% 0%,rgba(192,168,255,.1),transparent 60%),var(--bg);
+color:var(--ink);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1120px;margin:0 auto;padding:0 26px 70px}
+header.hero{padding:50px 0 30px;border-bottom:1px solid var(--line)}
+.eyebrow{letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-size:12px;font-weight:700}
+h1{font-size:31px;line-height:1.25;letter-spacing:-.02em;margin:9px 0 10px}
+.lede{font-size:16px;color:#cfdeed;max-width:980px;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px;color:var(--muted);font-size:12.5px}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 10px}
+nav.toc{position:sticky;top:0;z-index:5;background:rgba(11,17,23,.94);backdrop-filter:blur(8px);
+border-bottom:1px solid var(--line);padding:9px 0;display:flex;flex-wrap:wrap;gap:4px 15px}
+nav.toc a{color:var(--muted);font-size:12.5px}nav.toc a:hover{color:var(--accent)}
+section{margin:34px 0;scroll-margin-top:110px}
+h2{font-size:21px;margin:0 0 8px;display:flex;align-items:center;gap:9px}
+h2 .num{font-size:13px;color:var(--accent);border:1px solid var(--line);background:var(--panel);
+border-radius:7px;padding:1px 7px;font-variant-numeric:tabular-nums}
+h3{font-size:16px;margin:0 0 6px;color:#d7e6f4}p{margin:7px 0;color:#c8d7e5}
+.grid{display:grid;gap:14px}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:860px){.g3,.g2{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,rgba(18,27,36,.96),rgba(15,23,32,.96));
+border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.card p{color:var(--muted);margin:6px 0}.kicker{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);font-weight:700}
+.callout{border:1px solid rgba(92,200,255,.35);background:rgba(92,200,255,.065);border-radius:13px;padding:14px 17px;margin:15px 0;color:#d7eaff}
+.callout.warn{border-color:rgba(255,189,102,.4);background:rgba(255,189,102,.06);color:#f5dfbb}
+.callout.ok{border-color:rgba(99,214,155,.38);background:rgba(99,214,155,.06);color:#c9f1dc}
+.callout .label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:4px}
+.callout.warn .label{color:var(--warn)}.callout.ok .label{color:var(--ok)}
+.tablewrap{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;margin:13px 0;background:var(--panel2)}
+table{width:max-content;min-width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:10px 11px;text-align:left;vertical-align:top;overflow-wrap:break-word}
+th{background:#0d1620;color:#cfe1f1;font-weight:650}td{color:#c3d3e1}
+tr:last-child td{border-bottom:0}tbody tr:hover td{background:rgba(92,200,255,.035)}
+.swipe{display:none;color:var(--muted);font-size:12px;margin:5px 0 0}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:13px;overflow-x:auto;
+white-space:pre-wrap;overflow-wrap:anywhere;color:#cfe2f2;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(max-width:760px){.wrap{padding:0 15px 55px}header.hero{padding:34px 0 24px}h1{font-size:25px}
+nav.toc{padding:8px 0;gap:3px 11px}nav.toc a{font-size:12px}.swipe{display:block}th,td{padding:8px 9px}
+.tablewrap table{min-width:720px}}
+code{background:var(--code);border:1px solid #1d2b3b;border-radius:5px;padding:1px 4px;
+font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d8e7f5;overflow-wrap:break-word}
+ol,ul{color:#c8d7e5;margin:8px 0;padding-left:22px}li{margin:5px 0}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--muted);margin-right:5px}
+.tag.ok{color:var(--ok);border-color:rgba(99,214,155,.4)}
+.tag.warn{color:var(--warn);border-color:rgba(255,189,102,.4)}
+.tag.bad{color:var(--bad);border-color:rgba(255,123,123,.4)}
+footer{border-top:1px solid var(--line);margin-top:42px;padding-top:16px;color:var(--muted);font-size:12.5px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div class="eyebrow">Control-plane design · 2026-12-07</div>
+  <h1>acp_prod：保留 Agent 引擎的 MCP / Skill 管控</h1>
+  <p class="lede">Claude Code、Codex 等引擎留在执行面，acp_prod 做控制面。管控的是“注入什么、能连什么、调用什么、看见什么”，不是“引擎内部怎么执行”。</p>
+  <div class="meta">
+    <span class="pill">acp_prod @ 3c1832b</span>
+    <span class="pill">范围：控制面 / 适配器契约 / 声明式模型</span>
+    <span class="pill">不是引擎 fork，不是实现公告</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#summary">00 结论</a>
+  <a href="#controls">01 五个控制点</a>
+  <a href="#claude">02 Claude Code 杠杆</a>
+  <a href="#arch">03 架构</a>
+  <a href="#model">04 声明式模型</a>
+  <a href="#flow">05 执行流程</a>
+  <a href="#skill">06 Skill 交付两条路</a>
+  <a href="#gaps">07 当前缺口</a>
+  <a href="#plan">08 落地顺序</a>
+  <a href="#limits">09 硬边界</a>
+  <a href="#decision">10 决策点</a>
+  <a href="#evidence">11 证据</a>
+</nav>
+
+<section id="summary">
+  <h2><span class="num">00</span>结论：控制面与执行面分离</h2>
+  <div class="grid g3">
+    <article class="card"><div class="kicker">执行面</div><h3>引擎不动</h3><p>Claude Code / Codex 继续负责 LLM 循环、工具执行、skill 语义；acp_prod 不实现引擎。</p></article>
+    <article class="card"><div class="kicker">控制面</div><h3>acp_prod 管控</h3><p>启动隔离、MCP 准入、MCP 代理、skill 物料化、策略/审计/审批。</p></article>
+    <article class="card"><div class="kicker">边界</div><h3>先软后硬</h3><p>逻辑管控成本低但可绕过；真正的文件/网络/执行边界要靠容器或 MCP 工具化。</p></article>
+  </div>
+  <div class="callout">
+    <div class="label">一句话</div>
+    <b>能管住的是 acp_prod 看得见的注入与调用；管不住的是引擎内部执行。后者只能靠容器，或把动作 MCP 化。</b>
+  </div>
+  <div class="callout warn">
+    <div class="label">设计前提</div>
+    acp_prod 启动的是 <code>claude-code-acp</code> 等 <b>adapter</b>，不是 <code>claude</code> 本身。引擎 flag 是否透传取决于 adapter 版本；必须先定义 <b>适配器能力契约</b>，启动前 probe，不满足就 fail-closed 或显式 <code>degraded</code>，不能静默降级。
+  </div>
+</section>
+
+<section id="controls">
+  <h2><span class="num">01</span>五个控制点</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>控制点</th><th>手段</th><th>能控什么</th><th>硬边界</th></tr></thead>
+      <tbody>
+        <tr><th>启动隔离</th><td>per-session <code>HOME</code> / config dir / <code>cwd</code> / <code>env</code> / <code>argv</code></td><td>引擎能读到哪些用户级、项目级配置</td><td>引擎不尊重 env、或 adapter 合并配置时失效</td></tr>
+        <tr><th>MCP 准入</th><td><code>session/new</code> 的 <code>mcpServers</code> allowlist</td><td>引擎能连哪些 MCP server</td><td>managed 强；gateway 若允许外部 client 自带则需 strip/merge</td></tr>
+        <tr><th>MCP 调用</th><td>stdio MCP <b>代理</b></td><td><code>tools/call</code>、<code>resources/read</code>、<code>skills/list</code> 的 allow/deny、审计、审批</td><td>不代理就只能控“连不连”，控不了“连上后调什么”</td></tr>
+        <tr><th>Skill 分发</th><td>只读 skill root 物料化，或 acp_prod MCP server 实现 Skills 扩展</td><td>引擎能看见哪些 skill、版本与 digest</td><td>引擎内置 skill 无法移除；执行仍在引擎侧</td></tr>
+        <tr><th>策略/审计/审批</th><td>capability profile + 事件 + Approval</td><td>经过 acp_prod 的流量可审计、可审批</td><td>引擎内部执行、原生文件/网络访问不可见</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="swipe">← 左右滑动查看完整表格 →</p>
+</section>
+
+<section id="claude">
+  <h2><span class="num">02</span>Claude Code 已有现成杠杆</h2>
+  <p>以下 flag 来自 Claude Code CLI 文档，均已核实；是否可用取决于 ACP adapter 是否透传。</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>杠杆</th><th>作用</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><th><code>CLAUDE_CONFIG_DIR</code></th><td>隔离用户 settings、会话历史、插件到每会话目录</td><td><span class="tag ok">已核实</span> 环境变量，适合 per-session</td></tr>
+        <tr><th><code>--strict-mcp-config</code><br><code>--mcp-config &lt;file&gt;</code></th><td><b>只加载你给的 MCP</b>，忽略 <code>.mcp.json</code>、<code>~/.claude.json</code>、插件里的 MCP</td><td><span class="tag ok">关键</span> 这是 MCP 准入的主锁</td></tr>
+        <tr><th><code>--setting-sources</code></th><td>控制加载哪些设置源（<code>user</code>, <code>project</code>, <code>local</code>）</td><td>防止用户级/项目级设置混入</td></tr>
+        <tr><th><code>--restricted</code></th><td>移除 WebFetch 和跑命令/代码的内置工具；文件工具限制在 working dirs；只加载 managed + <code>--settings</code></td><td><span class="tag ok">强杠杆</span> 适合无人值守</td></tr>
+        <tr><th><code>--tools</code><br><code>--disallowedTools</code></th><td>限制内置工具；<code>mcp__*</code> 可禁掉所有 MCP 工具</td><td>工具级白名单/黑名单</td></tr>
+        <tr><th><code>--permission-mode</code></th><td>默认权限模式（<code>default</code> / <code>dontAsk</code> / <code>plan</code> 等）</td><td>无人值守默认收紧</td></tr>
+        <tr><th><code>--settings</code></th><td>会话级策略覆盖，优先级高于 user/project/local</td><td>可下发 <code>permissions</code> / <code>env</code> 等</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="swipe">← 左右滑动查看完整表格 →</p>
+  <div class="callout warn">
+    <div class="label">Adapters</div>
+    不同 adapter 对 flag 的透传不同。建议在 <code>agents.json</code> 的 adapter 上声明 <code>launch_contract</code>（支持哪些 env/flag/隔离能力），启动前 probe；请求的管控级别超过 adapter 能力时 fail-closed，或标 <code>agent.control.degraded</code> 事件。
+  </div>
+</section>
+
+<section id="arch">
+  <h2><span class="num">03</span>推荐架构</h2>
+  <pre>                 ┌─────────────────────────────────┐
+                 │ acp_prod Session Orchestrator    │
+                 │  CapabilityProfile + Policy      │
+                 │  AdapterContract + Audit         │
+                 └───────┬───────────────┬──────────┘
+      launch profile     │               │  MCP injection
+                         ▼               ▼
+                 ┌──────────────┐  ┌──────────────────┐
+                 │ Agent Engine │  │ acp_prod MCP     │
+                 │ Claude/Codex │◄─┤ tools + skills   │
+                 └──────┬───────┘  └──────────────────┘
+                        │ MCP
+                        ▼
+                 ┌──────────────┐
+                 │ MCP Proxy    │──► allowlisted 3rd-party MCP
+                 └──────────────┘</pre>
+  <ul>
+    <li>每会话独立 <code>HOME</code> / config dir / <code>cwd</code>；skill root 只读物料化到引擎的发现路径。</li>
+    <li>MCP 列表由 acp_prod 生成：<code>acp_prod</code> + allowlist；第三方 server 一律经过 proxy。</li>
+    <li>proxy 记录 <code>server / method / tool / decision / latency</code>；高风险动作进 Approval。</li>
+    <li>关闭会话时撤销 MCP token、清理 skill root 和隔离目录。</li>
+  </ul>
+</section>
+
+<section id="model">
+  <h2><span class="num">04</span>声明式模型</h2>
+
+  <h3>agents.json：增加 runtime / mcp / skills</h3>
+  <pre>{
+  "key": "claude",
+  "spec": {
+    "adapter": "claude-acp",
+    "argv": ["claude-code-acp"],
+    "cwd": "/workspaces",
+    "access_mode": "managed",
+    "runtime": {
+      "isolation": "process",
+      "home": "per-session",
+      "config_dir": "per-session",
+      "env_allow": ["PATH", "LANG"],
+      "env_block": ["*_TOKEN", "AWS_*"],
+      "strict_mcp": true,
+      "skill_root": "/var/acp/skills/readonly/platform",
+      "builtin_tools": ["Read", "Edit", "Bash(git *)"]
+    },
+    "mcp": { "allow": ["acp_prod", "github_readonly"], "deny": ["*"], "proxy": true },
+    "skills": { "allow": ["code-review", "ci-fix"], "deny": ["*"] }
+  }
+}</pre>
+
+  <h3>mcp-servers.json：第三方 MCP 登记</h3>
+  <pre>{
+  "key": "github_readonly",
+  "spec": {
+    "transport": "stdio",
+    "command": "/opt/acp/mcp-proxy",
+    "args": ["--upstream", "/usr/local/bin/github-mcp", "--policy", "github_readonly"],
+    "env_ref": { "GITHUB_TOKEN": "env:GITHUB_TOKEN" },
+    "allowed_agents": ["claude"],
+    "tools_allow": ["get_*", "list_*"],
+    "tools_deny": ["delete_*", "merge_*"],
+    "resources": "deny",
+    "skills": "deny"
+  }
+}</pre>
+
+  <h3>skills.json：受管 skill 注册</h3>
+  <pre>{
+  "key": "code-review",
+  "spec": {
+    "path": "/var/acp/skills/code-review",
+    "version": "1.2.0",
+    "digest": "sha256:...",
+    "allowed_agents": ["claude"],
+    "allowed_sessions": ["ci-fixer"],
+    "status": "active"
+  }
+}</pre>
+</section>
+
+<section id="flow">
+  <h2><span class="num">05</span>执行流程</h2>
+  <ol>
+    <li><b>Session create</b>：解析 <code>agent.runtime</code> + session 覆盖，得到有效 capability profile。</li>
+    <li><b>Adapter contract check</b>：adapter 是否能隔离 config dir、强制 strict MCP、限制内置工具；不满足则 fail-closed/degraded。</li>
+    <li><b>Materialize</b>：把 allowlist 内的 skill 以只读 overlay 物料化到该会话的发现路径。</li>
+    <li><b>Build mcpServers</b>：<code>acp_prod</code> + allowlist；第三方 server 指向 proxy；未知 server 拒绝；失败不启动进程。</li>
+    <li><b>Launch</b>：隔离 <code>HOME</code>/config dir/<code>cwd</code>/<code>env</code>/<code>argv</code> 启动引擎。</li>
+    <li><b>Enforce</b>：proxy 做 tools/resources 的 allow/deny 与审计；acp_prod MCP 做 scope 与 Approval。</li>
+    <li><b>Close</b>：撤销 token、删除 skill root、清理隔离 HOME；事件保留。</li>
+  </ol>
+  <p>关键事件：<code>agent.capabilities.applied</code>、<code>mcp.server.injected</code>、<code>mcp.proxy.call</code>、<code>skill.materialized</code>、<code>skill.read</code>、<code>agent.control.degraded</code>。</p>
+</section>
+
+<section id="skill">
+  <h2><span class="num">06</span>Skill 交付两条路</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>方式</th><th>机制</th><th>优点</th><th>代价 / 边界</th></tr></thead>
+      <tbody>
+        <tr><th>文件物料化</th><td>把受管 skill root 以只读方式挂到引擎的发现路径（如项目 <code>.claude/skills</code>、用户 config dir）</td><td>所有引擎都可用；不依赖 MCP Skills 扩展</td><td>可见性可控，读取不可审计；同 uid 下“只读”不是硬边界</td></tr>
+        <tr><th>MCP Skills 扩展</th><td>acp_prod MCP server 实现 <code>skills/list</code> / <code>skills/get</code>，通过 <code>resources/read</code> 提供文件</td><td>可按 session 过滤 catalog；读取可审计；有 digest / manifest</td><td>依赖引擎 MCP client 支持 <code>io.modelcontextprotocol/skills</code>；需要 MCP 2026-07-28+ 或双栈；审批仍在 host 侧</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="swipe">← 左右滑动查看完整表格 →</p>
+  <div class="callout">
+    <div class="label">建议</div>
+    P0 先用文件物料化保证兼容；P2 再加 MCP Skills 扩展，把“可见 + 可审计”做实。不要把扩展当 P0，因为 host 支持尚未验证，且协议升级成本高。
+  </div>
+</section>
+
+<section id="gaps">
+  <h2><span class="num">07</span>当前 acp_prod 的缺口</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>缺口</th><th>现状</th><th>影响</th></tr></thead>
+      <tbody>
+        <tr><th>agents.json 字段</th><td>只有 <code>adapter / argv / cwd / access_mode / env_allow / env_block / auth_ref</code></td><td>没有 <code>home / config_dir / strict_mcp / mcp_allow / skill_profile</code></td></tr>
+        <tr><th>HOME 继承</th><td><code>baseEnv</code> 默认包含 <code>HOME</code></td><td>用户级 MCP / skill 配置会带进来</td></tr>
+        <tr><th>session/new 参数</th><td>只发 <code>cwd</code> + <code>mcpServers</code></td><td><code>systemPrompt</code> / <code>additionalDirectories</code> 未发</td></tr>
+        <tr><th>MCP 注入</th><td>只有 <code>acp_prod</code> 保留名</td><td>没有第三方 MCP allowlist、没有 proxy</td></tr>
+        <tr><th>Skill</th><td>无实现</td><td>只能靠引擎自己的文件发现</td></tr>
+        <tr><th>Gateway</th><td>未实现</td><td>外部 client 自带的 <code>mcpServers</code> 暂无合并/过滤路径</td></tr>
+        <tr><th>沙箱</th><td>无容器 / 独立 uid</td><td>文件、网络、执行没有硬边界</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="swipe">← 左右滑动查看完整表格 →</p>
+</section>
+
+<section id="plan">
+  <h2><span class="num">08</span>落地顺序</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>阶段</th><th>动作</th><th>门 / 验收</th></tr></thead>
+      <tbody>
+        <tr><th><span class="tag">P0</span></th><td>加 <code>runtime</code> profile；per-session HOME/config-dir；MCP allowlist；<code>agent.capabilities.applied</code> 事件</td><td>不改协议；先验证 adapter 是否透传 strict MCP</td></tr>
+        <tr><th><span class="tag">P1</span></th><td>MCP proxy：<code>tools_allow/deny</code>、审计、fail-closed</td><td>第三方 MCP 调用可见、可控</td></tr>
+        <tr><th><span class="tag">P2</span></th><td>skill root 物料化 + 只读 overlay；若目标引擎支持 MCP Skills 扩展，再由 acp_prod MCP server 提供 catalog</td><td>引擎能发现 skill；acp_prod 能记录 read</td></tr>
+        <tr><th><span class="tag">P3</span></th><td>可选容器/独立 uid：只读挂载、egress 策略、独立 HOME</td><td>硬隔离；需产品决策</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="swipe">← 左右滑动查看完整表格 →</p>
+</section>
+
+<section id="limits">
+  <h2><span class="num">09</span>必须承认的硬边界</h2>
+  <div class="callout warn">
+    <div class="label">不要承诺超出能力的事</div>
+    <ul>
+      <li><b>引擎内置 skill</b>：无法移除，只能通过 <code>--tools</code> / <code>--restricted</code> 间接限制工具。</li>
+      <li><b>引擎原生文件/网络工具</b>：acp_prod 禁的是 ACP 回调的 <code>fs/*</code> / <code>terminal/*</code>，不是引擎自己的工具；没有容器就没有文件/网络边界。</li>
+      <li><b>skill 执行</b>：在引擎侧；acp_prod 看不到，也拦不住。只有把动作 MCP 工具化，才能审批。</li>
+      <li><b>第三方 MCP</b>：不代理就看不到调用；allowlist 只控“能不能连”。</li>
+      <li><b>宿主审批</b>：MCP Skills 扩展的审批在 host；acp_prod 只能控制 catalog 和审计。</li>
+      <li><b>adapter 不透传</b>：管控降级。必须有 <code>launch_contract</code> + probe，不能假装管控成立。</li>
+    </ul>
+  </div>
+</section>
+
+<section id="decision">
+  <h2><span class="num">10</span>需要拍板的四个点</h2>
+  <div class="grid g2">
+    <article class="card"><div class="kicker">01 隔离强度</div><h3>软管控 vs 硬管控</h3><p>软：进程级配置/注入/代理，成本低但可绕过。硬：容器/独立 uid，才真正 enforceable，但 acp_prod 要新增 sandbox 编排。</p></article>
+    <article class="card"><div class="kicker">02 第三方 MCP</div><h3>Allow 还是 Deny</h3><p>允许就必须上 proxy；不允许就只注入 <code>acp_prod</code>。不要既允许又无代理，那等于没有管控。</p></article>
+    <article class="card"><div class="kicker">03 Skill 交付</div><h3>文件 vs MCP</h3><p>文件兼容性好；MCP Skills 扩展可审计，但依赖引擎 host 支持和协议升级。建议 P0 文件、P2 MCP。</p></article>
+    <article class="card"><div class="kicker">04 降级策略</div><h3>Fail-closed vs Degraded</h3><p>建议默认 fail-closed；降级必须显式配置并出 <code>agent.control.degraded</code> 事件。</p></article>
+  </div>
+</section>
+
+<section id="evidence">
+  <h2><span class="num">11</span>证据与来源</h2>
+  <h3>acp_prod 现状（已核实）</h3>
+  <ul>
+    <li><code>docs/09-config-and-mcp.md</code> §5.2 / §5.2.1：MCP 注入清单、保留名、合并规则、上限与失败语义。</li>
+    <li><code>docs/09-config-and-mcp.md</code> §5.8：skill 不是 ACP 原语；MCP 是标准注入通道。</li>
+    <li><code>docs/14-config-reference.md</code> §3.2：<code>agents.json</code> 字段（<code>adapter / argv / cwd / access_mode / env_allow / env_block / auth_ref</code>）。</li>
+    <li><code>internal/agent-adapter/adapter.go</code>：<code>baseEnv</code> 默认包含 <code>HOME</code>；<code>Environment</code> 的 allow/block 语义。</li>
+    <li><code>internal/supervisor/supervisor.go</code>：<code>session/new</code> 只发 <code>cwd</code> + <code>mcpServers</code>。</li>
+    <li><code>docs/18-acceptance-checklist.md</code>：ACP gateway 为“配置/契约预留，真实 wire 未实现”。</li>
+  </ul>
+  <h3>外部规范（已核实）</h3>
+  <ul>
+    <li><a href="https://code.claude.com/docs/en/cli-reference">Claude Code CLI reference</a>：<code>--strict-mcp-config</code>、<code>--mcp-config</code>、<code>--setting-sources</code>、<code>--restricted</code>、<code>--tools</code>、<code>--disallowedTools</code>、<code>--permission-mode</code>、<code>--settings</code>。</li>
+    <li><a href="https://code.claude.com/docs/en/settings">Claude Code settings</a>：<code>CLAUDE_CONFIG_DIR</code> 与 settings 优先级。</li>
+    <li><a href="https://skills.extensions.modelcontextprotocol.io/specification/beta/skills">MCP Skills extension（Beta）</a>：<code>skills/list</code> / <code>skills/get</code>、<code>skill://</code> URI、manifest/digest、<code>directoryRead</code>、host-side approval。</li>
+    <li><a href="https://modelcontextprotocol.io/seps/2640-skills-extension">SEP-2640</a>：Final；<a href="https://modelcontextprotocol.io/extensions/overview">Extensions overview</a>：协商机制与 beta 阶段。</li>
+    <li><a href="https://agentclientprotocol.com/protocol/session-setup">ACP session setup</a>：<code>session/new</code> 的 <code>cwd</code> / <code>mcpServers</code>；<code>systemPrompt</code> / <code>additionalDirectories</code> 需 agent capability；ACP 无 skill 原语。</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Report: acp_prod-side MCP / Skill governance · 2026-12-07 · acp_prod @ 3c1832b</div>
+  <div>范围：控制面设计；不包含引擎 fork 或运行时实现。外部规范与宿主支持以实测为准。</div>
+</footer>
+</div>
+</body>
+</html>

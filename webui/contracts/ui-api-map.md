@@ -167,6 +167,18 @@ sources:
 | W-14 | — | 手动刷新 |
 | W-15 | — | — |
 
+## 5b. 生成式动作白名单（OpenUI → API）
+
+| 动作 | 参数（zod） | 方法/路径 | scope | 备注 |
+| --- | --- | --- | --- | --- |
+| `approval_decide` | `{ approvalId, decision: "approve"\|"deny" }` | `POST /v1/approvals/{approval_id}/decide` | `approvals:write` | 缺 scope 抛 forbidden，不发请求 |
+| `escalation_reply` | `{ escalationId, text }` | `POST /v1/escalations/{escalation_id}/reply` | `supervision:write` | 同上 |
+| `session_suspend` | `{ sessionId }` | `POST /v1/sessions/{session_id}/suspend` | `sessions:write` | 同上 |
+| `session_resume` | `{ sessionId }` | `POST /v1/sessions/{session_id}/resume` | `sessions:write` | 同上 |
+| `open_session` / `open_inspector` / `copy_text` / `continue_conversation` | 本地动作 | — | — | 不产生服务端写 |
+| `open_url` | `{ url }` | — | — | 仅 `http(s)`，`noopener,noreferrer` |
+| park / complete / delete / cancel | — | — | — | **不提供生成式入口**，只走原生控件 + 确认 |
+
 ## 6. 已知不可用/降级
 
 | 能力 | 缺口 | UI 行为 |

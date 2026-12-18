@@ -31,3 +31,8 @@
 
 * [OpenHuman Triggers 对照分析](reports/openhuman-trigger-vs-acp-prod.html) - 集成事件 + triage 与 acp_prod Trigger 的映射、差异与复刻路径
 * [acp_prod × OOMOL OpenConnector：MCP 集成与权限架构](reports/acp-prod-oomol-mcp-integration.html) - 控制面 MCP、工具面 MCP、事件面 HTTP 与 MCP 网关边界
+* [acp_prod × Playbook：Python 桥、MCP 注入与 agent-session 编排调研](reports/playbook-python-mcp-research-20261206.md) - 参考 go_hive playbook 的可行性、MCP 注入边界、Python/PyPI 与安全/续跑设计（research only）
+* [Pizza Bot 深度调研：本地优先的长期任务 Inbox](reports/pizza-bot-deep-research-20261207.md) - run 生命周期、Unread/Action、HITL、trigger 恢复、subagent 边界与 acp_prod 对比（research only）
+* [acp_prod × Herdr × Orca：产品定位、状态权威与编排边界](reports/acp-prod-herdr-orca-comparison.html) - 终端工作区、Agent 工作台、ACP 运行时的同层与异层对比
+* [acp_prod：项目、Workspace、Workflow 的边界](reports/acp-prod-project-workspace-workflow.html) - 项目 ≈ Workspace；Workflow 不是 acp_prod 一等资源；多 Agent 执行落在 AgentSession + Turn
+* [acp_prod：保留 Agent 引擎的 MCP / Skill 管控](reports/acp-prod-agent-mcp-skill-governance-2026-12-07.html) - 引擎留在执行面，acp_prod 做启动隔离、MCP 准入/代理、skill 物料化与策略审计；含适配器能力契约与硬边界

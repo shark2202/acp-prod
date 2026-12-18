@@ -23,9 +23,6 @@ export default defineConfig({
     timeout: 30_000,
   },
   projects: [
-    {
-      name: "chrome",
-      use: { ...devices["Desktop Chrome"], channel: "chrome" },
-    },
+    { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
   ],
 });

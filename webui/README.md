@@ -5,12 +5,18 @@
 
 ## 当前状态
 
-**v1.0（P0）已实现、验收并交付。** 交付快照（2026-12-05）：
+**v1.1（React 19 + OpenUI 重构）已实现并通过自动化验收**（2026-12-13）。
 
-- **39/39 P0 FR PASS**，19 条 P1 FR 明确延后到 v1.1；
-- **94 个自动化测试通过**（单元/组件/契约/E2E）；
-- **真实运行时浏览器冒烟 PASS**（Go `cmd/server` + `cmd/fake-agent`，同源反代）；
-- NFR 9/13 PASS，4 项有书面例外（见 [DELIVERY.md](DELIVERY.md)）；
+- 技术栈：React 19 + TypeScript + Vite 6 + React Router 7 + Zustand 4.5 + zod 4，
+  渲染层 `@openuidev/react-lang@1.3.0` / `@openuidev/react-ui@0.20.3` /
+  `@openuidev/react-headless@0.20.3`（精确锁版本）。
+- 形态：聊天优先的三栏工作台（左：导航 + 会话侧栏；中：路由内容；右：会话检查器），
+  首版交付 zh-CN + en-US。
+- 生成式 UI：回合输出为合法 OpenUI Lang 时用 `Renderer` 渲染为组件；非法或渲染失败
+  回退 Markdown 并提示；生成式动作走白名单（ADR-UI-19）；每会话可开关，注入块展示时剥离。
+- **42/42 P0 FR PASS**（新增 FR-UI-GEN1..3），19 条 P1 FR 明确延后到 v1.1；
+- 自动化测试：139/139 通过（单元/组件/契约 121 + E2E 18，含 E2E-13 生成式 UI、语言切换）；
+- NFR：10/13 PASS；首屏 JS gzip ≤ 350 KiB（`tools/check_bundle.mjs`）；A11Y1（未跑 axe）/COMPAT1/PERF2 为书面例外；
 - 18 个运行时能力缺口 `G-01..G-18` 已登记并适配。
 
 交付细节、构建产物、部署与回滚见 [DELIVERY.md](DELIVERY.md)；验收报告在
@@ -42,8 +48,10 @@ npm run acceptance
 
 ## 已交付屏幕
 
-W-00 连接、W-01 总览、W-02 会话列表、W-03 会话工作区、W-04 审批、W-05 升级、
-W-06 Agents（只读）、W-12 事件检查器、W-15 设置。P1 屏幕（Trigger/Webhook/订阅/
+八个路由：`/connect`（连接）、`/`（总览）、`/sessions`（会话列表）、
+`/sessions/:id`（会话工作台 + 检查器）、`/inbox/approvals`（审批）、
+`/inbox/escalations`（升级）、`/agents`（Agents 只读）、`/events`（事件检查器）、
+`/settings`（设置），以及 `*` NotFound。P1 屏幕（Trigger/Webhook/订阅/
 Sender/Channel/Config/审计/用量）未交付，导航中不出现，避免假入口。
 
 ## 它是什么 / 不是什么

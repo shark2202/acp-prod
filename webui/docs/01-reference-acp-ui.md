@@ -174,7 +174,10 @@ v1 计划**只借鉴交互与结构、重写传输/状态/权限**；若最终�
 | 继承无消毒 Markdown | 安全债直接带入 |
 | 许可证与升级 | fork 后难以跟随上游改进；参考实现可独立演进 |
 
-结论：**以 acp-ui 为 UX/架构参考，建立独立 Vue SPA**，只保留可复用的设计模式与（经审计的）小组件。
+结论：**以 acp-ui 为 UX/架构参考建立独立 SPA**，只保留可复用的设计模式与（经审计的）小组件。
+
+> 2026-12-13 更新：SPA 技术栈已由 Vue 3 改为 React 19 + OpenUI（ADR-UI-16），
+> 交互参考价值不变；新栈见下节。
 
 ## 10. 与 ACP Prod 能力的差距（acp-ui 没有、WebUI 必须有）
 
@@ -187,3 +190,24 @@ v1 计划**只借鉴交互与结构、重写传输/状态/权限**；若最终�
 - **可审计的人类动作**（谁批准、谁回复、何时、哪个 `request_id`）。
 
 这些不是 acp-ui 的缺陷，而是产品定位差异；它们构成本工程需求的主体。
+
+## 11. OpenUI 参考（2026-12-13）
+
+渲染层基于 [thesysdev/openui](https://github.com/thesysdev/openui)，精确锁定版本：
+
+| 包 | 版本 | 用途 |
+| --- | --- | --- |
+| `@openuidev/react-lang` | 1.3.0 | `Renderer`、`defineComponent`、`createLibrary`、`createParser`、prompt |
+| `@openuidev/react-ui` | 0.20.3 | UI primitives、内置聊天组件库、`MarkDownRenderer`、主题 |
+| `@openuidev/react-headless` | 0.20.3 | `react-ui` 的 peer（不使用 `ChatProvider`） |
+
+模型（详见 [03-architecture.md](03-architecture.md) §11 与 ADR-UI-16..19）：
+
+- agent 回合输出若为 OpenUI Lang（对象字段或 ```openui 围栏或可解析程序），用
+  `Renderer` 渲染为卡片/表格/表单等生成式组件；否则回退 `MarkDownRenderer`。
+- `acpLibrary = openuiChatLibrary.extend({ components, actions })` 声明 ACP 专属组件
+  （`SessionStatus`、`ApprovalCard`、`EscalationCard`、`TurnUsage`、`ToolCallCard`、
+  `PlanSteps`、`EventList`）。
+- prompt 由 `acpLibrary.prompt({ preamble, additionalRules, examples })` 生成，首轮完整
+  注入、后续精简；注入块展示时剥离（ADR-UI-18）。
+- 动作只走白名单 mutation，参数 zod 校验 + scope 检查（ADR-UI-19）。

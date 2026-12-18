@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>业务流程/状态图建模覆盖审计 · acp_prod</title>
+<style>
+  :root{--bg:#0f172a;--panel:#1e293b;--line:#334155;--text:#e2e8f0;--muted:#94a3b8;--accent:#93c5fd;--ok:#7ee787;--warn:#e3b341;--bad:#ff8585}
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 40px 64px;background:var(--bg);color:var(--text);font:14px/1.7 -apple-system,"SF Pro Text","PingFang SC","Hiragino Sans GB",sans-serif;max-width:1180px}
+  h1{font-size:24px;margin:0 0 6px}
+  h2{font-size:17px;margin:34px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);color:var(--accent)}
+  h3{font-size:14px;margin:20px 0 6px;color:#cbd5e1}
+  p,li{color:var(--text)}
+  .meta{color:var(--muted);font-size:12px;margin:0 0 4px}
+  .meta code{color:#cbd5e1}
+  table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:#172033;color:var(--muted);font-weight:600;white-space:nowrap}
+  td code,p code,li code{background:#172033;border:1px solid #263247;border-radius:4px;padding:1px 5px;font-size:12px;color:#dbeafe}
+  .tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap}
+  .t-ok{background:#12351d;color:var(--ok);border:1px solid #2ea043}
+  .t-warn{background:#3a2a0e;color:var(--warn);border:1px solid #9e6a03}
+  .t-bad{background:#3d1417;color:var(--bad);border:1px solid #da3633}
+  .t-neutral{background:#1f2a3d;color:#cbd5e1;border:1px solid #334155}
+  ul{margin:6px 0 14px 20px;padding:0}
+  li{margin:3px 0}
+  .box{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;padding:12px 16px;margin:12px 0}
+  .box.warn{border-left-color:var(--warn)}
+  .box.bad{border-left-color:var(--bad)}
+  pre{background:#0b1220;border:1px solid #263247;border-radius:6px;padding:10px 14px;overflow-x:auto;font-size:12px;color:#cbd5e1}
+  footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+
+<h1>业务流程 / 状态图建模覆盖审计</h1>
+<p class="meta">日期 2026-12-13 · 范围：<code>modeling/</code> 本体（17 过程 / 16 状态机）vs <code>internal/</code> 与 <code>internal/platform/migrate/sql/</code> 的真实生命周期</p>
+<p class="meta">性质：只读审计，未改任何源文件 · 结论全部可用文末命令复跑</p>
+
+<div class="box bad">
+<strong>一句话结论：没有全覆盖。</strong>核心机制的 16 台状态机、17 条过程是建模的；但代码里还有 <strong>6 处真实生命周期</strong>没进模型，模型里还有 <strong>2 台实现都不存在</strong>的设计切片；更关键的是两块<strong>已上线、已测试</strong>的控制面（plugin 7 个端点、agent 管理 6 个端点）<strong>连 FR 都没有</strong>，因此建模与门禁在结构上都看不见它们。
+</div>
+
+<h2>1. 门禁实跑结果</h2>
+
+<table>
+  <tr><th>命令</th><th>结果</th><th>说明</th></tr>
+  <tr>
+    <td><code>python3 modeling/build.py --check</code></td>
+    <td><span class="tag t-ok">OK</span></td>
+    <td>37 类 / 60 关系 / 17 过程 / 120 步骤 / 16 状态机 / 82 状态 / 123 转换 / 76 事件 / FR 116↔116；<code>dist</code> 未漂移</td>
+  </tr>
+  <tr>
+    <td><code>python3 modeling/closure_check.py</code></td>
+    <td><span class="tag t-bad">exit 1</span></td>
+    <td>硬缺口 2：<code>P-PLAYBOOK</code>、<code>P-PLAYBOOK-DISPATCH</code> 无 FR 追溯；待裁定 4：<code>P-TURN</code> 无终态，<code>SM-CHANNEL</code>/<code>SM-CHANNEL-BINDING</code>/<code>SM-SUPERVISION-EPISODE</code> 无终态</td>
+  </tr>
+  <tr>
+    <td><code>python3 contracts/check_consistency.py</code></td>
+    <td><span class="tag t-ok">35/35 PASS</span></td>
+    <td>详设 / 端口 / 表 / 模块一致性都过</td>
+  </tr>
+  <tr>
+    <td><code>python3 contracts/check_closure.py</code></td>
+    <td><span class="tag t-bad">36/37</span></td>
+    <td><code>C21 验收清单矩阵与实现一致</code> FAIL：<em>auto block is stale (run --write)</em></td>
+  </tr>
+</table>
+
+<p><code>make model-check</code> 是绿的，<code>make closure-check</code> 是红的。二者不是同一件事，对外表述时不要合并成一个"建模通过"。</p>
+
+<h2>2. 覆盖对照：代码有、模型无</h2>
+
+<table>
+  <tr><th>概念</th><th>代码事实（可点开核对）</th><th>建模状态</th></tr>
+  <tr>
+    <td><strong>Plugin 生命周期</strong></td>
+    <td>7 个端点 <code>internal/api/b.go:108-114</code>（install / list / get / start / stop / upgrade / health）；状态机 <code>registered → starting → running → draining → stopped</code>、<code>→ failed</code>，表在 <code>detailed-design/plugin-host.md:54</code>；代码实际写 <code>running</code>/<code>failed</code>/<code>stopped</code>（<code>internal/app/notifier_registry.go:133,143,202</code>）</td>
+    <td><span class="tag t-bad">缺口</span> 类有（<code>Plugin</code>），<strong>0 台状态机、0 条过程</strong>；<code>docs/04-api-contract.md</code> 与 <code>contracts/openapi.yaml</code> 中 <code>/v1/plugins</code> 出现 <strong>0 次</strong>；PRD 无对应 FR 组</td>
+  </tr>
+  <tr>
+    <td><strong>Agent 管理</strong></td>
+    <td>6 个端点（list / get / create / patch / delete / probe，<code>internal/api/api.go:212-218</code>）；<code>status=available|unavailable|misconfigured</code>（<code>internal/app/agent_admin.go:183</code>）；删除为软删 <code>status='unavailable'</code>（<code>:228</code>）</td>
+    <td><span class="tag t-bad">缺口</span> <strong>无状态机、无过程</strong>；Agent 仅作为 <code>P-SESSION</code> 的前置条件出现（<code>processes.yaml:19</code>）；PRD 无 FR</td>
+  </tr>
+  <tr>
+    <td><strong>TriggerRun</strong></td>
+    <td><code>claimed → injecting → injected</code>（<code>internal/scheduler/runner.go:304,323</code>）</td>
+    <td><span class="tag t-warn">半缺</span> 类是建模的（<code>TriggerRun</code>），但只有 <code>SM-TRIGGER</code>（管 <code>Trigger.enabled/state</code>），<strong>run 的状态机缺失</strong></td>
+  </tr>
+  <tr>
+    <td><strong>Outbox 投递</strong></td>
+    <td><code>pending → claimed → delivered</code>；失败退避回 <code>pending</code>；耗尽进 <code>dead</code>（<code>internal/event-bus-outbox/outbox.go:80,98,118,127</code>）；完整转换表在 <code>detailed-design/event-bus-outbox.md:88-90</code></td>
+    <td><span class="tag t-bad">缺口</span> <strong>连类都没有</strong>（37 类里无 Outbox）</td>
+  </tr>
+  <tr>
+    <td><strong>凭据轮换</strong></td>
+    <td><code>credential</code> 表有 <code>status</code> 列（<code>0001_init.up.sql</code>）；但 <code>internal/secret-resolver/resolver.go:59</code> 明确 “Rotate is not supported by the local resolver”</td>
+    <td><span class="tag t-warn">半缺</span> 类有（<code>SecretRef</code>），无状态机；<strong>实现也没有 → DDL 死列</strong></td>
+  </tr>
+  <tr>
+    <td><strong>AgentGroup / Group / Member</strong></td>
+    <td><code>features/agent-groups/docs/04-domain-model.md</code> 自带 Group / Member 状态机；该文档 <code>status: draft</code>；<code>grep -r "agent_group\|group_member"</code> 在 Go 中 <strong>0 命中</strong></td>
+    <td><span class="tag t-neutral">体外</span> 完全在 <code>modeling/</code> 之外，是<strong>第二套不受门禁管辖的模型</strong></td>
+  </tr>
+  <tr>
+    <td>Environment</td>
+    <td><code>status</code> = active / archived（DDL、<code>docs/03</code> §2）</td>
+    <td><span class="tag t-ok">可接受</span> 类有、无状态机；它是不变的部署边界</td>
+  </tr>
+</table>
+
+<h2>3. 反向漂移：模型有、代码无</h2>
+
+<p><code>SM-PLAYBOOK-RUN</code>、<code>SM-PLAYBOOK-ITEM</code> 与 <code>P-PLAYBOOK</code>、<code>P-PLAYBOOK-DISPATCH</code> 是 2026-12-06 的设计切片（<code>modeling/README.md</code> §7 已声明），Go 里 0 处实现。声明是诚实的，但 <code>closure_check</code> 把「过程·无 FR 追溯」列为<strong>硬缺口</strong>，所以这两条过程把 <code>make closure-check</code> 直接打红——要么补 FR，要么移出模型，不能长期悬着。</p>
+
+<h2>4. 已覆盖且与代码对得上的部分</h2>
+
+<p>16 台状态机 / 17 条过程覆盖了主链：会话、回合、恢复、触发、Webhook 入站、出站投递、通道、Sentinel、nudge、审批、配置三面、MCP、事件流、跨环境提升、运维。<code>SM-SESSION</code> 的 7 个状态与 <code>internal/supervisor/supervisor.go:22-28</code> 的常量逐一对齐，可作抽样验证的锚点。</p>
+
+<p>产物齐备：<code>docs/ontology/states.svg</code>、<code>process.svg</code>、<code>instances.svg</code>、<code>docs/ontology/bpmn/*.bpmn</code>（17 条过程逐个导出）、<code>docs/ontology/er/</code>。</p>
+
+<h2>5. 根因：为什么门禁答不了"都建模了吗"</h2>
+
+<div class="box warn">
+<p><strong>① 三层门禁没有一条读代码做对账。</strong>输入是「模型↔模型」「模型↔docs/contracts」「模型↔FR」。唯一涉及代码的是 <code>modeling/closure_check.py:182-210</code>：查已移除集成（telegram / slack）是否还残留、四个「保留机制」族的类/过程/FR 组是否还在——这是<strong>存在性检查，不是状态集对账</strong>。没有任何判据把 Go 里的状态字面量或端点表与 <code>state-machines.yaml</code> / <code>processes.yaml</code> 对比。</p>
+<p><strong>② FR 注册表本身就是盲区。</strong>PRD 的 116 条 FR 只有 15 个组：<code>SEN / CFG / S / MCP / C / W / SND / E / ACC / TR / CLI / T / ENV / A / OPS</code>——<strong>没有 agent 管理、没有 plugin 生命周期</strong>。没有 FR → 不可能被追溯 → <code>build.py</code> 的「116/116 全映射」照样绿 → 不可能被建模。<strong>覆盖率 100% 说的是「已登记的 FR 100% 有落点」，不是「已实现的行为 100% 有 FR」。</strong></p>
+<p><strong>③ 状态图存在多份源，且无对账。</strong><code>SM-SESSION</code> 有三份：<code>docs/02-architecture.md:104</code> 的 mermaid、<code>docs/13-cfg-dfg.md:130</code> 的近似复制、<code>modeling/ontology/process/state-machines.yaml</code>。<code>SM-ESCALATION</code> 有两份（<code>docs/05-mechanisms.md:590</code> + yaml）。没有任何判据比对它们，漂移不会被发现。</p>
+</div>
+
+<h2>6. 修补清单（按依赖顺序，1 不做则 2-4 无效）</h2>
+
+<table>
+  <tr><th>#</th><th>动作</th><th>为什么必须这一步在前</th></tr>
+  <tr><td>1</td><td>给 plugin 生命周期与 agent 管理补 FR 组（PRD + <code>architecture/traceability.md</code> + <code>acceptance/requirements.py</code>）</td><td>不加 FR，后续建模会先被「无 FR 追溯」判红，等于白做</td></tr>
+  <tr><td>2</td><td>加 <code>SM-PLUGIN</code>（5 状态，表已在 <code>detailed-design/plugin-host.md:54</code>）、<code>SM-TRIGGER-RUN</code>、<code>SM-OUTBOX</code>（需先补 Outbox 类）；加 <code>P-AGENT-ADMIN</code>、<code>P-PLUGIN</code></td><td>模型是单一事实源，先有状态集才能被引用</td></tr>
+  <tr><td>3</td><td>裁定 Playbook：补 FR 纳入，或移出 <code>modeling/</code>；让 <code>make closure-check</code> 回到绿</td><td>红着的门禁等于没有门禁</td></tr>
+  <tr><td>4</td><td>把 <code>/v1/plugins</code> 7 个端点写进 <code>docs/04-api-contract.md</code> + <code>contracts/openapi.yaml</code></td><td>代码与测试都有、契约没有，属于契约正本缺口</td></tr>
+  <tr><td>5</td><td><code>credential</code> 表：实现轮换，或删表并撤掉 <code>SecretRef</code> 的轮换承诺</td><td>DDL 里一个没有写路径的状态列会持续误导读者</td></tr>
+  <tr><td>6</td><td>新增对账判据：从 <code>internal/platform/migrate/sql/*.up.sql</code> 抽出所有带 <code>status</code>/<code>enabled</code>/<code>revoked_at</code> 的表，要求每张表<strong>要么有状态机、要么进显式豁免名单</strong>（照 <code>internal/platform/migrate/migrate_test.go:121</code> 的 <code>exceptions</code> 同款写法）</td><td>这是唯一能在今天发现上表 6 个缺口的判据；只增文档不能</td></tr>
+</table>
+
+<h2>7. 复跑命令</h2>
+<pre>python3 modeling/build.py --check          # 模型内部一致性 + dist 未漂移
+python3 modeling/closure_check.py          # 闭环体检；当前 exit 1
+python3 contracts/check_consistency.py     # 详设/端口/表/模块一致性
+python3 contracts/check_closure.py         # C1-C22；当前 C21 红
+
+# 核对本文的缺口证据
+grep -rn "plugins" internal/api/b.go | head
+grep -c "/v1/plugins" docs/04-api-contract.md contracts/openapi.yaml   # 期望 0
+grep -n "status must be" internal/app/agent_admin.go                    # agent 三态
+grep -n "trigger_run SET status" internal/scheduler/runner.go            # claimed→injecting→injected
+grep -n "SET status" internal/event-bus-outbox/outbox.go                 # outbox 四态
+grep -rc "stateDiagram" docs/*.md                                        # 多源状态图
+grep -rln "agent_group\|group_member" --include=*.go .                   # 期望空</pre>
+
+<footer>
+只读审计，未修改 <code>modeling/</code>、<code>contracts/</code>、<code>internal/</code> 任何文件。
+未覆盖：74 条路由未逐条与 17 条过程比对（仅抽样 plugin / agent / trigger / webhook / session）；docs 里的 mermaid 与 yaml 的状态名未逐状态 diff。
+风险：若以「FR 116/116 全覆盖」对外表述建模完成度，会漏掉两块已交付能力。
+</footer>
+
+</body>
+</html>

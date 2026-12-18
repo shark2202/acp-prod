@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acp_prod × omp-shell：移植与 MCP 暴露可行性设计</title>
+<style>
+:root{
+  --bg:#0b1117;--panel:#121b24;--panel2:#0f1720;--line:#26384b;--ink:#e7eef6;
+  --muted:#94a8bb;--accent:#5cc8ff;--ok:#63d69b;--warn:#ffbd66;--danger:#ff7b7b;
+  --violet:#c0a8ff;--code:#091017;
+}
+*{box-sizing:border-box}
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1100px 500px at 15% -5%,rgba(92,200,255,.14),transparent 60%),
+    radial-gradient(900px 450px at 95% 0%,rgba(192,168,255,.10),transparent 60%),
+    var(--bg);
+  color:var(--ink);
+  font:15px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 26px 80px}
+header.hero{padding:54px 0 30px;border-bottom:1px solid var(--line)}
+.eyebrow{letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-size:12px;font-weight:700}
+h1{font-size:32px;line-height:1.25;letter-spacing:-.02em;margin:9px 0 10px}
+h1 code{font-size:.78em}
+.lede{font-size:16px;color:#cfdeed;max-width:940px;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px;color:var(--muted);font-size:12.5px}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 10px}
+.source{color:var(--muted);font-size:12.5px;margin-top:12px}
+.source a{color:var(--muted)}
+.source a:hover{color:var(--accent)}
+nav.tocbar{
+  position:sticky;top:0;z-index:5;background:rgba(11,17,23,.94);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:9px 0;display:flex;flex-wrap:wrap;gap:4px 15px;
+}
+nav.tocbar a{color:var(--muted);font-size:12.5px}
+nav.tocbar a:hover{color:var(--accent)}
+article.report{max-width:1000px;margin:0 auto;padding-top:8px}
+article.report > h1{display:none}
+h2{font-size:21px;margin:38px 0 10px;padding-top:6px;border-top:1px solid rgba(38,56,75,.55);scroll-margin-top:62px}
+h2:first-of-type{border-top:0}
+h3{font-size:16px;margin:24px 0 6px;color:#d7e6f4;scroll-margin-top:62px}
+h4{font-size:14px;margin:18px 0 5px;color:#cfe2f2}
+p{margin:7px 0;color:#c8d7e5}
+ul,ol{margin:7px 0 7px 22px;padding:0}
+li{margin:5px 0;color:#c8d7e5}
+blockquote{
+  margin:16px 0;padding:13px 17px;border-left:3px solid var(--accent);
+  background:rgba(92,200,255,.06);border-radius:0 10px 10px 0;color:#d7eaff;
+}
+blockquote p{margin:4px 0;color:#d7eaff}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{
+  background:var(--code);border:1px solid #1d2b3b;border-radius:5px;padding:1px 4px;
+  font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d8e7f5;overflow-wrap:break-word;
+}
+pre{
+  background:var(--code);border:1px solid var(--line);border-radius:10px;padding:13px;
+  overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#cfe2f2;
+  font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+pre code{background:none;border:0;padding:0;font-size:inherit;color:inherit}
+.tablewrap{
+  width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  border:1px solid var(--line);border-radius:12px;margin:14px 0;background:var(--panel2);
+}
+table{width:max-content;min-width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top;overflow-wrap:break-word}
+th{background:#0d1620;color:#cfe1f1;font-weight:650;white-space:nowrap}
+td{color:#c3d3e1}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:rgba(92,200,255,.035)}
+.swipe{display:none;color:var(--muted);font-size:12px;margin:5px 0 0}
+.callout{
+  border:1px solid rgba(92,200,255,.35);background:rgba(92,200,255,.065);
+  border-radius:13px;padding:14px 17px;margin:15px 0;color:#d7eaff;
+}
+.callout .label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:4px}
+footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+footer code{font-size:11.5px}
+@media(max-width:760px){
+  .wrap{padding:0 15px 55px}
+  header.hero{padding:34px 0 24px}
+  h1{font-size:25px}
+  nav.tocbar{padding:8px 0;gap:3px 11px}
+  nav.tocbar a{font-size:12px}
+  th,td{padding:8px 9px}
+  .tablewrap table{min-width:720px}
+}
+@media print{
+  body{background:#fff;color:#111}
+  nav.tocbar{display:none}
+  header.hero{border-bottom-color:#ccc}
+  h1,h2,h3,h4,p,li,td,th{color:#111}
+  .lede,.meta,.source,footer{color:#444}
+  .pill,.tablewrap,.callout{border-color:#ccc;background:#fff}
+  a{color:#0645ad}
+  pre,code{background:#f5f5f5;color:#111;border-color:#ddd}
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">acp_prod · omp-shell · integration design</div>
+    <h1>acp_prod × omp-shell：移植与 MCP 暴露可行性设计</h1>
+    <p class="lede">把 omp-shell 接进 acp_prod 并经 MCP 暴露给 ACP agent 的可行形态、硬限制、安全边界与落地路径。</p>
+    <div class="meta"><span class="pill">2026-12-07</span><span class="pill">design only</span><span class="pill">未实施</span><span class="pill">296 行 Markdown</span></div>
+    <p class="source">源文件：<a href="acp-prod-shell-mcp-port-design-2026-12-07.md">acp-prod-shell-mcp-port-design-2026-12-07.md</a> · 上游：<a href="https://github.com/can1357/oh-my-pi/tree/main/crates/shell">https://github.com/can1357/oh-my-pi/tree/main/crates/shell</a></p>
+  </div>
+</header>
+<nav class="tocbar"><div class="wrap"><a href="#0">0. 结论</a><a href="#1-acp_prod-mcp">1. acp_prod 的 MCP 现状（事实）</a><a href="#2">2. “移植”的四种形态</a><a href="#3">3. 推荐架构</a><a href="#4">4. 安全模型：这是本次改造的核心</a><a href="#5">5. 许可证</a><a href="#6">6. 落地计划与工作量</a><a href="#7">7. 直接回答</a><a href="#8-acp_prod">8. 关键文件索引（acp_prod）</a></div></nav>
+<main class="wrap">
+  <article class="report">
+<blockquote>
+<p>状态：<strong>research/design only，未实施</strong><br>
+日期：2026-12-07<br>
+上游调研：<code>docs/reports/oh-my-pi-shell-deep-research-2026-12-07.md</code><br>
+acp_prod 基线：当前工作区（<code>main</code>，未提交变更之上）<br>
+证据标记：<strong>[F]</strong> 代码/文档事实；<strong>[D]</strong> 设计判断/建议；<strong>[?]</strong> 未验证（需要原型、压测、法务或安全评审）</p>
+</blockquote>
+<hr />
+<h2 id="0">0. 结论</h2>
+<p><strong>技术上可行，但不建议“把 Rust 代码移植进 Go”，也不建议直接塞进现有 <code>acp_prod</code> MCP 目录。</strong></p>
+<p>推荐形态：</p>
+<pre><code class="language-text">ACP agent
+  └─ MCP stdio（注入的 acp_prod server）
+       └─ acp-mcp（现有，OpenAPI 生成）
+            └─ HTTP /v1/shell/*（新增，鉴权/审计/审批）
+                 └─ Unix socket / JSON-RPC
+                      └─ acp-shelld（Rust sidecar，使用 omp-shell Session）
+                           └─ per-session sandbox（cgroup/namespace/seccomp/...）
+                                └─ workspace
+</code></pre>
+<p>要点：</p>
+<ol>
+<li><strong>不要 cgo 把 34.7 万行 Rust 嵌进 acp_prod 进程。</strong> [D] 构建、FFI、tokio runtime、panic/崩溃隔离、GPL 风险都不可控；acp_prod 是 Go 控制面，不应该把 shell 引擎放进自己的地址空间。</li>
+<li><strong>Sidecar 是唯一务实的“移植”方式。</strong> [D] Rust 侧写一个很小的 <code>acp-shelld</code>，只暴露 session/exec/read/cancel 等 JSON-RPC；Go 侧通过 <code>/v1/shell/*</code> 和现有 MCP 桥接。</li>
+<li><strong>现有 <code>acp_prod</code> MCP 明确“不提供 shell”。</strong> [F] <code>docs/09-config-and-mcp.md:447,472</code> 把 shell 与原始文件读写、任意 URL 请求一起列为不暴露项；<code>contracts/mcp-tool-catalog.md:14</code> 也写明 schema 由 OpenAPI 生成、禁止手写第二套。加 shell 不是加三个工具，而是<strong>反转一条安全设计</strong>。</li>
+<li><strong>现有 MCP 传输不适合长命令。</strong> [F] stdio 是逐请求串行处理（<code>internal/mcp-transport/server.go:48-60</code>）；bridge 的 HTTP 超时 15s（<code>bridge.go:43</code>）；adapter 结果上限 64 KiB（<code>adapter.go:15</code>），bridge 1 MiB（<code>bridge.go:21</code>）。必须做<strong>异步 job + 分页读输出 + 对象存储 spill</strong>，不能用一个阻塞的 <code>exec</code>。</li>
+<li><strong>MCP 注入面也有限制。</strong> [F] managed/API 路径 v1 只注入保留的 <code>acp_prod</code> 一个 server，不支持额外 MCP server（<code>docs/09-config-and-mcp.md:423-434</code>）。要加第二个 <code>acp_shell</code> server，必须改 supervisor 注入、token 和文档；MVP 不建议。</li>
+<li><strong>三个前置门槛，缺一不可</strong>：许可证（GPL 来源未澄清）、安全沙箱（shell = RCE，现有 MCP 模型默认没有 shell）、产品威胁模型（是否接受 agent 获得工作区读写/网络/进程能力）。 [D]</li>
+<li><strong>如果只是要“agent 能跑命令”</strong>，先做最小 sidecar + 异步工具 + 工作区限定 + 默认无网络；不要追求 omp 的全部能力（快照、trace、ZLE、zsh）。 [D]</li>
+</ol>
+<hr />
+<h2 id="1-acp_prod-mcp">1. acp_prod 的 MCP 现状（事实）</h2>
+<h3 id="11">1.1 架构</h3>
+<p>acp_prod 的 MCP 面是<strong>控制面资源的三个适配器之一</strong>（文件 / API / MCP），不是通用执行面。 [F] <code>docs/09-config-and-mcp.md:1-40</code></p>
+<ul>
+<li><code>acp-mcp</code> 是独立 MCP server，支持 stdio 和 Streamable HTTP。 [F] <code>cmd/acp-mcp/main.go:1-20</code></li>
+<li>工具目录由 <code>contracts/openapi.yaml</code> 的 <code>x-acp-tool</code> / <code>x-acp-scope</code> / <code>x-acp-risk</code> 生成，禁止手写第二套。 [F] <code>internal/mcp-adapter/catalog.go:1-30</code></li>
+<li>每个 <code>tools/call</code> 通过 HTTP 桥接到同一个 <code>/v1</code> 操作，带 <code>X-ACP-Surface: mcp</code>，鉴权/校验/审计仍在 API。 [F] <code>internal/mcp-transport/bridge.go:1-20</code></li>
+<li>每个 ACP 会话注入一个保留名 <code>acp_prod</code> 的 stdio server，携带会话级 <code>mcp:self</code> token。 [F] <code>internal/app/runtime.go:1443-1510</code></li>
+<li>工具按 <code>mcp:self → mcp:operator → mcp:admin</code> 预设过滤；未知/越权工具返回 <code>-32601</code>。 [F] <code>internal/mcp-transport/server.go:105-145</code></li>
+<li>高风险动作（如 <code>acp_message_send</code>、<code>acp_supervision_set</code>）在 MCP 调用时返回 <code>202 pending_approval</code>，由人决定；agent 不能自批。 [F] <code>internal/api/a3.go:101-120</code>、<code>internal/approval-service/doc.go:1-10</code></li>
+</ul>
+<h3 id="12-mcp">1.2 现有 MCP 的硬限制</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>限制</th>
+<th>事实</th>
+<th>对 shell 的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>stdio 串行</td>
+<td><code>Serve</code> 逐行读、逐请求 <code>handle</code>，一个 <code>tools/call</code> 完成前不读下一条</td>
+<td>长命令会阻塞同一 agent 的所有其他 MCP 调用</td>
+</tr>
+<tr>
+<td>bridge 超时 15s</td>
+<td><code>http.Client{Timeout: 15 * time.Second}</code></td>
+<td>不能同步跑超过 15s 的命令</td>
+</tr>
+<tr>
+<td>结果 64 KiB</td>
+<td>adapter 默认 <code>MaxResultBytes</code></td>
+<td>输出必须 spill，返回 head/tail/offset</td>
+</tr>
+<tr>
+<td>HTTP 响应 1 MiB</td>
+<td>bridge <code>maxResponseBytes</code></td>
+<td>同上</td>
+</tr>
+<tr>
+<td>无 progress / cancel 协议</td>
+<td>server 只处理 <code>initialize</code>/<code>ping</code>/<code>tools/list</code>/<code>tools/call</code></td>
+<td>需要显式 <code>shell_cancel</code> 工具；不能依赖 MCP 取消通知</td>
+</tr>
+<tr>
+<td>工具 schema 弱</td>
+<td><code>descriptors()</code> 只把路径参数列成 required，其余 <code>additionalProperties: true</code></td>
+<td>需要扩展 OpenAPI schema 生成，否则 agent 不知道 <code>command</code>/<code>timeout</code> 等参数</td>
+</tr>
+<tr>
+<td>managed/API 只允许一个 server</td>
+<td><code>docs/09</code> §5.2.1</td>
+<td>第二 server 需要改注入层，不能只加配置</td>
+</tr>
+</tbody>
+</table></div>
+<p>[F] <code>internal/mcp-transport/server.go:48-60,164-190</code>、<code>internal/mcp-transport/bridge.go:43</code>、<code>internal/mcp-adapter/adapter.go:15</code>、<code>docs/09-config-and-mcp.md:423-434</code></p>
+<h3 id="13-shell">1.3 “不提供 shell”是明确设计</h3>
+<p><code>docs/09-config-and-mcp.md:447</code>：</p>
+<blockquote>
+<p>命名统一 <code>acp_</code> 前缀；每个工具对应一个 API 动作，不提供 raw HTTP / 文件读写 / shell。</p>
+</blockquote>
+<p><code>:472</code> 再次列出“原始文件读写、任意 URL 请求、shell”为<strong>明确不暴露给 agent 的工具</strong>。</p>
+<p>这条设计的背景是控制面安全：agent 通过 MCP 管理自己的触发器/消息/审批，但不能绕过控制面直接改文件或起进程。加 shell 必须作为一次显式的安全能力扩展，而不是“顺手加个工具”。</p>
+<hr />
+<h2 id="2">2. “移植”的四种形态</h2>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>形态</th>
+<th>做法</th>
+<th>优点</th>
+<th>缺点</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A. cgo 嵌入</strong></td>
+<td><code>omp-shell</code> 编成 <code>cdylib</code>/<code>staticlib</code>，Go 通过 cgo 调</td>
+<td>单进程、调用简单</td>
+<td>34.7 万行 + tokio + pcre2；FFI 生命周期/取消/panic；崩溃拖垮 acp_prod；GPL 链接风险；构建链复杂</td>
+<td>❌ 不建议</td>
+</tr>
+<tr>
+<td><strong>B. Rust sidecar</strong></td>
+<td><code>acp-shelld</code> 独立进程，JSON-RPC over Unix socket/stdio</td>
+<td>隔离崩溃、可独立升级/限权/sandbox；Go 只做代理</td>
+<td>多一个进程；需要协议/生命周期/健康检查</td>
+<td>✅ 推荐</td>
+</tr>
+<tr>
+<td><strong>C. 直接跑 <code>obash</code></strong></td>
+<td>把 <code>obash</code> 编译好，当长驻 shell 进程喂 stdin/stdout</td>
+<td>最少 Rust 代码</td>
+<td>命令边界/输出归属/取消/快照都要自己包；不如 <code>Session</code> API</td>
+<td>⚠️ 仅原型</td>
+</tr>
+<tr>
+<td><strong>D. Go 重写</strong></td>
+<td>用 <code>mvdan/sh</code> 等重写</td>
+<td>无 Rust 依赖</td>
+<td>达不到 bash 5.3 兼容；工作量巨大</td>
+<td>❌ 不建议</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Sidecar 的最小职责</strong>：</p>
+<ul>
+<li><code>session.create</code>：绑定 ACP <code>session_id</code> + workspace + cwd + 受限 env。</li>
+<li><code>exec.start</code>：提交命令，返回 <code>job_id</code>；支持 timeout、cwd、env、stdin（可选）。</li>
+<li><code>exec.output</code>：按 <code>stream</code> + <code>offset</code> + <code>limit</code> 读取；完整输出落对象存储。</li>
+<li><code>exec.status</code>：状态、exit code、duration、bytes、truncated。</li>
+<li><code>exec.cancel</code>：TERM→KILL（沿用 omp 的 1s grace / 5s wait）。</li>
+<li><code>session.close</code>：结束进程树。</li>
+<li>可选：<code>session.snapshot</code> / <code>session.restore</code>（omp 的 externalize/restore）用于 agent 会话恢复；MVP 不需要。</li>
+</ul>
+<p>Rust 侧直接使用 <code>omp_shell::session::Session</code> / <code>Shell::run</code>，不要走 <code>obash</code> 的 REPL。 [F] 上游报告 §3.6-3.7。</p>
+<blockquote>
+<p><strong>另一条路：ACP terminal capability。</strong> ACP 本身有 <code>terminal/create</code> / <code>terminal/output</code> / <code>terminal/wait_for_exit</code> / <code>terminal/kill</code> / <code>terminal/release</code>，agent 可以通过它请求宿主执行命令。acp_prod 的 agent adapter 目前<strong>明确不声明</strong> <code>fs/*</code>、<code>terminal/*</code> 和 auth（<code>internal/agent-adapter/adapter.go:6</code>），所以这条路同样是一次安全能力扩展；如果目标 agent 已经支持 ACP terminal，它可能比 MCP shell 更协议原生。 [F]/[D]</p>
+</blockquote>
+<hr />
+<h2 id="3">3. 推荐架构</h2>
+<pre><code class="language-text">┌──────────────┐   MCP stdio    ┌──────────────┐   HTTP /v1/shell/*   ┌─────────────────┐
+│  ACP agent   │ ─────────────▶ │   acp-mcp    │ ───────────────────▶ │    acp_prod     │
+│ (claude/     │                │ (现有，生成)  │                      │  API + supervisor│
+│  codex/...)  │ ◀───────────── │              │ ◀─────────────────── │                 │
+└──────────────┘   tool result  └──────────────┘   202/200 + body     └────────┬────────┘
+                                                                               │ UDS JSON-RPC
+                                                                               ▼
+                                                                     ┌─────────────────┐
+                                                                     │  acp-shelld     │
+                                                                     │ (Rust sidecar)  │
+                                                                     │ omp-shell       │
+                                                                     └────────┬────────┘
+                                                                              │ spawn/exec
+                                                                              ▼
+                                                                     ┌─────────────────┐
+                                                                     │ per-session     │
+                                                                     │ sandbox         │
+                                                                     │ + workspace     │
+                                                                     └─────────────────┘
+</code></pre>
+<h3 id="31">3.1 会话与身份</h3>
+<ul>
+<li>MCP token 已绑定 <code>WorkspaceID</code> + <code>EnvironmentID</code> + <code>SessionID</code>；<code>/v1/shell/*</code> 用 <code>ports.Principal.SessionID</code> 定位 shell，<strong>不信任</strong> agent 传入的 <code>session_id</code>。 [F] <code>internal/ports/types.go:389-395</code></li>
+<li>shell 进程的 cwd 固定为 <code>SessionSpec.Workdir</code>（绝对路径），并做路径归一化；<strong>不要</strong>允许 <code>cwd</code> 参数跳出工作区。 [F] <code>internal/ports/types.go:162-171</code></li>
+<li>一个 ACP 会话一个 shell session（或按 workspace 共享，需权衡状态隔离）；建议一个会话一个 sidecar 进程（或至少一个会话一个沙箱），会话 <code>Close</code>/<code>Cancel</code> 时杀整棵进程树。 [F] <code>internal/supervisor/supervisor.go:1247,1347</code></li>
+<li>环境变量：只传 allowlist（<code>PATH</code>、<code>HOME</code>、<code>LANG</code> 等），绝不继承 acp_prod 进程的 DB/token/secret env。 [D]</li>
+</ul>
+<h3 id="32-mvp">3.2 工具面（建议 MVP）</h3>
+<p>命名沿用 <code>acp_</code> 前缀；每个工具对应一个 <code>/v1/shell/*</code> 动作，满足 OpenAPI 单一生成源。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>工具</th>
+<th>作用</th>
+<th>主要参数</th>
+<th>返回</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>acp_shell_exec</code></td>
+<td>启动命令；短命令可同步等待，超过阈值自动转 job</td>
+<td><code>command</code>, <code>cwd?</code>, <code>timeout_ms?</code>, <code>env?</code></td>
+<td><code>job_id</code>, <code>status</code>, <code>exit_code?</code>, <code>output_head</code></td>
+</tr>
+<tr>
+<td><code>acp_shell_status</code></td>
+<td>查询 job</td>
+<td><code>job_id</code></td>
+<td><code>status</code>, <code>exit_code</code>, <code>duration_ms</code>, <code>bytes</code></td>
+</tr>
+<tr>
+<td><code>acp_shell_output</code></td>
+<td>分页读输出</td>
+<td><code>job_id</code>, <code>stream</code>(stdout/stderr/merged), <code>offset</code>, <code>limit</code></td>
+<td><code>text</code>, <code>next_offset</code>, <code>eof</code></td>
+</tr>
+<tr>
+<td><code>acp_shell_cancel</code></td>
+<td>取消 job</td>
+<td><code>job_id</code></td>
+<td><code>status</code></td>
+</tr>
+<tr>
+<td><code>acp_shell_list</code></td>
+<td>本会话的 job</td>
+<td><code>limit?</code></td>
+<td><code>jobs[]</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>设计要点：</p>
+<ul>
+<li><strong>异步优先</strong>：<code>exec</code> 最多同步等 <code>sync_wait_ms</code>（建议 5-10s），超时立即返回 <code>job_id</code>，避免撞 15s bridge 超时和 stdio 串行。 [D]</li>
+<li><strong>输出分页</strong>：单次最多 32-64 KiB；完整输出写 <code>internal/object-store</code>（64 MiB/对象），返回 <code>artifact_id</code>/<code>sha256</code>；agent 用 <code>output</code> 分页读，避免大结果撑爆 MCP。 [F] <code>internal/object-store/store.go:13-20</code></li>
+<li><strong>取消</strong>：显式 <code>acp_shell_cancel</code>；同时把 ACP turn/session 的取消传播到 shell（supervisor 的 cancel 钩子）。 [D]</li>
+<li><strong>stdin</strong>：MVP 不支持交互式 stdin；需要时加 <code>acp_shell_write</code>，但要防注入/死锁。 [D]</li>
+<li><strong>持久状态</strong>：MVP 可以每个 job 一个 fresh shell（简单、可预测）；如果要跨调用持久（cd/env/函数），用 omp <code>Session</code> 的持久模式，但要接受状态污染风险。 [F]/[D]</li>
+</ul>
+<h3 id="33">3.3 命令能力矩阵与环境契约</h3>
+<p>“能做 bash 语法解析”和“能执行任意 bash 脚本”是两件事。按依赖拆四层：</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>层</th>
+<th>依赖</th>
+<th>是否随环境变化</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>语法/展开/算术/glob</strong></td>
+<td>纯 Rust；不依赖 bash 二进制</td>
+<td>小（locale、编码、平台选项）</td>
+<td>parser、<code>${…}</code>、<code>$((…))</code>、<code>[[ ]]</code>、brace/glob</td>
+</tr>
+<tr>
+<td><strong>bash 内建 + 进程内工具</strong></td>
+<td>编译进 sidecar</td>
+<td>中（平台/feature/开关）</td>
+<td><code>echo</code>、<code>cd</code>、<code>set</code>、<code>trap</code>、<code>read</code>、<code>printf</code>、<code>test</code>；<code>cat</code>、<code>sed</code>、<code>grep</code>、<code>sort</code>、<code>find</code>、<code>xargs</code>、<code>jq</code>、<code>diff</code></td>
+</tr>
+<tr>
+<td><strong>外部命令</strong></td>
+<td><code>PATH</code> 上的二进制 + OS spawn</td>
+<td>强（镜像/主机）</td>
+<td><code>git</code>、<code>python</code>、<code>node</code>、<code>cargo</code>、<code>docker</code>、<code>go</code>、<code>kubectl</code></td>
+</tr>
+<tr>
+<td><strong>OS 集成</strong></td>
+<td>signal/process group/PTY/<code>/proc</code>/seccomp/文件系统</td>
+<td>强（平台）</td>
+<td>job control、<code>kill %1</code>、<code>timeout</code>、<code>nohup</code>、PTY、VFS</td>
+</tr>
+</tbody>
+</table></div>
+<p>结论：</p>
+<ul>
+<li><strong>只做解析/审批/静态分析</strong>：不需要任何外部二进制，甚至不需要 OS（<code>syntax</code> 是 <code>no_std</code>/wasm）；[F] 上游 <code>crates/shell/src/bash/syntax/mod.rs:1-23</code></li>
+<li><strong>做执行</strong>：内置层覆盖很多常用命令（README 口径 58/67 个；extras 表 99 个条目含别名/平台限定），但<strong>未被内置的命令</strong>仍然要外部二进制。不是“依赖大量二进制”，而是“未被内置的部分依赖环境”。[F] <code>crates/builtins/src/extras.rs:34-140</code>、<code>docs/natives-shell-pty-process.md:82-105</code></li>
+<li><strong>同名命令不一定总是内置实现</strong>：某个内置工具不支持的 option 会 defer 到 <code>PATH</code> 的系统程序（<code>lacks_option</code>/<code>defers_to_path</code>）；<code>PI_DISABLE_UUTILS_*</code> 还会整体关闭内置工具。 [F] <code>crates/builtins/src/extras.rs:276-282</code>、<code>docs/natives-shell-pty-process.md:97-105</code></li>
+<li><strong>Windows 有额外的方言路由</strong>：<code>find /c</code>、<code>sort /r</code>、<code>timeout /t</code> 可能被路由到 System32 程序而不是内置工具。 [F] <code>crates/shell/src/cmd_dialect.rs:1-30</code></li>
+<li><strong>VFS/URL 是分界的</strong>：内置工具能看到 <code>scheme://</code>，外部程序只能看到 alias 的宿主文件；同一个脚本在“纯内置”和“外部程序”下可能行为不同。 [F] <code>docs/bash-tool-runtime.md:36</code></li>
+<li><strong>Profile 不同</strong>：agent shell（<code>Profile::Tool</code>）不做 history/ZLE/补全/启动文件；用户 shell 才做。 [F] 上游 <code>Profile</code> 文档</li>
+</ul>
+<p>对 acp_prod sidecar 的落地要求：</p>
+<ol>
+<li><strong>sidecar 镜像契约</strong>：明确内置命令集合 + 必须安装的外部命令（git、语言运行时、构建工具等）；不同 workspace/agent 可以用不同镜像。</li>
+<li><strong>能力清单</strong>：提供 <code>acp_shell_capabilities</code>（或工具描述里附注），返回 <code>builtin</code>/<code>external</code>/<code>unsupported</code>，让 agent 知道哪些命令可用，而不是撞 127。</li>
+<li><strong>缺失语义</strong>：外部命令缺失时返回 <code>127</code> + 明确诊断；不要静默回退到不兼容的实现。</li>
+<li><strong>测试矩阵</strong>：至少覆盖“纯内置”“有 git/语言运行时”“无网络”“Windows cmd 方言”“VFS URL”五种环境。</li>
+<li><strong>不要把“bash 兼容”当“外部工具兼容”</strong>：语法/内建一致，不代表 <code>git</code>/<code>python</code> 的版本和行为一致；后者属于镜像契约。</li>
+</ol>
+<h3 id="34-schema">3.4 工具 schema 的缺口</h3>
+<p>现有 <code>descriptors()</code> 只从 path 模板生成 required 字符串参数，其余 <code>additionalProperties: true</code>。 [F] <code>internal/mcp-transport/server.go:164-190</code> 对 shell 工具，agent 看不到 <code>command</code> 是必填、<code>timeout_ms</code> 是数字，容易出现无效调用。</p>
+<p>解决方式（按侵入性排序）：</p>
+<ol>
+<li>扩展 <code>ToolsFromSpec</code>/<code>Generate</code>，解析 OpenAPI 的 <code>requestBody</code> schema，生成完整 <code>inputSchema</code>；这是“单一生成源”的正确做法。 [D]</li>
+<li>在 OpenAPI 上加 <code>x-acp-input-schema</code> 扩展，由生成器读取；仍然是 OpenAPI 单一源。 [D]</li>
+<li>暂时接受 <code>additionalProperties</code>，靠工具描述和错误信息引导；不推荐。 [D]</li>
+</ol>
+<hr />
+<h2 id="4">4. 安全模型：这是本次改造的核心</h2>
+<h3 id="41">4.1 威胁</h3>
+<p>给 agent 一个 shell，等价于给它：</p>
+<ul>
+<li>工作区文件读写（包括 <code>.git</code>、配置、可能的凭据文件）；</li>
+<li>任意进程/网络（取决于沙箱）；</li>
+<li>通过 prompt injection 把工具输出当指令执行；</li>
+<li>读取 acp_prod 进程环境（如果继承）；</li>
+<li>跨会话/跨租户访问（如果路径/进程隔离不严）。</li>
+</ul>
+<p>acp_prod 的代码里没有为 agent 进程提供 OS 级沙箱；<code>netpolicy</code> 只约束出站 HTTP，不约束 shell。如果部署层已经有容器/网络隔离，可以复用，但不能假设它存在。 [F] <code>internal/platform/netpolicy/policy.go:1-10</code></p>
+<h3 id="42">4.2 必须做的隔离</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>层</th>
+<th>要求</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>进程</td>
+<td>独立 uid，<code>no_new_privs</code>，drop capabilities</td>
+<td>不能以 acp_prod 用户运行</td>
+</tr>
+<tr>
+<td>文件</td>
+<td>只挂载 workspace（rw）+ 只读 root/tmpfs；禁止宿主路径</td>
+<td>不能只靠字符串路径检查</td>
+</tr>
+<tr>
+<td>网络</td>
+<td>默认 deny；按 session 显式 allowlist（域名/端口）</td>
+<td>与 <code>netpolicy</code> 的 HTTP 策略分开</td>
+</tr>
+<tr>
+<td>资源</td>
+<td>cgroup v2：CPU、内存、pids、磁盘；rlimit</td>
+<td>防 fork bomb/内存炸弹</td>
+</tr>
+<tr>
+<td>内核</td>
+<td>seccomp/landlock；禁 ptrace、mount、bpf 等</td>
+<td>需要平台支持</td>
+</tr>
+<tr>
+<td>生命周期</td>
+<td>session close/cancel → 进程树 TERM→KILL</td>
+<td>omp 已实现进程组/会话</td>
+</tr>
+<tr>
+<td>输出</td>
+<td>脱敏 + 对象存储；不把 secret 写回 agent</td>
+<td>审计 + 保留期</td>
+</tr>
+</tbody>
+</table></div>
+<p>[D] 没有这一层，不要给不可信 agent 开 shell；只在单租户/可信环境做内部 MVP。</p>
+<h3 id="43">4.3 审批</h3>
+<p>现有 approval 服务可以复用，但 shell 的审批粒度要设计：</p>
+<ul>
+<li><strong>默认策略</strong>：<code>deny</code>（不开放 shell）或 <code>allowlist</code>（只允许只读/构建命令）。</li>
+<li><strong>分级</strong>：read-only → 自动允许；workspace-write → 按策略；network/destructive → 人工 Approval。</li>
+<li><strong>审批流</strong>：<code>acp_shell_exec</code> 命中高风险时返回 <code>202 pending_approval</code> + <code>approval_id</code>；人通过 <code>/v1/approvals/{id}/decide</code> 批准；<code>OnDecide</code> 回调通知 sidecar 执行（或允许 agent 用同一 id 重试）。 [F] <code>internal/api/a3.go:101-120</code>、<code>internal/approval-service/doc.go:1-10</code></li>
+<li><strong>AST 分析</strong>：可以复用 omp 的 <code>analyze_approval</code>（Rust sidecar 暴露一个 <code>analyze</code> 方法），但不要让 agent 自己决定策略；审批始终由人或策略做。 [F] 上游 <code>approval.rs</code></li>
+<li><strong>禁止</strong>：agent 不能调用 <code>acp_approval_decide</code>；fork/exec 的 <code>env</code>/<code>sudo</code> 包装、<code>sh -c</code> 嵌套要按解释器风险处理。 [F] <code>internal/mcp-adapter/catalog.go</code> 的 forbiddenTools</li>
+</ul>
+<h3 id="44">4.4 审计</h3>
+<ul>
+<li>每次调用沿用 <code>surface=mcp</code> 审计，并补充：<code>session_id</code>、<code>tool</code>、<code>command</code>、<code>cwd</code>、<code>exit_code</code>、<code>duration_ms</code>、<code>output_sha256</code>、<code>artifact_id</code>。 [F]/[D]</li>
+<li>全量输出进对象存储；审计只存 hash/引用，避免 PII/secret 扩散。</li>
+<li>事件：<code>shell.started</code> / <code>shell.exited</code> / <code>shell.cancelled</code> / <code>shell.failed</code>，便于 Sentinel/观测。</li>
+</ul>
+<hr />
+<h2 id="5">5. 许可证</h2>
+<p>侧车仍然是 GPL 风险：</p>
+<ul>
+<li>上游 <code>crates/shell</code> 自述是 bash 5.3 的 port，bash 是 GPLv3+；crate 却是 MIT，公开历史从单次 16.4 万行提交开始。 [F] 上游报告 §7。</li>
+<li>把 sidecar 二进制随 acp_prod 分发，仍然可能触发 GPLv3 的源码/许可义务；cgo 链接更直接。 [D]</li>
+<li>如果 acp_prod 只在内部/SaaS 使用，且不分发二进制，GPLv3（非 AGPL）的风险不同，但仍需法务确认；上游来源本身也不清。 [D]/[?]</li>
+<li><strong>不要</strong>把 Rust 代码复制进 Go 包；也不要假设 “sidecar 就没事”。</li>
+</ul>
+<p>替代方案：</p>
+<ul>
+<li>系统 <code>bash</code>/<code>sh</code> 子进程：许可证清晰（bash 是 GPL，但你是调用它；分发 bash 二进制仍需遵守 GPL）；功能少但风险低。</li>
+<li><code>brush</code> 等许可更宽松的 Rust shell：需核对许可证和能力。</li>
+<li><code>mvdan/sh</code>（Go）：解析/执行 POSIX shell，适合做策略层，不是完整 bash。</li>
+</ul>
+<hr />
+<h2 id="6">6. 落地计划与工作量</h2>
+<h3 id="phase-0gono-go-1-2">Phase 0：Go/No-Go 门槛（1-2 周）</h3>
+<ul>
+<li>法务：确认 sidecar 分发/内部使用的 GPL 义务；上游来源是否可接受。 [D]</li>
+<li>产品/安全：明确“agent 可以获得工作区 shell”是否是可接受的能力；默认是否关闭。 [D]</li>
+<li>威胁模型：列出可接受/不可接受的命令、网络、文件、租户边界。 [D]</li>
+</ul>
+<p><strong>任一门槛不过，停止。</strong></p>
+<h3 id="phase-1sidecar-mvp2-4">Phase 1：Sidecar MVP（2-4 周）</h3>
+<ul>
+<li>新建 <code>crates/acp-shelld</code>（或独立 repo）：用 <code>omp_shell::session::Session</code>，JSON-RPC over UDS。</li>
+<li>支持一个 session、<code>exec.start/status/output/cancel</code>；固定 cwd；env allowlist；输出到文件。</li>
+<li>交叉编译/CI：Rust nightly + pcre2；产出 Linux 二进制；版本固定到上游 commit。 [F] 上游 <code>Cargo.toml</code>/<code>rust-toolchain.toml</code></li>
+<li>健康检查、优雅退出、进程树 kill。</li>
+</ul>
+<h3 id="phase-2acp_prod-api-mcp2-3">Phase 2：acp_prod API + MCP（2-3 周）</h3>
+<ul>
+<li><code>contracts/openapi.yaml</code> 加 <code>/v1/shell/*</code> + <code>x-acp-tool/scope/risk</code>；<code>internal/api</code> 加 handler；跑 <code>contracts/check_closure.py</code>（每个 x-acp-tool 必须有 HandleFunc）。 [F] <code>STATUS.md:129</code></li>
+<li><code>acp-mcp</code> 自动生成工具；扩展 <code>descriptors()</code> 的 requestBody schema（见 §3.3）。 [F]/[D]</li>
+<li>输出对象存储 + 分页读；审计字段；feature flag（默认关闭）。</li>
+<li>scope/capability：新增 shell 能力开关（不要默认挂 <code>mcp:self</code>）；token 只在会话 spec 开启时带该能力。 [D]</li>
+</ul>
+<h3 id="phase-34-6">Phase 3：安全与审批（4-6 周）</h3>
+<ul>
+<li>per-session sandbox（容器/namespace/cgroup/seccomp）；网络默认 deny。</li>
+<li>审批策略/AST 分析/人工 approve；速率/并发/输出/超时限制。</li>
+<li>渗透测试：命令注入、路径逃逸、env 泄漏、跨会话、fork bomb、输出注入。</li>
+<li>观测：事件、审计、指标、告警。</li>
+</ul>
+<h3 id="phase-44">Phase 4：硬化与灰度（4+ 周）</h3>
+<ul>
+<li>只对白名单 workspace/agent 开放；灰度；回滚开关。</li>
+<li>版本升级策略：固定上游 commit，不追 nightly；每季度评估。</li>
+<li>文档：<code>docs/09</code> §5.3 的“不提供 shell”必须更新，否则契约自相矛盾。 [F]</li>
+</ul>
+<p><strong>总量级</strong>：内部 MVP 约 2-3 个月；生产级、多租户、可审计约 4-6 个月。 [D]/[?] 取决于沙箱环境和审批复杂度。</p>
+<hr />
+<h2 id="7">7. 直接回答</h2>
+<p><strong>可以，但不是“移植 + 加 MCP 工具”这么简单。</strong></p>
+<ul>
+<li><strong>能做的</strong>：Rust sidecar + <code>/v1/shell/*</code> + 现有 <code>acp_prod</code> MCP 目录，异步 job + 输出 spill + 会话绑定 + 审批/审计。</li>
+<li><strong>不能直接做的</strong>：</li>
+<li>不能把 34.7 万行 Rust 用 cgo 塞进 Go 服务；</li>
+<li>不能在 managed/API 路径下随便加第二个 MCP server（v1 只允许 <code>acp_prod</code>）；</li>
+<li>不能用一个阻塞的 <code>exec</code> 工具（stdio 串行 + 15s bridge + 64KiB 结果）；</li>
+<li>不能在“MCP 不提供 shell”的安全模型下默认给所有 agent 开 shell；</li>
+<li>不能在许可证未澄清前分发 sidecar。</li>
+<li><strong>建议</strong>：先做只读/构建命令的最小 sidecar，默认关闭、按会话开启、工作区限定、无网络；验证价值后再谈持久会话/快照/trace。若目标是“让 agent 能跑命令”，系统 bash 子进程 + 策略层可能比移植 omp-shell 更划算。 [D]</li>
+</ul>
+<hr />
+<h2 id="8-acp_prod">8. 关键文件索引（acp_prod）</h2>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MCP 架构/工具目录</td>
+<td><code>docs/09-config-and-mcp.md:373-520</code>、<code>contracts/mcp-tool-catalog.md:1-40</code></td>
+</tr>
+<tr>
+<td>OpenAPI 生成</td>
+<td><code>contracts/openapi.yaml</code>（<code>x-acp-tool</code> 25 处）、<code>internal/mcp-adapter/catalog.go</code></td>
+</tr>
+<tr>
+<td>MCP stdio/HTTP</td>
+<td><code>internal/mcp-transport/server.go</code>、<code>http.go</code>、<code>bridge.go</code></td>
+</tr>
+<tr>
+<td>会话注入</td>
+<td><code>internal/app/runtime.go:1443-1510</code>、<code>internal/supervisor/supervisor.go:728</code></td>
+</tr>
+<tr>
+<td>会话生命周期</td>
+<td><code>internal/supervisor/supervisor.go:1247</code>（Cancel）、<code>:1347</code>（Close）</td>
+</tr>
+<tr>
+<td>审批</td>
+<td><code>internal/api/a3.go:101-120</code>、<code>internal/approval-service/</code></td>
+</tr>
+<tr>
+<td>对象存储</td>
+<td><code>internal/object-store/store.go</code></td>
+</tr>
+<tr>
+<td>鉴权/principal</td>
+<td><code>internal/ports/types.go:389-395</code>、<code>internal/authn-authz/</code></td>
+</tr>
+<tr>
+<td>闭包门禁</td>
+<td><code>contracts/check_closure.py</code>、<code>STATUS.md:129</code></td>
+</tr>
+</tbody>
+</table></div>
+  </article>
+  <footer>
+    <p>生成器：<code>docs/reports/gen-shell-reports.py</code> · 防漂移：<code>uv run --with markdown python docs/reports/gen-shell-reports.py --check</code></p>
+    <p>相关报告：<a href="acp-prod-shell-mcp-port-design-2026-12-07.html">acp_prod × omp-shell 设计</a> · <a href="oh-my-pi-shell-deep-research-2026-12-07.html">oh-my-pi crates/shell 调研</a></p>
+  </footer>
+</main>
+</body>
+</html>

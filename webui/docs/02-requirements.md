@@ -1,7 +1,7 @@
 ---
 type: Requirements
 title: "02 · WebUI 需求（FR/NFR）"
-description: "58 条编号功能需求、13 条非功能需求、优先级、里程碑与可判定验收"
+description: "61 条编号功能需求、13 条非功能需求、优先级、里程碑与可判定验收"
 tags: [requirements, webui, fr, nfr]
 status: draft
 sources:
@@ -38,7 +38,7 @@ sources:
 
 | 约定 | 说明 |
 | --- | --- |
-| FR ID | `FR-UI-<域><序号>`；域：CONN 连接、SESS 会话、TURN 回合、RT 实时、APP 审批、ESC 升级、AGT agent、AUTO 自动化、MSG 消息/通道、CFG 配置、OBS 观测 |
+| FR ID | `FR-UI-<域><序号>`；域：CONN 连接、SESS 会话、TURN 回合、RT 实时、APP 审批、ESC 升级、AGT agent、AUTO 自动化、MSG 消息/通道、CFG 配置、OBS 观测、GEN 生成式 UI |
 | 优先级 | `P0` = v1.0 必须；`P1` = v1.1 快速跟随；P2 不进入 v1 |
 | 里程碑 | `W1`–`W7`，定义见 [09-roadmap.md](09-roadmap.md) |
 | 验收 | 每条都是 pass/fail 判据；证据与测试映射见 [08-acceptance.md](08-acceptance.md) |
@@ -59,7 +59,8 @@ sources:
 ### 1.1 v1.0（P0，W1–W4）
 
 连接与身份、会话列表/详情/创建/生命周期、回合发送与终态、实时事件与续传、
-审批收件箱与决策、升级收件箱与回复、agent 只读、事件检查器、全局注意力总览。
+审批收件箱与决策、升级收件箱与回复、agent 只读、事件检查器、全局注意力总览、
+生成式 UI 渲染与动作白名单（GEN）。
 
 ### 1.2 v1.1（P1，W5–W6）
 
@@ -213,6 +214,14 @@ UI 规则：缺少 scope 的动作**显示为禁用并给出原因**，而不是
 | FR-UI-OBS2 | 审计：按 surface/actor/action/result/时间过滤、导出、复制 request_id | P1 | W6 | 过滤准确；导出格式稳定；request_id 可复制 |
 | FR-UI-OBS3 | 用量：按 day/session/agent 分组；图表 + 可访问表格；空数据明确 | P1 | W6 | 数字与 API 一致；图表有表格替代 |
 | FR-UI-OBS4 | 全局健康与错误：连接/运行时 ready/降级；错误含 request_id 与重试 | P0 | W1 | 健康状态可见；错误可恢复；不吞错 |
+
+### 4.12 生成式 UI（GEN）
+
+| ID | 需求 | 优先级 | 里程碑 | 验收（pass/fail） |
+| --- | --- | --- | --- | --- |
+| FR-UI-GEN1 | 回合输出为合法 OpenUI Lang 时用 `Renderer` 渲染为生成式组件；非法或渲染失败回退 Markdown，不崩溃 | P0 | W3 | 合法 Lang 渲染为组件；非法 Lang 回退 Markdown 并提示；无白屏 |
+| FR-UI-GEN2 | 生成式动作只走白名单 mutation（`approval_decide`/`escalation_reply`/`session_suspend`/`session_resume`），参数经 zod 校验并检查 scope；破坏性动作不出现生成式入口 | P0 | W3 | 白名单动作成功；缺 scope 返回 forbidden 不发请求；park/complete/delete/cancel 仅原生控件 + 确认 |
+| FR-UI-GEN3 | 生成式 UI 开关按会话生效；首次启用注入完整 OpenUI 指令、后续精简；展示时剥离注入块；关闭后发送原文 | P0 | W3 | 开关可切换并持久化；注入块不出现在消息流；关闭后请求体为原文 |
 
 ## 5. 非功能需求（NFR）
 

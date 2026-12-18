@@ -20,6 +20,10 @@ sources:
 > 来源：微信公众号 Datawhale《Google悄悄大改了多智能体架构！》，2026-12-02。
 > 本文是**二手分析**：文章基于 Google 官方文档、Antigravity 客户端（2.35.2）与
 > CLI（agy 1.5.6）的静态分析、以及配套论文。Google 跑分与产品能力未在本文中独立复现。
+>
+> 共享白板的协议级深挖、后续版本变化与 ACP Prod 映射见
+> [01a-shared-board-deep-dive.md](01a-shared-board-deep-dive.md)。本文保留文章原始描述；
+> 两者冲突时，以 01a 的来源对照与确定性投影结论为准。
 
 ## 1. 文章结论
 

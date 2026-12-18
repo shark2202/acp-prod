@@ -1,7 +1,8 @@
-# ACP Prod WebUI · v1.0 交付说明
+# ACP Prod WebUI · v1.1 交付说明（React 19 + OpenUI）
 
-- **版本**：1.0.0
-- **交付日期**：2026-12-05
+- **版本**：1.1.0
+- **交付日期**：2026-12-13
+- **技术栈**：React 19 + Vite 6 + React Router 7 + Zustand 4.5 + zod 4 + OpenUI 1.3.0/0.20.3
 - **范围**：v1.0（P0，39 条 FR）；v1.1（P1，19 条 FR）明确延后
 - **形态**：独立静态 SPA，只消费 ACP Prod 公开 `/v1`；同源反代部署
 - **参考**：`formulahendry/acp-ui`（main @ `cd9c3cb`，MIT）；见 [`NOTICE`](NOTICE)
@@ -10,12 +11,13 @@
 
 | 项 | 结果 |
 | --- | --- |
-| P0 功能需求 | **39/39 PASS**（0 fail / 0 blocked） |
+| P0 功能需求 | **42/42 PASS**（含新增 FR-UI-GEN1..3） |
 | P1 功能需求 | 19 deferred（v1.1，不在本次范围） |
-| NFR | **9/13 PASS**；4 项书面例外（见 §6） |
-| 自动化测试 | **94/94 PASS**（单元 + 组件 + 契约 + E2E） |
+| NFR | 10/13 PASS；A11Y1（未跑 axe）、COMPAT1、PERF2 书面例外（见 §6） |
+| 自动化测试 | 139/139 通过（单元/组件/契约 121 + E2E 18） |
 | 设计链检查 | 12/12 PASS（`tools/check_design.py`） |
-| 构建 | PASS（JS 98.2 KiB gzip，CSS 4.5 KiB gzip） |
+| 构建 | PASS（首屏 JS 122.6 KiB gzip，CSS 40.1 KiB gzip；`tools/check_bundle.mjs` 门禁通过） |
+| 生成式 UI | OpenUI Lang 渲染 + Markdown 回退 + 白名单动作 + 原生动作条（E2E-13） |
 | 真实运行时冒烟 | **PASS**（Go `cmd/server` + `cmd/fake-agent`，Chrome，同源反代） |
 
 完整报告：`acceptance/reports/latest.html` 与 `latest.json`；真实运行时证据：

@@ -34,7 +34,7 @@ sources:
 | --- | --- | --- | --- |
 | 设计链检查 | D | `tools/check_design.py` | 文档一致性/闭合 |
 | 单元 | U | Vitest | reducer、去重、游标、错误映射、脱敏、时间 |
-| 组件 | C | Vitest + Vue Test Utils + Testing Library + axe | 表单、状态、键盘、空/错/加载 |
+| 组件 | C | Vitest + Testing Library + jest-dom + axe | 表单、状态、键盘、空/错/加载 |
 | 契约 | K | MSW + fixtures（OpenAPI/实测形状） | 端点/错误/分页/幂等/SSE |
 | 端到端 | E | Playwright + fake server + 真实运行时冒烟 | 关键用户路径 |
 | 手工/探索 | M | 清单 | 视觉、可访问性、复杂交互 |
@@ -106,12 +106,15 @@ sources:
 | FR-UI-OBS2 | 审计过滤/导出/request_id | K/E | E2E-12（P1） |
 | FR-UI-OBS3 | 用量一致；图表+表格 | C/E | E2E-12（P1） |
 | FR-UI-OBS4 | 健康/错误/request_id/重试 | C/E | E2E-01 |
+| FR-UI-GEN1 | 合法 OpenUI Lang 渲染为组件；非法回退 Markdown | U/C/E | `tests/openui/detect.spec.ts`、`tests/component/openui-message.spec.tsx`、E2E-13 |
+| FR-UI-GEN2 | 白名单动作 + zod + scope；破坏性动作仅原生控件 | U/C/E | `tests/openui/actions.spec.ts`、E2E-13 |
+| FR-UI-GEN3 | 开关按会话；注入块剥离；关闭后发送原文 | U/C/E | `tests/openui/prompt.spec.ts`、`tests/component/composer.spec.tsx`、E2E-13 |
 
 ## 4. 非功能需求追踪
 
 | NFR | 判据 | 方法 | 证据 |
 | --- | --- | --- | --- |
-| NFR-UI-PERF1 | 首屏 ≤ 350 KiB gzip；P75 < 2.5s | Lighthouse CI / bundle 分析 | 报告 |
+| NFR-UI-PERF1 | 首屏 ≤ 350 KiB gzip；P75 < 2.5s | `tools/check_bundle.mjs` / bundle 分析 | 报告 |
 | NFR-UI-PERF2 | 1k 消息/10k 事件无长任务 >100ms；内存 ≤200MB | Playwright trace/Performance | trace |
 | NFR-UI-REL1 | 未知值不崩；无未捕获 Promise | 单测/错误注入 | 报告 |
 | NFR-UI-RT1 | 重连 100% 去重；缺口显式 | reducer 单测 + E2E-06 | 报告 |
@@ -120,7 +123,7 @@ sources:
 | NFR-UI-SEC1 | CSP 无 unsafe-eval；消毒；token 不泄漏 | 响应头/扫描/XSS fixtures | 报告 |
 | NFR-UI-PRIV1 | 默认无遥测；导出脱敏 | 网络检查 + 导出 fixture | 报告 |
 | NFR-UI-COMPAT1 | 最新两版四大浏览器 | Playwright projects | 报告 |
-| NFR-UI-I18N1 | zh-CN/en-US；无硬编码；时间本地+UTC | 文案扫描/切换测试 | 报告 |
+| NFR-UI-I18N1 | zh-CN/en-US；无硬编码；时间本地+UTC | `tests/i18n`、`tests/e2e/i18n.spec.ts` | 报告 |
 | NFR-UI-OBS1 | 错误带 request_id；诊断可导出 | 单测/手工 | 报告 |
 | NFR-UI-TEST1 | 关键分支覆盖；契约/E2E 可复跑 | 覆盖率/CI 日志 | 报告 |
 | NFR-UI-MAINT1 | 依赖单向；文件大小；升级审批 | 脚本/评审 | 报告 |
@@ -162,6 +165,7 @@ sources:
 | E2E-10 | 自动化 | trigger 创建/运行；webhook secret/重放；agent probe | 校验/确认/一次显示/逐项结果 |
 | E2E-11 | 投递与通道 | sender 创建/验证；message 重放；channel 启停/绑定 | 422/409/502 文案；绑定冲突 |
 | E2E-12 | 配置与审计 | validate→apply→回滚；冲突；audit/usage | 预览/不部分应用/冲突可见；数字一致 |
+| E2E-13 | 生成式 UI | 发送 OpenUI Lang 回合 → 渲染卡片 → 原生动作条批准 → 发送非法 Lang | 合法 Lang 渲染；原生条可批准；非法 Lang 回退 Markdown 不崩溃 |
 
 ## 7. 设计链检查（D）
 
@@ -183,6 +187,9 @@ uv run --no-project webui/tools/check_design.py
 | D10 里程碑 | 每条 FR 有 P0/P1 与 W1–W7 |
 | D11 占位 | 文档无未完成的占位标记 |
 | D12 导航 | 每篇 concept 可从 README 或 index 找到 |
+
+构建门：`node tools/check_bundle.mjs` 校验首屏 JS gzip ≤ 350 KiB（358,400 字节），
+由 `tools/acceptance.mjs` 与 `npm run acceptance` 一并执行。
 
 ## 8. 运行时依赖门
 

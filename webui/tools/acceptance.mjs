@@ -72,6 +72,7 @@ async function main() {
   ensureDir(path.join(BUNDLE, "acceptance"));
   const unit = run("unit", "npx vitest run --reporter=json --outputFile=acceptance/vitest.json");
   const build = run("build", "npm run build");
+  const bundle = run("bundle", "node tools/check_bundle.mjs");
   const e2e = run("e2e", "npx playwright test");
 
   let runtime = null;
@@ -150,7 +151,7 @@ async function main() {
     if (row.id === "NFR-UI-A11Y1") note = "未运行 axe/WCAG 独立检查（依赖不可用）；键盘/焦点/aria 已实现但未独立验收";
     if (row.id === "NFR-UI-PERF2") note = "未测量 1k 消息/10k 事件下的长任务与内存";
     if (row.id === "NFR-UI-COMPAT1") note = "仅在 Chrome 上执行 E2E；Firefox/Safari/Edge 未验证";
-    if (row.id === "NFR-UI-I18N1") note = "v1.0 仅 zh-CN；en-US 未交付";
+    if (row.id === "NFR-UI-I18N1") note = outcome?.passed ? "zh-CN 默认，en-US 可切换并持久化（E2E 覆盖）" : undefined;
     return { ...row, status, tests: outcome?.titles ?? [], note };
   });
 
@@ -267,12 +268,12 @@ async function readJson(file) {
 }
 
 function gzipAssetSize(bundle) {
-  const assets = path.join(bundle, "dist", "assets");
-  if (!existsSync(assets)) return 0;
+  const html = safeRead(path.join(bundle, "dist", "index.html"))?.toString("utf8");
+  if (!html) return 0;
+  const refs = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((match) => match[1]);
   let total = 0;
-  for (const file of safeReaddir(assets)) {
-    if (!file.endsWith(".js")) continue;
-    const buffer = safeRead(path.join(assets, file));
+  for (const ref of new Set(refs)) {
+    const buffer = safeRead(path.join(bundle, "dist", ref.replace(/^\//, "")));
     if (buffer) total += gzipSync(buffer).length;
   }
   return total;

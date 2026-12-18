@@ -29,7 +29,7 @@ sources:
 <a id="adr-ui-02"></a>
 ### ADR-UI-02 · Vue 3 + TypeScript + Vite + Pinia
 
-- **状态**：接受。
+- **状态**：已被 ADR-UI-16 取代（React 19 + OpenUI）。
 - **决定**：沿用 acp-ui 的 Web 技术栈；Web-only 构建，不含 Tauri。
 - **理由**：参考实现同构，交互/组件模式可借鉴；生态成熟、构建简单、包体可控。
 - **代价**：与 React 生态不同；需要团队熟悉 Vue。
@@ -68,6 +68,8 @@ sources:
 
 <a id="adr-ui-06"></a>
 ### ADR-UI-06 · 回合时间线，不是聊天气泡
+
+- **状态**：已被 ADR-UI-17 取代（对话优先消息流）。
 
 - **状态**：接受。
 - **决定**：会话工作区以 Turn 为区块，包含输入、输出、思考、工具、计划、终态；不是 IM 气泡。
@@ -129,6 +131,51 @@ sources:
 - **理由**：控制台可能承载敏感运维数据；参考实现默认 Application Insights。
 - **代价**：缺少真实用户指标；问题发现依赖用户反馈。
 - **缓解**：本地诊断导出、可选端点、脱敏。
+
+<a id="adr-ui-16"></a>
+### ADR-UI-16 · React 19 + OpenUI 作为 UI 基座（取代 ADR-UI-02）
+
+- **状态**：接受（W3，2026-12-13）。
+- **选择**：React 19 + TypeScript + Vite 6 + React Router + Zustand；OpenUI 用 `@openuidev/react-ui` 与 `@openuidev/react-lang`（精确锁版本 1.3.0 / 0.20.3 / 0.20.3）。
+- **理由**：OpenUI 的完整 Chat 组件、组件库、主题和 `Renderer` 只有 React 实现；Vue 只有 `@openuidev/vue-lang` 渲染器，没有预置 UI。
+- **替代**：保留 Vue + `@openuidev/vue-lang`。被否，因为需要自建全部组件，且与 OpenUI 生态的示例/主题脱节。
+- **后果**：依赖体积上升；用懒加载和首屏预算控制。
+- **取代**：ADR-UI-02（Vue 3 + Pinia）在本重构后失效。
+
+<a id="adr-ui-17"></a>
+### ADR-UI-17 · 对话优先的消息流（取代 ADR-UI-06）
+
+- **状态**：接受（W3，2026-12-13）。
+- **选择**：自建 AppShell、会话侧栏、消息流、Composer、检查器；OpenUI 只做消息渲染和 UI primitives。助手消息以对话流呈现，回合生命周期、usage、error、source 作为消息级元数据与状态行保留。
+- **理由**：ACP 是服务端会话资源 + 异步回合 + SSE 生命周期，与 `AgentInterface` 的“线程/消息流”模型阻抗明显；审批、升级、事件、用量需要独立状态。聊天优先是本次产品方向。
+- **替代**：实现 `ChatLLM` + `ChatStorage` 适配 ACP。被否，因为适配层复杂、无 token 流时行为不匹配，且后续升级受 OpenUI 数据结构约束。
+- **后果**：聊天布局代码量增加；换取 ACP 语义的直接建模与可测试性。
+- **取代**：ADR-UI-06（回合时间线，不是聊天气泡）在本重构后失效；回合状态仍以时间线与状态行保留，不丢失生命周期信息。
+
+<a id="adr-ui-18"></a>
+### ADR-UI-18 · 客户端 prompt 注入
+
+- **状态**：接受（W3，2026-12-13）。
+- **选择**：每个会话首次启用生成式 UI 时，把完整 OpenUI 提示前缀注入 `input.text`；后续回合注入精简提醒。注入块用 `⟦acp:openui⟧` / `⟦/acp:openui⟧` 标记包裹，展示时剥离。
+- **理由**：ACP `systemPrompt` 未暴露到 `/v1`；不改后端的前提下，这是唯一能让任意 agent 产出 OpenUI Lang 的机制。
+- **代价**：agent 实际收到的输入被改写；首次注入 token 成本较高；其他 ACP 客户端会看到注入块。
+- **缓解**：开关可关；首轮完整、后续精简；解析失败回退 Markdown；在 UI 中明确显示“生成式 UI 已启用”。
+
+<a id="adr-ui-19"></a>
+### ADR-UI-19 · 生成式动作白名单
+
+- **状态**：接受（W3，2026-12-13）。
+- **选择**：生成式 UI 只能调用 `approval_decide`、`escalation_reply`、`session_suspend`、`session_resume`，加上打开会话/检查器、复制文本、继续对话。park/complete/delete/cancel 只走原生控件 + 确认。
+- **理由**：模型生成的按钮不可信；破坏性动作必须由原生 UI 和人类确认。
+- **后果**：生成式 UI 的能力受限，但安全边界清晰。
+
+<a id="adr-ui-20"></a>
+### ADR-UI-20 · zh-CN + en-US 同步交付
+
+- **状态**：接受（W3，2026-12-13）。
+- **选择**：首版即提供 zh-CN 与 en-US 两套文案，语言可切换并持久化；时间按当前 locale 显示，并可查看 UTC。
+- **理由**：兑现既有 ADR-UI-11 与 NFR-UI-I18N1，避免重构后继续背负国际化例外。
+- **后果**：所有 UI 文案走 `t(key)`；新增文案必须同时更新两套字典；E2E 增加语言切换检查。
 
 ## 2. 风险登记
 

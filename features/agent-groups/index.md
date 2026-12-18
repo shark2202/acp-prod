@@ -16,6 +16,7 @@ description: 默认独立的 ACP 会话如何按需编组；MCP 注入 Coordinat
 * [需求与设计](docs/)
   - [00 · 产品简报](docs/00-product-brief.md)
   - [01 · Swarm 参考分析](docs/01-reference-swarm.md)
+  - [01a · 共享白板深挖](docs/01a-shared-board-deep-dive.md)
   - [02 · 需求（FR/NFR）](docs/02-requirements.md)
   - [03 · 架构](docs/03-architecture.md)
   - [04 · 领域模型](docs/04-domain-model.md)

@@ -53,21 +53,21 @@ W-00 连接
 | ID | 名称 | 主要数据 | 主要动作 | 优先级 |
 | --- | --- | --- | --- | --- |
 | W-00 | 连接 | whoami | 输入 URL/token、验证、登出 | P0 |
-| W-01 | 总览 / Attention | sessions、approvals、escalations、health | 跳转、刷新 | P0 |
-| W-02 | 会话列表 | sessions | 过滤、创建、打开 | P0 |
-| W-03 | 会话工作区 | session、turns、events、approvals、escalations | 发回合、取消、审批、回复、park/complete、suspend/resume | P0 |
-| W-04 | 审批收件箱 | approvals | 批准/拒绝、跳转 | P0 |
-| W-05 | 升级收件箱 | escalations | 回复、解决/重开（若可用）、跳转 | P0 |
-| W-06 | Agents | agents、agent-catalog | 查看、注册/编辑/删除/探测 | P1（只读 P0） |
+| W-01 | 总览 / Attention | sessions、approvals、escalations、health | 四张注意力卡（waiting 会话、pending 审批、open 升级、流健康）+ 最近会话 | P0 |
+| W-02 | 会话侧栏 / 列表 | sessions、agents | 侧栏常驻会话列表、状态/wait 徽标、过滤、新建会话对话框 | P0 |
+| W-03 | 会话工作台（三栏中栏） | session、turns、events、approvals、escalations | 消息流（OpenUI 生成式卡片 / Markdown 回退）、Composer（IME 安全、32k 上限、生成式开关）、原生动作条、park/complete、suspend/resume；右栏检查器（details/approvals/escalations/events/usage，320–480px，可收起） | P0 |
+| W-04 | 审批收件箱 `/inbox/approvals` | approvals | 列表 + 详情 + 批准/拒绝 + 倒计时 | P0 |
+| W-05 | 升级收件箱 `/inbox/escalations` | escalations | 列表 + 详情 + 回复 + 通知记录 | P0 |
+| W-06 | Agents `/agents` | agents、agent-catalog | 只读列表/详情、capabilities、last_error（管理动作 P1） | P1（只读 P0） |
 | W-07 | Triggers | triggers、runs | CRUD、启停、手动运行 | P1 |
 | W-08 | Webhooks | endpoints、deliveries | CRUD、轮换 secret、重放 | P1 |
 | W-09 | Channels | channels、bindings | CRUD、启停、健康、绑定 | P1 |
 | W-10 | Delivery | senders、messages、suppressions | 创建、验证、重放、抑制 | P1 |
 | W-11 | Event Subscriptions | subscriptions、deliveries | CRUD、test、replay | P1 |
-| W-12 | Events | 事件流、HTTP 诊断 | 过滤、暂停、复制、清空 | P0（检查器） |
+| W-12 | Events `/events` | 事件流、HTTP 诊断 | 类型过滤、暂停、复制、清空、脱敏、HTTP 日志 | P0（检查器） |
 | W-13 | Config | inventory/status/export | validate/apply/rollback/resolve | P1 |
 | W-14 | Audit & Usage | audit、usage | 过滤、导出、图表 | P1 |
-| W-15 | Settings | 偏好、连接、MCP tokens、关于 | 主题/语言/断连/撤销 token | P0（基础） |
+| W-15 | Settings `/settings` | 身份、连接、偏好、版本 | 主题/语言/生成式默认值/登出 | P0（基础） |
 
 ## 3. 全局应用壳
 

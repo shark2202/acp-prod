@@ -97,6 +97,22 @@ sources:
 - **理由**：与 ACP Prod 显式完成原则一致；避免假完成。
 - **代价**：需要人工/Verifier 流程；可能延迟关闭。
 
+<a id="adr-grp-11"></a>
+### ADR-GRP-11 · ACP subagent 是 agent-owned black box，不是 Group member
+
+- **状态**：接受（当前边界）。
+- **决定**：v1 不把 ACP 子会话（`subagent_update` / `session_message`）注册成 Group
+  成员，也不把 agent 内部 subagent 当成可寻址的 peer；agent 可以在自己的进程内使用
+  subagent，但运行时只把它当作一个 AgentSession 的内部实现。需要子会话可见性、取消、
+  usage 汇总或审批时，另立 ACP v2 子会话支持，不借用 Board 语义。
+- **理由**：ACP 的协作原语是 **父→子层级委派**，不是 peer↔peer；子会话由 agent 创建并
+  拥有。当前 acp_prod 的 ACP 处理只覆盖 initialize + `session/new`/`session/prompt`，
+  `subagent_update`/`session_message` 尚未接入（docs/18 P42 边界），不能假装可控。
+- **代价**：agent 内部 subagent 对 Board 不可见；没有子会话级取消、usage、审批或
+  transcript；跨 agent 的并行协作仍必须用独立 AgentSession + Group/Board。
+- **边界**：这不是“Subagent 不能复用”，而是“**复用其内部能力，但不承诺运行时可见性**”。
+  若未来需要可见性，按 ACP 能力门控实现，不改变 Group 的成员定义。
+
 ## 2. 风险登记
 
 | ID | 风险 | 可能性 | 影响 | 缓解 | 触发信号 |

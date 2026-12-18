@@ -109,7 +109,16 @@ sources:
 - 文件名/路径：文本显示；不自动打开；复制而非点击执行。
 - 外链：显示域名；不自动跳转。
 
-### 4.3 Vue 规则
+### 4.3 React / OpenUI 规则
+
+- 渲染只用 React 文本节点与 `MarkDownRenderer`（`react-markdown`，不启用原始 HTML）；不使用 `dangerouslySetInnerHTML`。
+- 生成式 UI 的 `Renderer` 只绑定 `acpLibrary` 声明的组件与动作；参数经 zod `safeParse`，scope 不足抛 `forbidden` 且不发请求。
+- 动作白名单（ADR-UI-19）：`approval_decide`、`escalation_reply`、`session_suspend`、`session_resume`；`open_url` 仅 `http(s)` 且 `noopener,noreferrer`；未知动作只提示「不支持的动作」。
+- park/complete/delete/cancel 不提供生成式入口，只能经原生控件 + `ConfirmDialog`。
+- `Renderer` 由 `ErrorBoundary` 包裹，崩溃或关键解析错误时回退 Markdown，不白屏。
+- prompt 注入块不含 token/secret；展示时剥离 `⟦acp:openui⟧…⟦/acp:openui⟧`。
+
+### 4.4 旧版 Vue 规则
 
 - 禁止未消毒 `v-html`；若必须，集中在 `SafeMarkdown.vue` 并经过消毒测试。
 - 不使用动态 `eval/new Function`；CSP 无 `unsafe-eval`。

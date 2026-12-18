@@ -19,8 +19,8 @@ test("FR-UI-CONN1 FR-UI-CONN4 FR-UI-OBS4 connects and shows the workspace identi
 
 test("FR-UI-CONN3 shows a problem message for a bad token", async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("token").fill("wrong-token");
-  await page.getByTestId("connect-submit").click();
+  await page.getByLabel("Bearer token").fill("wrong-token");
+  await page.getByRole("button", { name: "连接" }).click();
   await expect(page.getByText("凭据无效或已过期")).toBeVisible();
   await expect(page.getByRole("heading", { name: "总览", level: 1 })).toHaveCount(0);
 });

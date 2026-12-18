@@ -18,7 +18,7 @@
 ## 文档链
 
 ```
-00 产品简报 → 01 Swarm 参考分析 → 02 需求（FR/NFR） → 03 架构
+00 产品简报 → 01 Swarm 参考分析 → 01a 共享白板深挖 → 02 需求（FR/NFR） → 03 架构
    → 04 领域模型 → 05 接口契约（REST + MCP + 事件） → 06 安全治理
    → 07 验收追踪 → 08 路线图 → 09 风险与决策
 ```
@@ -27,6 +27,7 @@
 | --- | --- |
 | [docs/00-product-brief.md](docs/00-product-brief.md) | 问题、用户、价值、边界、成功指标 |
 | [docs/01-reference-swarm.md](docs/01-reference-swarm.md) | Google Antigravity Swarm 拆解：借用/改造/拒绝 |
+| [docs/01a-shared-board-deep-dive.md](docs/01a-shared-board-deep-dive.md) | 共享白板深挖：日志/游标/唤醒/投影/失效模式/ACP Prod 映射 |
 | [docs/02-requirements.md](docs/02-requirements.md) | 37 条 FR + 9 条 NFR，优先级/里程碑/可判定验收 |
 | [docs/03-architecture.md](docs/03-architecture.md) | MCP 注入、看板、等待/唤醒、Monitor、预算、失败恢复 |
 | [docs/04-domain-model.md](docs/04-domain-model.md) | Group/Member/Message/Cursor/Budget 状态机与存储 |

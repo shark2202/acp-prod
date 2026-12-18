@@ -43,7 +43,7 @@ WebUI 只通过经过授权的公开接口或适配器取得应用资源。宿�
 
 ```mermaid
 flowchart LR
-    B["浏览器 SPA<br/>Vue 3 + TS"]
+    B["浏览器 SPA<br/>React 19 + TS"]
     P["同源反代<br/>静态资源 + /v1 转发"]
     API["ACP Prod /v1<br/>REST"]
     SSE["ACP Prod /v1/events<br/>text/event-stream"]
@@ -64,41 +64,43 @@ flowchart LR
 ## 3. 分层与依赖规则
 
 ```text
-┌──────────────────────────────────────────────┐
-│ views/            屏幕（W-00..W-15）          │
-├──────────────────────────────────────────────┤
-│ components/       展示与交互（无 fetch）      │
-├──────────────────────────────────────────────┤
-│ stores/           领域状态、动作、选择器      │
-├──────────────────────────────────────────────┤
-│ lib/events/       reducer、投影、去重、游标   │
-│ lib/api/          端点、错误、幂等、分页      │
-│ lib/realtime/     SSE 传输、解析、重连        │
-│ lib/capabilities/ 能力登记与探测              │
-├──────────────────────────────────────────────┤
-│ lib/security/ lib/format/ lib/i18n/ types/    │
-└──────────────────────────────────────────────┘
+┌────────────────────────────────────────────────┐
+│ app/views + app/features   屏幕与特性（W-00..）  │
+│ app/{App,AppShell,router,Providers,useBootstrap}│
+├────────────────────────────────────────────────┤
+│ openui/    acpLibrary、prompt、detect、actions   │
+│            RendererBoundary（懒加载，仅会话路由）│
+├────────────────────────────────────────────────┤
+│ state/     zustand stores + dispatch（不含 JSX） │
+├────────────────────────────────────────────────┤
+│ core/      api、sse、reducer、format、storage、  │
+│            capabilities、errors、id、types       │
+├────────────────────────────────────────────────┤
+│ i18n/      zh-CN / en-US 字典、t()、locale       │
+│ styles/    layered CSS（app-base/openui/app-*）  │
+└────────────────────────────────────────────────┘
 ```
 
 依赖规则（CI 可检查）：
 
-- `views → components/stores`；`components → stores` 只读或触发 action；**组件不直接 fetch**。
-- `stores → lib/*`；`lib/*` 不 import `stores` 或 `views`。
-- `types/` 只放类型与纯函数；无副作用。
-- 任何网络调用只能经 `lib/api/client.ts` 或 `lib/realtime/connection.ts`。
-- 任何事件归并只能经 `lib/events/reducer.ts` 的纯函数。
-- 不允许全局可变单例（除 Vue app 实例与只读配置）。
+- `app/views` 只组合 `app/features` 与 `state`；`app/features` 通过 stores 读状态、经 `core/api` 写状态；**组件不直接 fetch**。
+- `state/*` 不含 JSX；事件投影集中在 `core/reducer.ts` 纯函数。
+- `openui/*` 不依赖 `app/views`；动作桥只依赖 stores 与 `core/api`。
+- `core/*` 为框架无关纯函数（`sse` 除外，使用 `AbortController`），不 import React/store/view。
+- 任何网络调用只能经 `core/api.ts` 或 `core/sse.ts`。
+- 首屏（Connect/Home）不引用 OpenUI 聊天包；`SessionView` 用 `React.lazy` 加载。
+- 仅 `state/` 持有可变单例（zustand store）；其余模块导出纯函数。
 
 ## 4. 模块清单
 
 | 模块 | 路径（目标） | 职责 | 不负责 |
 | --- | --- | --- | --- |
-| App Shell | `src/App.vue`、`src/layouts/` | 导航、三栏布局、全局横幅、命令面板 | 领域逻辑 |
-| Router | `src/router/` | 路由、深链、守卫（未连接→连接页） | 数据获取 |
-| API Client | `src/lib/api/` | fetch 封装、auth、problem+json、幂等、分页、ETag、abort | 业务状态 |
+| App Shell | `src/app/{App,AppShell,Providers,OpenUITheme}.tsx` | 导航、三栏布局、toast、错误边界、主题 | 领域逻辑 |
+| Router | `src/app/router.tsx` | 路由、深链、守卫（未连接→连接页）、`SessionView` 懒加载 | 数据获取 |
+| API Client | `src/core/api.ts` | fetch 封装、auth、problem+json、幂等、分页、ETag、abort | 业务状态 |
 | Endpoint Modules | `src/lib/api/endpoints/` | 按资源分组的类型化调用 | 组件状态 |
-| Realtime | `src/lib/realtime/` | fetch-SSE、解析、游标、退避、可见性 | 业务投影 |
-| Events | `src/lib/events/` | 信封校验、归并、去重、投影、resync | 网络 |
+| Realtime | `src/core/sse.ts` | fetch-SSE、解析、游标、退避、可见性 | 业务投影 |
+| Events | `src/core/reducer.ts` | 信封校验、归并、去重、投影、resync | 网络 |
 | Capabilities | `src/lib/capabilities/` | 端点/事件/scope/版本能力登记与探测 | UI 布局 |
 | Auth Store | `src/stores/auth.ts` | token 生命周期、whoami、登录/登出 | 表单渲染 |
 | Connection Store | `src/stores/connection.ts` | 连接状态机、健康、重连 | 业务资源 |
@@ -111,7 +113,8 @@ flowchart LR
 | UI Store | `src/stores/ui.ts` | 主题、侧栏、命令面板、toast | 领域数据 |
 | Security | `src/lib/security/` | Markdown 消毒、脱敏、存储策略 | 认证 |
 | Format | `src/lib/format/` | 时间、状态、字节、ID 缩写 | 业务判断 |
-| i18n | `src/lib/i18n/` | 文案、复数、日期 | — |
+| i18n | `src/i18n/` | zh-CN/en-US 字典、`t(key, params, locale)`、日期格式化 | — |
+| OpenUI | `src/openui/` | `acpLibrary`、prompt 生成/注入/剥离、`detectOpenUI`、动作桥、`RendererBoundary` | 业务状态 |
 
 ## 5. 启动与连接
 
@@ -412,7 +415,7 @@ type Capability = {
 | 层 | 工具 | 覆盖 |
 | --- | --- | --- |
 | 单元 | Vitest | reducer、去重、游标、problem 映射、能力、脱敏、时间 |
-| 组件 | Vitest + Vue Test Utils + Testing Library | 表单、审批卡、空/错/加载态、键盘 |
+| 组件 | Vitest + React Testing Library | 表单、审批卡、空/错/加载态、键盘 |
 | 契约 | MSW + OpenAPI/fixtures | 端点形状、错误码、分页、幂等 |
 | E2E | Playwright | 连接→会话→回合→审批→升级→重连→resync |
 | 可访问性 | axe-core（组件/E2E） | 关键屏幕无严重违规 |
@@ -490,10 +493,35 @@ webui/
 
 | 方案 | 优点 | 缺点 | 结论 |
 | --- | --- | --- | --- |
-| **Vue 3 + Vite 静态 SPA** | 与 acp-ui 同构、轻、可独立部署 | 无 SSR/SEO（不需要） | **采用** |
-| React/Next.js | 生态大 | 与参考实现不同构；SSR 对纯控制台无价值；更重 | 不采用 |
+| **React 19 + Vite 静态 SPA** | 支持 OpenUI、可独立部署 | 无 SSR/SEO（不需要） | **采用** |
+| Next.js SSR | 生态大 | 与参考实现不同构；SSR 对纯控制台无价值；更重 | 不采用 |
 | BFF（Node/Go 代持 token + cookie） | token 不进浏览器；可做 WS | 新增服务、与「API-first、无 cookie 会话」原则冲突、部署复杂 | v1 不采用；OIDC PKCE 更优先 |
 | Tauri 桌面 | 可本地 stdio | 与「独立 WebUI」目标冲突；安全面更大 | 不采用 |
 | 直连 ACP agent | 复用 acp-ui | 丢失运行时语义/审批/审计/多租户 | 明确不采用 |
 | WebSocket 主通道 | 双向、低延迟 | 浏览器无法带头；无 ticket；需运行时改动 | 仅在 G-03 关闭后作为可选适配器 |
 | 轮询 | 简单 | 注意力延迟、负载高 | 仅作为 SSE 不可用时的最后降级（不在 v1 默认） |
+
+## 18. OpenUI 集成与懒加载
+
+```text
+src/openui/
+  acpContext.tsx      AcpUiProvider / useAcpUi（动作注入）
+  acpLibrary.tsx      openuiChatLibrary.extend({ components, actions })
+  detect.ts           detectOpenUI(output, library) → { kind: "openui", lang } | { kind: "markdown", text }
+  prompt.ts           buildOpenUIInstructions / Reminder、wrap/strip/hasOpenUIPrompt、会话开关状态
+  actions.ts          createToolProvider（zod + scope）、handleGeneratedAction（白名单）
+  RendererBoundary.tsx  ErrorBoundary + Renderer + Markdown 回退
+```
+
+- **检测顺序**：对象字段 `openui`/`openui_lang`/`openuiLang` 或 `format === "openui"` →
+  ```openui / ```openui-lang 围栏 → `createParser(library.toJSONSchema(), library.root)`
+  可解析且无 root/unknown-component/missing-required/type-mismatch/excess-args 错误。
+- **回退**：未命中或 `Renderer` 抛错/关键解析错误 → `MarkDownRenderer`，显示
+  「生成式视图不可用，已回退」。
+- **prompt 注入**：首次启用完整 prompt、后续精简提醒；`⟦acp:openui⟧…⟦/acp:openui⟧`
+  包裹；展示时 `stripOpenUIPrompt` 剥离；开关按会话存 `localStorage`。
+- **动作白名单**：见 [ADR-UI-19](10-risks-decisions.md#adr-ui-19) 与
+  [ui-api-map.md](../contracts/ui-api-map.md) §5b。
+- **懒加载与预算**：`router.tsx` 用 `React.lazy` 加载 `SessionView`，OpenUI 包只在
+  会话路由下载；首屏 JS gzip 预算 350 KiB，由 `tools/check_bundle.mjs` 校验。
+- **CSS 分层**：`@layer app-base, openui, app-components;`，OpenUI 样式使用 layered 变体。

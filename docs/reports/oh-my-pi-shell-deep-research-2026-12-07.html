@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>oh-my-pi crates/shell 深度调研</title>
+<style>
+:root{
+  --bg:#0b1117;--panel:#121b24;--panel2:#0f1720;--line:#26384b;--ink:#e7eef6;
+  --muted:#94a8bb;--accent:#5cc8ff;--ok:#63d69b;--warn:#ffbd66;--danger:#ff7b7b;
+  --violet:#c0a8ff;--code:#091017;
+}
+*{box-sizing:border-box}
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1100px 500px at 15% -5%,rgba(92,200,255,.14),transparent 60%),
+    radial-gradient(900px 450px at 95% 0%,rgba(192,168,255,.10),transparent 60%),
+    var(--bg);
+  color:var(--ink);
+  font:15px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 26px 80px}
+header.hero{padding:54px 0 30px;border-bottom:1px solid var(--line)}
+.eyebrow{letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-size:12px;font-weight:700}
+h1{font-size:32px;line-height:1.25;letter-spacing:-.02em;margin:9px 0 10px}
+h1 code{font-size:.78em}
+.lede{font-size:16px;color:#cfdeed;max-width:940px;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px;color:var(--muted);font-size:12.5px}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 10px}
+.source{color:var(--muted);font-size:12.5px;margin-top:12px}
+.source a{color:var(--muted)}
+.source a:hover{color:var(--accent)}
+nav.tocbar{
+  position:sticky;top:0;z-index:5;background:rgba(11,17,23,.94);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:9px 0;display:flex;flex-wrap:wrap;gap:4px 15px;
+}
+nav.tocbar a{color:var(--muted);font-size:12.5px}
+nav.tocbar a:hover{color:var(--accent)}
+article.report{max-width:1000px;margin:0 auto;padding-top:8px}
+article.report > h1{display:none}
+h2{font-size:21px;margin:38px 0 10px;padding-top:6px;border-top:1px solid rgba(38,56,75,.55);scroll-margin-top:62px}
+h2:first-of-type{border-top:0}
+h3{font-size:16px;margin:24px 0 6px;color:#d7e6f4;scroll-margin-top:62px}
+h4{font-size:14px;margin:18px 0 5px;color:#cfe2f2}
+p{margin:7px 0;color:#c8d7e5}
+ul,ol{margin:7px 0 7px 22px;padding:0}
+li{margin:5px 0;color:#c8d7e5}
+blockquote{
+  margin:16px 0;padding:13px 17px;border-left:3px solid var(--accent);
+  background:rgba(92,200,255,.06);border-radius:0 10px 10px 0;color:#d7eaff;
+}
+blockquote p{margin:4px 0;color:#d7eaff}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{
+  background:var(--code);border:1px solid #1d2b3b;border-radius:5px;padding:1px 4px;
+  font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d8e7f5;overflow-wrap:break-word;
+}
+pre{
+  background:var(--code);border:1px solid var(--line);border-radius:10px;padding:13px;
+  overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#cfe2f2;
+  font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+pre code{background:none;border:0;padding:0;font-size:inherit;color:inherit}
+.tablewrap{
+  width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  border:1px solid var(--line);border-radius:12px;margin:14px 0;background:var(--panel2);
+}
+table{width:max-content;min-width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top;overflow-wrap:break-word}
+th{background:#0d1620;color:#cfe1f1;font-weight:650;white-space:nowrap}
+td{color:#c3d3e1}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:rgba(92,200,255,.035)}
+.swipe{display:none;color:var(--muted);font-size:12px;margin:5px 0 0}
+.callout{
+  border:1px solid rgba(92,200,255,.35);background:rgba(92,200,255,.065);
+  border-radius:13px;padding:14px 17px;margin:15px 0;color:#d7eaff;
+}
+.callout .label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:4px}
+footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+footer code{font-size:11.5px}
+@media(max-width:760px){
+  .wrap{padding:0 15px 55px}
+  header.hero{padding:34px 0 24px}
+  h1{font-size:25px}
+  nav.tocbar{padding:8px 0;gap:3px 11px}
+  nav.tocbar a{font-size:12px}
+  th,td{padding:8px 9px}
+  .tablewrap table{min-width:720px}
+}
+@media print{
+  body{background:#fff;color:#111}
+  nav.tocbar{display:none}
+  header.hero{border-bottom-color:#ccc}
+  h1,h2,h3,h4,p,li,td,th{color:#111}
+  .lede,.meta,.source,footer{color:#444}
+  .pill,.tablewrap,.callout{border-color:#ccc;background:#fff}
+  a{color:#0645ad}
+  pre,code{background:#f5f5f5;color:#111;border-color:#ddd}
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">oh-my-pi · crates/shell · deep research</div>
+    <h1>oh-my-pi <code>crates/shell</code> 深度调研</h1>
+    <p class="lede">它不是 bash 的封装，而是一个可暂停、可快照、可审批的 in-process shell 引擎。本文拆架构、验证方式、性能目标与许可证风险。</p>
+    <div class="meta"><span class="pill">2026-12-07</span><span class="pill">research only</span><span class="pill">未编译 / 未跑测试</span><span class="pill">695 行 Markdown</span></div>
+    <p class="source">源文件：<a href="oh-my-pi-shell-deep-research-2026-12-07.md">oh-my-pi-shell-deep-research-2026-12-07.md</a> · 上游：<a href="https://github.com/can1357/oh-my-pi/tree/main/crates/shell">https://github.com/can1357/oh-my-pi/tree/main/crates/shell</a></p>
+  </div>
+</header>
+<nav class="tocbar"><div class="wrap"><a href="#0">0. 结论</a><a href="#1">1. 它是什么：产品定位与时间线</a><a href="#2">2. 规模与代码地图</a><a href="#3-shell">3. 架构：一个为“可观察、可取消、可快照”而设计的 shell</a><a href="#4">4. 兼容性策略与验证</a><a href="#5">5. 性能工程：目标即契约</a><a href="#6">6. 安全模型</a><a href="#7">7. 许可证与供应链：本次调研的最大风险</a><a href="#8">8. 风险与限制清单</a><a href="#9-acp_prod-agent-runtime">9. 对 acp_prod / agent runtime 的启示</a><a href="#10">10. 附录</a><a href="#11-bash-iosandroid">11. 补充：没有 bash 的环境与 iOS/Android</a><a href="#12">12. 一句话总结</a></div></nav>
+<main class="wrap">
+  <article class="report">
+<blockquote>
+<p>状态：<strong>research only，未编译、未运行参考仓测试</strong><br>
+日期：2026-12-07<br>
+对象：<a href="https://github.com/can1357/oh-my-pi/tree/main/crates/shell">https://github.com/can1357/oh-my-pi/tree/main/crates/shell</a>（本地稀疏快照 <code>/tmp/omp-research/oh-my-pi</code>）<br>
+方法：源码阅读 + 仓库文档 + 公开 commit 元数据<br>
+证据标记：<strong>[F]</strong> 代码/文档事实（已直接读取确认）；<strong>[D]</strong> 分析、推断或建议；<strong>[?]</strong> 未验证（需要编译、运行、法务或独立基准才能定论）</p>
+</blockquote>
+<hr />
+<h2 id="0">0. 结论</h2>
+<ol>
+<li><strong>它不是“调用系统 bash 的封装”，而是一个从 parser 到 VM、builtins、job control、ZLE 全量重写的 bash 5.3 引擎，并带 zsh 5.9 方言。</strong> [F] <code>crates/shell/src/bash/mod.rs:1-35</code>、<code>crates/shell/src/bash/vm/mod.rs:86-87</code> 明确写的是 <code>BASH_VERSION = "5.3.0(1)-release"</code>；<code>src/bash/vm/zle</code> 有 5.5 万行，<code>src/bash/vm/zsh</code> 有 2.5 万行。</li>
+<li><strong>规模被严重低估：<code>crates/shell/src</code> 有 347,351 行 Rust / 477 个文件；整个 crate 534 个 <code>.rs</code> 文件。</strong> [F] 而 README 的 crate 表仍写 <code>omp-shell ~38,000</code> 行、整仓 <code>~80,000</code> 行 Rust（<code>README.md:473-484</code>）。该数字要么是旧引擎时代留下的，要么只统计了某个子集，<strong>不能用于评估维护成本</strong>。</li>
+<li><strong>真正的架构创新是“可暂停、可快照、可 fork 的 shell”。</strong> [F] 引擎是 step-driven 的协作式 VM：每个 16-byte IR op 都是 safepoint，每个 vproc 每轮最多跑 1024 op，<code>step</code> 默认预算 20k op / 2 ms；所有副作用走 <code>Host</code> seam，所有持久状态走 <code>StateStore</code> seam，所有文件操作走可 poll 的 <code>Fs</code> seam；会话在 <code>SuspendReady</code> 后可 <code>externalize</code> 完整快照、在另一个进程 <code>restore</code>，也可以从上一个命令边界的 O(1) COW 镜像 fork 出并行 shell。</li>
+<li><strong>它为 agent 场景补了一整套“执行控制面”</strong>：持久会话、逐 op 事件/trace、AST 级审批、输出最小化、进程树取消、<code>local://</code>/<code>skill://</code> 等 VFS URL、跨平台（含 Windows）进程/终端模拟。 [F] 见 <code>docs/bash-tool-runtime.md</code> 与 <code>docs/natives-shell-pty-process.md</code>。</li>
+<li><strong>代价是极高的复杂度与很新的代码基线。</strong> [F] 2026-11-03 的一次提交用自研引擎替换了 <code>brush-core</code>/<code>brush-parser</code>，单次新增 164,265 行；当前工作区版本 <code>19.4.8</code>，要求 edition 2024、Rust 1.101、nightly-2026-11-08。 [F] <code>Cargo.toml</code>、<code>rust-toolchain.toml</code>、commit <code>44711a7</code>。</li>
+<li><strong>最大风险不是性能，而是许可证/来源。</strong> [F] 代码里有大量明确措辞：<code>a port of bash's ...</code>、<code>ported from bash 5.3 ...</code>、<code>port of bash 5.3's print_cmd.c</code>（共 200+ 处 port/上游引用）。GNU bash 是 GPLv3+，而 <code>crates/shell/LICENSE</code> 与仓库根 <code>LICENSE</code> 都是 MIT；<code>crates/shell/NOTICE</code> 只覆盖 RTK 的 pytest minimizer 算法；zsh（MIT 风格）在文件头有署名，bash 没有；公开 git 历史从一次 16.4 万行的大提交开始，无法审计引擎的开发来源。<strong>如果要把代码用于分发或闭源产品，必须先做法务评估。</strong> [?]</li>
+<li><strong>安全边界必须说清：审批不是沙箱。</strong> [F] <code>docs/bash-tool-runtime.md:52-54</code> 明确写 “Pattern approval is not containment”，并指出 <code>eval</code> 工具可以绕过 <code>bash.patterns</code>。内置 coreutils 运行在 agent 进程内、以宿主权限执行；外部程序仍然 fork/exec。 [F]</li>
+<li><strong>它不需要系统 bash，但也不是任意环境可跑。</strong> [F] 引擎自身是解释器，<code>bash</code>/<code>sh</code>/<code>zsh</code> 命令和 <code>#!</code> 脚本可走 in-engine <code>SelfShell</code>；内置工具也不需要 fork/exec。但外部命令仍需要 OS 进程模型。<strong>iOS/Android 当前不是受支持目标</strong>：README 只列桌面平台，<code>sys/proc</code> 缺少 iOS/Android 实现，iOS 上 spawn 还会走 <code>fork</code>。详见 §11。</li>
+<li><strong>对 acp_prod 的建议：借架构与协议，不借代码。</strong> [D] 最值得借鉴的是三条 seam、step VM、命令边界快照/fork、AST 审批、可回退的输出最小化、benchmark 目标即契约；最不值得照搬的是 30 万行级全量重写、把 shell 放进 agent 进程却没有 OS 隔离、以及在许可证未澄清前 vendoring。</li>
+</ol>
+<hr />
+<h2 id="1">1. 它是什么：产品定位与时间线</h2>
+<h3 id="11-omp">1.1 omp 的产品叙事</h3>
+<p>oh-my-pi（命令名 <code>omp</code>）是一个 “coding agent with the IDE wired in”，由 Stencil Labs 维护，fork 自 Pi（<code>badlogic/pi-mono</code>）。 [F] <code>README.md:6,26</code>。</p>
+<p>它的 bash 工具不是“起一个 <code>/bin/bash -c</code>”，而是把 shell 编进 N-API 原生插件，由 agent 进程直接驱动。README 的卖点写得很直接：</p>
+<blockquote>
+<p>“The bash is our own bash 5.3 engine — with sessions that survive across calls, and 58 command-line utilities (ls, sed, sort, xargs, even jq) ported into the builtins crate and run in-process, zero fork/exec.” [F] <code>README.md:219</code></p>
+</blockquote>
+<p>这句话包含三个关键承诺：</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>承诺</th>
+<th>代码事实</th>
+<th>评价</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>持久会话</td>
+<td><code>Session</code> 由 tokio task 驱动，状态跨命令保留</td>
+<td>[F] 属实，见 §3.6</td>
+</tr>
+<tr>
+<td>58 个命令行工具、零 fork/exec</td>
+<td><code>omp-builtins</code> extras 表实际有 99 个条目（92 utility + 7 process，含别名/平台限定），README 另处写 67 个 utility</td>
+<td>[F] 数量口径不一致，但“内置工具不 fork”属实</td>
+</tr>
+<tr>
+<td>同一二进制跨 macOS/Linux/Windows</td>
+<td><code>crates/shell</code> 有 <code>sys/windows</code>、ConPTY、cmd 方言路由</td>
+<td>[F] 代码存在；Windows 语义是模拟，不等于原生 POSIX</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="12-brush">1.2 时间线：从 brush 到自研引擎</h3>
+<p>公开 commit 元数据给出了一个重要背景：</p>
+<ul>
+<li><strong>2026-02-01</strong>：<code>feat(shell): migrated shell execution to native brush-core bindings with streaming support</code> —— 当时用 vendored <code>brush-core</code>/<code>brush-parser</code>（Rust 的 bash 兼容实现）做 shell。</li>
+<li><strong>2026-11-03</strong>：<code>feat(shell): replaced brush with pi's own bash engine in pi-shell</code> —— 单次提交新增 <strong>164,265</strong> 行、删除 81,782 行，涉及 300 个文件；提交说明写 “Merged a bash 5.3 engine, its OS host, the pi-vfs host, sessions and tools into pi-shell”。 [F] commit <code>44711a78c1bea7905bd6e4fe83f440c7849e1ae5</code></li>
+<li><strong>2026-11-18</strong>：crate 从 <code>pi-*</code> 重命名为 <code>omp-*</code>，引擎路径变为 <code>crates/shell/src/bash</code>。 [F] commit 历史</li>
+<li><strong>2026-12-07</strong>：仓库约 40,655 stars；<code>main</code> 仍在按小时合入 shell 修复。 [F] GitHub API 快照</li>
+</ul>
+<p>这意味着：<strong>当前这套 34.7 万行引擎的公开历史只有约五周</strong>，且以一次巨型提交出现。对一个以“行为兼容 GNU bash”为目标的实现，这是评估来源与维护风险时最重要的上下文之一。</p>
+<p>为什么要换掉 brush？[D] 从替换后集中出现的模块看，自研引擎换来了 brush 这类通用 shell 难以提供的控制面：step/safepoint（可暂停/取消）、命令边界快照/fork、逐 op 事件与 trace、<code>omp-vfs</code> 文件系统 seam、zsh 5.9 方言、Windows 进程/终端模拟。brush 更接近“可嵌入的 bash 兼容 shell”，而 omp 要的是“agent 可完全掌控执行过程的 shell runtime”。这是推断，不是项目公开声明的动机。</p>
+<hr />
+<h2 id="2">2. 规模与代码地图</h2>
+<h3 id="21">2.1 总量</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align: right;">数值</th>
+<th>来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crates/shell/src</code> 原始行数</td>
+<td style="text-align: right;">347,351</td>
+<td><code>find src -name '*.rs' \| xargs wc -l</code></td>
+</tr>
+<tr>
+<td><code>crates/shell/src</code> 非空且非 <code>//</code> 行</td>
+<td style="text-align: right;">285,037</td>
+<td><code>awk 'NF &amp;&amp; $1 !~ /^\/\//'</code></td>
+</tr>
+<tr>
+<td><code>crates/shell/src</code> Rust 文件</td>
+<td style="text-align: right;">477</td>
+<td><code>find src -name '*.rs'</code></td>
+</tr>
+<tr>
+<td>crate 全部 <code>.rs</code> 文件</td>
+<td style="text-align: right;">534</td>
+<td>含 tests/benches</td>
+</tr>
+<tr>
+<td><code>#[test]</code> 函数（src）</td>
+<td style="text-align: right;">2,464</td>
+<td><code>grep -rn '#\[test\]' src</code></td>
+</tr>
+<tr>
+<td><code>#[test]</code> 函数（tests/）</td>
+<td style="text-align: right;">486</td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code>#[tokio::test]</code> 函数</td>
+<td style="text-align: right;">440</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>testkit 语义套件</td>
+<td style="text-align: right;">66</td>
+<td><code>ls src/testkit/suites</code></td>
+</tr>
+<tr>
+<td>引用 <code>bash 5.3.20</code> golden 的位置</td>
+<td style="text-align: right;">107</td>
+<td><code>grep -rn 'bash 5\.3\.20' src</code></td>
+</tr>
+<tr>
+<td>引用 bash/zsh 上游 port 的位置</td>
+<td style="text-align: right;">202</td>
+<td><code>grep -rn -iE 'port of bash\|ported from bash\|port of zsh\|ported from zsh'</code></td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>口径提醒</strong>：README 的 <code>38,000</code> 与实测 <code>347,351</code> 相差约 9 倍。即便只看“代码行”（去空行、去行首注释）也有 285,037 行。<strong>[F]</strong> 因此本文后续所有成本判断都以实测为准。</p>
+</blockquote>
+<h3 id="22">2.2 子系统地图</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>子系统</th>
+<th>路径</th>
+<th style="text-align: right;">行数（约）</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>语法</td>
+<td><code>src/bash/syntax</code></td>
+<td style="text-align: right;">25,417</td>
+<td>bash 5.3 词法/增量 parser/AST/打印/JSON；<code>no_std + alloc</code>，可编到 wasm</td>
+</tr>
+<tr>
+<td>中端 IR</td>
+<td><code>src/bash/ir</code></td>
+<td style="text-align: right;">4,367</td>
+<td>AST → 扁平 16-byte op 数组 + side tables；unit 缓存、延迟 lowering</td>
+</tr>
+<tr>
+<td>VM 核心</td>
+<td><code>src/bash/vm</code> 顶层文件（不含 builtins/zle/zsh）</td>
+<td style="text-align: right;">38,131</td>
+<td>执行、展开、重定向、状态、作业控制、算术、探测、xtrace</td>
+</tr>
+<tr>
+<td>bash builtins</td>
+<td><code>src/bash/vm/builtins</code></td>
+<td style="text-align: right;">56,503</td>
+<td>bash 内建命令、<code>help</code> 文档表、zsh 模块内建</td>
+</tr>
+<tr>
+<td>ZLE / 补全</td>
+<td><code>src/bash/vm/zle</code></td>
+<td style="text-align: right;">55,572</td>
+<td>zsh 行编辑器、keymap、compsys、menu selection、vared</td>
+</tr>
+<tr>
+<td>zsh 方言</td>
+<td><code>src/bash/vm/zsh</code></td>
+<td style="text-align: right;">25,209</td>
+<td>zsh 参数/算术/glob/条件/文本/terminfo</td>
+</tr>
+<tr>
+<td>模式匹配</td>
+<td><code>src/bash/pattern</code></td>
+<td style="text-align: right;">9,100</td>
+<td>ERE、bash glob、zsh pattern、<code>(e:...)</code> glob qualifiers</td>
+</tr>
+<tr>
+<td>事件 / trace</td>
+<td><code>src/bash/trace</code></td>
+<td style="text-align: right;">11,856</td>
+<td>事件折叠、RunTrace、Raw/Pseudo 可视化、增量渲染</td>
+</tr>
+<tr>
+<td>输出最小化</td>
+<td><code>src/minimizer</code></td>
+<td style="text-align: right;">30,337</td>
+<td>23 个 Rust filter 模块 + 67 个 TOML pipeline；命令结构分析</td>
+</tr>
+<tr>
+<td>OS 层</td>
+<td><code>src/sys</code></td>
+<td style="text-align: right;">20,056</td>
+<td>spawn、进程表、信号、终端、socket、locale、seccomp、Windows</td>
+</tr>
+<tr>
+<td>会话</td>
+<td><code>src/session.rs</code> + <code>src/shell.rs</code> + <code>src/host.rs</code></td>
+<td style="text-align: right;">5,799</td>
+<td>持久 session、PiHost、fork/adopt、广播/取消</td>
+</tr>
+<tr>
+<td>工具 callout</td>
+<td><code>src/tools</code></td>
+<td style="text-align: right;">3,623</td>
+<td><code>timeout</code>、<code>nohup</code>、<code>time</code>、<code>git</code>、<code>urlmap</code>、spawn 日志</td>
+</tr>
+<tr>
+<td>VFS</td>
+<td><code>src/vfs.rs</code> + <code>src/mounts.rs</code></td>
+<td style="text-align: right;">~2,000</td>
+<td><code>omp-vfs</code> 之上的可 poll 文件系统；native/provider 路由</td>
+</tr>
+<tr>
+<td>审批</td>
+<td><code>src/approval.rs</code></td>
+<td style="text-align: right;">1,500+</td>
+<td>用同一 bash/zsh parser 做结构化审批分析</td>
+</tr>
+<tr>
+<td>测试/基准</td>
+<td><code>tests/</code>、<code>benches/</code>、<code>src/testkit</code></td>
+<td style="text-align: right;">15,763 + 1,574 + …</td>
+<td>差分、PTY、故障注入、golden、benchmark</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="23">2.3 依赖与构建</h3>
+<p><code>crates/shell/Cargo.toml</code> 的关键依赖：<code>tokio</code>、<code>tokio-util</code>、<code>flume</code>、<code>parking_lot</code>、<code>bstr</code>、<code>bytes</code>、<code>hashbrown</code>、<code>pcre2-sys</code>、<code>omp-builtins</code>、<code>omp-vcs</code>、<code>omp-vfs</code>、<code>postcard</code>、<code>jiff</code>、<code>libm</code>、<code>xutf</code>、<code>xxhash-rust</code>。 [F]</p>
+<ul>
+<li>工作区 <code>version = "19.4.8"</code>、<code>edition = "2024"</code>、<code>rust-version = "1.101"</code>。 [F] <code>Cargo.toml:30-32</code></li>
+<li>工具链是 <code>nightly-2026-11-08</code>。 [F] <code>rust-toolchain.toml</code></li>
+<li>release 使用 <code>lto = "fat"</code>、<code>codegen-units = 1</code>、<code>strip = true</code>、<code>panic = "unwind"</code>。 [F] <code>Cargo.toml</code></li>
+<li>构建同时支持 Cargo 与 Bazel；Bazel 测试目标是 <code>rust_test</code>，依赖 <code>//crates/builtins</code>、<code>//crates/vfs</code>、<code>//crates/vcs</code>。 [F] <code>BUILD.bazel</code></li>
+</ul>
+<hr />
+<h2 id="3-shell">3. 架构：一个为“可观察、可取消、可快照”而设计的 shell</h2>
+<h3 id="31">3.1 分层</h3>
+<p><code>crates/shell/src/lib.rs:1-26</code> 自己给出了分层：</p>
+<pre><code class="language-text">bash      —— bash 5.3 引擎（syntax / pattern / IR / VM）+ zsh 方言
+sys       —— OS 侧的 Host 零件：spawn、进程组、std::fs、readiness、parking
+vfs       —— 引擎文件系统（VfsFs，over omp-vfs）
+host      —— PiHost，pi 自己的 Host 实现
+session   —— 持久 shell，由调用方 runtime 上的一个 task 驱动
+commands  —— 一次 run 内的 host session commands
+tools     —— timeout / nohup / git / time / urlmap 等 host callout
+extras    —— omp-builtins 的 in-process utilities 作为引擎命令
+git       —— git guard / in-process worktree 层
+</code></pre>
+<p>再往上，<code>Shell</code> / <code>execute_shell</code> / <code>execute_shell_streams</code> / <code>minimizer</code> / <code>taps</code> / <code>cancel</code> / <code>proctree</code> 是 <code>omp-natives</code> 使用的 API。 [F] <code>lib.rs:18-26</code></p>
+<h3 id="32-syntax-ir-vm">3.2 编译流水线：syntax → IR → VM</h3>
+<h4 id="syntax-no_std-parser">syntax：无依赖的 <code>no_std</code> parser</h4>
+<ul>
+<li>模块文档明确：bash 5.3 的 lexer、增量 parser、语法树、printer、JSON export；<code>no_std + alloc</code>，可编到 <code>wasm32-unknown-unknown</code>；<strong>不含 <code>unsafe</code></strong>。 [F] <code>src/bash/syntax/mod.rs:1-23</code>、<code>:45</code> <code>#![forbid(unsafe_code)]</code></li>
+<li>Node id 规则是 <strong>preorder</strong>：一个 <code>CompleteCommand</code> 内，先 and-or list，再 pipeline，再 command/assignment/word；word 的 id 先于其内部嵌套。客户端用同一份字节、同一组 <code>Features</code>、同一组 alias 替换重新 parse，就能得到与引擎事件里一致的 <code>NodeId</code>。 [F] <code>syntax/mod.rs:14-21</code></li>
+<li><code>Features</code> 是解析期开关：<code>extglob</code>、<code>posix</code>、<code>zsh</code>、<code>ZSH_*</code> 方言位、<code>DOUBLE_BYTE</code>/<code>GB18030</code>/<code>SHIFT_JIS</code> 等编码位。 [F] <code>syntax/features.rs:1-100</code></li>
+<li>注意：这不是“从零写一个简化 shell”，而是把 bash 5.3 的 <code>parse.y</code> 语法用递归下降重写：<code>syntax/parser/grammar.rs:1</code> 直接写 “The bash 5.3 grammar (<code>parse.y</code>) as recursive descent over the lexer”；<code>lex.rs:1</code> 写 “a port of bash's <code>read_token</code> ...”。 [F]</li>
+</ul>
+<h4 id="ir16-byte-op-side-table">IR：16-byte op + side table</h4>
+<p><code>src/bash/ir/mod.rs</code> 的规格说明是理解性能与可恢复性的关键：</p>
+<ul>
+<li>每个 top-level command（以及 function body、<code>eval</code> 字符串、source 的命令、运行期解析的文本）对应一个 <code>Unit</code>。</li>
+<li>Unit 是<strong>扁平 op 数组 + side table</strong>；控制流和 dispatch 是 op，word 仍保持结构化，由展开引擎求值。</li>
+<li>每个 op 恰好 <strong>16 bytes</strong>：<code>code u8</code>、<code>flags u8</code>、<code>ev u16</code>、<code>a u32</code>、<code>b u32</code>、<code>node u32</code>。</li>
+<li><code>ev</code> 是该 op 可能发出的事件 <code>EventKind</code> 位图；dispatch 循环只需与 shell 的 mask 做一次 AND。</li>
+<li><code>node</code> 是 AST node id，是 trace/可视化的锚点。</li>
+<li>每个 op 都是 safepoint；VM 在 dispatch 前读一次 control word。</li>
+<li><code>IR_VERSION = 17</code>，每次新增 op 都要 bump；restore 时版本不匹配直接拒绝。 [F] <code>ir/mod.rs:4-69</code>、<code>:99</code></li>
+</ul>
+<p>这是一个很“编译器后端”的设计：<strong>用 op 密度换解释开销，用 safepoint 换可取消性，用 AST node id 换可观测性</strong>。</p>
+<h4 id="engine-unit">Engine：内容寻址的 unit 缓存</h4>
+<p><code>Engine</code> 是进程级共享对象，<code>Send + Sync</code>，每个 <code>Shell</code> 持一个 <code>Arc</code>：</p>
+<ul>
+<li>unit 缓存 32 MiB（<code>unit_cache_bytes</code>），按内容地址（BLAKE3）索引；命中直接复用，不重复 lower。</li>
+<li>运行期文本（here-doc、算术、compound array）另有缓存，超过 4096 条直接清空。</li>
+<li>算术表达式、shell pattern、zsh pattern 各有独立缓存。</li>
+<li><code>Engine::build_id()</code> = BLAKE3(package version + IR_VERSION + FRAMES_VERSION)，跨进程 restore 时校验。 [F] <code>engine.rs:29-67</code>、<code>:150-156</code>、<code>:207-227</code>、<code>:230-331</code></li>
+</ul>
+<h4 id="lowering">延迟 lowering</h4>
+<p>bash 的函数体在定义时不必全部 lower；<code>Unit</code> 可以保留已验证源码或序列化的 alias-expanded 语法，首次调用时才 lower。<code>obash --ir</code> 才会强制全部 eager lower。 [F] <code>ir/mod.rs:8-20</code></p>
+<p>这直接服务于 agent 场景：一个 session 可能定义很多函数，但一次命令只调用其中少数；延迟 lowering 把编译成本摊到实际执行。</p>
+<h3 id="33-vm-safepoint">3.3 VM：协作式虚拟进程与 safepoint</h3>
+<p><code>src/bash/vm/mod.rs:1-6</code> 的一句话概括：</p>
+<blockquote>
+<p><code>Shell::step</code> 以 round-robin 运行 ready 的 virtual processes，每个每轮最多 1024 op；当脚本完成、需要 host callout、所有 vproc 阻塞、control word 要求 pause/suspend、或 <code>Budget</code> 用尽时返回。每次 op dispatch 都是 safepoint。</p>
+</blockquote>
+<p>关键机制：</p>
+<ul>
+<li><strong>vproc（virtual process）是 green thread</strong>：subshell、pipeline stage、background job、command/process substitution、coprocess、引擎内嵌套 <code>bash</code>/<code>sh</code> 都是 vproc。 [F] <code>docs/natives-shell-pty-process.md:68-70</code></li>
+<li><strong>Scheduler</strong>：每轮 <code>SLICE = 1024</code> op（<code>vm/mod.rs:84</code>）；<code>Shell::step</code> 返回 <code>Step</code>：</li>
+<li><code>Done { run, status }</code></li>
+<li><code>Call { id, call }</code> —— host callout，主机用 <code>Shell::complete</code> 回答</li>
+<li><code>Blocked</code> —— 所有 vproc 都在等（pipe/callout/task/external/pending fs）</li>
+<li><code>Paused</code> / <code>SuspendReady</code> / <code>Yield</code> / <code>Idle</code>
+  [F] <code>vm/mod.rs:303-349</code></li>
+<li><strong>Budget</strong>：默认 20,000 op 或 2 ms（<code>vm/mod.rs:303-314</code>），给宿主一个“每次 step 不许占用太久”的契约。</li>
+<li><strong>control word</strong>：<code>ControlHandle</code> 的 pause/cancel/signal/suspend 请求写在 control word；dispatch 循环每个 op 读一次（relaxed load），这是可取消性的核心。<code>no-safepoint-check</code> feature 可以编译掉这次检查，专门用于测量开销。 [F] <code>vm/exec.rs</code> 的 dispatch 注释、<code>Cargo.toml:20-22</code></li>
+<li><strong>绝不阻塞线程</strong>：Host 的 <code>spawn</code> 返回 <code>SpawnFuture</code>；<code>Task::poll</code>、<code>ExtProc::poll_wait</code> 都不许阻塞；<code>Fs</code> 返回 <code>FsPoll::Ready|Pending</code>，Pending 时 vproc 以 <code>WaitKey::Fs</code> park。 [F] <code>bash/host.rs:1-12</code>、<code>bash/fs.rs:1-12</code></li>
+</ul>
+<p>这解释了为什么它能在 agent 的 async runtime 里跑：<strong>shell 本身是一个可被 poll 的状态机，而不是一个阻塞的 <code>waitpid</code> 循环</strong>。</p>
+<h3 id="34-seamhost-statestore-fs">3.4 三条 seam：Host / StateStore / Fs</h3>
+<p>这是整个 crate 最值得复用的设计。</p>
+<h4 id="1-host">(1) Host：所有副作用的唯一出口</h4>
+<p><code>Host</code> trait 有 <strong>37 个方法</strong>（<code>bash/host.rs</code>），覆盖：</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th>方法（示例）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>命令解析/启动</td>
+<td><code>resolve</code>、<code>start</code>、<code>fallback</code>、<code>restore_task</code>、<code>spawn</code></td>
+</tr>
+<tr>
+<td>进程/信号</td>
+<td><code>signal_process</code>、<code>ignored_signals</code>、<code>set_signal_trap</code>、<code>forget_ignored</code></td>
+</tr>
+<tr>
+<td>文件/标准流</td>
+<td><code>fs</code>、<code>stdio</code>、<code>inherited_fds</code></td>
+</tr>
+<tr>
+<td>时间/随机/身份</td>
+<td><code>now_ns</code>、<code>timer</code>、<code>wall</code>、<code>random</code>、<code>shell_pid</code>、<code>ppid</code>、<code>user</code>、<code>hostname</code></td>
+</tr>
+<tr>
+<td>终端</td>
+<td><code>tty</code>、<code>terminal</code></td>
+</tr>
+<tr>
+<td>系统信息</td>
+<td><code>umask</code>、<code>uname</code>、<code>tz_offset</code>、<code>cpu_times</code>、<code>rlimit</code>、<code>logins</code></td>
+</tr>
+<tr>
+<td>网络</td>
+<td><code>sockets</code></td>
+</tr>
+<tr>
+<td>事件/镜像</td>
+<td><code>pipe_tap</code>、<code>event</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>线程规则写得很硬：<code>resolve</code>、<code>start</code>、<code>restore_task</code> 必须同步且只能做 registry lookup；<code>spawn</code> 返回 future；任何可能触达远程路径的操作都必须走 <code>Fs</code>/<code>File</code>/future。 [F] <code>bash/host.rs:1-12</code></p>
+<p>这带来的直接好处：<code>obash</code>、<code>FakeHost</code>（测试）、<code>PiHost</code>（agent）可以共享同一个引擎，只是换 Host 实现。测试不需要起真实进程，也不需要真实文件系统。</p>
+<h4 id="2-statestorestore">(2) StateStore：store 就是状态本身</h4>
+<p><code>bash/store.rs</code> 的第一句话是设计原则：</p>
+<blockquote>
+<p><strong>The store is the state, not a copy of it.</strong> 每张表在 store 里始终是权威的；引擎不保留 store 数据的副本，每次修改都通过 <code>StateStore::apply</code> 写穿。</p>
+</blockquote>
+<p>记录包括：全局变量（含 attributes/export）、root shell 的 function-local scopes、函数、alias、options、traps、jobs、child processes、directory stack、<code>hash</code> 条目、cwd/umask/<code>$?</code>/<code>$!</code>/<code>PIPESTATUS</code>/位置参数/计数器等。 [F] <code>store.rs:1-24</code></p>
+<p>两个关键约束：</p>
+<ul>
+<li><strong>一个 store 只能放一个 shell</strong>；key 不带 shell id。</li>
+<li>引擎只在 <code>create</code>、<code>restore</code>、<code>step</code>、<code>complete</code>、<code>api</code>、<code>externalize</code> 里调用 store；store 调用期间不跑用户 JS。</li>
+<li>store 可以缓存读取结果，但<strong>任何不是引擎做的写入都必须 bump <code>epoch</code></strong>；引擎在每个入口比较 epoch，变了就丢掉派生状态（option bits、locale、cwd）。 [F] <code>store.rs:14-28</code></li>
+</ul>
+<p><code>MemStore</code> 是参考实现：<code>O(1)</code> clone（COW <code>Image</code>），lookup 借 key 不分配，<code>Change::SetScalar</code> 复用缓冲区；<code>to_bytes</code> 用于故障注入时“模拟进程崩溃后从字节恢复”。 [F] <code>mem_store.rs:1-15</code></p>
+<p>还有一个 <code>store_conformance</code> 套件：定义任何 <code>StateStore</code> 必须满足的行为，并用 <code>MemStore</code> 跑一遍；shell case 用 <code>ONE_OP</code> budget 逐步驱动，验证“每次 op 之后 store 立即可见”“host 在两步之间写 store，下一次 op 能看到”“任意两个 top-level command 之间拷贝 store，能恢复出行为一致的新 shell”。 [F] <code>src/testkit/conformance.rs:1-60</code></p>
+<p>这是很强的契约设计：<strong>状态层的正确性可以被独立验证</strong>，而不是埋在 VM 里。</p>
+<h4 id="3-fs-poll">(3) Fs：可 poll 的文件系统</h4>
+<p><code>bash/fs.rs:1-12</code>：</p>
+<blockquote>
+<p>每个文件操作返回 <code>FsPoll</code>：<code>Ready</code>（内存/缓存/本地 syscall）或 <code>Pending</code> + <code>FsPending</code> future。引擎从不期望同步答案；Pending 时 vproc 以 <code>WaitKey::Fs</code> park，继续跑其他 vproc。<code>Fs</code>/<code>FsPending</code>/<code>DirIter</code>/<code>File</code> 的任何方法都不得阻塞调用线程。</p>
+</blockquote>
+<p><code>VfsFs</code> 在 <code>omp-vfs</code> 之上做路由：</p>
+<ul>
+<li><strong>native-local 路径</strong> → <code>StdFs</code>：本地文件、FIFO、设备、终端，行为与 <code>obash</code> 一致；<code>Ready</code> 来自本地 syscall，FIFO open/pipe readiness/OS handle 继承都按原生方式。</li>
+<li><strong>provider 路径</strong>（URL、descriptor overlay）→ <code>omp_vfs::Fs</code> 作为 tokio task 跑，返回 <code>Pending</code>；drop pending 会 abort task。</li>
+<li>stat 映射有明确规则：<code>uid/gid</code> 取进程 effective id，<code>dev = u64::MAX</code>、<code>ino = hash(path)</code> 合成身份，<code>nlink = 1</code>，缺失时间按规则补齐。</li>
+<li>写 provider 文件每次最多 1 MiB；drop 会 abort in-flight read，write/flush 在后台完成。</li>
+<li>命名的临时节点/<code>mkfifo_or_temp</code> 总是落在 host（<code>StdFs</code>）。</li>
+<li>native-local 路径的写/删/改名/link 会通过 <code>omp_vfs::ChangeSink</code> 上报；重定向文件在最后一个 duplicate 关闭时比较前后内容。 [F] <code>vfs.rs:1-75</code></li>
+</ul>
+<p>这使 <code>local://</code>、<code>skill://</code>、<code>attachment://</code> 等 URL 能作为 shell 路径参与重定向、glob、<code>cd</code>，而外部程序只看到它们 alias 的宿主文件。 [F] <code>docs/bash-tool-runtime.md:36</code></p>
+<h3 id="35">3.5 进程、信号与作业控制</h3>
+<ul>
+<li><strong>虚拟 PID</strong>：<code>Vpid::BASE = 2^30</code>，避免看起来像 OS pid；<code>$BASHPID</code> 是 vpid；纯外部程序的 background job 用 OS pid 作为 <code>$!</code>/<code>jobs -l</code>。 [F] <code>ids.rs</code>、<code>vm/proc.rs</code></li>
+<li><strong>虚拟信号总线</strong>：<code>kill</code>、cancel、job control 在引擎内投递信号，不经过 OS；外部程序通过 <code>ExtProc::signal</code> 收真实信号；任意宿主进程只能通过 <code>Host::signal_process</code>。 [F] <code>signal.rs:1-12</code></li>
+<li><strong>外部程序</strong>：在 <code>PiHost</code>（agent 宿主）里，Unix 上每个 external 默认 <code>Detach</code>（自己的 session + process group），这样 cancel 能打到整棵树，且碰不到 agent 的终端/进程组；<code>posix_spawn</code> 优先，无法表达时走 fork + <code>pre_exec</code>（umask、额外 fd、signal disposition、setsid）；需要子进程自己打开 FIFO 重定向时走 bare fork。 [F] <code>host.rs:1-10</code>、<code>sys/spawn/unix.rs:1-20</code></li>
+<li><strong>Job control</strong>：zsh 5.9 <code>jobs.c</code>/<code>exec.c</code>/<code>init.c</code> 的移植；process group、terminal handoff、stop/continue、job notice；bash 的 <code>jobs.c</code> 在方言不同处作为参照。 [F] <code>vm/jobctl.rs:1-10</code></li>
+<li><strong>Windows</strong>：没有 POSIX process group/terminal foreground，用 console process group 模拟；<code>fg</code> 把下一次 Ctrl-C 作为 <code>CTRL_BREAK_EVENT</code> 转发；Ctrl-Z 不挂起前台程序。 [F] <code>docs/natives-shell-pty-process.md:109</code></li>
+</ul>
+<h3 id="36-session">3.6 持久会话：Session</h3>
+<p><code>session.rs:1-62</code> 是理解 agent 体验的关键：</p>
+<ul>
+<li><strong>线程模型</strong>：引擎是 step-driven 同步的；<code>Session</code> 把 shell、<code>MemStore</code>、<code>PiHost</code> 交给调用方 runtime 上的一个 driver task。driver 反复 <code>step</code>；当所有 vproc 等待时，driver 挂在引擎 waker、wake bell（请求/取消/tool 完成）和下一个 tool deadline 上。<strong>不阻塞任何线程</strong>；current-thread runtime 也能同时驱动 provider future、spawn、output pump。</li>
+<li><strong>状态</strong>：变量、函数、alias、options、traps、cwd 都在 store 和 root vproc；每条命令都在 root（<code>VprocSel::Root</code>）上跑，因此跨命令持久。</li>
+<li><strong>每条命令的 stdio</strong>：每条命令有自己的标准流，即使上一条用 <code>exec</code> 重定向过；更高编号的 fd 会保留；标准流的 duplicate 跟随当前命令。</li>
+<li><strong><code>exit</code> / <code>set -e</code></strong>：root run 等价于 <code>bash -c</code>；<code>exit N</code> 或 <code>set -e</code> 结束本次 run、在 run 边界跑 <code>EXIT</code> trap，但<strong>shell 仍然可用，状态保留</strong>（pi 的 <code>exit_and_errexit_keep_session_state</code>）。</li>
+<li><strong>取消</strong>：先 <code>TERM</code>（跑 signal trap、外部程序收 TERM、状态 143），1 秒后 <code>KILL</code>（无 trap、状态 137）；spawner 在后台对进程组补 TERM/KILL；<code>nohup</code> 启动的树是 detached，cancel 不碰它；关闭 session 会结束 background jobs。</li>
+<li><strong>Subshell jobs</strong>：与 bash 不同，subshell 里跑引擎内工作的 background job 会随 subshell 退出而结束（<code>EngineConfig::end_orphan_jobs</code>）；纯外部程序仍按 bash 作为 orphan 继续跑。 [F] <code>session.rs:52-56</code></li>
+<li><strong>Tools</strong>：<code>timeout</code>、<code>nohup</code>、<code>git</code>（在 <code>PI_SMART_GIT</code>/<code>PI_GIT_GUARD</code> 下）是 host callout；driver 把它们交给 <code>ToolCalls</code>，在每一轮 poll，并按最近 deadline park。 [F] <code>session.rs:58-62</code></li>
+</ul>
+<p>常量：<code>TERM_GRACE = 1s</code>、<code>KILL_WAIT = 5s</code>、<code>MAX_PARK = 1s</code>、<code>SETTLE_STEPS = 4</code>（约 8 ms）。 [F] <code>session.rs:95-103</code>、<code>host.rs:48-49</code></p>
+<h3 id="37-fork-snapshot-restoreshell">3.7 fork / snapshot / restore：shell 的“进程快照”</h3>
+<p>这是整个 crate 最有野心的部分。</p>
+<h4 id="o1-fork">O(1) fork</h4>
+<ul>
+<li><code>Image</code> 是一个 vproc fork 时复制的那份状态：全局变量、函数、alias、options、traps、directory stack、<code>hash</code> 等。 [F] <code>image.rs:1-10</code></li>
+<li><code>CowMap</code> 是持久化 hash map：<code>2^bits</code> 个 shard，每个 shard 和 entry 都在 <code>Arc</code> 后面；写时只复制“与另一个 clone 共享的路径”（shard list、shard、entry）；clone 是 O(1)，lookup 比普通 hashbrown 多两次指针跳转。 [F] <code>cow_map.rs:1-12</code></li>
+<li>因此 <code>( : )</code>、<code>x=$(:)</code>、pipeline stage、background job 的 fork 不复制父状态；benchmark 目标是大 state 相对小 state 的 fork 成本 <strong>≤ 1.5×</strong>。 [F] <code>benches/fork.rs:1-22, 50-54</code></li>
+</ul>
+<h4 id="_1">会话快照与恢复</h4>
+<ul>
+<li><code>StateStore::snapshot</code> 是 O(1)；<code>MemStore</code> 的 clone 共享记录直到写入。 [F] <code>mem_store.rs:1-8</code></li>
+<li><code>Session::latest_image</code> 在每条命令边界发布一份 root 状态副本；<code>Session::restore</code> 从这份副本启动第二个 session，而第一个 session 继续跑当前命令。 [F] <code>session.rs:28-32</code></li>
+<li><code>Shell::externalize</code> 额外保存<strong>只有引擎才有的执行位置</strong>：frames、部分 word、staged op、fd 表（含内存 pipe 内容）、forked vproc 的 image/scope、pending call、signal、scheduler，以及 live frame 需要的 unit blob。 [F] <code>snapshot.rs:1-20</code></li>
+<li><strong>快照完整性的条件</strong>（<code>snapshot.rs:20-45</code>）：
+  1. 每个 vproc 在 op 边界或 staged op 的 stage 边界；
+  2. 没有 mutating FS op 在飞（create/truncate/append/exclusive open、<code>mkfifo_or_temp</code>）；
+  3. pending 的幂等 FS op 已被 drop 并记录，恢复后重发。</li>
+<li><strong>丢失语义</strong>：<code>ExternalizeReport::lost</code> 列出在飞的外部进程、checkpoint 返回 <code>None</code> 的 task、无法重新获取的 host fd；恢复后 waiter 看到 137 和 <code>Lost</code> 事件，lost fd 读 EOF、写 “Bad file descriptor”。 [F] <code>snapshot.rs:47-55</code></li>
+<li><code>SuspendReady</code> 只返回一次；<code>FRAMES_VERSION = 32</code>、<code>build_id</code> 不匹配则拒绝 restore。 [F] <code>vm/mod.rs:341-344</code>、<code>frames.rs:61</code>、<code>engine.rs:150-156</code></li>
+</ul>
+<h4 id="shellfork-adopt"><code>Shell::fork</code> / <code>adopt</code></h4>
+<ul>
+<li><code>Shell::fork()</code>：新 shell 从当前 session 的<strong>上一个命令边界</strong>状态启动（如果命令正在跑，就是该命令启动时的状态）；不等正在跑的命令；fork 里的修改留在 fork，直到 <code>adopt</code> 带回。 [F] <code>shell.rs:376-400</code></li>
+<li><code>Shell::adopt(fork)</code>：把 fork 结束时的变量/函数/alias/options/traps 带回原 session；两边都改的 key，<strong>最后结束的命令赢</strong>。 [F] <code>shell.rs:402-421</code></li>
+<li>这正是 agent 并发调用 bash 的实现基础：同一 session 一次只跑一条命令；并发调用改用 fork；结束后 adopt 合并状态。 [F] <code>docs/bash-tool-runtime.md:164-184</code></li>
+</ul>
+<h3 id="38-trace">3.8 事件、trace 与可视化</h3>
+<ul>
+<li>事件在每个 safepoint 同步发出，经 <code>Host::event</code>；mask 关闭的 kind 只花一个 AND、不分配。每个事件带 <code>RunId</code>；node 事件带 <code>NodeRef</code> 和 <code>SpanRef</code>，指向之前 <code>UnitCompiled</code> 事件宣布的 unit；<code>UnitCompiled</code> 携带 node table，observer 不必重新 parse。 [F] <code>event.rs:1-12</code></li>
+<li><code>EventKind</code> 有 30+ 种：<code>CmdStart</code>、<code>CmdExpanded</code>、<code>CmdEnd</code>、<code>Assign</code>、<code>Branch</code>、<code>IterStart</code>、<code>LoopEnd</code>、<code>FuncEnter/Exit</code>、<code>SourceEnter</code>、<code>EvalEnter</code>、<code>Subshell</code>、<code>Pipeline</code>、<code>Background</code>、<code>Redirect</code>、<code>Trap</code>、<code>RunStart/End</code>、<code>UnitCompiled</code>、<code>Exit</code>、<code>Spawn</code>、<code>Call</code>、<code>TaskStart</code>、<code>Signal</code>、<code>Stopped</code>、<code>Continued</code>、<code>Blocked</code>、<code>Unblocked</code>、<code>ErrExit</code>、<code>Diag</code>… [F] <code>event.rs:459-490</code></li>
+<li><code>EventMask::DEFAULT</code> 排除了 <code>Assign</code>/<code>Branch</code>/<code>IterStart</code>/<code>LoopEnd</code>（这些按变量写或迭代触发，太密）。 [F] <code>event.rs:501-512</code></li>
+<li><code>RunTrace</code> 把事件折叠成“真实命令状态 + 有界回放历史”；<code>presentation_json</code> 借出 native model，不序列化/重载 AST。Raw/Pseudo 两种视图、source map、last-setter 注解都在 Rust 侧完成；TypeScript 只负责偏好、输入分发和播放时钟。 [F] <code>trace.rs:1-8</code>、<code>docs/bash-tool-runtime.md:186-199</code></li>
+<li>这是它区别于“普通 shell + 日志”的地方：<strong>每个 op 都有可定位的语法节点和输出归属</strong>。</li>
+</ul>
+<h3 id="39-calloutsession-commands-vfs">3.9 工具 callout、session commands 与 VFS</h3>
+<ul>
+<li><code>timeout</code>：在带 label 的 subshell 里跑命令，deadline 到达时对整棵树发信号，<code>-k</code> 后升级 KILL；命令结束后清理它留下的进程。 [F] <code>tools/mod.rs:1-20</code></li>
+<li><code>time</code>（带 <code>-l</code>/<code>-v</code>/<code>-p</code>）：subshell + 资源使用统计。 [F]</li>
+<li><code>nohup</code>：detached tree；cancel 不碰，shell teardown 时 spawner 也不杀。 [F]</li>
+<li><code>git</code>：<code>PI_SMART_GIT</code> 下走 <code>omp-vcs</code> 的 in-process <code>worktree add</code>；<code>PI_GIT_GUARD</code> 下按 checkout 判断“丢弃/移动工作”的命令，在主 checkout 直接拒绝（stash、<code>reset --hard</code>、切分支、<code>clean</code> 等），在 linked worktree 里允许但先把被丢弃的改动记录到 <code>refs/omp/discarded</code>。 [F] <code>docs/natives-shell-pty-process.md:51-53</code></li>
+<li><code>urlmap</code>：session 的 URL mounts，与文件系统一起存在。 [F] <code>tools/mod.rs</code></li>
+<li><strong>Session commands</strong>：host 可以在一次 <code>Shell::run</code> 里安装任意命令名，解析优先级在 shell builtins、pi tools/extras 之后，shell functions/aliases/<code>PATH</code> 之前；一次调用一个 <code>SessionCommandHandler::call</code>，可在 pipeline/<code>&amp;</code>/subshell/<code>timeout</code>/<code>xargs</code> 里被调用；stdin 只在参数是裸 <code>-</code> 时读到 EOF（上限 16 MiB）；命令随 run 结束而失效。 [F] <code>commands.rs:1-30</code>、<code>:61</code></li>
+<li><strong>VFS URL</strong>：<code>scheme://</code> 路径在引擎里是绝对路径；内置工具/coreutils/重定向/glob/<code>cd</code> 都能用；外部程序只看到它们 alias 的宿主文件，read-only scheme 不能作为 external 的 cwd。 [F] <code>docs/bash-tool-runtime.md:36</code>、<code>vfs.rs</code></li>
+</ul>
+<h3 id="310-parser">3.10 审批：用同一个 parser 做结构化分析</h3>
+<p><code>approval.rs:1-69</code> 的目标不是“正则匹配危险命令”，而是：</p>
+<blockquote>
+<p>Structural AST analysis of Bash 5.3 and Zsh 5.9 commands for <code>bash</code> tool approval.</p>
+</blockquote>
+<p><code>analyze_approval(command, dialect)</code> 返回 <code>BashApprovalAnalysis</code>，其中对审批最有用的字段：</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>valid</code></td>
+<td>parser 是否接受（语法错误直接不适用 allow）</td>
+</tr>
+<tr>
+<td><code>single</code></td>
+<td>单条 simple command 的结构化视图</td>
+</tr>
+<tr>
+<td><code>and_chain</code></td>
+<td>由 <code>&amp;&amp;</code> 连接的 clause 列表</td>
+</tr>
+<tr>
+<td><code>restriction_segments</code></td>
+<td>供 deny/prompt 匹配的候选命令串</td>
+</tr>
+<tr>
+<td><code>restriction_incomplete</code></td>
+<td>嵌套 substitution 扫描触顶/有未解析 body，调用方必须合并 fallback</td>
+</tr>
+<tr>
+<td><code>single.strictly_literal</code></td>
+<td>无 expansion、无 glob、无 tilde、无 ANSI-C 控制字符、无 <code>typeset</code></td>
+</tr>
+<tr>
+<td><code>single.expansion_free</code></td>
+<td>无 expansion/brace/NUL/argv[0] glob（非 argv[0] 的未引号 glob 仍可为 true）</td>
+</tr>
+<tr>
+<td><code>single.glob_word_indices</code></td>
+<td>哪些 argv 词含未引号 glob 元字符</td>
+</tr>
+<tr>
+<td><code>single.assign_names</code></td>
+<td>前导 <code>NAME=value</code> 的名字</td>
+</tr>
+</tbody>
+</table></div>
+<p>TS 侧 <code>bash-approval-policy.ts</code> 再用这些字段做策略：</p>
+<ul>
+<li><code>SHELL_STATEFUL_COMMANDS</code>（<code>cd</code>、<code>export</code>、<code>eval</code>、<code>source</code>、<code>trap</code>、<code>set</code>、<code>shopt</code>、<code>typeset</code>、<code>exec</code> 等）不能作为 allow 的“纯字面命令”。</li>
+<li><code>SHELL_INTERPRETER_COMMANDS</code>（<code>sh</code>、<code>bash</code>、<code>zsh</code>、<code>dash</code>、<code>env</code>、<code>sudo</code> 等）和 reinterpret flag（<code>sh -c</code>、<code>python -c</code>、<code>pwsh -Command</code>、<code>cmd /c</code>、<code>go test -exec</code>）会被识别，避免“批准 <code>make</code> 实际执行任意 shell”。</li>
+<li>默认 allow 规则要求<strong>整条命令</strong>匹配且不含 shell control syntax；opt-in <code>bash.allowCompoundCommands</code> 只允许扁平的 <code>&amp;&amp;</code> 链，且每段都必须显式 <code>allow</code>。</li>
+<li>deny 优先于 prompt；整条链的 deny 优先于早期 prompt；<code>Settings.grantAuthority()</code> 的 operator deny 又优先于项目层 <code>bash.patterns</code>。 [F] <code>docs/bash-tool-runtime.md:40-50</code></li>
+</ul>
+<p>审批分析覆盖了不少已知绕过面：<code>git -c alias.x='!id' x</code>、<code>$'\0'</code> NUL、heredoc 里的 <code>$(...)</code>、zsh <code>*(e:'rm -rf /':)</code> glob qualifier、<code>{a,b}</code> brace expansion、<code>$((...))</code> 里的 substitution、process substitution 等。测试用例直接以这些攻击串命名。 [F] <code>approval.rs:1230-1570</code></p>
+<p>但必须强调：<strong>审批只决定“是否允许启动”，不限制启动后的文件/网络/子进程权限</strong>；<code>eval</code> 工具可以绕过 bash patterns；interception 是 best-effort 路由，不是安全策略。 [F] <code>docs/bash-tool-runtime.md:52-54</code></p>
+<h3 id="311-parse-aware">3.11 输出最小化：parse-aware、可回退</h3>
+<p><code>minimizer</code> 是 opt-in 的：</p>
+<ul>
+<li>只有显式配置 <code>MinimizerConfig</code> 才启用；默认 inert。 [F] <code>minimizer.rs:1-10</code></li>
+<li>它用引擎自己的 bash parser 做结构分析（<code>plan.rs</code>）：</li>
+<li><strong>pipeline 一律 opaque</strong>：<code>foo | bar</code> 的 <code>bar</code> 很可能在解析输出，重写就是 correctness bug；</li>
+<li>只有顶层 simple command，或由 <code>&amp;&amp;</code>/<code>;</code> 连接的扁平链，才可能分 segment；</li>
+<li>subshell、function、here-doc、command/process substitution、arithmetic expansion 都保持 opaque；</li>
+<li>parse 失败直接 passthrough。 [F] <code>minimizer/plan.rs:1-30</code></li>
+<li>过滤器有两层：23 个 Rust filter 模块（git、cargo、python、docker、go、jvm、lint、listing…）+ 67 个 TOML pipeline（ansible、brew、gcloud、helm、make、nix…），pipeline 阶段是声明式的：<code>strip_ansi</code> → <code>replace</code> → <code>match_output</code> → <code>strip/keep_lines</code> → <code>replace_after</code> → <code>truncate_lines_at</code> → <code>head/tail</code> → <code>max_lines</code> → <code>preserve_if_empty</code> → <code>on_empty</code>。 [F] <code>minimizer/pipeline.rs:1-40</code></li>
+<li>重写后保留原文：<code>MinimizerOutput.original_text</code> 由调用方保存为 spill，再把 <code>[raw output: local://&lt;id&gt;.log]</code> 拼进文本；如果 spill 保存失败，就保留无损输出、不标记 minimized。 [F] <code>minimizer.rs:20-45</code>、<code>docs/bash-tool-runtime.md:301-303</code></li>
+</ul>
+<p>这套设计对 agent 的 token 经济很实用，但同样有“压缩即失真”的风险；它的防线是 parse-aware + pipeline opaque + 可回退原文。</p>
+<h3 id="312-windowscmd">3.12 Windows：cmd 方言路由</h3>
+<p><code>cmd_dialect.rs:1-30</code> 解决一个很具体的问题：在 Windows 上，pi 的内置 <code>find</code>/<code>sort</code>/<code>timeout</code>/<code>whoami</code> 会 shadow <code>C:\Windows\System32</code> 的同名程序，而后者使用 <code>/X</code> 开关。<code>/X</code> 在 GNU 工具眼里是 MSYS drive path（<code>find /c</code> 会遍历整个 <code>C:</code>），所以不能简单地把所有命令都交给内置工具。</p>
+<p>它的判定：</p>
+<ul>
+<li><strong>cmd marker</strong>：程序的 <code>/X</code> 开关，出现在行任意位置；</li>
+<li><strong>GNU marker</strong>：<code>-x</code>、<code>--x</code>、<code>(</code>、<code>)</code>、<code>!</code>；</li>
+<li>任何 GNU marker → GNU；否则 cmd marker → cmd；都没有 → GNU（默认 bash 语义）；</li>
+<li>不检查 GNU 读法是否“有效”：<code>find /c</code> 即使 GNU 也合法，仍然走 cmd；</li>
+<li>操作数超过程序上限时保持 GNU（如 <code>timeout 5 sort /t x</code>）。 [F]</li>
+</ul>
+<p>这是“跨平台兼容”里很容易被忽略、但实际很容易踩坑的一层。</p>
+<hr />
+<h2 id="4">4. 兼容性策略与验证</h2>
+<h3 id="41">4.1 目标版本</h3>
+<ul>
+<li>bash：<code>5.3.0(1)-release</code>。 [F] <code>vm/mod.rs:86-87</code></li>
+<li>zsh：<code>5.9</code>，包括 <code>zshopt</code>（<code>Src/options.c</code>）、ZLE、compsys、<code>zmodload</code> 模块（<code>zftp</code>、<code>zpty</code>、<code>curses</code>、<code>datetime</code>、<code>mathfunc</code>、<code>pcre</code>、<code>rlimits</code>、<code>sched</code>、<code>socket</code>、<code>stat</code>、<code>system</code>、<code>termcap</code>、<code>terminfo</code>、<code>watch</code>、<code>zprof</code>、<code>zutil</code>…）。 [F] <code>src/bash/vm/zsh</code>、<code>src/bash/vm/builtins/zsh_mod_*</code>、<code>testkit/suites/zsh_mod_*</code></li>
+<li>有 <code>Profile::Tool</code> 与 <code>Profile::User</code> 的区分：agent 驱动的 shell 不读/写 history，不做行编辑/补全，不 source 交互启动文件；<code>omp zsh</code> 作为用户 shell 才启用 ZLE/compsys/history。 [F] <code>vm/mod.rs</code> 的 <code>Profile</code> 文档</li>
+</ul>
+<h3 id="42">4.2 测试与验证手段</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>手段</th>
+<th>证据</th>
+<th>评价</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单元/集成测试</td>
+<td>2,464 + 486 + 440 ≈ 3,390 个测试函数</td>
+<td>[F] 量很大，但不等同于 GNU bash 全量套件</td>
+</tr>
+<tr>
+<td>testkit 语义套件</td>
+<td>66 个 suite（trap、kill、wait、jobs、procsub、coproc、zsh 模块…）</td>
+<td>[F] 覆盖 agent 场景重点</td>
+</tr>
+<tr>
+<td>golden</td>
+<td>107 处引用 <code>bash 5.3.20</code>；zsh corpus 155 KB；shfmt 15 个 case；zsh globtests</td>
+<td>[F] 抽样级，不是认证级</td>
+</tr>
+<tr>
+<td>差分二进制</td>
+<td><code>obash</code>：可直接跑脚本，<code>--no-extras</code> 让所有非 builtin 走 <code>PATH</code>，与真 bash 对比；<code>--supported</code> 输出 conformance 词汇；<code>--ir</code>/<code>--print</code>/<code>--json</code> 检查 parser</td>
+<td>[F] <code>bin/obash/main.rs:1-45, 184-199</code></td>
+</tr>
+<tr>
+<td>故障注入</td>
+<td><code>--fault=SEED:K</code>、<code>--fault-mode=</code> 的 <code>step</code> / <code>pause</code> / <code>exec</code>；<code>MemStore::to_bytes</code> 模拟跨进程恢复</td>
+<td>[F] <code>bin/obash/main.rs:26-30</code>、<code>mem_store.rs</code></td>
+</tr>
+<tr>
+<td>PTY 测试</td>
+<td><code>zle_*_pty</code>、<code>zsh_comp_pty</code>、<code>zsh_jobs_pty</code>、<code>vt.rs</code> 终端模拟、fixtures</td>
+<td>[F] <code>tests/</code>、<code>testkit/fixtures</code></td>
+</tr>
+<tr>
+<td>CI</td>
+<td><code>bazelisk test //crates/...</code>、clippy strict、rustfmt（main 事件；PR 不跑 Rust 验证）</td>
+<td>[F] <code>.github/workflows/ci.yml</code> <code>rust_validate</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="43">4.3 已知差异与不支持</h3>
+<p>代码里能直接找到的 unsupported/差异包括：</p>
+<ul>
+<li><code>vared -t</code>（在另一终端编辑）、<code>zle -T tc</code> transformations；</li>
+<li><code>autoload -w</code>（word code files）；</li>
+<li><code>histsubstpattern</code> 在 history substitution 中；</li>
+<li><code>setopt -m</code> 在 zsh patterns 接好之前；</li>
+<li>模块 exit hook 里的 command substitution；</li>
+<li><code>for</code> 变量赋值里的 substitution；</li>
+<li><code>=cmd</code> expansion；</li>
+<li>host 无 CPU time 时的 <code>times</code>；</li>
+<li>无 socket 时的 <code>zftp open</code>。 [F] <code>grep Diag::Unsupported</code></li>
+</ul>
+<p>此外还有刻意的行为差异：</p>
+<ul>
+<li>subshell 的 in-engine background jobs 随 subshell 退出结束（<code>end_orphan_jobs</code>），而 bash 让它们 orphan 继续； [F] <code>session.rs:52-56</code></li>
+<li>持久 session 的 <code>exit</code>/<code>set -e</code> 只结束当前 run，不结束 shell； [F]</li>
+<li>每条命令重置标准流，即使之前 <code>exec</code> 重定向过； [F]</li>
+<li><code>Profile::Tool</code> 禁用 history/ZLE/补全/交互启动文件。 [F]</li>
+</ul>
+<p>这些不是 bug，而是 agent 场景的取舍；但如果把它当“完全等价的 bash”来用，会踩到。</p>
+<hr />
+<h2 id="5">5. 性能工程：目标即契约</h2>
+<h3 id="51-benchmark">5.1 Benchmark 目标</h3>
+<p><code>benches/</code> 的每个文件头部都写明了目标，并且输出 <code>PASS|MISS</code>：</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>指标</th>
+<th>目标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>create</code></td>
+<td><code>Shell::create</code> + 跑 <code>:</code> 的 median/p99</td>
+<td><strong>≤ 100 µs</strong></td>
+</tr>
+<tr>
+<td><code>fork</code></td>
+<td>大 state（5,000 变量）相对小 state（10 变量）的每次迭代成本</td>
+<td><strong>≤ 1.5×</strong></td>
+</tr>
+<tr>
+<td><code>frames</code></td>
+<td>暂停在 <code>for</code> 循环/函数深度 3 的 <code>Frames</code> blob</td>
+<td><strong>≤ 1 KiB</strong></td>
+</tr>
+<tr>
+<td><code>frames</code></td>
+<td><code>externalize</code> median/p99</td>
+<td><strong>≤ 30 µs</strong></td>
+</tr>
+<tr>
+<td><code>frames</code></td>
+<td><code>restore</code>（新 Engine、从 blob 解码） median/p99</td>
+<td><strong>≤ 60 µs</strong></td>
+</tr>
+<tr>
+<td><code>memory</code></td>
+<td><code>Shell::create</code> + <code>:</code> 后 Shell 占用</td>
+<td><strong>≤ 64 KiB</strong></td>
+</tr>
+<tr>
+<td><code>memory</code></td>
+<td>每个 idle vproc</td>
+<td><strong>≤ 2 KiB</strong></td>
+</tr>
+<tr>
+<td><code>overhead</code></td>
+<td>默认事件 mask 相对 NONE</td>
+<td><strong>≤ 5%</strong></td>
+</tr>
+<tr>
+<td><code>overhead</code></td>
+<td>ALL 事件相对 NONE</td>
+<td><strong>≤ 25%</strong></td>
+</tr>
+<tr>
+<td><code>overhead</code></td>
+<td>safepoint 检查开销（<code>no-safepoint-check</code> 对比）</td>
+<td><strong>≤ 3%</strong></td>
+</tr>
+<tr>
+<td><code>sys_spawn</code></td>
+<td>外部 <code>/usr/bin/true</code> spawn-to-exit</td>
+<td><strong>≤ 1.05× bash</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>[F] <code>benches/create.rs</code>、<code>fork.rs</code>、<code>frames.rs</code>、<code>memory.rs</code>、<code>overhead.rs</code>、<code>sys_spawn.rs</code></p>
+<blockquote>
+<p><strong>重要限定</strong>：这些是<strong>目标</strong>，不是公开的实测结果。我没有编译或运行参考仓，因此不能声称它达到了这些目标。 [?]</p>
+</blockquote>
+<h3 id="52">5.2 性能机制</h3>
+<ul>
+<li><strong>16-byte op + 紧凑 side table</strong>：降低 I-cache/分支压力；<code>ev</code> 位图让事件关闭时只花一个 AND。</li>
+<li><strong>内容寻址 unit 缓存</strong>：重复命令/循环体/<code>eval</code>/re-source 不重复 lower；32 MiB LRU。</li>
+<li><strong>延迟 lowering</strong>：函数体首次调用才 lower，适合 session 里定义很多但只用少数的场景。</li>
+<li><strong>O(1) fork</strong>：COW sharded map，clone 不复制状态；这对 agent 的“每个并发 tool call 一个 fork”至关重要。</li>
+<li><strong>零 fork/exec 的内置工具</strong>：<code>cat</code>、<code>ls</code>、<code>sed</code>、<code>sort</code>、<code>xargs</code>、<code>jq</code> 等直接在 agent 进程内跑；外部程序仍 fork/exec。</li>
+<li><strong>不阻塞线程的 I/O</strong>：pollable FS、SpawnFuture、ExtProc，让 current-thread runtime 也能驱动整个 shell。</li>
+<li><strong>预算与切片</strong>：默认 20k op / 2 ms，1024 op/turn，保证 step 不会长时间占住 runtime。</li>
+<li><strong>O(1) 会话快照</strong>：<code>latest_image</code> 是 COW 镜像，fork/adopt 不需要深拷贝。</li>
+</ul>
+<h3 id="53">5.3 代价</h3>
+<ul>
+<li>30 万行级的解释器 + builtins + ZLE + zsh，编译时间、二进制体积、维护成本都很高。</li>
+<li>内置工具运行在 agent 进程内：少了 fork/exec，但也少了进程隔离；一个 panic/内存 bug 可能影响 agent（代码用 <code>#![forbid(unsafe_code)]</code> 限制引擎核心，panic 在边界被捕获，但这不等于零风险）。 [F] <code>bash/mod.rs:37</code>、<code>Cargo.toml</code> 的 <code>panic = "unwind"</code> 注释</li>
+<li>外部程序仍然 fork/exec；所以“零 fork/exec”只对内置工具成立。</li>
+</ul>
+<hr />
+<h2 id="6">6. 安全模型</h2>
+<h3 id="61">6.1 它防什么</h3>
+<ul>
+<li><strong>审批绕过</strong>：用同一 parser 做 AST 分析，识别 expansion/glob/brace/heredoc/substitution/zsh qualifier 等，避免“allow 了 <code>git status</code>，实际执行 <code>git status; rm -rf /</code>”。 [F] <code>approval.rs</code></li>
+<li><strong>信号打到 agent 自身</strong>：<code>PiHost</code> 拒绝 <code>kill</code> 自己、自己的进程组、祖先进程；<code>exec</code> 不替换 agent 进程；<code>suspend</code> 直接拒绝。 [F] <code>host.rs:938-963</code>、<code>docs/natives-shell-pty-process.md:49-50</code></li>
+<li><strong>cancel 泄漏到别的命令</strong>：cancel 只从 driver 发给仍在飞的 run；<code>nohup</code> 树 detached；background jobs 不属于被 cancel 的 run。 [F] <code>session.rs:38-50</code></li>
+<li><strong>进程树泄漏</strong>：<code>PiHost</code> 下外部程序默认独立 session/process group；spawner 在 cancel 后补 TERM/KILL；<code>timeout</code> 结束后 sweep 残留；Linux 上还有 seccomp unotify 跟踪文件变更。 [F] <code>sys/mod.rs</code>、<code>tools/timeout.rs</code>、<code>lib.rs:46-50</code></li>
+<li><strong>git 破坏性操作</strong>：<code>PI_GIT_GUARD</code> 在主 checkout 拒绝 <code>reset --hard</code>、切分支、<code>clean</code> 等；linked worktree 里先把丢弃的改动记录到 <code>refs/omp/discarded</code>。 [F] <code>docs/natives-shell-pty-process.md:53</code></li>
+<li><strong>环境硬化</strong>：非交互 env 默认关闭 pager/editor/credential prompt，固定 locale，设置 CI 等；session 启动不继承 <code>PS1</code>/<code>PWD</code>/<code>SHLVL</code>/<code>BASH_FUNC_*</code> 等敏感变量。 [F] <code>docs/bash-tool-runtime.md:229-236</code>、<code>docs/natives-shell-pty-process.md:47-55</code></li>
+</ul>
+<h3 id="62">6.2 它不防什么</h3>
+<ul>
+<li><strong>不是沙箱</strong>：审批通过后，进程保留 shell 的 ambient filesystem/network/subprocess 权限；<code>docs/bash-tool-runtime.md:52</code> 明确写 “Pattern approval is not containment”。 [F]</li>
+<li><strong><code>eval</code> 绕过</strong>：<code>bash.patterns</code> 只约束 bash 工具；<code>eval</code> 工具可以起 <code>bash -c</code>，需要单独配 <code>tools.approval.eval</code>。 [F] <code>docs/bash-tool-runtime.md:54</code></li>
+<li><strong>interception 不是安全策略</strong>：它只是把误用路由到专用工具；规则无效会被跳过；heredoc/parameter expansion/backticks 不产生额外 fragment。 [F] <code>docs/bash-tool-runtime.md:56-69</code></li>
+<li><strong>in-process 工具以宿主权限运行</strong>：内置 <code>rm</code>/<code>mv</code>/<code>cp</code>/<code>dd</code>/<code>rsync</code>/<code>tar</code> 等可以覆盖/删除文件；有 <code>PI_DISABLE_UUTILS_DESTRUCTIVE</code> 等开关，但默认是开的。 [F] <code>docs/natives-shell-pty-process.md:97-103</code></li>
+<li><strong>持久会话的状态污染</strong>：变量、函数、alias、options、traps 跨命令保留；一条命令可以定义 <code>git()</code> 或改 <code>IFS</code>/<code>PATH</code>，影响后续命令。 [F] <code>session.rs:14-26</code>；[D] 这是 agent 场景需要额外治理的跨调用攻击面。</li>
+<li><strong>资源耗尽</strong>：有 256 MiB 单次读上限、32 MiB unit 缓存、10k 调用深度、artifact 上限等，但没有默认的每命令内存/CPU cgroup；<code>ulimit</code> 是 shell 内建，依赖宿主配置。 [F] <code>engine.rs:29-66</code>、<code>docs/bash-tool-runtime.md:268-303</code></li>
+</ul>
+<h3 id="63">6.3 结论</h3>
+<p>这是一个<strong>“可审计、可取消、可审批”的 shell</strong>，不是一个<strong>“可隔离不可信代码”的 sandbox</strong>。如果 acp_prod 要跑不可信命令，审批之外仍然需要 OS 级隔离（容器/VM/seccomp/landlock/网络策略），不能把 <code>bash.patterns</code> 当安全边界。</p>
+<hr />
+<h2 id="7">7. 许可证与供应链：本次调研的最大风险</h2>
+<h3 id="71">7.1 事实</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>事实</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>仓库与 <code>crates/shell</code> 都声明 MIT</td>
+<td><code>LICENSE</code>、<code>crates/shell/LICENSE</code>、<code>Cargo.toml:7</code></td>
+</tr>
+<tr>
+<td><code>crates/shell/NOTICE</code> 只覆盖 RTK 的 pytest minimizer 算法</td>
+<td><code>crates/shell/NOTICE:1-10</code></td>
+</tr>
+<tr>
+<td>zsh 代码在文件头署名 “Ported from zsh 5.9 (MIT-style licence...)”</td>
+<td><code>bash/zshopt.rs:7-9</code>、<code>bash/vm/mode.rs:11</code>、<code>bash/vm/redir.rs:12</code></td>
+</tr>
+<tr>
+<td>内置 coreutils 的第三方声明在 <code>crates/builtins/LICENSE</code>（uutils MIT 等）</td>
+<td><code>crates/builtins/LICENSE</code>、<code>README.md:718-726</code></td>
+</tr>
+<tr>
+<td>没有任何 GNU bash 的 GPL 许可声明/NOTICE</td>
+<td><code>crates/shell/NOTICE</code> 只写 RTK；<code>packages/natives/THIRD-PARTY-NOTICES.txt</code> 可见 uutils/jaq/tree-sitter-bash 等，未见 GNU bash；源码里的 GPLv3+ 文本只出现在 <code>--version</code> 兼容输出中</td>
+</tr>
+<tr>
+<td>代码自述是 bash C 源码的 port</td>
+<td>200+ 处；例如 <code>syntax/parser/lex.rs:1</code> “a port of bash's <code>read_token</code>”、<code>syntax/print.rs:3</code> “a port of bash 5.3's <code>print_cmd.c</code>”、<code>vm/glob.rs:1</code> “a port of bash's <code>glob_filename</code> and <code>glob_vector</code>”、<code>vm/builtins/printf.rs:1</code> “ported from bash 5.3 <code>builtins/printf.def</code>”、<code>pattern/mod.rs:7</code> “port of bash's own matcher (<code>lib/glob/sm_loop.c</code>)”</td>
+</tr>
+<tr>
+<td><code>--version</code> 直接复刻 GNU bash 的版权与 GPLv3+ 文本</td>
+<td><code>bash/invocation.rs:1101-1111</code></td>
+</tr>
+<tr>
+<td>引擎在公开历史中以单次 164,265 行提交出现</td>
+<td>commit <code>44711a7</code>，2026-11-03</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="72">7.2 分析</h3>
+<p>GNU bash 的许可证是 <strong>GPLv3+</strong>。如果这套 Rust 代码是对 bash C 源码的翻译/移植（代码注释反复使用 “port of bash ...” 的措辞，并逐一对应 <code>read_token</code>、<code>print_cmd.c</code>、<code>sm_loop.c</code>、<code>printf.def</code> 等文件/函数），那么它很可能构成 GPL 衍生作品；以 MIT 分发会与 GPLv3 的 copyleft 义务冲突。 [D]</p>
+<p>反方可能性：</p>
+<ul>
+<li>代码可能是“行为兼容的 clean-room 重写”，注释里的 “port” 只是指“按上游行为实现”，并非逐行翻译；</li>
+<li>作者可能持有另行授权，或认为 bash 的行为/接口不受版权保护；</li>
+<li>公开历史缺失不代表代码来源有问题，可能只是 squash 合并。 [?]</li>
+</ul>
+<p>值得注意的是，项目对 uutils/jaq 有完整 notice（<code>crates/builtins/LICENSE</code>）、对 zsh 在文件头署名、对 RTK 有 <code>crates/shell/NOTICE</code>，说明它并非不关心第三方许可；bash 的缺失更像是遗漏而非策略。 [D] 但这恰恰是需要在复用时先澄清的地方。</p>
+<p>但在<strong>没有法务意见</strong>的情况下，上述事实足以让任何下游使用者停下来：</p>
+<ol>
+<li><strong>不能把 <code>crates/shell</code> 当作 MIT 代码直接 vendoring 进闭源产品。</strong> [D]</li>
+<li><strong>不能只复制其中的 parser/VM/builtins 片段。</strong> [D]</li>
+<li>如果只是<strong>阅读</strong>其架构、在自己的实现中借鉴设计（seam、step VM、快照协议），风险显著低得多；但要注意“结构/顺序/注释”也可能构成表达层面的相似。 [D]</li>
+<li>如果要在产品中使用该 crate，至少需要：法务评估、明确许可证、保留 GPL 通知与源码义务（若确认衍生）、或取得作者书面授权。 [D]</li>
+</ol>
+<blockquote>
+<p>本报告不是法律意见；“是否构成衍生作品”最终需要知识产权律师判断。 [?]</p>
+</blockquote>
+<h3 id="73">7.3 其他供应链问题</h3>
+<ul>
+<li><strong>nightly 工具链</strong>：<code>nightly-2026-11-08</code>，不是稳定版；下游集成需要固定 toolchain 并承担 nightly 回归风险。 [F]</li>
+<li><strong>巨大的依赖面</strong>：<code>pcre2-sys</code>（C 库）、<code>tokio</code>、<code>windows-sys</code>、vendored <code>jaq</code>/<code>grep-searcher</code>/<code>napi</code> 等；任何一个依赖的漏洞都运行在 agent 进程内。 [F]</li>
+<li><strong>快速迭代</strong>：<code>19.x</code> 版本、每日提交、IR/FRAMES 版本随时 bump；跨版本 restore 会拒绝（这是安全设计，但也意味着升级需要重新验证）。 [F] <code>IR_VERSION=17</code>、<code>FRAMES_VERSION=32</code></li>
+<li><strong>文档漂移</strong>：README 的 LoC 与实测差 9 倍；数量口径（58/67/99 条目）不一致。 [F] 说明对外数字不能直接用于容量/成本规划。</li>
+</ul>
+<hr />
+<h2 id="8">8. 风险与限制清单</h2>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>严重度</th>
+<th>风险</th>
+<th>证据</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>高</strong></td>
+<td>GPL 来源/许可证不匹配</td>
+<td>§7；200+ “port of bash” 注释；无 bash NOTICE</td>
+<td>复用前法务评估；不要把代码当 MIT 用</td>
+</tr>
+<tr>
+<td><strong>高</strong></td>
+<td>审批不是隔离</td>
+<td><code>docs/bash-tool-runtime.md:52-54</code>；<code>eval</code> 绕过</td>
+<td>审批 + OS sandbox/网络策略；不要只靠 patterns</td>
+</tr>
+<tr>
+<td><strong>高</strong></td>
+<td>30 万行、五周历史、nightly</td>
+<td>§1.2、§2.1、<code>Cargo.toml</code></td>
+<td>视为高风险依赖；固定 commit/toolchain；建立自己的差分测试</td>
+</tr>
+<tr>
+<td><strong>中高</strong></td>
+<td>持久会话状态污染</td>
+<td><code>session.rs:14-26</code>；函数/alias/变量跨命令</td>
+<td>对不可信命令用 fresh session/fork；限制 stateful builtins；审计函数/alias 定义</td>
+</tr>
+<tr>
+<td><strong>中</strong></td>
+<td>兼容性是“抽样验证”，不是认证</td>
+<td>3.4k 测试 + golden，但无 GNU bash 全量套件结果</td>
+<td>用 <code>obash --no-extras</code> 跑自己的命令语料；对关键脚本做差分</td>
+</tr>
+<tr>
+<td><strong>中</strong></td>
+<td>Windows 语义模拟</td>
+<td><code>docs/natives-shell-pty-process.md:109-111</code>；cmd 方言</td>
+<td>不要在 Windows 上假设 POSIX job control/终端语义</td>
+</tr>
+<tr>
+<td><strong>中</strong></td>
+<td>内置工具 shadow 系统程序</td>
+<td>99 个 extras 条目；<code>PI_DISABLE_*</code> 开关</td>
+<td>明确 PATH/alias 策略；对破坏性工具按需关闭</td>
+</tr>
+<tr>
+<td><strong>中</strong></td>
+<td>in-process 故障影响 agent</td>
+<td><code>#![forbid(unsafe_code)]</code> 仅覆盖引擎核心；panic 边界</td>
+<td>把 shell 放进独立进程/worker；监控/重启</td>
+</tr>
+<tr>
+<td><strong>中</strong></td>
+<td>资源耗尽</td>
+<td>256 MiB 读上限、无默认 cgroup</td>
+<td>配 <code>ulimit</code>/cgroup/timeout；限制输出/artifact</td>
+</tr>
+<tr>
+<td><strong>低</strong></td>
+<td>文档数字过时</td>
+<td>README 38k vs 实测 347k</td>
+<td>以源码为准；不要引用 README LoC</td>
+</tr>
+<tr>
+<td><strong>低</strong></td>
+<td>数量口径混乱</td>
+<td>58/67/99 entries</td>
+<td>以 <code>extras()</code> 表为准</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="9-acp_prod-agent-runtime">9. 对 acp_prod / agent runtime 的启示</h2>
+<h3 id="91-6">9.1 最值得借鉴的 6 个设计</h3>
+<ol>
+<li><strong>三条 seam</strong>：<code>Host</code>（副作用）、<code>StateStore</code>（持久状态）、<code>Fs</code>（可 poll 文件系统）。这使同一个引擎可以在 <code>obash</code>、单元测试、agent 宿主、VFS 环境里跑，且测试不需要真实 OS。</li>
+<li><strong>step-driven VM + safepoint</strong>：每个 op 可暂停/取消/发信号；<code>Shell::step</code> 有预算；不阻塞线程。对 agent 来说，这意味着“工具调用可以被随时取消，且不会卡住 runtime”。</li>
+<li><strong>命令边界快照 + O(1) fork/adopt</strong>：并发 tool call 不需要共享一个可变 shell；fork 从上一个命令边界开始，结束后 adopt 合并。这比“每个调用起一个进程”更接近用户对“同一个终端”的预期。</li>
+<li><strong>AST 级审批</strong>：用执行引擎自己的 parser 做审批，而不是正则；区分单命令/<code>&amp;&amp;</code> 链/stateful builtins/interpreter wrapper；对 zsh 方言也覆盖。这是可以独立复用的模块（前提是许可证允许）。</li>
+<li><strong>parse-aware、可回退的输出最小化</strong>：pipeline opaque、compound opaque、parse 失败 passthrough、原文 spill 可回退。对 token 成本敏感的产品很有价值。</li>
+<li><strong>benchmark 目标即契约</strong>：create ≤100µs、fork ≤1.5×、frames ≤1KiB、safepoint ≤3%、spawn ≤1.05× bash。把性能写成可执行的 PASS/MISS，而不是 README 里的形容词。</li>
+</ol>
+<h3 id="92-4">9.2 不建议照搬的 4 个点</h3>
+<ol>
+<li><strong>30 万行全量重写</strong>：除非你有长期维护 shell 兼容性的团队和测试基础设施，否则成本远高于收益。</li>
+<li><strong>把 shell 放进 agent 进程却没有 OS 隔离</strong>：内存安全 + panic 边界能降低风险，但不能替代 sandbox；对不可信命令，subprocess/容器仍是更稳的边界。</li>
+<li><strong>无许可证澄清的 vendoring</strong>：见 §7。</li>
+<li><strong>把 README 的 LoC/utility 数量当规划依据</strong>：实测与文档差异太大。</li>
+</ol>
+<h3 id="93">9.3 三条路线对比</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>路线</th>
+<th>优点</th>
+<th>缺点</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A. subprocess bash + 策略层</strong></td>
+<td>兼容性最好、许可证干净、隔离容易</td>
+<td>每次 fork/exec；持久状态需要自己维护；跨平台（Windows）差</td>
+<td>acp_prod 当前的大多数场景</td>
+</tr>
+<tr>
+<td><strong>B. 嵌入式 Rust shell（自研薄层/许可干净的实现）</strong></td>
+<td>无 fork/exec、可观测、可快照</td>
+<td>兼容性/维护成本高；需要长期投入</td>
+<td>有强控制面需求、愿意投入的团队</td>
+</tr>
+<tr>
+<td><strong>C. vendoring 本 crate</strong></td>
+<td>功能最全、最快落地</td>
+<td>GPL/来源风险、nightly、30 万行、快速迭代</td>
+<td>仅在有法务授权且能锁定版本时考虑</td>
+</tr>
+</tbody>
+</table></div>
+<p>[D]</p>
+<h3 id="94-acp_prod">9.4 如果要在 acp_prod 里做类似能力</h3>
+<p>建议的最小路线：</p>
+<ol>
+<li><strong>先做策略层</strong>：用 <code>mvdan/sh</code> 或 tree-sitter-bash 之类的 parser 做 AST 审批，包在现有 subprocess 执行外面；先拿到“不可绕过的 allow/deny”收益。</li>
+<li><strong>再做会话层</strong>：用持久 <code>bash</code> 进程 + 命令边界快照（例如在每条命令前记录环境/函数/cwd 的可序列化快照），实现跨调用的状态与 fork。</li>
+<li><strong>最后才考虑 in-process</strong>：只有在 fork/exec 成本、可观测性或 Windows 兼容性成为硬约束时，才评估自研/嵌入；届时把 Host/Store/Fs seam 和 step VM 作为架构模板，而不是直接搬代码。</li>
+<li><strong>无论哪条路线</strong>：把“审批 ≠ 隔离”写进设计文档；对不可信命令默认 sandbox；对输出最小化保留原文；对 benchmark 设 PASS/MISS 目标。</li>
+</ol>
+<p>[D]</p>
+<hr />
+<h2 id="10">10. 附录</h2>
+<h3 id="101">10.1 关键文件索引</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>crate 分层</td>
+<td><code>crates/shell/src/lib.rs:1-26</code></td>
+</tr>
+<tr>
+<td>bash 引擎总览</td>
+<td><code>crates/shell/src/bash/mod.rs:1-35</code></td>
+</tr>
+<tr>
+<td>VM/调度</td>
+<td><code>crates/shell/src/bash/vm/mod.rs:1-6</code>、<code>:303-349</code></td>
+</tr>
+<tr>
+<td>IR 规格</td>
+<td><code>crates/shell/src/bash/ir/mod.rs:4-69</code></td>
+</tr>
+<tr>
+<td>状态 seam</td>
+<td><code>crates/shell/src/bash/store.rs:1-30</code></td>
+</tr>
+<tr>
+<td>快照契约</td>
+<td><code>crates/shell/src/bash/snapshot.rs:1-55</code></td>
+</tr>
+<tr>
+<td>会话</td>
+<td><code>crates/shell/src/session.rs:1-62</code></td>
+</tr>
+<tr>
+<td>fork/adopt</td>
+<td><code>crates/shell/src/shell.rs:376-421</code></td>
+</tr>
+<tr>
+<td>COW</td>
+<td><code>crates/shell/src/bash/cow_map.rs:1-12</code>、<code>image.rs:1-10</code></td>
+</tr>
+<tr>
+<td>FS seam</td>
+<td><code>crates/shell/src/bash/fs.rs:1-12</code>、<code>vfs.rs:1-75</code></td>
+</tr>
+<tr>
+<td>Host seam</td>
+<td><code>crates/shell/src/bash/host.rs:1-12</code></td>
+</tr>
+<tr>
+<td>PiHost</td>
+<td><code>crates/shell/src/host.rs:1-10</code></td>
+</tr>
+<tr>
+<td>信号</td>
+<td><code>crates/shell/src/bash/signal.rs:1-12</code></td>
+</tr>
+<tr>
+<td>进程/作业</td>
+<td><code>crates/shell/src/bash/vm/jobctl.rs:1-10</code>、<code>src/sys/mod.rs:1-25</code></td>
+</tr>
+<tr>
+<td>审批</td>
+<td><code>crates/shell/src/approval.rs:1-69</code>、<code>:1168</code></td>
+</tr>
+<tr>
+<td>最小化</td>
+<td><code>crates/shell/src/minimizer.rs:1-10</code>、<code>minimizer/plan.rs:1-30</code></td>
+</tr>
+<tr>
+<td>工具 callout</td>
+<td><code>crates/shell/src/tools/mod.rs:1-25</code></td>
+</tr>
+<tr>
+<td>obash</td>
+<td><code>crates/shell/src/bin/obash/main.rs:1-45</code>、<code>:184-199</code></td>
+</tr>
+<tr>
+<td>bash 工具集成文档</td>
+<td><code>docs/bash-tool-runtime.md</code></td>
+</tr>
+<tr>
+<td>natives/PTY 文档</td>
+<td><code>docs/natives-shell-pty-process.md</code></td>
+</tr>
+<tr>
+<td>许可证</td>
+<td><code>LICENSE</code>、<code>crates/shell/LICENSE</code>、<code>crates/shell/NOTICE</code>、<code>crates/builtins/LICENSE</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="102-api">10.2 关键 API</h3>
+<pre><code class="language-rust">// 引擎 + shell
+let engine = Engine::new(EngineConfig::default());
+let mut cx = Cx { host: &amp;mut host, store: &amp;mut store };
+let mut shell = Shell::create(&amp;engine, &amp;mut cx, ShellInit::default())?;
+let run = shell.submit(Script::command(b&quot;echo hi&quot;));
+loop {
+    match shell.step(&amp;mut cx, Budget::default()) {
+        Step::Done { run: r, status } if r == run =&gt; break status,
+        Step::Call { id, call } =&gt; shell.complete(id, run_callout(call)),
+        Step::Blocked | Step::Paused =&gt; { /* wait for waker */ }
+        _ =&gt; {}
+    }
+}
+</code></pre>
+<p>（摘自 <code>crates/shell/src/bash/mod.rs:20-35</code>）</p>
+<pre><code class="language-rust">// 持久会话 / 并发
+let shell = Shell::new(Some(ShellOptions { /* env, fs, minimizer */ ..Default::default() }));
+let fork = shell.fork();              // 从上一个命令边界开始
+let out = fork.run(opts, None, token).await?;
+shell.adopt(&amp;fork);                   // 把 fork 的状态带回
+</code></pre>
+<p>（摘自 <code>crates/shell/src/shell.rs:376-436</code>）</p>
+<h3 id="103">10.3 复现本次调研的命令</h3>
+<pre><code class="language-bash"># 稀疏克隆（只取 shell 及相邻 crate）
+mkdir -p /tmp/omp-research &amp;&amp; cd /tmp/omp-research
+git clone --depth 1 --filter=blob:none --sparse https://github.com/can1357/oh-my-pi.git
+cd oh-my-pi
+git sparse-checkout set crates/shell crates/builtins crates/vfs crates/ast crates/natives \
+  packages/natives packages/coding-agent/src/tools docs .github
+
+# 规模
+find crates/shell/src -name '*.rs' | xargs wc -l | tail -1
+find crates/shell -name '*.rs' | wc -l
+
+# 测试与 port 证据
+grep -rn '#\[test\]' crates/shell/src --include='*.rs' | wc -l
+grep -rn '#\[tokio::test' crates/shell/src --include='*.rs' | wc -l
+grep -rn -iE 'port of bash|ported from bash|port of zsh|ported from zsh' crates/shell/src | wc -l
+grep -rn 'bash 5\.3\.20' crates/shell/src | wc -l
+
+# 许可证证据
+cat crates/shell/LICENSE | head -5
+cat crates/shell/NOTICE
+grep -rn -i 'GPL' crates/shell/src | head
+</code></pre>
+<h3 id="104">10.4 术语</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>vproc</strong></td>
+<td>virtual process；引擎内的 green thread，代表 subshell/pipeline stage/background job 等</td>
+</tr>
+<tr>
+<td><strong>safepoint</strong></td>
+<td>每个 IR op dispatch 前检查 control word 的位置；pause/cancel/signal/suspend 在这里生效</td>
+</tr>
+<tr>
+<td><strong>unit</strong></td>
+<td>一个 top-level command（或函数体/eval/source/运行期文本）编译出的扁平 IR 单元</td>
+</tr>
+<tr>
+<td><strong>Image</strong></td>
+<td>vproc fork 时复制的状态（变量、函数、alias、options、traps…），用 COW map 实现 O(1) clone</td>
+</tr>
+<tr>
+<td><strong>Seam</strong></td>
+<td>引擎与宿主之间的接口层：<code>Host</code>、<code>StateStore</code>、<code>Fs</code></td>
+</tr>
+<tr>
+<td><strong>externalize / restore</strong></td>
+<td>把运行中的 shell 执行位置序列化/反序列化，用于跨进程快照</td>
+</tr>
+<tr>
+<td><strong>adopt</strong></td>
+<td>把 fork 结束时的状态合并回原 session</td>
+</tr>
+<tr>
+<td><strong>Profile::Tool</strong></td>
+<td>agent 驱动的 shell 配置：禁用 history/ZLE/补全/交互启动文件</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="11-bash-iosandroid">11. 补充：没有 bash 的环境与 iOS/Android</h2>
+<h3 id="111-bash">11.1 没有系统 bash：可以</h3>
+<p><strong>引擎自身是解释器，不需要 <code>/bin/bash</code> 存在。</strong> [F] 最直接的例子是 Windows：默认没有 bash，omp 仍然提供 bash 工具；它靠的就是这套嵌入引擎 + 内置工具 + cmd 方言路由。 [F] <code>README.md:478</code></p>
+<ul>
+<li><code>obash</code> 是独立 shell 二进制；<code>omp zsh|bash|sh</code> 也可以直接跑引擎。 [F] <code>src/process/mod.rs:1-12</code></li>
+<li>bash 内建命令（<code>echo</code>、<code>cd</code>、<code>set</code>、<code>trap</code>、<code>read</code>、<code>printf</code>、<code>test</code> 等）由 VM 直接执行；<code>omp-builtins</code> 的 <code>cat</code>/<code>sed</code>/<code>grep</code>/<code>sort</code>/<code>jq</code> 等也在进程内运行，不 fork/exec。 [F] <code>src/bash/vm/builtins</code>、<code>crates/builtins</code></li>
+<li><strong>嵌套 shell 不需要系统 bash</strong>：bare <code>bash</code>/<code>sh</code>/<code>zsh</code> 会被 host 解析为 <code>Resolved::SelfShell</code>，作为 child vproc 在引擎内跑；<code>#!/bin/bash</code>、<code>#!/bin/sh</code>、<code>#!/usr/bin/env bash</code> 的脚本也走 in-engine <code>SelfShell</code>。 [F] <code>src/host.rs:621-622</code>、<code>src/sys/shebang.rs:1-23</code>、<code>src/bash/vm/nested.rs:1-14</code></li>
+<li>甚至 <code>bash</code> 这个名字本身也不需要 <code>PATH</code> 上有 bash：<code>PiHost::resolve</code> 在 PATH/alias 解析之前就把 <code>bash</code>/<code>sh</code>/<code>zsh</code> 识别为 <code>SelfShell</code>。 [F] <code>src/host.rs:617-622</code>、<code>src/testkit/suites/nested_shell.rs:1</code></li>
+<li>产品的 <code>snapshot</code> 逻辑也是 best-effort：如果配置的 shell 包含 bash，会尝试用系统 bash 抓取 alias/function/options；失败就回退到无 snapshot，不影响嵌入引擎。 [F] <code>docs/bash-tool-runtime.md:221-225</code></li>
+<li>因此在一个没有 bash 的最小 Linux 环境（distroless、scratch + 你的二进制、只有 busybox/ash）里，<strong>纯 shell 语言 + 内建 + 内置工具</strong>可以工作；<code>bash script.sh</code> 也能被引擎自己接住。 [F]/[D]</li>
+<li>但<strong>外部命令</strong>（<code>git</code>、<code>python</code>、<code>cargo</code>、系统 <code>ls</code> 之外的任意程序）仍然要 <code>PATH</code> 上有可执行文件，并通过 <code>fork/exec</code>/<code>posix_spawn</code> 启动；没有就是 127。 [F] <code>src/sys/spawn/unix.rs</code></li>
+<li><strong>不是 wasm</strong>：<code>syntax</code> 可以 <code>no_std</code> 编译到 wasm，但 VM 和 <code>sys</code> 需要真实 OS 的文件系统、线程、进程/信号；浏览器/WASM 只能复用 parser。 [F] <code>src/bash/syntax/mod.rs:23</code></li>
+</ul>
+<p>一句话：<strong>“没有 bash”不等于“没有 OS”</strong>。只要宿主能提供文件系统、线程和（可选的）进程创建，引擎就能跑；bash 只是它兼容的语言，不是它依赖的二进制。</p>
+<h3 id="112-ios-android">11.2 iOS / Android：当前不支持</h3>
+<p>先看官方口径：README 明确列出的平台是 <code>linux-x64</code>、<code>linux-arm64</code>、<code>darwin-x64</code>、<code>darwin-arm64</code>、<code>win32-x64</code>、<code>win32-arm64</code>，<strong>没有 iOS/Android</strong>。 [F] <code>README.md:478</code></p>
+<p>代码层面的证据：</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>检查点</th>
+<th>iOS</th>
+<th>Android</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust target 支持</td>
+<td>未列</td>
+<td>未列</td>
+<td><code>rust-toolchain.toml</code> 只装 Linux/Windows target；CI 无移动目标</td>
+</tr>
+<tr>
+<td>进程表 <code>sys/proc</code></td>
+<td><strong>缺实现</strong></td>
+<td><strong>缺实现</strong></td>
+<td><code>src/sys/proc.rs:252</code> 只有 <code>#[cfg(target_os="linux")] mod sys</code>，<code>:359</code> 只有 <code>#[cfg(target_os="macos")] mod sys</code>；<code>target_os="ios"</code>/<code>"android"</code> 都不会命中</td>
+</tr>
+<tr>
+<td>spawn 路径</td>
+<td>走 <code>fork_exec</code></td>
+<td>走 <code>fork_exec</code></td>
+<td><code>posix_spawn</code> 分支门控为 <code>macos</code> 或 <code>linux+gnu</code>，iOS/Android 都不满足；<code>fork_redirs</code> 直接调用 <code>libc::fork()</code>（<code>unix.rs:1159</code>）</td>
+</tr>
+<tr>
+<td><code>Platform</code> 语义</td>
+<td>落到 <code>Linux</code></td>
+<td>落到 <code>Linux</code></td>
+<td><code>Platform::current()</code> 只有 macOS/Windows/else-Linux（<code>ids.rs:276-295</code>）</td>
+</tr>
+<tr>
+<td>移动专用 cfg</td>
+<td>仅 3 个文件</td>
+<td>仅 5 个文件</td>
+<td>iOS：<code>vfs.rs</code>、<code>fs_ops.rs</code>、<code>socket.rs</code>；Android：<code>tools/extra.rs</code>、<code>zsh_mod_system.rs</code>、<code>pump/os.rs</code>、<code>fs.rs</code>、<code>fs_ops.rs</code></td>
+</tr>
+<tr>
+<td>产品宿主</td>
+<td>Bun/N-API 不可用</td>
+<td>Bun/N-API 不可用</td>
+<td>omp 是 Bun + N-API addon；README 只发桌面</td>
+</tr>
+<tr>
+<td>沙箱/商店规则</td>
+<td>禁止任意 fork/exec、JIT 受限</td>
+<td>W^X / SELinux 限制</td>
+<td>[D] 平台规则；不是代码能绕过的</td>
+</tr>
+</tbody>
+</table></div>
+<p>结论：</p>
+<ul>
+<li><strong>iOS</strong>：即使绕过编译问题，iOS App 也不能 fork/exec 任意二进制；<code>fork</code> 在 iOS 上不可用，<code>posix_spawn</code> 受沙箱限制；App Store 对下载/执行代码也有额外限制。<strong>能跑的可能只有“纯 in-process 的 shell 语言 + 内建 + VFS”</strong>，但这需要先把 <code>sys/proc</code>、spawn、tty、Platform 等移植过去，且要关掉 PTY/job control/外部命令。 [D]/[?]</li>
+<li><strong>Android</strong>：内核是 Linux，<code>fork/exec</code> 本身可用，但 Android 10+ 的 W^X 限制“从 app 可写目录执行二进制”，SELinux/app sandbox 也会限制 <code>/proc</code>、信号、进程组等；<code>/system/bin</code> 的 toybox 可能可用。理论上可以通过 JNI 把 <code>omp-shell</code> 嵌进 Android app 跑 in-process 内建，但<strong>不是当前支持的构建目标</strong>，需要自己补 <code>sys/proc</code> 的 Android 实现、spawn 适配和交叉编译（<code>pcre2-sys</code> 等 C 依赖）。 [D]/[?]</li>
+<li><strong>Bun/N-API 路线</strong>：omp 的 bash 工具是 N-API addon，跑在桌面 Bun 里；Bun 没有 iOS/Android 目标（README 平台列表也印证），所以“把 omp 原样搬到手机”不成立。 [D]</li>
+</ul>
+<h3 id="113">11.3 如果真要在移动端用</h3>
+<p>按代价从低到高：</p>
+<ol>
+<li><strong>远程执行（推荐）</strong>：手机只做客户端，shell 跑在桌面/服务器；协议层复用 §3 的 session/step/事件模型。 [D]</li>
+<li><strong>Android JNI 嵌入（中等）</strong>：把 <code>omp-shell</code> 编成 <code>cdylib</code>，只启用 in-process 内建 + <code>StdFs</code>/VFS，禁用外部命令/PTY/job control；补 Android 的 <code>proc</code>/spawn/平台语义。 [D]</li>
+<li><strong>iOS 嵌入式（高）</strong>：只保留 parser + VM + 内建 + 只读/沙箱 VFS；所有 spawn/PTY/signal 功能编译期裁掉；还要过 App Store 审核。 [D]</li>
+<li><strong>直接移植整个 omp</strong>：不现实，除非重做宿主（Bun → 原生 UI/JNI）并逐项解决移动沙箱限制。 [D]</li>
+</ol>
+<blockquote>
+<p>本节是代码结构 + 平台规则的推断；没有在 iOS/Android 上实际编译或运行过。 [?]</p>
+</blockquote>
+<hr />
+<h2 id="12">12. 一句话总结</h2>
+<p><strong>这是一个把“shell”从“子进程 + 文本管道”改造成“可 step、可暂停、可快照、可审批、可观测的 in-process 执行引擎”的激进工程样本；它的架构值得认真研究，它的代码在许可证澄清前不值得直接复用。</strong></p>
+  </article>
+  <footer>
+    <p>生成器：<code>docs/reports/gen-shell-reports.py</code> · 防漂移：<code>uv run --with markdown python docs/reports/gen-shell-reports.py --check</code></p>
+    <p>相关报告：<a href="acp-prod-shell-mcp-port-design-2026-12-07.html">acp_prod × omp-shell 设计</a> · <a href="oh-my-pi-shell-deep-research-2026-12-07.html">oh-my-pi crates/shell 调研</a></p>
+  </footer>
+</main>
+</body>
+</html>
