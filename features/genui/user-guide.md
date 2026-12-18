@@ -247,6 +247,11 @@ python3 features/genui/acceptance/measure_g08.py --repo .
 
 - 脚本会构建真实 Go 二进制（`acp-prod`/`acp`/`app`）与 `webui/dist`，在干净数据目录启动独立服务并起同源反向代理，用真实 Chrome（Playwright）跑 GenUI 工作台与三栏基线（`/`、`/inbox/approvals`）的固定 6 项可比任务，再用真实 `app tui --once` 测 TUI 任务；输出 `features/genui/efficiency-report.md` 与 `.verify/acp-prod/<ts>-g08/g08-measurement.json`。
 - 记录：每任务通过/失败、P50/P95、按期率（SLA 5s）、模型调用（`turn` 表增量对账，只读重排/刷新目标 0）、令牌（无真实模型时 0）、业务写入数、人工干预次数、DB 存储增量、单位按期通过根目标成本（模型调用/令牌/人工干预计数，不做货币换算）。
+- 真实模型在环与规模测试：
+  ```bash
+  python3 features/genui/acceptance/measure_g08_real.py --repo .    # 1 轮真实对话 + GenUI 读路径零模型调用复测（需本机已登录 pi-acp，会产生少量费用）
+  python3 features/genui/acceptance/measure_g08_scale.py --repo . --agents 1000 --triggers 20   # 1000 休眠 agent 规模与冷启动/零预生成证据
+  ```
 - 结论由严格门槛自动判定并写入报告：关键任务全通过、按期率不低于基线、交互 P95 不高于基线、单位成本不增加 → 达标；缺基线/零通过 → 未触发；任一不满足 → 未达标（列出原因）。**实施方不得用该报告自判通过或验收结论；验收由独立验收方判定。**
 
 ## 6. 验证与排障
