@@ -123,6 +123,8 @@ type Usage struct {
 	ActiveMinutes     int64   `json:"active_minutes"`
 	Turns             int64   `json:"turns"`
 	CostUSD           float64 `json:"cost_usd"`
+	CostStatus        string  `json:"cost_status,omitempty"`
+	Currency          string  `json:"currency,omitempty"`
 	Reported          bool    `json:"tokens_reported"`
 	Model             string  `json:"model,omitempty"`
 	Provider          string  `json:"provider,omitempty"`

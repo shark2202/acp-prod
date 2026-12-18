@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"acpprod/internal/platform/db"
+	"acpprod/internal/platform/pricing"
 	"acpprod/internal/ports"
 )
 
@@ -178,7 +179,7 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 		` GROUP BY ` + groupExpr + ` ORDER BY k DESC LIMIT ?`
 	args = append(args, limit)
 
-	table, pricingErr := LoadPricing(os.Getenv)
+	table, pricingErr := pricing.LoadPricing(os.Getenv)
 	rows, err := r.DB.QueryContext(ctx, sql, args...)
 	if err != nil {
 		return nil, err

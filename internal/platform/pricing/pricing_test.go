@@ -1,9 +1,12 @@
-package app
+package pricing
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"acpprod/internal/ports"
 )
 
 func TestLoadPricingValidationAndCost(t *testing.T) {
@@ -73,5 +76,28 @@ func TestLoadPricingValidationAndCost(t *testing.T) {
 		return ""
 	}); err != nil || tbl != nil {
 		t.Fatalf("config-root pricing.json must be ignored (not read as pricing): %v %v", tbl, err)
+	}
+}
+
+func TestAnnotateUsageNeverInventsAmounts(t *testing.T) {
+	table := &PricingTable{Entries: map[string]PriceEntry{
+		"p/m": {InputPerMTok: 1, OutputPerMTok: 2, Currency: "USD", Source: "s", FetchedAt: "d"},
+	}}
+	ok := table.AnnotateUsage(ports.Usage{InputTokens: 1_000_000, OutputTokens: 500_000, Reported: true, Provider: "p", Model: "m"}, nil)
+	if ok.CostStatus != "ok" || ok.CostUSD != 2.0 || ok.Currency != "USD" {
+		t.Fatalf("reported+priced: %+v", ok)
+	}
+	unreported := table.AnnotateUsage(ports.Usage{Reported: false}, nil)
+	if unreported.CostStatus != "unreported_tokens" || unreported.CostUSD != 0 {
+		t.Fatalf("unreported: %+v", unreported)
+	}
+	if got := ((*PricingTable)(nil)).AnnotateUsage(ports.Usage{Reported: true}, nil); got.CostStatus != "no_pricing" {
+		t.Fatalf("missing table: %+v", got)
+	}
+	if got := table.AnnotateUsage(ports.Usage{Reported: true}, errors.New("bad")); got.CostStatus != "invalid_pricing" {
+		t.Fatalf("bad table: %+v", got)
+	}
+	if got := table.AnnotateUsage(ports.Usage{Reported: true, Provider: "x", Model: "y"}, nil); got.CostStatus != "no_pricing" {
+		t.Fatalf("unknown model: %+v", got)
 	}
 }

@@ -26,6 +26,13 @@ func NewHandler() http.Handler {
 	return handlerFor(fsys, ok)
 }
 
+// UnavailableHandler is the explicit no-assets handler. Tests use it so the
+// "a0 must stay green before and after scripts/build-app.sh" guarantee does not
+// depend on whether app/webui/dist happens to be staged in the workspace.
+func UnavailableHandler() http.Handler {
+	return handlerFor(nil, false)
+}
+
 // Available reports whether this binary embeds the UI assets.
 func Available() bool {
 	_, ok := assetsFS()

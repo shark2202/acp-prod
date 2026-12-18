@@ -1,10 +1,12 @@
-package app
+package pricing
 
 import (
 	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
+
+	"acpprod/internal/ports"
 )
 
 // PriceEntry is one provider/model price row. Prices are per one million
@@ -93,4 +95,32 @@ func (p *PricingTable) Lookup(provider, model string) (PriceEntry, bool) {
 // Cost converts reported tokens to money using the entry's per-million prices.
 func (e PriceEntry) Cost(input, output, cached int64) float64 {
 	return (float64(input)*e.InputPerMTok + float64(output)*e.OutputPerMTok + float64(cached)*e.CachedPerMTok) / 1_000_000
+}
+
+// AnnotateUsage fills the cost fields of a usage snapshot from a pricing table.
+// It never invents an amount: unreported tokens, missing prices and invalid
+// pricing tables all produce an explicit status with a null amount.
+func (p *PricingTable) AnnotateUsage(u ports.Usage, pricingErr error) ports.Usage {
+	if !u.Reported {
+		u.CostStatus = "unreported_tokens"
+		u.CostUSD = 0
+		return u
+	}
+	if pricingErr != nil {
+		u.CostStatus = "invalid_pricing"
+		return u
+	}
+	if p == nil {
+		u.CostStatus = "no_pricing"
+		return u
+	}
+	entry, ok := p.Lookup(u.Provider, u.Model)
+	if !ok {
+		u.CostStatus = "no_pricing"
+		return u
+	}
+	u.CostUSD = entry.Cost(u.InputTokens, u.OutputTokens, u.CachedInputTokens)
+	u.Currency = entry.Currency
+	u.CostStatus = "ok"
+	return u
 }

@@ -264,3 +264,37 @@ python3 scripts/check_traceability.py --self-test           # 追踪门禁自检
 ```
 
 证据写入 `.verify/acp-prod/<UTC-ts>*/`（已被 git 忽略）。验收摘要见 [terminal-acceptance.md](terminal-acceptance.md)。
+
+## 5.6 用量与成本查询（token 来源与 cost_status）
+
+```bash
+# 按会话 / 天 / agent 汇总；scope usage:read
+./bin/acp usage show --session <session_id> --output json
+curl -sH "Authorization: Bearer $ACP_PROD_TOKEN" "http://127.0.0.1:8080/v1/usage?group_by=session"
+```
+
+返回字段：
+
+| 字段 | 含义 |
+| --- | --- |
+| `turns` | 完成的回合数 |
+| `input_tokens` / `output_tokens` / `cached_input_tokens` | agent 上报的 token（仅当 `tokens_reported=true` 时有意义） |
+| `tokens_reported` | **false = agent 没上报 token**（不是 0 消耗）；此时 `cost_usd=null`、`cost_status=unreported_tokens` |
+| `context_reported` / `context_tokens` | ACP `usage_update` 的上下文占用（单独记录，不参与计费） |
+| `model` / `provider` | 上报或配置中的模型标识（可能为空） |
+| `cost_usd` / `cost_status` / `currency` / `pricing_source` / `pricing_fetched_at` | 仅 `cost_status=ok` 时有金额；`unreported_tokens`=不可计算、`no_pricing`=无价目表、`invalid_pricing`=价目表非法（附 `pricing_error`） |
+
+价目表配置（二选一；**不要放在 `ACP_PROD_CONFIG_ROOT` 下**，否则会被当成配置文档导致启动 `config_invalid`）：
+
+```bash
+export ACP_PROD_PRICING_FILE=/etc/acp-prod/pricing.json
+# 或内联 JSON
+export ACP_PROD_PRICING_JSON='{"prices":{"*":{"input_per_mtok":1.0,"output_per_mtok":2.0,"currency":"USD","source":"https://…","fetched_at":"2026-12-18"}}}'
+```
+
+字段与校验见 `docs/14-config-reference.md §10.1`。哪些 agent 会上报 token：
+
+- **会上报**：任何在 ACP `session/prompt` 响应里带 `usage.inputTokens/outputTokens` 的 agent；验收/测试用的 `testkit/fakeagent` 会上报（可配置 0 或非 0，0 表示「已上报 0」）。
+- **不上报**：本机 `pi-acp` 实测只发 `usage_update`（上下文占用），响应里没有 token usage → `tokens_reported=false`，WebUI/API 显示「未上报」与「不可计算」，不是 0/0。
+
+WebUI 的会话用量（检查器）与回合 meta 都会显示这些语义：已上报且有价目表→金额；已上报但无价目表→「无价目表」；价目表非法→「价目表非法」；未上报→「未上报 / 不可计算」。

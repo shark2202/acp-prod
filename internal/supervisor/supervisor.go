@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"acpprod/internal/platform/bounded"
+	"acpprod/internal/platform/pricing"
 	"acpprod/internal/ports"
 )
 
@@ -867,9 +868,12 @@ func (s *Supervisor) runTurn(ctx context.Context, sessionID string, turn ports.T
 	}
 	_ = s.queue.Ack(context.Background(), turn.ID, res)
 	s.notifyTurnEnd(sessionID, turn.ID, res)
+	// Annotate cost from the configured pricing table (never invents amounts).
+	table, pricingErr := pricing.LoadPricing(os.Getenv)
+	costed := table.AnnotateUsage(res.Usage, pricingErr)
 	parkedReason := ""
 	s.store.Update(sessionID, func(r *Session) {
-		r.Usage = addUsage(r.Usage, res.Usage)
+		r.Usage = addUsage(r.Usage, costed)
 		r.UpdatedAt = s.now()
 		// A supervised session with no explicit completion parks at turn end: the
 		// runtime never infers completion, so an idle supervised session is a
@@ -899,6 +903,9 @@ func (s *Supervisor) runTurn(ctx context.Context, sessionID string, turn ports.T
 		"context_used":        res.Usage.ContextUsed,
 		"context_size":        res.Usage.ContextSize,
 		"context_reported":    res.Usage.ContextSize > 0,
+		"cost_status":         costed.CostStatus,
+		"cost_usd":            costed.CostUSD,
+		"currency":            costed.Currency,
 		"tool_sequence":       res.ToolSequence,
 	})
 	if parkedReason != "" {
@@ -1729,6 +1736,8 @@ func addUsage(a, b ports.Usage) ports.Usage {
 		ActiveMinutes:     a.ActiveMinutes + b.ActiveMinutes,
 		Turns:             a.Turns + b.Turns + 1,
 		CostUSD:           a.CostUSD + b.CostUSD,
+		CostStatus:        b.CostStatus,
+		Currency:          b.Currency,
 		Reported:          a.Reported || b.Reported,
 		Model:             a.Model,
 		Provider:          a.Provider,
