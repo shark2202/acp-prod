@@ -134,7 +134,9 @@ export function usageText(usage: Usage | undefined, t?: Translator): string {
   }
   const input = usage.input_tokens ?? usage.inputTokens;
   const output = usage.output_tokens ?? usage.outputTokens;
-  if (input === undefined && output === undefined) return tr("usage.unreported");
+  // Legacy/unknown payloads keep the neutral dash; only an explicit
+  // tokens_reported=false is "unreported".
+  if (input === undefined && output === undefined) return "—";
   return `${formatInt(input)} / ${formatInt(output)}`;
 }
 
