@@ -117,19 +117,19 @@ type Delivery struct {
 // actually supplied token usage" from "no usage was reported": an unreported
 // turn must never be accounted as zero consumption.
 type Usage struct {
-	InputTokens       int64
-	OutputTokens      int64
-	CachedInputTokens int64
-	ActiveMinutes     int64
-	Turns             int64
-	CostUSD           float64
-	Reported          bool
-	Model             string
-	Provider          string
+	InputTokens       int64   `json:"input_tokens"`
+	OutputTokens      int64   `json:"output_tokens"`
+	CachedInputTokens int64   `json:"cached_input_tokens"`
+	ActiveMinutes     int64   `json:"active_minutes"`
+	Turns             int64   `json:"turns"`
+	CostUSD           float64 `json:"cost_usd"`
+	Reported          bool    `json:"tokens_reported"`
+	Model             string  `json:"model,omitempty"`
+	Provider          string  `json:"provider,omitempty"`
 	// ContextUsed/ContextSize come from ACP usage_update (context occupancy),
 	// which is NOT token billing usage and is reported separately.
-	ContextUsed int64
-	ContextSize int64
+	ContextUsed int64 `json:"context_used,omitempty"`
+	ContextSize int64 `json:"context_size,omitempty"`
 }
 
 // TypedError is the structured failure carried by a TurnResult.

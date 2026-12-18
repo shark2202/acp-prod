@@ -1,6 +1,10 @@
 package app
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestLoadPricingValidationAndCost(t *testing.T) {
 	valid := `{"prices":{"*":{"input_per_mtok":1.0,"output_per_mtok":2.0,"cached_input_per_mtok":0.5,"currency":"USD","source":"https://example.test/pricing","fetched_at":"2026-12-18"}}}`
@@ -37,5 +41,37 @@ func TestLoadPricingValidationAndCost(t *testing.T) {
 	}
 	if table, err := LoadPricing(func(string) string { return "" }); err != nil || table != nil {
 		t.Fatalf("missing config must be (nil,nil), got %v %v", table, err)
+	}
+	// ACP_PROD_PRICING_FILE is the documented file location that really works.
+	dir := t.TempDir()
+	file := filepath.Join(dir, "pricing.json")
+	if err := os.WriteFile(file, []byte(valid), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tbl, err := LoadPricing(func(k string) string {
+		if k == "ACP_PROD_PRICING_FILE" {
+			return file
+		}
+		return ""
+	})
+	if err != nil || tbl == nil {
+		t.Fatalf("ACP_PROD_PRICING_FILE rejected: %v", err)
+	}
+	// A pricing.json under the config root must NOT be picked up implicitly:
+	// everything under the config root is parsed as platform config.
+	root := filepath.Join(dir, "config-root")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "pricing.json"), []byte(valid), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if tbl, err := LoadPricing(func(k string) string {
+		if k == "ACP_PROD_CONFIG_ROOT" {
+			return root
+		}
+		return ""
+	}); err != nil || tbl != nil {
+		t.Fatalf("config-root pricing.json must be ignored (not read as pricing): %v %v", tbl, err)
 	}
 }

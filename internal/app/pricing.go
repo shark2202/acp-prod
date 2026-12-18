@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -25,23 +24,22 @@ type PricingTable struct {
 	Entries map[string]PriceEntry
 }
 
-// LoadPricing reads ACP_PROD_PRICING_JSON (inline JSON or a file path), or
-// <ACP_PROD_CONFIG_ROOT>/pricing.json. Missing configuration yields (nil,nil):
+// LoadPricing reads ACP_PROD_PRICING_JSON (inline JSON or a file path) or the
+// file named by ACP_PROD_PRICING_FILE. It deliberately never reads a pricing
+// file from ACP_PROD_CONFIG_ROOT: everything under the config root is parsed as
+// platform configuration, so a pricing.json there fails startup with
+// config_invalid ("missing kind"). Missing configuration yields (nil,nil):
 // cost is then "not computable", never zero.
 func LoadPricing(getenv func(string) string) (*PricingTable, error) {
 	raw := strings.TrimSpace(getenv("ACP_PROD_PRICING_JSON"))
 	if raw == "" {
-		root := strings.TrimSpace(getenv("ACP_PROD_CONFIG_ROOT"))
-		if root == "" {
+		path := strings.TrimSpace(getenv("ACP_PROD_PRICING_FILE"))
+		if path == "" {
 			return nil, nil
 		}
-		path := filepath.Join(root, "pricing.json")
 		data, err := os.ReadFile(path)
 		if err != nil {
-			if os.IsNotExist(err) {
-				return nil, nil
-			}
-			return nil, err
+			return nil, fmt.Errorf("pricing file: %w", err)
 		}
 		raw = string(data)
 	} else if !strings.HasPrefix(raw, "{") {

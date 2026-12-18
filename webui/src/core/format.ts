@@ -112,17 +112,49 @@ export function formatInt(value: number | undefined): string {
   return new Intl.NumberFormat("zh-CN").format(value);
 }
 
-export function usageText(usage: Usage | undefined): string {
+const USAGE_FALLBACK: Record<string, string> = {
+  "usage.unreported": "未上报",
+  "usage.notComputable": "不可计算",
+  "usage.noPricing": "无价目表",
+  "usage.invalidPricing": "价目表非法",
+};
+
+type Translator = (key: string) => string;
+
+function usageT(t: Translator | undefined): Translator {
+  return t ?? ((key: string) => USAGE_FALLBACK[key] ?? key);
+}
+
+// "unreported" must never render as 0/0: the agent did not report usage.
+export function usageText(usage: Usage | undefined, t?: Translator): string {
   if (!usage) return "—";
+  const tr = usageT(t);
+  if (usage.tokens_reported === false || usage.cost_status === "unreported_tokens") {
+    return tr("usage.unreported");
+  }
   const input = usage.input_tokens ?? usage.inputTokens;
   const output = usage.output_tokens ?? usage.outputTokens;
-  if (input === undefined && output === undefined) return "—";
+  if (input === undefined && output === undefined) return tr("usage.unreported");
   return `${formatInt(input)} / ${formatInt(output)}`;
 }
 
-export function usageCost(usage: Usage | undefined): string {
-  const cost = usage?.cost_usd;
-  if (cost === undefined || cost === null || !Number.isFinite(cost)) return "—";
+export function usageCost(usage: Usage | undefined, t?: Translator): string {
+  if (!usage) return "—";
+  const tr = usageT(t);
+  switch (usage.cost_status) {
+    case "unreported_tokens":
+      return tr("usage.notComputable");
+    case "no_pricing":
+      return tr("usage.noPricing");
+    case "invalid_pricing":
+      return tr("usage.invalidPricing");
+  }
+  const cost = usage.cost_usd;
+  if (cost === undefined || cost === null || !Number.isFinite(cost)) {
+    return tr("usage.notComputable");
+  }
+  const currency = usage.currency;
+  if (currency && currency !== "USD") return `${cost.toFixed(2)} ${currency}`;
   return `$${cost.toFixed(2)}`;
 }
 

@@ -382,7 +382,14 @@ Kernel 拥有策略/状态/执行；**唯一外部端口是 notifier**——消�
 
 用途：把 agent 上报的 token 用量换算成货币成本。**未上报 token 或未配置单价时不给金额**（返回 `cost_status=unreported_tokens|no_pricing|invalid_pricing`，`cost_usd=null`），绝不把“未上报”记成 0 或编造金额。
 
-配置位置：`$ACP_PROD_CONFIG_ROOT/pricing.json`；或 `ACP_PROD_PRICING_JSON`（内联 JSON 或文件路径）。schema：
+配置位置（二选一，均**不在** `ACP_PROD_CONFIG_ROOT` 之下）：
+
+- `ACP_PROD_PRICING_JSON`：内联 JSON，或以 `{` 开头以外的值视为文件路径；
+- `ACP_PROD_PRICING_FILE`：价目表文件的绝对/相对路径（推荐）。
+
+> 不要把 `pricing.json` 放进 `ACP_PROD_CONFIG_ROOT`：该目录下所有文件都会被当作平台配置文档解析，会以 `config_invalid: missing kind` 启动失败（已由测试覆盖：`LoadPricing` 明确不读取 config root）。
+
+schema：
 
 ```json
 {
