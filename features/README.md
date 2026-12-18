@@ -5,5 +5,6 @@
 
 | 目录 | 内容 |
 |---|---|
+| [GenUI](genui/README.md) | 应用级生成式工作台、版本与动作隔离、[形式证明](genui/proof.md) |
 | [fleet/architecture.md](fleet/architecture.md) · [API 草案](fleet/api-proposal.md) | 单机管理 10 万个身份、自主推进、结果验收与成本约束。需求见 [PRD](../docs/11-prd.md) |
 | [agent-groups/](agent-groups/) | Agent 分组（swarm）参考、风险与决策 |

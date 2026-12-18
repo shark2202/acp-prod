@@ -94,3 +94,7 @@ docs-check: closure-check model-check ontology-check
 	python3 contracts/check_consistency.py
 	python3 features/agent-groups/tools/check_design.py
 	python3 webui/tools/check_design.py
+
+.PHONY: genui-proof
+genui-proof:
+	uv run --no-project --with z3-solver==4.13.4.0 python features/genui/prove.py
