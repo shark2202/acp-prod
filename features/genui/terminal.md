@@ -1,6 +1,6 @@
 # Terminal GenUI 与 MCP Apps
 
-状态为设计提案。阅读 [共享需求](README.md)、[应用级设计](design.md) 和 [跨端证明](terminal-proof.md)。
+状态为设计提案。阅读 [共享需求](README.md)、[应用级设计](design.md)、[跨端证明](terminal-proof.md) 与 [真机验收](terminal-acceptance.md)。
 
 [acp-tui](../../cmd/acp-tui/main.go) 目前通过 [CLI 适配器](../../internal/tui/tui.go) 查询面板、收发会话消息。下文定义目标行为。首版要求终端在纯 SSH 环境独立工作，无需 React、浏览器或第二次模型生成。
 

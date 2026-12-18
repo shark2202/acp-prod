@@ -174,7 +174,7 @@ func TestTerminalAdaptationNarrowNoColorAscii(t *testing.T) {
 		t.Fatalf("wide: %v", err)
 	}
 	wgot := wide.String()
-	if !strings.Contains(wgot, "1 条") {
+	if !strings.Contains(wgot, "1 个") {
 		t.Fatalf("chart must keep value and unit:\n%s", wgot)
 	}
 	if !strings.Contains(wgot, "█") {

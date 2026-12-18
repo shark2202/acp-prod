@@ -28,6 +28,7 @@ func main() {
 	page := flag.String("page", "", "initial page id override")
 	result := flag.String("result", "", "render one MCP Apps result by call id and exit")
 	trustedBridge := flag.String("trusted-bridge", "", "configured trusted browser host for explicit handoff (empty = L1 only)")
+	printPlan := flag.Bool("plan", false, "print the compiled plan (with digest) and exit")
 	flag.Parse()
 
 	runner := cli.New("", "").WithProfiles()
@@ -57,7 +58,7 @@ func main() {
 	}
 	if err := tui.Run(context.Background(), runnerAdapter{runner}, os.Stdin, os.Stdout,
 		tui.Options{Once: *once, Interval: *interval, Template: *template, Workbench: *workbench,
-			Width: *width, Color: *color, Unicode: *unicodeMode, Project: *project, Page: *page}); err != nil {
+			Width: *width, Color: *color, Unicode: *unicodeMode, Project: *project, Page: *page, PrintPlan: *printPlan}); err != nil {
 		os.Stderr.WriteString("acp-tui: " + err.Error() + "\n")
 		code = 1
 	}

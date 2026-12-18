@@ -120,7 +120,8 @@ func NewRegistry() *Registry {
 			"Chart": {
 				Kind: "Chart", NeedsQuery: true,
 				Fields: map[string]FieldSpec{
-					"kind": strField(true, 32), "title": strField(true, 120), "query": strField(true, 64), "unit": strField(true, 16),
+					"kind": strField(true, 32), "title": strField(true, 120), "query": strField(true, 64),
+					"unit": strField(true, 16), "group": strField(false, 64),
 				},
 			},
 			"Text": {
@@ -340,7 +341,7 @@ func incidentTriageTemplate() Definition {
 			"m-failed":          {Kind: "Metric", Label: "失败回合", Query: "failedCount", Unit: "条"},
 			"attention-hint":    {Kind: "Text", Text: "数字键切换分区，j/k 选择条目，回车查看详情，q 退出。"},
 			"esc-section":       {Kind: "Section", Title: "异常升级", Children: []string{"esc-chart", "esc-list"}},
-			"esc-chart":         {Kind: "Chart", Title: "开放升级按会话", Query: "openEscalations", Unit: "条"},
+			"esc-chart":         {Kind: "Chart", Title: "会话按状态", Query: "sessions", Unit: "个", Group: "status"},
 			"esc-list":          {Kind: "List", Title: "升级列表", Query: "openEscalations", Primary: "id", Secondary: "reason"},
 			"failed-section":    {Kind: "Section", Title: "失败回合", Children: []string{"failed-list", "failed-openui"}},
 			"failed-list": {Kind: "Table", Title: "失败回合列表", Query: "failedTurns",
@@ -353,6 +354,7 @@ func incidentTriageTemplate() Definition {
 			"failedCount":     "turns.failedCount",
 			"openEscalations": "escalations.open",
 			"failedTurns":     "turns.failed",
+			"sessions":        "sessions.page",
 		},
 		Actions: map[string]ActionDef{
 			"showAttention":   {Kind: "navigate", Page: "attention"},

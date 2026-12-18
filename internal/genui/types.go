@@ -38,6 +38,7 @@ type Node struct {
 	Primary   string          `json:"primary,omitempty"`
 	Secondary string          `json:"secondary,omitempty"`
 	Unit      string          `json:"unit,omitempty"`
+	Group     string          `json:"group,omitempty"`
 	Content   string          `json:"content,omitempty"`
 	Columns   json.RawMessage `json:"columns,omitempty"`
 	Children  []string        `json:"children,omitempty"`

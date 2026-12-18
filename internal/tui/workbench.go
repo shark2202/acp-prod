@@ -628,10 +628,14 @@ func (w *workbench) renderChart(node genui.Node, indent int, lines *[]string) {
 		*lines = append(*lines, pad("(无数据)", indent))
 		return
 	}
+	group := node.Group
+	if group == "" {
+		group = "session_id"
+	}
 	counts := map[string]int{}
 	var order []string
 	for _, row := range rows {
-		key := fmt.Sprint(row["session_id"])
+		key := fmt.Sprint(row[group])
 		if _, seen := counts[key]; !seen {
 			order = append(order, key)
 		}
@@ -836,6 +840,11 @@ func Run(ctx context.Context, r Runner, in io.Reader, out io.Writer, opts Option
 	}
 	wb.refresh(ctx)
 	wb.ensureSelection(wb.active)
+	if opts.PrintPlan {
+		raw, _ := json.MarshalIndent(wb.plan, "", "  ")
+		fmt.Fprintln(out, string(raw))
+		return nil
+	}
 	if opts.Project {
 		proj := wb.Projection()
 		if proj == nil {
