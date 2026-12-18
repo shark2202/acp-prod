@@ -398,3 +398,101 @@ func TestQuerySnapshotIsVersionedReadOnly(t *testing.T) {
 		t.Fatalf("approval version must be exposed: %v", rows[0])
 	}
 }
+
+func TestPersistenceAcrossReopen(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "persist.db")
+	ctx := context.Background()
+	env := ports.EnvScope{WorkspaceID: "ws", EnvironmentID: "dev"}
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev"}
+	open := func() *db.DB {
+		d, err := db.Open("file:" + path)
+		if err != nil {
+			t.Fatalf("open: %v", err)
+		}
+		if err := d.Migrate(ctx); err != nil {
+			t.Fatalf("migrate: %v", err)
+		}
+		return d
+	}
+	d := open()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"approvals:write": true, "genui:write": true, "sessions:read": true}}})
+	seedSession(t, d, "sess_1", "ws", "dev")
+	seedApproval(t, d, "apr_1", "sess_1", "ws", "dev")
+	if _, err := svc.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 0, "template": "sessions-approvals"}); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+	if _, err := svc.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 1, "template": "incident-triage"}); err != nil {
+		t.Fatalf("publish v2: %v", err)
+	}
+	approve := map[string]any{"operation": "approval.decide", "resource_id": "apr_1", "expected_version": 0,
+		"args": map[string]any{"approval_id": "apr_1", "decision": "approve"}}
+	conf, err := svc.ConfirmIntent(ctx, p, approve)
+	if err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+	approve["confirmation_id"] = conf["confirmation_id"]
+	rec, err := svc.SubmitIntent(ctx, p, approve)
+	if err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+	if _, err := svc.PutResult(ctx, p, "call_1", map[string]any{"structured": map[string]any{"value": 1}}); err != nil {
+		t.Fatalf("put result: %v", err)
+	}
+	issued, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 1, "host": "webui"})
+	if err != nil {
+		t.Fatalf("issue: %v", err)
+	}
+	tid := issued["ticket_id"].(string)
+	if _, err := svc.RedeemHandoff(ctx, p, tid, map[string]any{"host": "webui"}); err != nil {
+		t.Fatalf("redeem: %v", err)
+	}
+	_ = d.Close()
+
+	// Reopen the same database: every durable state must survive a restart.
+	d2 := open()
+	defer d2.Close()
+	svc2 := New(d2, Options{Authz: stubAuthz{scopes: map[string]bool{"approvals:write": true, "genui:write": true, "sessions:read": true}}})
+	wb, err := svc2.GetWorkbench(ctx, env, "ops")
+	if err != nil {
+		t.Fatalf("get workbench after reopen: %v", err)
+	}
+	if wb["revision"].(int64) != 2 || wb["plan"].(Plan).Home != "attention" {
+		t.Fatalf("workbench state lost: %v", wb)
+	}
+	if _, err := svc2.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 1, "template": "sessions-approvals"}); err == nil {
+		t.Fatal("revision CAS must still reject a stale base after restart")
+	}
+	replay, err := svc2.SubmitIntent(ctx, p, approve)
+	if err != nil {
+		t.Fatalf("replay after reopen: %v", err)
+	}
+	if replay["replayed"] != true || replay["intent_id"] != rec["intent_id"] {
+		t.Fatalf("intent receipt lost after restart: %v", replay)
+	}
+	var status string
+	var version int64
+	if err := d2.QueryRowContext(ctx, `SELECT status, version FROM approval WHERE id='apr_1'`).Scan(&status, &version); err != nil {
+		t.Fatal(err)
+	}
+	if status != "approved" || version != 1 {
+		t.Fatalf("approval decision lost after restart: %s v%d", status, version)
+	}
+	if _, err := svc2.RedeemHandoff(ctx, p, tid, map[string]any{"host": "webui"}); err == nil {
+		t.Fatal("redeemed ticket must stay consumed after restart")
+	}
+	issued2, err := svc2.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 1, "host": "webui"})
+	if err != nil {
+		t.Fatalf("issue2: %v", err)
+	}
+	if _, err := svc2.RedeemHandoff(ctx, p, issued2["ticket_id"].(string), map[string]any{"host": "webui"}); err != nil {
+		t.Fatalf("unused ticket must remain redeemable after restart: %v", err)
+	}
+	var audits int
+	if err := d2.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE surface='genui'`).Scan(&audits); err != nil {
+		t.Fatal(err)
+	}
+	if audits < 4 {
+		t.Fatalf("want genui audit rows (publish/intent/approval/handoff), got %d", audits)
+	}
+}

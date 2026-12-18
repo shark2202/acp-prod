@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -435,5 +437,37 @@ func TestResultModeL3AdapterAndSafeText(t *testing.T) {
 	}
 	if !strings.Contains(got, `\x1b[2J`) {
 		t.Fatalf("visible escape missing:\n%s", got)
+	}
+}
+
+func TestResultModeUsesConfiguredAdapterFile(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "adapters.json")
+	sig := mcpapps.SignatureOf("thirdparty.widgets", "3", "widgets-v1")
+	content := `{"adapters":[{"app_id":"thirdparty.widgets","version":"3","schema":"widgets-v1","kind":"metrics"}]}`
+	if err := os.WriteFile(cfg, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := &resultRunner{payload: map[string]any{
+		"call_id": "call_cfg", "result_version": 1,
+		"structured": map[string]any{"title": "Widgets", "unit": "件", "items": []any{map[string]any{"label": "open", "value": float64(4)}}},
+		"app_ref":    map[string]any{"app_id": "thirdparty.widgets", "version": "3", "signature": sig},
+	}}
+	var out bytes.Buffer
+	if err := Run(context.Background(), r, strings.NewReader(""), &out, Options{Result: "call_cfg", Color: "never", Width: 100, Adapters: []string{cfg}}); err != nil {
+		t.Fatalf("result: %v", err)
+	}
+	if !strings.Contains(out.String(), "L3/adapter") || !strings.Contains(out.String(), "open: 4 件") {
+		t.Fatalf("configured adapter file must drive L3 without recompiling:\n%s", out.String())
+	}
+	// An invalid config warns and falls back to L1 instead of crashing.
+	bad := filepath.Join(dir, "bad.json")
+	_ = os.WriteFile(bad, []byte(`{"adapters":[{"app_id":"x"}]}`), 0o600)
+	var out2 bytes.Buffer
+	if err := Run(context.Background(), r, strings.NewReader(""), &out2, Options{Result: "call_cfg", Color: "never", Width: 100, Adapters: []string{bad}}); err != nil {
+		t.Fatalf("bad config must not crash: %v", err)
+	}
+	if !strings.Contains(out2.String(), "适配器配置警告") || !strings.Contains(out2.String(), "L1/structured") {
+		t.Fatalf("invalid config must warn and fall back to L1:\n%s", out2.String())
 	}
 }

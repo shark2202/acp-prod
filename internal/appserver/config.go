@@ -50,8 +50,11 @@ type Config struct {
 	TurnTimeout         time.Duration
 	ReclaimInterval     time.Duration
 
-	Token         string
-	Scopes        []string
+	Token  string
+	Scopes []string
+	// ExtraKeys binds additional bearer tokens to their own tenant scope so one
+	// process can serve multiple tenants (ACP_PROD_EXTRA_KEYS JSON array).
+	ExtraKeys     []app.AccessKey
 	RateLimit     int
 	WorkspaceRate ports.RateSpec
 	EndpointRate  ports.RateSpec
@@ -201,6 +204,11 @@ func ParseConfig(args []string, getenv func(string) string) (*Config, error) {
 	if len(cfg.Scopes) == 0 {
 		cfg.Scopes = []string{"admin:*"}
 	}
+	keys, err := parseExtraKeys(getenv("ACP_PROD_EXTRA_KEYS"))
+	if err != nil {
+		return nil, err
+	}
+	cfg.ExtraKeys = keys
 	cfg.RateLimit = envInt(getenv, "ACP_PROD_RATE_LIMIT", 600)
 	cfg.WorkspaceRate = ratePerMinute(envInt(getenv, "ACP_PROD_WORKSPACE_RATE", 0))
 	cfg.EndpointRate = ratePerMinute(envInt(getenv, "ACP_PROD_ENDPOINT_RATE", 0))
@@ -504,4 +512,37 @@ func resolveHotReloadDuration(cliSet bool, cliValue time.Duration, envValue, fil
 		return *fileValue
 	}
 	return def
+}
+
+// parseExtraKeys decodes ACP_PROD_EXTRA_KEYS: a JSON array of
+// {"token","workspace_id","environment_id","scopes"}. Every entry must name a
+// tenant and a non-empty token; an empty scopes list defaults to admin:*.
+func parseExtraKeys(raw string) ([]app.AccessKey, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var in []struct {
+		Token         string   `json:"token"`
+		WorkspaceID   string   `json:"workspace_id"`
+		EnvironmentID string   `json:"environment_id"`
+		Scopes        []string `json:"scopes"`
+	}
+	if err := json.Unmarshal([]byte(raw), &in); err != nil {
+		return nil, fmt.Errorf("ACP_PROD_EXTRA_KEYS: invalid JSON: %w", err)
+	}
+	out := make([]app.AccessKey, 0, len(in))
+	for i, k := range in {
+		if strings.TrimSpace(k.Token) == "" || strings.TrimSpace(k.WorkspaceID) == "" || strings.TrimSpace(k.EnvironmentID) == "" {
+			return nil, fmt.Errorf("ACP_PROD_EXTRA_KEYS[%d]: token, workspace_id and environment_id are required", i)
+		}
+		scopes := k.Scopes
+		if len(scopes) == 0 {
+			scopes = []string{"admin:*"}
+		}
+		out = append(out, app.AccessKey{
+			Token: k.Token, WorkspaceID: k.WorkspaceID, EnvironmentID: k.EnvironmentID, Scopes: scopes,
+		})
+	}
+	return out, nil
 }

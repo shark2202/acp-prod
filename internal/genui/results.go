@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"acpprod/internal/ports"
 )
@@ -106,6 +107,8 @@ func (s *Service) PutResult(ctx context.Context, p ports.Principal, callID strin
 	if err != nil {
 		return nil, err
 	}
+	s.audit(ctx, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), "genui.result.put", res.CallID,
+		fmt.Sprintf("version=%d", res.ResultVersion), nil)
 	out := map[string]any{"call_id": res.CallID, "result_version": res.ResultVersion}
 	if res.Structured != nil {
 		out["structured"] = res.Structured

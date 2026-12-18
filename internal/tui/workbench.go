@@ -762,12 +762,22 @@ func runResult(ctx context.Context, r Runner, out io.Writer, opts Options) error
 	res := genui.Result{CallID: env.CallID, ResultVersion: env.ResultVersion, Structured: env.Structured, SafeText: env.SafeText, AppRef: env.AppRef}
 	isTTY := opts.ForceInteractive || isCharDevice(os.Stdin)
 	caps := DetectCaps(opts, isTTY)
-	view := mcpapps.Resolve(res, mcpapps.NewRegistry(), caps)
+	var reg *mcpapps.Registry
+	var warnings []string
+	if len(opts.Adapters) > 0 {
+		reg, warnings = mcpapps.LoadAdapters(opts.Adapters)
+	} else {
+		reg, warnings = mcpapps.AdaptersFromEnv()
+	}
+	view := mcpapps.Resolve(res, reg, caps)
 	width := caps.Width
 	if width <= 0 {
 		width = 80
 	}
 	lines := []string{fmt.Sprintf("MCP Apps 结果 %s v%d · %s/%s", Sanitize(view.CallID), view.ResultVersion, view.Level, view.Mode)}
+	for _, wmsg := range warnings {
+		lines = append(lines, "适配器配置警告: "+Sanitize(wmsg))
+	}
 	switch view.Mode {
 	case "adapter":
 		for _, c := range view.Components {

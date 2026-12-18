@@ -43,7 +43,7 @@ type Registry struct {
 	adapters map[string]Adapter
 }
 
-// NewRegistry returns the built-in adapter registry.
+// NewRegistry returns a registry with the built-in example adapter.
 func NewRegistry() *Registry {
 	r := &Registry{adapters: map[string]Adapter{}}
 	r.Register(incidentAdapter())

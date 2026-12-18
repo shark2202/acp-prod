@@ -8,6 +8,7 @@ import (
 	"flag"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"acpprod/internal/cli"
@@ -29,14 +30,20 @@ func main() {
 	result := flag.String("result", "", "render one MCP Apps result by call id and exit")
 	trustedBridge := flag.String("trusted-bridge", "", "configured trusted browser host for explicit handoff (empty = L1 only)")
 	printPlan := flag.Bool("plan", false, "print the compiled plan (with digest) and exit")
+	adapters := flag.String("adapters", "", "L3 adapter config files (path-list separated); default ACP_PROD_GENUI_ADAPTERS")
 	flag.Parse()
 
 	runner := cli.New("", "").WithProfiles()
 	code := 0
 	if *result != "" {
+		var adapterPaths []string
+		if *adapters != "" {
+			adapterPaths = strings.Split(*adapters, string(os.PathListSeparator))
+		}
 		if err := tui.Run(context.Background(), runnerAdapter{runner}, os.Stdin, os.Stdout, tui.Options{
 			Result: *result, ResultSession: *session, TrustedBridge: *trustedBridge,
 			Width: *width, Color: *color, Unicode: *unicodeMode, ForceInteractive: false,
+			Adapters: adapterPaths,
 		}); err != nil {
 			os.Stderr.WriteString("acp-tui: " + err.Error() + "\n")
 			os.Exit(1)

@@ -132,6 +132,8 @@ func (s *Service) IssueHandoff(ctx context.Context, p ports.Principal, body map[
 	if err != nil {
 		return nil, err
 	}
+	s.audit(ctx, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), "genui.handoff.issue", callID, "issued",
+		map[string]any{"ticket_id": id, "session_id": sessionID, "host": host, "result_version": resultVersion, "epoch": epoch})
 	return map[string]any{
 		"ticket_id":      id,
 		"session_id":     sessionID,
@@ -255,9 +257,12 @@ func (s *Service) RedeemHandoff(ctx context.Context, p ports.Principal, ticketID
 			"implicit_approval": false,
 			"tool_reinvoked":    false,
 		}
+		s.auditTx(ctx, tx, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), "genui.handoff.redeem", t.CallID, "redeemed",
+			map[string]any{"ticket_id": t.ID, "session_id": t.SessionID, "host": t.Host, "result_version": t.ResultVersion})
 		return nil
 	})
 	if err != nil {
+		s.auditReject(ctx, p, "genui.handoff.redeem", ticketID, err)
 		return nil, err
 	}
 	return out, nil
@@ -276,7 +281,10 @@ func (s *Service) RevokeHandoff(ctx context.Context, p ports.Principal, ticketID
 		return nil, err
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
-		return nil, &ports.Error{Code: "precondition_failed", Message: "ticket cannot be cancelled (unknown, foreign or already redeemed)", HTTPStatus: 412}
+		err := &ports.Error{Code: "precondition_failed", Message: "ticket cannot be cancelled (unknown, foreign or already redeemed)", HTTPStatus: 412}
+		s.auditReject(ctx, p, "genui.handoff.revoke", ticketID, err)
+		return nil, err
 	}
+	s.audit(ctx, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), "genui.handoff.revoke", ticketID, "revoked", nil)
 	return map[string]any{"ticket_id": ticketID, "revoked": true}, nil
 }

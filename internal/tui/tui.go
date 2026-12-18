@@ -42,6 +42,7 @@ type Options struct {
 	ResultSession    string        // session id used for the explicit handoff hint
 	TrustedBridge    string        // configured trusted browser host (empty = L1 only)
 	PrintPlan        bool          // print the compiled plan (with digest) and exit
+	Adapters         []string      // adapter config files (L3); empty uses ACP_PROD_GENUI_ADAPTERS
 }
 
 // Chat sends one turn to a resident session and follows it to a terminal state,

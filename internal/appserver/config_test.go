@@ -410,3 +410,19 @@ func TestRuntimeConfigCarriesProductionPolicy(t *testing.T) {
 		t.Fatalf("dev runtime supervisor default=%q want approve-reads", got)
 	}
 }
+
+func TestParseExtraKeys(t *testing.T) {
+	keys, err := parseExtraKeys(`[{"token":"tok-b","workspace_id":"ws_b","environment_id":"prod","scopes":["sessions:read","genui:read"]}]`)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(keys) != 1 || keys[0].Token != "tok-b" || keys[0].WorkspaceID != "ws_b" || len(keys[0].Scopes) != 2 {
+		t.Fatalf("unexpected keys: %+v", keys)
+	}
+	if _, err := parseExtraKeys(`[{"token":"","workspace_id":"ws_b","environment_id":"prod"}]`); err == nil {
+		t.Fatal("missing token must fail")
+	}
+	if _, err := parseExtraKeys(`not json`); err == nil {
+		t.Fatal("invalid JSON must fail")
+	}
+}

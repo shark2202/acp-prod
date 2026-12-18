@@ -87,6 +87,8 @@ func (s *Service) ConfirmIntent(ctx context.Context, p ports.Principal, body map
 		id, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), intent.IntentID, string(summaryJSON), nowRFC(expires), nowRFC(now)); err != nil {
 		return nil, err
 	}
+	s.audit(ctx, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), "genui.intent.confirm", intent.ResourceID, "confirmed",
+		map[string]any{"operation": intent.Operation, "intent_id": intent.IntentID})
 	return map[string]any{
 		"confirmation_id": id,
 		"intent_id":       intent.IntentID,
@@ -132,6 +134,8 @@ func (s *Service) SubmitIntent(ctx context.Context, p ports.Principal, body map[
 			}
 			prior["replayed"] = true
 			receipt = prior
+			s.auditTx(ctx, tx, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), "genui.intent.submit", intent.ResourceID, "replayed",
+				map[string]any{"operation": intent.Operation, "intent_id": intent.IntentID})
 			return nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -193,9 +197,20 @@ func (s *Service) SubmitIntent(ctx context.Context, p ports.Principal, body map[
 			return err
 		}
 		receipt = rec
+		detail := map[string]any{"operation": intent.Operation, "intent_id": intent.IntentID, "outcome": rec["outcome"]}
+		if d, ok := rec["decision"].(string); ok {
+			detail["decision"] = d
+		}
+		s.auditTx(ctx, tx, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), "genui.intent.submit", intent.ResourceID, fmt.Sprint(rec["outcome"]), detail)
+		if intent.Operation == "approval.decide" {
+			decision, _ := rec["decision"].(string)
+			s.auditTx(ctx, tx, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), "approval.decide", intent.ResourceID, decision,
+				map[string]any{"intent_id": intent.IntentID, "by": "human", "version": rec["resource"]})
+		}
 		return nil
 	})
 	if err != nil {
+		s.auditReject(ctx, p, "genui.intent.submit", resourceID, err)
 		return nil, err
 	}
 	return receipt, nil

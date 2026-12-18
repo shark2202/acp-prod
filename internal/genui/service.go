@@ -189,6 +189,8 @@ func (s *Service) Publish(ctx context.Context, env ports.EnvScope, operator, wor
 	if err != nil {
 		return nil, err
 	}
+	s.audit(ctx, env.WorkspaceID, env.EnvironmentID, operator, "genui.workbench.publish", workbench,
+		fmt.Sprintf("revision=%v", out["revision"]), map[string]any{"digest": plan.Digest, "base": base})
 	return out, nil
 }
 
@@ -218,7 +220,13 @@ func (s *Service) Rollback(ctx context.Context, env ports.EnvScope, operator, wo
 	if err != nil {
 		return nil, err
 	}
-	return s.Publish(ctx, env, operator, workbench, map[string]any{"base": cur, "definition": def})
+	out, err := s.Publish(ctx, env, operator, workbench, map[string]any{"base": cur, "definition": def})
+	if err != nil {
+		return nil, err
+	}
+	s.audit(ctx, env.WorkspaceID, env.EnvironmentID, operator, "genui.workbench.rollback", workbench,
+		fmt.Sprintf("revision=%v", out["revision"]), map[string]any{"to_revision": to})
+	return out, nil
 }
 
 func (s *Service) currentRevision(ctx context.Context, env ports.EnvScope, workbench string) (int64, error) {
