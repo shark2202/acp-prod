@@ -112,6 +112,11 @@ type Server struct {
 	// PromptDelay simulates work inside session/prompt before responding, so a
 	// supervisor can exercise cancel/timeout/kill paths deterministically.
 	PromptDelay time.Duration
+	// OmitUsage simulates an agent that does not report token usage at all
+	// (its session/prompt response has no usage field), so the runtime must
+	// account the turn as "unreported", never as zero consumption.
+	OmitUsage bool
+
 	// FirstTokenDelay, when > 0, holds back the first content-bearing
 	// session/update (tool_call or agent_message_chunk) by that long before
 	// PromptDelay continues to the prompt response. It models a slow model that has
@@ -582,13 +587,14 @@ func (s *Server) servePrompt(enc *json.Encoder, msg rpcMessage) error {
 			return err
 		}
 	}
-	return enc.Encode(okResp(msg.ID, map[string]any{
-		"stopReason": pr.StopReason,
-		"usage": map[string]any{
+	result := map[string]any{"stopReason": pr.StopReason}
+	if !s.OmitUsage {
+		result["usage"] = map[string]any{
 			"inputTokens":  pr.InputTokens,
 			"outputTokens": pr.OutputTokens,
-		},
-	}))
+		}
+	}
+	return enc.Encode(okResp(msg.ID, result))
 }
 
 func (s *Server) handle(msg rpcMessage) (*rpcResponse, []any) {

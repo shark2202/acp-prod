@@ -426,9 +426,11 @@ type process struct {
 
 	once sync.Once
 
-	mu      sync.Mutex
-	output  []byte
-	toolSeq []string
+	mu          sync.Mutex
+	output      []byte
+	toolSeq     []string
+	contextUsed int64
+	contextSize int64
 	// firstToken is closed by the first content-bearing session/update of the
 	// current turn (agent_message_chunk with text, or a named tool_call), so
 	// sendPrompt can tell a slow first token from a slow whole turn (FR-SEN9).
@@ -489,6 +491,8 @@ func (p *process) noteUpdate(params json.RawMessage) {
 	var env struct {
 		Update struct {
 			SessionUpdate string `json:"sessionUpdate"`
+			Used          int64  `json:"used"`
+			Size          int64  `json:"size"`
 			Content       struct {
 				Text string `json:"text"`
 			} `json:"content"`
@@ -503,6 +507,12 @@ func (p *process) noteUpdate(params json.RawMessage) {
 		return
 	}
 	switch env.Update.SessionUpdate {
+	case "usage_update":
+		// pi-acp reports context occupancy here, not billable token usage.
+		if env.Update.Used > 0 || env.Update.Size > 0 {
+			p.contextUsed = env.Update.Used
+			p.contextSize = env.Update.Size
+		}
 	case "agent_message_chunk":
 		if env.Update.Content.Text == "" {
 			return
@@ -879,10 +889,17 @@ func (s *Supervisor) runTurn(ctx context.Context, sessionID string, turn ports.T
 	// session.parked consumer always finds the matching agent_session row.
 	s.notifyState(sessionID)
 	s.emit(sessionID, turn.ID, "turn.completed", map[string]any{
-		"stop_reason":   res.StopReason,
-		"input_tokens":  res.Usage.InputTokens,
-		"output_tokens": res.Usage.OutputTokens,
-		"tool_sequence": res.ToolSequence,
+		"stop_reason":         res.StopReason,
+		"input_tokens":        res.Usage.InputTokens,
+		"output_tokens":       res.Usage.OutputTokens,
+		"cached_input_tokens": res.Usage.CachedInputTokens,
+		"tokens_reported":     res.Usage.Reported,
+		"model":               res.Usage.Model,
+		"provider":            res.Usage.Provider,
+		"context_used":        res.Usage.ContextUsed,
+		"context_size":        res.Usage.ContextSize,
+		"context_reported":    res.Usage.ContextSize > 0,
+		"tool_sequence":       res.ToolSequence,
 	})
 	if parkedReason != "" {
 		s.emit(sessionID, turn.ID, "session.parked", map[string]any{
@@ -931,9 +948,13 @@ func (s *Supervisor) sendPrompt(ctx context.Context, proc *process, sessionID, t
 	}
 	var resp struct {
 		StopReason string `json:"stopReason"`
-		Usage      struct {
-			InputTokens  int `json:"inputTokens"`
-			OutputTokens int `json:"outputTokens"`
+		// Pointer: absent usage means "not reported", not "zero consumption".
+		Usage *struct {
+			InputTokens       int    `json:"inputTokens"`
+			OutputTokens      int    `json:"outputTokens"`
+			CachedInputTokens int    `json:"cachedInputTokens"`
+			Model             string `json:"model"`
+			Provider          string `json:"provider"`
 		} `json:"usage"`
 	}
 	start := s.now()
@@ -962,9 +983,21 @@ func (s *Supervisor) sendPrompt(ctx context.Context, proc *process, sessionID, t
 			}
 			return ports.TurnResult{}, err
 		}
+		usage := ports.Usage{}
+		if resp.Usage != nil {
+			usage = ports.Usage{
+				InputTokens:       int64(resp.Usage.InputTokens),
+				OutputTokens:      int64(resp.Usage.OutputTokens),
+				CachedInputTokens: int64(resp.Usage.CachedInputTokens),
+				Reported:          true,
+				Model:             resp.Usage.Model,
+				Provider:          resp.Usage.Provider,
+			}
+		}
+		usage.ContextUsed, usage.ContextSize = proc.contextOccupancy()
 		return ports.TurnResult{
 			StopReason:    resp.StopReason,
-			Usage:         ports.Usage{InputTokens: int64(resp.Usage.InputTokens), OutputTokens: int64(resp.Usage.OutputTokens)},
+			Usage:         usage,
 			OutputSummary: proc.summary(),
 			ToolSequence:  proc.toolSequence(),
 		}, nil
@@ -1689,13 +1722,37 @@ func (s *Supervisor) ProcessGroupID(sessionID string) int {
 }
 
 func addUsage(a, b ports.Usage) ports.Usage {
-	return ports.Usage{
-		InputTokens:   a.InputTokens + b.InputTokens,
-		OutputTokens:  a.OutputTokens + b.OutputTokens,
-		ActiveMinutes: a.ActiveMinutes + b.ActiveMinutes,
-		Turns:         a.Turns + b.Turns + 1,
-		CostUSD:       a.CostUSD + b.CostUSD,
+	out := ports.Usage{
+		InputTokens:       a.InputTokens + b.InputTokens,
+		OutputTokens:      a.OutputTokens + b.OutputTokens,
+		CachedInputTokens: a.CachedInputTokens + b.CachedInputTokens,
+		ActiveMinutes:     a.ActiveMinutes + b.ActiveMinutes,
+		Turns:             a.Turns + b.Turns + 1,
+		CostUSD:           a.CostUSD + b.CostUSD,
+		Reported:          a.Reported || b.Reported,
+		Model:             a.Model,
+		Provider:          a.Provider,
+		ContextUsed:       a.ContextUsed,
+		ContextSize:       a.ContextSize,
 	}
+	if b.Model != "" {
+		out.Model = b.Model
+	}
+	if b.Provider != "" {
+		out.Provider = b.Provider
+	}
+	if b.ContextSize > 0 {
+		out.ContextUsed, out.ContextSize = b.ContextUsed, b.ContextSize
+	}
+	return out
+}
+
+// contextOccupancy returns the last ACP usage_update context occupancy, which
+// is recorded separately from billable tokens.
+func (p *process) contextOccupancy() (int64, int64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.contextUsed, p.contextSize
 }
 
 func typedErr(code string, status int, msg string) *ports.Error {

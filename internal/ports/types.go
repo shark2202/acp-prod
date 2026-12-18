@@ -113,13 +113,23 @@ type Delivery struct {
 	NextAttempt    time.Time
 }
 
-// Usage is a turn/session usage snapshot.
+// Usage is a turn/session usage snapshot. Reported distinguishes "the agent
+// actually supplied token usage" from "no usage was reported": an unreported
+// turn must never be accounted as zero consumption.
 type Usage struct {
-	InputTokens   int64
-	OutputTokens  int64
-	ActiveMinutes int64
-	Turns         int64
-	CostUSD       float64
+	InputTokens       int64
+	OutputTokens      int64
+	CachedInputTokens int64
+	ActiveMinutes     int64
+	Turns             int64
+	CostUSD           float64
+	Reported          bool
+	Model             string
+	Provider          string
+	// ContextUsed/ContextSize come from ACP usage_update (context occupancy),
+	// which is NOT token billing usage and is reported separately.
+	ContextUsed int64
+	ContextSize int64
 }
 
 // TypedError is the structured failure carried by a TurnResult.

@@ -378,6 +378,32 @@ Kernel 拥有策略/状态/执行；**唯一外部端口是 notifier**——消�
 - **配置分层**：`SupervisionPolicy`（阈值、`modules` 选择、`notify_order`）是 Kernel 配置；notifier 插件 `config` 是传输配置，按该插件 `config_schema` 校验、不含 secret（secret 走 `SecretRef`）。
 - Notifier 无状态、无 DB/session 直连、不解释 `reply_token`；超时/失败统一走 fail-safe（见 [05-mechanisms.md](05-mechanisms.md) §5.12.5）。
 
+## 10.1 `pricing.json`（用量定价表，可选）
+
+用途：把 agent 上报的 token 用量换算成货币成本。**未上报 token 或未配置单价时不给金额**（返回 `cost_status=unreported_tokens|no_pricing|invalid_pricing`，`cost_usd=null`），绝不把“未上报”记成 0 或编造金额。
+
+配置位置：`$ACP_PROD_CONFIG_ROOT/pricing.json`；或 `ACP_PROD_PRICING_JSON`（内联 JSON 或文件路径）。schema：
+
+```json
+{
+  "prices": {
+    "provider/model": {
+      "input_per_mtok": 1.0,
+      "output_per_mtok": 2.0,
+      "cached_input_per_mtok": 0.5,
+      "currency": "USD",
+      "source": "https://provider.example/pricing",
+      "fetched_at": "2026-12-18"
+    },
+    "*": { "input_per_mtok": 0, "output_per_mtok": 0, "currency": "USD", "source": "internal", "fetched_at": "2026-12-18" }
+  }
+}
+```
+
+- 查表顺序：`provider/model` → `model` → `*`。
+- 校验：单价不得为负；`currency`、`source`、`fetched_at` 必填；非法 JSON/缺字段 → `cost_status=invalid_pricing` 并带 `pricing_error`（读取降级，不崩溃）。
+- `context_tokens` 来自 ACP `usage_update`（上下文占用），与计费 token 分开记录，不参与金额计算。
+
 ## 11. `SecretRef` 语法与解析
 
 配置文件、API 负载、导出与 MCP 响应里**永不出现明文密钥**；只出现对密钥的**引用**。`secret_ref`（webhook HMAC / 签名等密钥）与 `credential_ref`（sender / channel 供应商凭据）共用同一 `#/$defs/SecretRef` 语法。

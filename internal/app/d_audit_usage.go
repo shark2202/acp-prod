@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -169,11 +170,15 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 	}
 	sql := `SELECT ` + keyExpr + ` AS k,
 	               SUM(u.turns), SUM(u.input_tokens), SUM(u.output_tokens),
-	               SUM(u.active_minutes), SUM(u.cost_usd)
+	               SUM(u.active_minutes), SUM(u.cost_usd),
+	               SUM(u.cached_input_tokens), MAX(u.tokens_reported),
+	               MAX(u.context_reported), COALESCE(MAX(u.context_tokens), 0),
+	               COALESCE(MAX(u.model), ''), COALESCE(MAX(u.provider), '')
 	          FROM ` + from + where +
 		` GROUP BY ` + groupExpr + ` ORDER BY k DESC LIMIT ?`
 	args = append(args, limit)
 
+	table, pricingErr := LoadPricing(os.Getenv)
 	rows, err := r.DB.QueryContext(ctx, sql, args...)
 	if err != nil {
 		return nil, err
@@ -182,24 +187,72 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 	out := make([]map[string]any, 0)
 	for rows.Next() {
 		var key string
-		var turns, in, outTok, active int64
+		var turns, in, outTok, active, cached, reported, contextReported, contextTokens int64
 		var cost float64
-		if err := rows.Scan(&key, &turns, &in, &outTok, &active, &cost); err != nil {
+		var model, provider string
+		if err := rows.Scan(&key, &turns, &in, &outTok, &active, &cost,
+			&cached, &reported, &contextReported, &contextTokens, &model, &provider); err != nil {
 			return nil, err
 		}
-		out = append(out, map[string]any{
+		item := map[string]any{
 			"group": group, "key": key, "turns": turns,
-			"input_tokens": in, "output_tokens": outTok,
-			"active_minutes": active, "cost_usd": cost,
-		})
+			"input_tokens": in, "output_tokens": outTok, "cached_input_tokens": cached,
+			"tokens_reported":  reported == 1,
+			"context_reported": contextReported == 1,
+			"active_minutes":   active,
+			"model":            model, "provider": provider,
+		}
+		if contextReported == 1 {
+			item["context_tokens"] = contextTokens
+		} else {
+			item["context_tokens"] = nil
+		}
+		// Money is only produced from reported tokens + a configured price row.
+		switch {
+		case reported != 1:
+			item["cost_usd"] = nil
+			item["cost_status"] = "unreported_tokens"
+		case pricingErr != nil:
+			item["cost_usd"] = nil
+			item["cost_status"] = "invalid_pricing"
+		case table == nil:
+			item["cost_usd"] = nil
+			item["cost_status"] = "no_pricing"
+		default:
+			entry, ok := table.Lookup(provider, model)
+			if !ok {
+				item["cost_usd"] = nil
+				item["cost_status"] = "no_pricing"
+			} else {
+				item["cost_usd"] = entry.Cost(in, outTok, cached)
+				item["cost_status"] = "ok"
+				item["currency"] = entry.Currency
+				item["pricing_source"] = entry.Source
+				item["pricing_fetched_at"] = entry.FetchedAt
+			}
+		}
+		if pricingErr != nil {
+			item["pricing_error"] = pricingErr.Error()
+		}
+		out = append(out, item)
 	}
 	return out, rows.Err()
+}
+
+// usageSnapshot is one completed turn's usage provenance. Reported=false means
+// the agent did not supply usage: the row must stay "unreported", not zero.
+type usageSnapshot struct {
+	Input, Output, Cached int64
+	Reported              bool
+	Model, Provider       string
+	ContextUsed           int64
+	ContextSize           int64
 }
 
 // recordTurnUsage upserts one completed turn into usage_record, incrementing the
 // (workspace, environment, session, day) bucket. Called after COMMIT from the
 // recorder goroutine, so it never blocks a turn's commit path.
-func recordTurnUsage(ctx context.Context, database *db.DB, ws, env, session string, at time.Time, in, out int64) error {
+func recordTurnUsage(ctx context.Context, database *db.DB, ws, env, session string, at time.Time, snap usageSnapshot) error {
 	if database == nil || ws == "" {
 		return nil
 	}
@@ -207,17 +260,37 @@ func recordTurnUsage(ctx context.Context, database *db.DB, ws, env, session stri
 	if day == "0001-01-01" {
 		day = time.Now().UTC().Format("2006-01-02")
 	}
+	reported := 0
+	if snap.Reported {
+		reported = 1
+	}
+	contextReported := 0
+	if snap.ContextSize > 0 {
+		contextReported = 1
+	}
+	var contextTokens any
+	if contextReported == 1 {
+		contextTokens = snap.ContextSize
+	}
 	_, err := database.ExecContext(ctx, `
 		INSERT INTO usage_record
 		  (id, workspace_id, environment_id, session_id, day, turns,
 		   input_tokens, output_tokens, active_minutes, cost_usd,
-		   emails, webhooks, channel_messages)
-		VALUES (?, ?, ?, ?, ?, 1, ?, ?, 0, 0, 0, 0, 0)
+		   emails, webhooks, channel_messages,
+		   tokens_reported, cached_input_tokens, context_tokens, context_reported, model, provider)
+		VALUES (?, ?, ?, ?, ?, 1, ?, ?, 0, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(workspace_id, environment_id, session_id, day) DO UPDATE SET
 		  turns = turns + 1,
 		  input_tokens = input_tokens + excluded.input_tokens,
-		  output_tokens = output_tokens + excluded.output_tokens`,
-		idOrRandom("usg_"), ws, env, nullableStr(session), day, in, out)
+		  output_tokens = output_tokens + excluded.output_tokens,
+		  cached_input_tokens = cached_input_tokens + excluded.cached_input_tokens,
+		  tokens_reported = MAX(tokens_reported, excluded.tokens_reported),
+		  context_reported = MAX(context_reported, excluded.context_reported),
+		  context_tokens = COALESCE(excluded.context_tokens, context_tokens),
+		  model = COALESCE(NULLIF(excluded.model, ''), model),
+		  provider = COALESCE(NULLIF(excluded.provider, ''), provider)`,
+		idOrRandom("usg_"), ws, env, nullableStr(session), day, snap.Input, snap.Output,
+		reported, snap.Cached, contextTokens, contextReported, snap.Model, snap.Provider)
 	return err
 }
 
@@ -256,9 +329,17 @@ func startUsageRecorder(ctx context.Context, log ports.EventLog, database *db.DB
 				cctx, c := context.WithTimeout(context.Background(), 2*time.Second)
 				projectTurnStatus(cctx, database, ev)
 				if ev.Type == "turn.completed" {
-					in := int64FromData(ev.Data["input_tokens"])
-					out := int64FromData(ev.Data["output_tokens"])
-					_ = recordTurnUsage(cctx, database, ev.WorkspaceID, ev.EnvironmentID, ev.SessionID, ev.OccurredAt, in, out)
+					snap := usageSnapshot{
+						Input:       int64FromData(ev.Data["input_tokens"]),
+						Output:      int64FromData(ev.Data["output_tokens"]),
+						Cached:      int64FromData(ev.Data["cached_input_tokens"]),
+						Reported:    boolFromData(ev.Data["tokens_reported"]),
+						Model:       stringFromData(ev.Data["model"]),
+						Provider:    stringFromData(ev.Data["provider"]),
+						ContextUsed: int64FromData(ev.Data["context_used"]),
+						ContextSize: int64FromData(ev.Data["context_size"]),
+					}
+					_ = recordTurnUsage(cctx, database, ev.WorkspaceID, ev.EnvironmentID, ev.SessionID, ev.OccurredAt, snap)
 				}
 				c()
 			}
@@ -286,7 +367,12 @@ func backfillUsage(ctx context.Context, database *db.DB) error {
 		return err
 	}
 	type key struct{ ws, env, session, day string }
-	type agg struct{ turns, in, out int64 }
+	type agg struct {
+		turns, in, out, cached    int64
+		reported, contextReported int64
+		model, provider           string
+		contextTokens             int64
+	}
 	sums := map[key]agg{}
 	for rows.Next() {
 		var ws, env, session, at, data string
@@ -302,8 +388,15 @@ func backfillUsage(ctx context.Context, database *db.DB) error {
 			t = time.Now().UTC()
 		}
 		var payload struct {
-			InputTokens  int64 `json:"input_tokens"`
-			OutputTokens int64 `json:"output_tokens"`
+			InputTokens     int64  `json:"input_tokens"`
+			OutputTokens    int64  `json:"output_tokens"`
+			Cached          int64  `json:"cached_input_tokens"`
+			Reported        bool   `json:"tokens_reported"`
+			Model           string `json:"model"`
+			Provider        string `json:"provider"`
+			ContextUsed     int64  `json:"context_used"`
+			ContextSize     int64  `json:"context_size"`
+			ContextReported bool   `json:"context_reported"`
 		}
 		_ = json.Unmarshal([]byte(data), &payload)
 		k := key{ws: ws, env: env, session: session, day: t.UTC().Format("2006-01-02")}
@@ -311,6 +404,20 @@ func backfillUsage(ctx context.Context, database *db.DB) error {
 		a.turns++
 		a.in += payload.InputTokens
 		a.out += payload.OutputTokens
+		a.cached += payload.Cached
+		if payload.Reported {
+			a.reported = 1
+		}
+		if payload.Model != "" {
+			a.model = payload.Model
+		}
+		if payload.Provider != "" {
+			a.provider = payload.Provider
+		}
+		if payload.ContextReported && payload.ContextSize > 0 {
+			a.contextReported = 1
+			a.contextTokens = payload.ContextSize
+		}
 		sums[k] = a
 	}
 	if err := rows.Err(); err != nil {
@@ -319,17 +426,29 @@ func backfillUsage(ctx context.Context, database *db.DB) error {
 	}
 	rows.Close()
 	for k, a := range sums {
+		var contextTokens any
+		if a.contextReported == 1 {
+			contextTokens = a.contextTokens
+		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO usage_record
 			  (id, workspace_id, environment_id, session_id, day, turns,
 			   input_tokens, output_tokens, active_minutes, cost_usd,
-			   emails, webhooks, channel_messages)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0)
+			   emails, webhooks, channel_messages,
+			   tokens_reported, cached_input_tokens, context_tokens, context_reported, model, provider)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(workspace_id, environment_id, session_id, day) DO UPDATE SET
 			  turns = excluded.turns,
 			  input_tokens = excluded.input_tokens,
-			  output_tokens = excluded.output_tokens`,
-			idOrRandom("usg_"), k.ws, k.env, k.session, k.day, a.turns, a.in, a.out); err != nil {
+			  output_tokens = excluded.output_tokens,
+			  cached_input_tokens = excluded.cached_input_tokens,
+			  tokens_reported = excluded.tokens_reported,
+			  context_reported = excluded.context_reported,
+			  context_tokens = excluded.context_tokens,
+			  model = excluded.model,
+			  provider = excluded.provider`,
+			idOrRandom("usg_"), k.ws, k.env, k.session, k.day, a.turns, a.in, a.out,
+			a.reported, a.cached, contextTokens, a.contextReported, a.model, a.provider); err != nil {
 			return err
 		}
 	}
@@ -440,6 +559,20 @@ func projectTurnStatus(ctx context.Context, database *db.DB, ev ports.Event) {
 		                ended_at = ?, error = ?
 		 WHERE id = ? AND workspace_id = ? AND environment_id = ?`,
 		status, started, ended, errText, ev.TurnID, ev.WorkspaceID, ev.EnvironmentID)
+}
+
+func boolFromData(v any) bool {
+	if b, ok := v.(bool); ok {
+		return b
+	}
+	return false
+}
+
+func stringFromData(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
 }
 
 func int64FromData(v any) int64 {
