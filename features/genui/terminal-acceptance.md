@@ -66,6 +66,8 @@ python3 scripts/check_traceability.py --self-test           # 追踪门禁自检
 | A3-3 | 第三方适配器不重编译即可注册，签名不符退 L1，不执行脚本 | PASS：`--adapters` 与 `ACP_PROD_GENUI_ADAPTERS` 均生效；错签名退 L1；`<script>` 不出现 |
 | TU07 版本绑定 | 结果升版后旧票据拒绝 | PASS（Go 测试 `TestHandoffTicketRejectsResultVersionChange` + 真机兑换校验） |
 
+flaky 门禁修复：`internal/webhook-matcher/concurrency_test.go` 的 `TestA2_4_ConcurrentIngressNoLossNoDuplicate` 不再用墙钟 p99<100ms 作门禁（p50/p99 仅作日志基准；仅 `ACP_TEST_PERF=1` 显式开启才断言 100ms 设计目标）；“202 路径不被注入阻塞”改为语义证据 `TestA2_4_AcceptedPathDoesNotWaitForInjection`（阻塞注入器：202 返回时注入仍未完成，放行后 1 请求 == 1 delivery == 1 注入）。负载下（8 个 CPU 忙循环）`-count=5` 通过、`make a0` 通过；故意注入“重复注入”与“丢失注入”两种变异分别被断言捕获（injections=2000/0 want 1000）。两处观察项：工作台 409 冲突改为 `application/problem+json`；`POST /v1/genui/intents/confirm` 缺字段/未知 operation 统一为 `400 invalid_request`（坏枚举仍 `422 validation_failed`，契约测试未破）。
+
 第三轮独立验收（47177f8）剩余 1 项失败 + 待补错误码映射已修复：G05 编辑面板发布成功后 URL 写入 `?workbench=<name>`（回滚同理），侧栏导航回默认模板、F5 重载仍渲染已发布工作台（组件测试覆盖）；`writeProblem` 在 `HTTPStatus<=0` 时按 `contracts/error-catalog.md` 的 code→status 表映射（未知 code 才 500 并记日志），缺必填字段/坏枚举改为 `400 invalid_request`，`POST /v1/approvals` 缺 `session_id` 返回 400（服务层测试 + 表驱动 API 测试 + 真机断言）。
 
 第二轮独立验收（18a102a）提出的 4 项失败 + 2 个缺口也已修复：G02 服务端 409 带 `current_revision`/`current_digest`/字段级 `diff` 且 WebUI 增加编辑/发布/冲突差异/回滚 UI 与组件测试；G05 `/workbench` 响应 search 变化回到安全默认模板；G07 表格/列表行 `tabIndex` + ↑/↓/Enter 键盘选择；TU02 WebUI 投影补 `intent_id`（与 Go/TUI 逐字段一致，跨端脚本已按含 `intent_id` 比对）；`GET /v1/approvals/{id}`（`approvals:read` + 作用域校验 + 跨租户 404 + CLI `approvals get` + 测试与文档）；`POST /v1/genui/intents/confirm` 对跨租户审批 id 返回 404。

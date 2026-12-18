@@ -308,7 +308,13 @@ def run(h: Harness) -> None:
     h.check("ERRMAP", "decide with invalid decision is 400 invalid_request",
             code == 400 and isinstance(bad_decide, dict) and bad_decide.get("code") == "invalid_request", f"{code} {bad_decide}")
     code, bad_intent = h.http("POST", "/v1/genui/intents", {"operation": "nope", "resource_id": "x", "args": {}})
-    h.check("ERRMAP", "unknown intent operation is a 4xx validation error", 400 <= code < 500, f"{code} {bad_intent}")
+    h.check("ERRMAP", "unknown intent operation is 400 invalid_request", code == 400 and isinstance(bad_intent, dict) and bad_intent.get("code") == "invalid_request", f"{code} {bad_intent}")
+    code, bad_confirm = h.http("POST", "/v1/genui/intents/confirm", {"resource_id": "x"})
+    h.check("ERRMAP", "confirm missing operation is 400 invalid_request", code == 400 and isinstance(bad_confirm, dict) and bad_confirm.get("code") == "invalid_request", f"{code} {bad_confirm}")
+    code, bad_confirm_args = h.http("POST", "/v1/genui/intents/confirm", {"operation": "approval.decide", "resource_id": apr1, "expected_version": 0, "args": {"approval_id": apr1}})
+    h.check("ERRMAP", "confirm missing required arg is 400 invalid_request", code == 400 and isinstance(bad_confirm_args, dict) and bad_confirm_args.get("code") == "invalid_request", f"{code} {bad_confirm_args}")
+    code, bad_confirm_enum = h.http("POST", "/v1/genui/intents/confirm", {"operation": "approval.decide", "resource_id": apr1, "expected_version": 0, "args": {"approval_id": apr1, "decision": "maybe"}})
+    h.check("ERRMAP", "confirm bad enum stays 422 validation_failed", code == 422 and isinstance(bad_confirm_enum, dict) and bad_confirm_enum.get("code") == "validation_failed", f"{code} {bad_confirm_enum}")
 
     # --- TU02: real TUI projection (interactive PTY) ----------------------
     tui_proj_out = h.tui_pty("--project", "--template", "sessions-approvals")

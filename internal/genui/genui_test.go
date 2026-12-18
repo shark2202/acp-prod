@@ -580,3 +580,36 @@ func TestConfirmIntentRejectsForeignTenantResource(t *testing.T) {
 		t.Fatalf("owner confirm must succeed: %v", err)
 	}
 }
+
+func TestIntentValidationErrorStatuses(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"*": true}}})
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev"}
+	// Missing required request fields -> 400 invalid_request.
+	if _, err := svc.ConfirmIntent(ctx, p, map[string]any{"resource_id": "apr_1"}); err == nil {
+		t.Fatal("missing operation must fail")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "invalid_request" || pe.HTTPStatus != 400 {
+		t.Fatalf("want 400 invalid_request, got %v", err)
+	}
+	// Missing required argument inside args -> 400 invalid_request.
+	seedSession(t, d, "sess_1", "ws", "dev")
+	seedApproval(t, d, "apr_1", "sess_1", "ws", "dev")
+	if _, err := svc.ConfirmIntent(ctx, p, map[string]any{
+		"operation": "approval.decide", "resource_id": "apr_1", "expected_version": 0,
+		"args": map[string]any{"approval_id": "apr_1"},
+	}); err == nil {
+		t.Fatal("missing decision must fail")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "invalid_request" || pe.HTTPStatus != 400 {
+		t.Fatalf("want 400 invalid_request for missing decision, got %v", err)
+	}
+	// Present but invalid enum value stays 422 validation_failed.
+	if _, err := svc.ConfirmIntent(ctx, p, map[string]any{
+		"operation": "approval.decide", "resource_id": "apr_1", "expected_version": 0,
+		"args": map[string]any{"approval_id": "apr_1", "decision": "maybe"},
+	}); err == nil {
+		t.Fatal("invalid decision must fail")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "validation_failed" || pe.HTTPStatus != 422 {
+		t.Fatalf("want 422 validation_failed for bad enum, got %v", err)
+	}
+}

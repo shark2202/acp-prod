@@ -43,14 +43,39 @@ func (s *Service) scopeKey(p ports.Principal) string {
 	return ScopeKey(PrincipalKey(p), p.WorkspaceID, p.EnvironmentID)
 }
 
+func invalidRequest(msg, ptr string) *ports.Error {
+	var ptrs []string
+	if ptr != "" {
+		ptrs = []string{ptr}
+	}
+	return &ports.Error{Code: "invalid_request", Message: msg, HTTPStatus: 400, Pointers: ptrs}
+}
+
+// fieldErrorsToPortError maps field diagnostics to the error catalog: a missing
+// required field is 400 invalid_request, while a present but invalid value is
+// 422 validation_failed.
+func fieldErrorsToPortError(errs []FieldError) *ports.Error {
+	code := "validation_failed"
+	status := 422
+	for _, e := range errs {
+		if e.Code == "missing_field" {
+			code = "invalid_request"
+			status = 400
+			break
+		}
+	}
+	return &ports.Error{Code: code, HTTPStatus: status,
+		Message: errs[0].Pointer + " " + errs[0].Message, Pointers: pointers(errs)}
+}
+
 func parseIntentRequest(body map[string]any) (operation, resourceID string, expectedVersion int64, args map[string]any, err error) {
 	operation, _ = body["operation"].(string)
 	resourceID, _ = body["resource_id"].(string)
 	if operation == "" {
-		return "", "", 0, nil, validationFailed("operation is required", "/operation")
+		return "", "", 0, nil, invalidRequest("operation is required", "/operation")
 	}
 	if resourceID == "" {
-		return "", "", 0, nil, validationFailed("resource_id is required", "/resource_id")
+		return "", "", 0, nil, invalidRequest("resource_id is required", "/resource_id")
 	}
 	if v, ok := asInt(body["expected_version"]); ok {
 		expectedVersion = v
@@ -72,14 +97,13 @@ func (s *Service) ConfirmIntent(ctx context.Context, p ports.Principal, body map
 	}
 	spec, ok := s.reg.Action(op)
 	if !ok {
-		return nil, validationFailed("unknown operation "+op, "/operation")
+		return nil, invalidRequest("unknown operation "+op, "/operation")
 	}
 	if spec.Local {
 		return nil, validationFailed("operation "+op+" is local and needs no confirmation", "/operation")
 	}
 	if errs := validateFields(args, spec.SubmitArgs, "/args"); len(errs) > 0 {
-		return nil, &ports.Error{Code: "validation_failed", HTTPStatus: 422,
-			Message: errs[0].Pointer + " " + errs[0].Message, Pointers: pointers(errs)}
+		return nil, fieldErrorsToPortError(errs)
 	}
 	if err := s.authorize(ctx, p, spec, resourceID); err != nil {
 		return nil, err
@@ -129,14 +153,13 @@ func (s *Service) SubmitIntent(ctx context.Context, p ports.Principal, body map[
 	}
 	spec, ok := s.reg.Action(op)
 	if !ok {
-		return nil, validationFailed("unknown operation "+op, "/operation")
+		return nil, invalidRequest("unknown operation "+op, "/operation")
 	}
 	if spec.Local {
 		return nil, validationFailed("operation "+op+" is local and never reaches the business service", "/operation")
 	}
 	if errs := validateFields(args, spec.SubmitArgs, "/args"); len(errs) > 0 {
-		return nil, &ports.Error{Code: "validation_failed", HTTPStatus: 422,
-			Message: errs[0].Pointer + " " + errs[0].Message, Pointers: pointers(errs)}
+		return nil, fieldErrorsToPortError(errs)
 	}
 	if err := s.authorize(ctx, p, spec, resourceID); err != nil {
 		return nil, err

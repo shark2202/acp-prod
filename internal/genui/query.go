@@ -21,8 +21,7 @@ func (s *Service) Query(ctx context.Context, env ports.EnvScope, body map[string
 		args = map[string]any{}
 	}
 	if errs := validateFields(args, spec.Args, "/args"); len(errs) > 0 {
-		return nil, &ports.Error{Code: "validation_failed", HTTPStatus: 422,
-			Message: errs[0].Pointer + " " + errs[0].Message, Pointers: pointers(errs)}
+		return nil, fieldErrorsToPortError(errs)
 	}
 	limit := 50
 	if n, ok := asInt(args["limit"]); ok && n > 0 {

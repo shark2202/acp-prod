@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -103,7 +104,9 @@ func (s *Server) handleGenUIWorkbenchPublish(w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		var conflict interface{ ConflictBody() map[string]any }
 		if errors.As(err, &conflict) {
-			writeJSON(w, http.StatusConflict, conflict.ConflictBody())
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(conflict.ConflictBody())
 			return
 		}
 		writeProblem(w, r, err)

@@ -87,6 +87,27 @@ func call(t *testing.T, ts *httptest.Server, method, path string, body any) (int
 	return res.StatusCode, out
 }
 
+func callCT(t *testing.T, ts *httptest.Server, method, path string, body any) (int, map[string]any, string) {
+	t.Helper()
+	var rdr io.Reader
+	if body != nil {
+		raw, _ := json.Marshal(body)
+		rdr = bytes.NewReader(raw)
+	}
+	req, _ := http.NewRequest(method, ts.URL+path, rdr)
+	req.Header.Set("Authorization", "Bearer tok")
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(res.Body)
+	var out map[string]any
+	_ = json.Unmarshal(raw, &out)
+	return res.StatusCode, out, res.Header.Get("Content-Type")
+}
+
 func TestGenUIHTTPFlow(t *testing.T) {
 	ts, _ := genuiTestServer(t)
 	defer ts.Close()
@@ -100,9 +121,11 @@ func TestGenUIHTTPFlow(t *testing.T) {
 	if code, out := call(t, ts, "PUT", "/v1/genui/workbench/ops", map[string]any{"base": 0, "template": "sessions-approvals"}); code != 200 || out["revision"].(float64) != 1 {
 		t.Fatalf("publish: %d %v", code, out)
 	}
-	if code, conflict := call(t, ts, "PUT", "/v1/genui/workbench/ops", map[string]any{"base": 0, "template": "incident-triage"}); code != 409 ||
+	if code, conflict, ctype := callCT(t, ts, "PUT", "/v1/genui/workbench/ops", map[string]any{"base": 0, "template": "incident-triage"}); code != 409 ||
 		conflict["code"] != "revision_conflict" || conflict["current_revision"].(float64) != 1 || conflict["diff"] == nil {
 		t.Fatalf("stale publish must be 409 with current revision and diff, got %d %v", code, conflict)
+	} else if ctype != "application/problem+json" {
+		t.Fatalf("409 conflict content-type=%q want application/problem+json", ctype)
 	}
 	if code, got := call(t, ts, "GET", "/v1/approvals/apr_1", nil); code != 200 || got["version"] == nil || got["status"] != "pending" {
 		t.Fatalf("get approval: %d %v", code, got)
