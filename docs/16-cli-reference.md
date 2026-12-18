@@ -690,7 +690,7 @@ acp-prod usage show [--session <id>] [--agent <agent_id>] [--from <date>] [--to 
                     [--group-by session|agent|day] [--limit <n>]
 ```
 
-映射 `GET /v1/usage`；scope `usage:read`。返回行新增用量来源与成本可计算性字段：`tokens_reported`（false = agent 未上报 token，**不等于 0 消耗**）、`cached_input_tokens`、`context_reported`/`context_tokens`（ACP `usage_update` 上下文占用，单独列出）、`model`/`provider`、`cost_usd`（仅在已上报且能查到单价时给出，否则 `null`）与 `cost_status`（`ok` / `unreported_tokens` / `no_pricing` / `invalid_pricing`）、`currency`/`pricing_source`/`pricing_fetched_at`。价目表见 `docs/14-config-reference.md §10.1`。`--session`/`--agent` 是服务端过滤（`session_id`/`agent_id`），`--agent` 取 `agent.id`；`--from`/`--to` 按 UTC 日期聚合。
+映射 `GET /v1/usage`；scope `usage:read`。返回行新增用量来源与成本可计算性字段：`tokens_reported`（false = agent 未上报 token，**不等于 0 消耗**）、`cached_input_tokens`、`context_reported`/`context_used`/`context_size`（ACP `usage_update` 上下文占用：已用/上限，单独列出；未上报为 `null`）、`model`/`provider`、`cost_usd`（仅在已上报且能查到单价时给出，否则 `null`）与 `cost_status`（`ok` / `unreported_tokens` / `no_pricing` / `invalid_pricing`）、`currency`/`pricing_source`/`pricing_fetched_at`。价目表见 `docs/14-config-reference.md §10.1`。`--session`/`--agent` 是服务端过滤（`session_id`/`agent_id`），`--agent` 取 `agent.id`；`--from`/`--to` 按 UTC 日期聚合。
 
 ### 15.4 `audit`
 

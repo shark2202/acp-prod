@@ -280,9 +280,9 @@ curl -sH "Authorization: Bearer $ACP_PROD_TOKEN" "http://127.0.0.1:8080/v1/usage
 | `turns` | 完成的回合数 |
 | `input_tokens` / `output_tokens` / `cached_input_tokens` | agent 上报的 token（仅当 `tokens_reported=true` 时有意义） |
 | `tokens_reported` | **false = agent 没上报 token**（不是 0 消耗）；此时 `cost_usd=null`、`cost_status=unreported_tokens` |
-| `context_reported` / `context_tokens` | ACP `usage_update` 的上下文占用（单独记录，不参与计费） |
+| `context_reported` / `context_used` / `context_size` | ACP `usage_update` 的上下文占用（used=已用、size=上限；单独记录，不参与计费；未上报时为 `null`） |
 | `model` / `provider` | 上报或配置中的模型标识（可能为空） |
-| `cost_usd` / `cost_status` / `currency` / `pricing_source` / `pricing_fetched_at` | 仅 `cost_status=ok` 时有金额；`unreported_tokens`=不可计算、`no_pricing`=无价目表、`invalid_pricing`=价目表非法（附 `pricing_error`） |
+| `cost_usd` / `cost_status` / `currency` / `pricing_source` / `pricing_fetched_at` | 仅 `cost_status=ok` 时有金额（其余情况 `cost_usd=null`，**不会是 0**）；`unreported_tokens`=不可计算、`no_pricing`=无价目表、`invalid_pricing`=价目表非法（附 `pricing_error`） |
 
 价目表配置（二选一；**不要放在 `ACP_PROD_CONFIG_ROOT` 下**，否则会被当成配置文档导致启动 `config_invalid`）：
 

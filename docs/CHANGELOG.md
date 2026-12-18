@@ -12,6 +12,19 @@ status: stable
 
 ## Unreleased
 
+### Breaking: usage 上下文占用字段统一为 `context_used` / `context_size`
+
+- **变更内容**：`GET /v1/usage` 与 `GET /v1/sessions/{id}/snapshot` 的 usage 上下文字段统一为 `context_used`（已用）与 `context_size`（上限）；`/v1/usage` 不再输出旧的 `context_tokens`（其值等于 `context_size`）。未上报时两者为 `null`。
+- **影响**：外部消费者若解析 `context_tokens` 需改为 `context_size`（并可按需读 `context_used`）。
+- **兼容策略**：不双写；一次性切换。
+- **迁移方式**：`context_tokens → context_size`，新增可选 `context_used`。
+
+### Fixed: `cost_usd` 只在可计算时为数字
+
+- **变更内容**：`snapshot` 与 `/v1/usage` 在 `cost_status != ok` 时统一输出 `cost_usd: null`；此前 snapshot 会输出 `0`，把「未上报/无价目表」显示成零消耗。
+- **影响**：以为 `cost_usd` 恒为数字的消费者需处理 `null`（并用 `cost_status` 区分原因）。
+- **兼容策略**：语义修正，不提供旧值；`tokens_reported=false` 仍标记未上报 token（`input_tokens/output_tokens` 为 0 但**不是** 0 消耗）。
+
 ### Breaking: `/v1/events`（SSE）与 `session.snapshot` 顶层字段统一为 `snake_case`
 
 - **变更内容**：事件与快照的顶层字段从 Go 字段名（`SessionID`、`TurnID`、`WorkspaceID`、`InputTokens`、`Reported` 等）改为 `snake_case`（`session_id`、`turn_id`、`workspace_id`、`input_tokens`、`tokens_reported` 等）。`usage` 块新增/统一字段：`input_tokens`、`output_tokens`、`cached_input_tokens`、`tokens_reported`、`cost_status`、`cost_usd`、`currency`、`context_reported`、`context_tokens`。
