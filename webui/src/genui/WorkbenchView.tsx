@@ -171,15 +171,21 @@ export function WorkbenchView() {
     try {
       const client = auth.client();
       const next: Record<string, GenUISnapshot | undefined> = { ...snapshots };
-      for (const binding of Object.keys(plan.queries).sort()) {
-        const registered = plan.queries[binding];
-        if (!registered || registered === "turns.recent") continue;
-        try {
-          next[binding] = await client.genuiQuery({ query: registered, args: {} });
-        } catch {
-          next[binding] = undefined;
-        }
-      }
+      // Fetch every snapshot binding in parallel so first render / refresh /
+      // reload recovery do not serialize independent read-only queries.
+      const bindings = Object.keys(plan.queries)
+        .sort()
+        .filter((b) => plan.queries[b] && plan.queries[b] !== "turns.recent");
+      const results = await Promise.all(
+        bindings.map(async (binding) => {
+          try {
+            return [binding, await client.genuiQuery({ query: plan.queries[binding]!, args: {} })] as const;
+          } catch {
+            return [binding, undefined] as const;
+          }
+        }),
+      );
+      for (const [binding, snap] of results) next[binding] = snap;
       if (seq !== refreshSeq.current) return; // stale response discarded
       setSnapshots(next);
       validateSelection(next);
