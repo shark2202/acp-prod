@@ -156,6 +156,10 @@ export function usageCost(usage: Usage | undefined, t?: Translator): string {
     return tr("usage.notComputable");
   }
   const currency = usage.currency;
+  // Only a genuinely reported zero prints $0.00; tiny non-zero amounts must
+  // stay visibly non-zero (e.g. 5e-06 USD must not collapse to $0.00).
+  if (cost === 0) return currency && currency !== "USD" ? `0.00 ${currency}` : "$0.00";
+  if (cost > 0 && cost < 0.01) return currency && currency !== "USD" ? `< 0.01 ${currency}` : "< $0.01";
   if (currency && currency !== "USD") return `${cost.toFixed(2)} ${currency}`;
   return `$${cost.toFixed(2)}`;
 }

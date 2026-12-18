@@ -31,3 +31,34 @@ func TestUsageJSONUsesSnakeCase(t *testing.T) {
 		}
 	}
 }
+
+// /v1/events and WS frames expose these structs top-level: the contract is
+// snake_case, matching session.usage (regression guard for Go field names).
+func TestEventAndSnapshotJSONUseSnakeCase(t *testing.T) {
+	snap, _ := json.Marshal(SessionSnapshot{SessionID: "s1", Status: "idle", WaitReason: "w", Depth: 2,
+		Usage: Usage{InputTokens: 1, OutputTokens: 2, Reported: true, CostStatus: "ok", Currency: "USD"}})
+	var sdoc map[string]any
+	_ = json.Unmarshal(snap, &sdoc)
+	for _, k := range []string{"session_id", "status", "wait_reason", "depth", "usage"} {
+		if _, ok := sdoc[k]; !ok {
+			t.Fatalf("snapshot json missing %q: %s", k, snap)
+		}
+	}
+	usage, _ := sdoc["usage"].(map[string]any)
+	if usage["input_tokens"] == nil || usage["cost_status"] == nil {
+		t.Fatalf("snapshot usage not snake_case: %s", snap)
+	}
+	ev, _ := json.Marshal(Event{ID: "e1", Seq: 3, WorkspaceID: "ws", EnvironmentID: "dev", SessionID: "s1", TurnID: "t1", Type: "turn.completed"})
+	var edoc map[string]any
+	_ = json.Unmarshal(ev, &edoc)
+	for _, k := range []string{"id", "seq", "workspace_id", "environment_id", "session_id", "turn_id", "type"} {
+		if _, ok := edoc[k]; !ok {
+			t.Fatalf("event json missing %q: %s", k, ev)
+		}
+	}
+	for _, bad := range []string{"SessionID", "TurnID", "WorkspaceID", "InputTokens"} {
+		if _, ok := edoc[bad]; ok {
+			t.Fatalf("event json leaks Go field %q: %s", bad, ev)
+		}
+	}
+}

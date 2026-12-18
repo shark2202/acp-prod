@@ -29,17 +29,17 @@ const EventTypeStreamLag = "stream.lag"
 
 // Event is the in-process form of contracts/event-catalog.md envelopes.
 type Event struct {
-	ID            string
-	Seq           uint64
-	WorkspaceID   string
-	EnvironmentID string
-	SessionID     string
-	TurnID        string
-	Type          string
-	OccurredAt    time.Time
-	Data          map[string]any
-	TraceID       string
-	StorageRef    string
+	ID            string         `json:"id"`
+	Seq           uint64         `json:"seq"`
+	WorkspaceID   string         `json:"workspace_id"`
+	EnvironmentID string         `json:"environment_id"`
+	SessionID     string         `json:"session_id,omitempty"`
+	TurnID        string         `json:"turn_id,omitempty"`
+	Type          string         `json:"type"`
+	OccurredAt    time.Time      `json:"occurred_at"`
+	Data          map[string]any `json:"data,omitempty"`
+	TraceID       string         `json:"trace_id,omitempty"`
+	StorageRef    string         `json:"storage_ref,omitempty"`
 }
 
 // Resource is a stored resource row plus its CAS generation.
@@ -206,11 +206,11 @@ type SessionHandle struct {
 
 // SessionSnapshot is the WS session.snapshot projection.
 type SessionSnapshot struct {
-	SessionID  string
-	Status     string
-	WaitReason string
-	Depth      int
-	Usage      Usage
+	SessionID  string `json:"session_id"`
+	Status     string `json:"status"`
+	WaitReason string `json:"wait_reason,omitempty"`
+	Depth      int    `json:"depth"`
+	Usage      Usage  `json:"usage"`
 }
 
 // ConfigOptionResult is the agent's session/set_config_option projection: the
