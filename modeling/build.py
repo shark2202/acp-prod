@@ -751,13 +751,13 @@ def render_overview(data: dict, req_by_id: dict) -> str:
     <div class="panel">
       <div class="panel-kicker">01 / STATIC</div>
       <h2>静态结构：本体论</h2>
-      <p>回答“产品里有哪些东西”。33 个资源类按租户、身份、Agent、会话、自动化、投递、通道、监督、事件、运维分层；每条关系带基数，跨类约束收敛为 18 条不变量。</p>
+      <p>回答“产品里有哪些东西”。{stats['classes']} 个资源类按租户、身份、Agent、会话、自动化、投递、通道、监督、事件、运维分层；每条关系带基数，跨类约束收敛为 {stats['invariants']} 条不变量。</p>
       <p class="small">给 agent：<code>classes[]</code> / <code>relations[]</code> / <code>invariants[]</code></p>
     </div>
     <div class="panel">
       <div class="panel-kicker">02 / DYNAMIC</div>
       <h2>动态行为：过程本体</h2>
-      <p>回答“事情怎么发生”。15 条运行时过程覆盖会话、回合、恢复、调度、Webhook、投递、通道、监督、审批、配置、MCP、事件、环境提升与运维；每步声明参与者、事件与失败分支。</p>
+      <p>回答“事情怎么发生”。{stats['processes']} 条运行时过程覆盖会话、回合、恢复、调度、Webhook、投递、通道、监督、审批、配置、MCP、事件、环境提升与运维；每步声明参与者、事件与失败分支。</p>
       <p class="small">给 agent：<code>processes[].steps[]</code> / <code>state_machines[]</code></p>
     </div>
     <div class="panel">
@@ -774,7 +774,7 @@ def render_overview(data: dict, req_by_id: dict) -> str:
   </div>
 
   <div class="panel">
-    <div class="panel-head"><h2>不可违反的约束</h2><span class="small">完整 18 条见静态视图</span></div>
+    <div class="panel-head"><h2>不可违反的约束</h2><span class="small">完整 {stats['invariants']} 条见静态视图</span></div>
     <ul class="invariant-list">{invariants}</ul>
   </div>
 

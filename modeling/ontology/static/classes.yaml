@@ -1697,3 +1697,240 @@ classes:
       - "含引用文件 0600，普通定义 0644"
       - "导出默认脱敏"
     requirements: [FR-CFG11, FR-ENV2, FR-CLI3]
+
+  # ── Playbook 设计提案（not implemented） ─────────────────────────────────
+  # 本节是过程本体论的 design slice：用于评审“用已配置 Agent 编排多个
+  # AgentSession”的语义，不代表当前产品已实现，也不计入已交付 FR。
+
+  - id: Playbook
+    name: 编排手册（设计提案）
+    layer: automation
+    kind: entity
+    doc: docs/reports/playbook-python-mcp-research-20261206.md
+    summary: "【设计提案】管理员安装、版本不可变的可复用编排资产；只选择已配置 Agent，不拥有会话状态。"
+    attributes:
+      - name: key
+        type: string
+        required: true
+        description: "工作区内稳定标识；不可变"
+      - name: name
+        type: string
+        required: true
+        description: "展示名"
+      - name: current_version
+        type: string
+        required: true
+        description: "当前启用的不可变版本指针"
+      - name: runtime
+        type: enum
+        required: true
+        enum: [python]
+        description: "编排脚本运行时"
+      - name: enabled
+        type: bool
+        required: true
+        description: "只有 enabled 才允许 run"
+      - name: target_policy
+        type: enum
+        required: true
+        enum: [existing_sessions, configured_agents]
+        description: "只允许复用已有会话，或额外允许用已配置 Agent 创建会话"
+      - name: created_by
+        type: string
+        required: true
+        description: "管理员主体；agent 不能安装"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "安装时间"
+    constraints:
+      - "Playbook 不注册新 agent，也不修改 Agent 的 adapter/argv/权限"
+      - "源码只读、版本不可变；agent 不能安装、更新或提交 inline 代码"
+      - "playbook 不等于 workflow/DAG 引擎；执行仍只经过 AgentSession/Turn 管线"
+    requirements: []
+
+  - id: PlaybookVersion
+    name: 编排手册版本（设计提案）
+    layer: automation
+    kind: entity
+    doc: docs/reports/playbook-python-mcp-research-20261206.md
+    summary: "【设计提案】一次安装产生的不可变源码/依赖快照；历史 run 固定引用该版本。"
+    attributes:
+      - name: key
+        type: string
+        required: true
+        description: "所属 Playbook"
+      - name: version
+        type: string
+        required: true
+        description: "不可变版本标识"
+      - name: source_sha256
+        type: string
+        required: true
+        description: "入口脚本内容哈希"
+      - name: requirements_sha256
+        type: string
+        required: false
+        description: "requirements.lock 哈希；无第三方依赖时为空"
+      - name: runtime
+        type: string
+        required: true
+        description: "解释器要求，例如 python3.11"
+      - name: runtime_fingerprint
+        type: string
+        required: false
+        description: "受管 venv/依赖环境的指纹"
+      - name: status
+        type: enum
+        required: true
+        enum: [installed, enabled, disabled, revoked]
+        description: "安装/启用/停用/撤销状态"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "安装时间"
+      - name: approved_by
+        type: string
+        required: false
+        description: "审核人；启用前必须有"
+    constraints:
+      - "版本目录不可覆盖；新版本新增目录"
+      - "run 固定 key + version + source_sha256，不能解析到新源码"
+      - "venv 不在版本目录内；运行时校验 fingerprint"
+    requirements: []
+
+  - id: PlaybookRun
+    name: 编排运行（设计提案）
+    layer: session
+    kind: runtime_record
+    doc: docs/reports/playbook-python-mcp-research-20261206.md
+    summary: "【设计提案】一次 playbook 执行；只表示编排 run 终态，不表示业务验收完成。"
+    attributes:
+      - name: run_id
+        type: string
+        required: true
+        description: "运行主键"
+      - name: playbook_key
+        type: string
+        required: true
+        description: "所属 Playbook"
+      - name: version
+        type: string
+        required: true
+        description: "固定版本"
+      - name: source_sha256
+        type: string
+        required: true
+        description: "固定源码哈希"
+      - name: workspace_id
+        type: string
+        required: true
+        description: "所属工作区"
+      - name: environment_id
+        type: string
+        required: true
+        description: "所属环境"
+      - name: status
+        type: enum
+        required: true
+        enum: [queued, loading, running, completed, failed, stopped, unsupported]
+        description: "运行生命周期"
+      - name: args
+        type: object
+        required: false
+        description: "run(args) 的 JSON 参数"
+      - name: dispatched
+        type: int
+        required: true
+        description: "已派发 item 数"
+      - name: dead_lettered
+        type: int
+        required: true
+        description: "未解决 item 数"
+      - name: executor
+        type: string
+        required: true
+        description: "system:playbook 服务主体"
+      - name: created_by
+        type: string
+        required: true
+        description: "发起者；agent 或人"
+      - name: created_at
+        type: timestamp
+        required: true
+        description: "创建时间"
+      - name: started_at
+        type: timestamp
+        required: false
+        description: "开始执行时间"
+      - name: finished_at
+        type: timestamp
+        required: false
+        description: "终态时间"
+      - name: error
+        type: object
+        required: false
+        description: "类型化错误；不记录凭据"
+      - name: idempotency_key
+        type: string
+        required: false
+        description: "重复 run 的唯一键"
+    constraints:
+      - "completed 只表示 run 终态，不是业务接受"
+      - "run 固定版本与源码哈希"
+      - "执行者不是调用者 token；权限必须显式委派"
+    requirements: []
+
+  - id: PlaybookItem
+    name: 编排项（设计提案）
+    layer: session
+    kind: runtime_record
+    doc: docs/reports/playbook-python-mcp-research-20261206.md
+    summary: "【设计提案】run 内的一个工作项；记录目标 AgentSession、turn、attempts 与未解决原因。"
+    attributes:
+      - name: run_id
+        type: string
+        required: true
+        description: "所属 run"
+      - name: item_key
+        type: string
+        required: true
+        description: "run 内稳定键"
+      - name: input
+        type: object
+        required: false
+        description: "item 输入；不含凭据"
+      - name: status
+        type: enum
+        required: true
+        enum: [pending, dispatched, succeeded, failed, waiting, deadletter]
+        description: "item 生命周期"
+      - name: agent_key
+        type: string
+        required: false
+        description: "已配置 Agent；仅创建/复用会话时使用"
+      - name: session_id
+        type: string
+        required: false
+        description: "目标 AgentSession"
+      - name: turn_id
+        type: string
+        required: false
+        description: "投递的 Turn"
+      - name: attempts
+        type: int
+        required: true
+        description: "生命周期重试次数；不重试业务判断"
+      - name: last_error
+        type: string
+        required: false
+        description: "最后错误，不含凭据"
+      - name: updated_at
+        type: timestamp
+        required: true
+        description: "更新时间"
+    constraints:
+      - "(run_id, item_key) 唯一"
+      - "waiting 不自动批准，不自动继续"
+      - "只重试生命周期失败；业务输出不自动重试"
+    requirements: []

@@ -15,6 +15,8 @@
 | [`dist/ontology.schema.json`](dist/ontology.schema.json) | **agent / 编辑器** | 源 YAML 的结构契约（JSON Schema 2020-12） |
 
 > 这是对 `docs/` 与 `contracts/` 的**概念层抽取**，不是第二套契约，也不替代 OpenAPI / config schema / 事件目录。字段级事实仍以原文为准；本模型负责让 agent 一眼拿到结构与流程，让人一眼看到全貌。
+>
+> **设计切片**：`Playbook*` 相关类/过程/状态机是 2026-12-06 的设计提案，`requirements: []`，未实现、未计入 FR；详见 [§7](#7-当前数字2026-12-06) 与 [Playbook 调研](../docs/reports/playbook-python-mcp-research-20261206.md)。
 
 ## 1. 目录
 
@@ -23,13 +25,13 @@ modeling/
 ├── ontology/
 │   ├── meta.schema.json            # 源 YAML 的 JSON Schema
 │   ├── static/
-│   │   ├── classes.yaml            # 33 个资源类（字段、约束、FR）
-│   │   ├── relations.yaml          # 52 条关系（from/to/基数/语义）
-│   │   ├── invariants.yaml         # 18 条跨类不变量（K* / M*）
+│   │   ├── classes.yaml            # 37 个资源类（字段、约束、FR）
+│   │   ├── relations.yaml          # 60 条关系（from/to/基数/语义）
+│   │   ├── invariants.yaml         # 22 条跨类不变量（K* / M*）
 │   │   └── surfaces.yaml           # 12 个接入面与协议边界
 │   └── process/
-│       ├── processes.yaml          # 15 条运行时过程 / 105 个步骤 / 调用关系
-│       └── state-machines.yaml     # 14 台状态机 / 69 状态 / 103 转换
+│       ├── processes.yaml          # 17 条运行时过程 / 120 个步骤 / 调用关系
+│       └── state-machines.yaml     # 16 台状态机 / 82 状态 / 123 转换
 ├── build.py                        # 校验 + 生成 + --check
 ├── dist/                           # 生成物（不要手改）
 │   ├── ontology.json
@@ -120,7 +122,7 @@ PY
 1. **概览**：产品主张、统计、分层图例、前 6 条不变量、机器入口。
 2. **静态结构**：5×2 分层关系图。滚轮缩放、拖拽平移、`1:1` 可读比例、`适应` 全图；点击节点在右侧看字段/约束/关系/FR；搜索支持类名、字段名、FR；`收起详情` 可把画布让给图。
 3. **过程本体**：左侧按核心/机制/控制面/运维分组，右侧是参与者、触发、前置条件、编号步骤时间线、事件标签、红色失败分支、状态机跳转与 FR。
-4. **状态机**：14 台状态机的 SVG 图 + 转换表；终态虚线，事件标签悬停显示。
+4. **状态机**：16 台状态机的 SVG 图 + 转换表；终态虚线，事件标签悬停显示。
 5. **事件**：76 个事件类型，按事件名/语义/字段过滤。
 6. **需求覆盖**：116 条 FR 全部有本体追溯（0 悬空），按域统计，逐条展示映射元素。
 
@@ -188,16 +190,19 @@ python3 modeling/build.py --check
 4. 状态机终态不要有出边；需要「事后处理」就用非终态（如 `expired → resolved`）。
 5. 过程步骤保持单一动作、单一参与者；跨参与者交接用 `next`，不要在一个步骤里写两个角色。
 6. `id` 一旦被引用就视为稳定；重命名要同步所有 `from/to/subject/state_machines/model_refs` 引用。
+7. **设计切片例外**：`Playbook*` 是 2026-12-06 的过程本体设计提案，暂未进入 PRD/FR 注册表，故其 `requirements: []`。它不计入已交付 FR，也不得被当作已实现能力；进入实现前必须先补 `docs/11-prd.md`、`architecture/traceability.md`、验收用例与 FR 追溯。
 
 ## 7. 当前数字（2026-12-06）
 
 ```text
-33 classes / 52 relations / 18 invariants / 12 surfaces
-15 processes / 105 steps / 20 process calls
-14 state machines / 69 states / 103 transitions
+37 classes / 60 relations / 22 invariants / 12 surfaces
+17 processes / 120 steps / 23 process calls
+16 state machines / 82 states / 123 transitions
 76 events
 FR 116/116 mapped, 0 unmapped
 ```
+
+> **Playbook design slice（2026-12-06）**：新增 4 个类、8 条关系、4 条不变量、2 条过程、2 台状态机，作为“用已配置 Agent 编排 AgentSession”的过程本体设计提案。它们暂未进入 `docs/11-prd.md` / `acceptance/requirements.py`，因此 `requirements: []`，**不计入已交付 FR，也不代表当前产品已实现**。进入实现前必须先补 FR 与验收；`P-PLAYBOOK*` 在 HTML 中会显示为无 FR 的设计切片。
 
 ## 8. 边界与后续
 

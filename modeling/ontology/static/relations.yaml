@@ -480,3 +480,77 @@ relations:
     label: isolates
     description: "generation 与 applied.json 按环境隔离。"
     requirements: [FR-ENV2]
+
+  # ── Playbook 设计提案（not implemented；requirements 为空，不计入 FR 覆盖） ──
+
+  - id: R-PLAYBOOK-VERSION
+    from: Playbook
+    to: PlaybookVersion
+    cardinality: 1:N
+    kind: composition
+    label: publishes
+    description: "一个 Playbook 有多个不可变版本；current_version 只做启用指针。"
+    requirements: []
+
+  - id: R-PLAYBOOK-RUN
+    from: PlaybookVersion
+    to: PlaybookRun
+    cardinality: 1:N
+    kind: reference
+    label: executes
+    description: "run 固定引用一个版本与源码 hash，后续版本不影响历史 run。"
+    requirements: []
+
+  - id: R-PLAYBOOK-RUN-ITEM
+    from: PlaybookRun
+    to: PlaybookItem
+    cardinality: 1:N
+    kind: composition
+    label: contains
+    description: "run 内的 item 账本；用于收敛、重试和未解决项。"
+    requirements: []
+
+  - id: R-PLAYBOOK-ITEM-AGENT
+    from: PlaybookItem
+    to: Agent
+    cardinality: N:1
+    kind: association
+    label: selects
+    description: "item 可选择已配置 Agent；不注册新 agent、不修改 agent 定义。"
+    requirements: []
+
+  - id: R-PLAYBOOK-ITEM-SESSION
+    from: PlaybookItem
+    to: AgentSession
+    cardinality: N:1
+    kind: association
+    label: targets
+    description: "item 复用已有会话，或用已配置 Agent 创建后绑定会话。"
+    requirements: []
+
+  - id: R-PLAYBOOK-ITEM-TURN
+    from: PlaybookItem
+    to: Turn
+    cardinality: "1:0..1"
+    kind: association
+    label: dispatches
+    description: "每个 item 通过同一条 turn 管线执行；run 终态不等于业务验收。"
+    requirements: []
+
+  - id: R-PLAYBOOK-RUN-WS
+    from: Workspace
+    to: PlaybookRun
+    cardinality: 1:N
+    kind: association
+    label: owns
+    description: "run 属于一个 workspace；跨租户不可见。"
+    requirements: []
+
+  - id: R-PLAYBOOK-RUN-ENV
+    from: Environment
+    to: PlaybookRun
+    cardinality: 1:N
+    kind: association
+    label: isolates
+    description: "run 固定在一个环境；目标会话必须同环境。"
+    requirements: []
