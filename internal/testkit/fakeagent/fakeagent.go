@@ -112,6 +112,12 @@ type Server struct {
 	// PromptDelay simulates work inside session/prompt before responding, so a
 	// supervisor can exercise cancel/timeout/kill paths deterministically.
 	PromptDelay time.Duration
+	// ContextUsed/ContextSize, when ContextSize > 0, emit one ACP
+	// usage_update (context occupancy) during the prompt — separate from
+	// billable token usage.
+	ContextUsed int64
+	ContextSize int64
+
 	// OmitUsage simulates an agent that does not report token usage at all
 	// (its session/prompt response has no usage field), so the runtime must
 	// account the turn as "unreported", never as zero consumption.
@@ -556,6 +562,20 @@ func (s *Server) servePrompt(enc *json.Encoder, msg rpcMessage) error {
 		pr.OutputText = promptText(msg.Params)
 	}
 	notifs := toolCallUpdates(sessionID, s.ToolSequence)
+	if s.ContextSize > 0 {
+		notifs = append(notifs, map[string]any{
+			"jsonrpc": "2.0",
+			"method":  "session/update",
+			"params": map[string]any{
+				"sessionId": sessionID,
+				"update": map[string]any{
+					"sessionUpdate": "usage_update",
+					"used":          s.ContextUsed,
+					"size":          s.ContextSize,
+				},
+			},
+		})
+	}
 	notifs = append(notifs, map[string]any{
 		"jsonrpc": "2.0",
 		"method":  "session/update",

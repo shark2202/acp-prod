@@ -19,6 +19,12 @@ status: stable
 - **兼容策略**：不双写；一次性切换。
 - **迁移方式**：`context_tokens → context_size`，新增可选 `context_used`。
 
+### Fixed: `/v1/usage` 读路径返回上下文占用（含历史行）
+
+- **变更内容**：`/v1/usage`（所有 group_by）在 `context_reported=0` 但 `context_tokens`/`context_used` 有值的历史行上也返回 `context_used`/`context_size`，与 `snapshot` 同值；此前这类行被读成 `null`，与快照不一致。
+- **影响**：无破坏性变更；历史行从此可见上下文占用。
+- **兼容策略**：不双写；以非空数值为准，`context_reported` 仅作提示。
+
 ### Fixed: `cost_usd` 只在可计算时为数字
 
 - **变更内容**：`snapshot` 与 `/v1/usage` 在 `cost_status != ok` 时统一输出 `cost_usd: null`；此前 snapshot 会输出 `0`，把「未上报/无价目表」显示成零消耗。
