@@ -3,6 +3,7 @@ package genui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -179,8 +180,29 @@ func TestPublishConflictAndRollback(t *testing.T) {
 	}
 	if _, err := svc.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 0, "template": "incident-triage"}); err == nil {
 		t.Fatal("stale base must conflict")
-	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "revision_conflict" {
-		t.Fatalf("want revision_conflict, got %v", err)
+	} else {
+		var rc *RevisionConflict
+		if !errors.As(err, &rc) {
+			t.Fatalf("want RevisionConflict, got %v", err)
+		}
+		if rc.CurrentRevision != 1 || rc.Base != 0 {
+			t.Fatalf("conflict must carry base/current revision: %+v", rc)
+		}
+		body := rc.ConflictBody()
+		diff, _ := body["diff"].([]FieldDiff)
+		if len(diff) == 0 {
+			t.Fatalf("conflict must carry a field-level diff: %v", body)
+		}
+		pointers := map[string]bool{}
+		for _, d := range diff {
+			pointers[d.Pointer] = true
+			if d.Kind != "added" && d.Kind != "removed" && d.Kind != "changed" {
+				t.Fatalf("unexpected diff kind: %+v", d)
+			}
+		}
+		if !pointers["/theme"] || !pointers["/home"] {
+			t.Fatalf("diff must include changed structural fields: %v", pointers)
+		}
 	}
 	if _, err := svc.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 1, "template": "incident-triage"}); err != nil {
 		t.Fatalf("publish v2: %v", err)
@@ -532,5 +554,29 @@ func TestHandoffTicketRejectsResultVersionChange(t *testing.T) {
 	res := got["result"].(map[string]any)
 	if res["result_version"].(int64) != 2 {
 		t.Fatalf("want v2 result, got %v", res)
+	}
+}
+
+func TestConfirmIntentRejectsForeignTenantResource(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"*": true}}})
+	seedSession(t, d, "sess_1", "ws_a", "dev")
+	seedApproval(t, d, "apr_a", "sess_1", "ws_a", "dev")
+	tenantB := ports.Principal{Kind: "api_key", WorkspaceID: "ws_b", EnvironmentID: "dev"}
+	body := map[string]any{"operation": "approval.decide", "resource_id": "apr_a", "expected_version": 0,
+		"args": map[string]any{"approval_id": "apr_a", "decision": "approve"}}
+	if _, err := svc.ConfirmIntent(ctx, tenantB, body); err == nil {
+		t.Fatal("foreign tenant confirm must be rejected")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "not_found" || pe.HTTPStatus != 404 {
+		t.Fatalf("want 404 not_found, got %v", err)
+	}
+	if _, err := svc.ConfirmIntent(ctx, tenantB, map[string]any{"operation": "approval.decide", "resource_id": "apr_missing", "expected_version": 0,
+		"args": map[string]any{"approval_id": "apr_missing", "decision": "approve"}}); err == nil {
+		t.Fatal("unknown approval confirm must be rejected")
+	}
+	owner := ports.Principal{Kind: "api_key", WorkspaceID: "ws_a", EnvironmentID: "dev"}
+	if _, err := svc.ConfirmIntent(ctx, owner, body); err != nil {
+		t.Fatalf("owner confirm must succeed: %v", err)
 	}
 }

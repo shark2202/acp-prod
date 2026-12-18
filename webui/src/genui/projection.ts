@@ -1,3 +1,4 @@
+import { sha256Hex } from "./sha256";
 import type { GenUICaps, GenUIIntent, GenUIPlan, GenUISnapshot } from "./types";
 
 function sortValue(value: unknown): unknown {
@@ -15,6 +16,18 @@ function sortValue(value: unknown): unknown {
 /** Canonical JSON with sorted object keys, matching the shared Go contract. */
 export function canonicalArgs(args: Record<string, unknown>): string {
   return JSON.stringify(sortValue(args));
+}
+
+/** Shared intent identity, identical to Go genui.IntentID. */
+export function intentId(
+  scopeKey: string,
+  operation: string,
+  resourceId: string,
+  expectedVersion: number,
+  canonical: string,
+): string {
+  const material = [scopeKey, operation, resourceId, String(expectedVersion), canonical].map((p) => p + "\0").join("");
+  return "int_" + sha256Hex(material).slice(0, 32);
 }
 
 function rowsFor(snapshots: Record<string, GenUISnapshot | undefined>, plan: GenUIPlan, registered: string) {
@@ -37,6 +50,7 @@ export function projectIntents(
   plan: GenUIPlan,
   snapshots: Record<string, GenUISnapshot | undefined>,
   caps: GenUICaps,
+  scopeKey = "client",
 ): GenUIIntent[] {
   if (!caps.interactive) return [];
   const out: GenUIIntent[] = [];
@@ -50,11 +64,13 @@ export function projectIntents(
       if (!id) continue;
       const version = Number(row.version ?? 0);
       const args = { approval_id: id, decision };
+      const canonical = canonicalArgs(args);
       out.push({
         operation: def.kind,
         resource_id: id,
         expected_version: version,
-        canonical_args: canonicalArgs(args),
+        canonical_args: canonical,
+        intent_id: intentId(scopeKey, def.kind, id, version, canonical),
         risky: true,
         scope: "approvals.write",
         args,

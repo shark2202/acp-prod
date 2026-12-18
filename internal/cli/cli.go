@@ -579,6 +579,8 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		return c.read(ctx, g, "/v1/approvals", stdout, stderr)
 	case "approvals request":
 		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/approvals", stdout, stderr)
+	case "approvals get":
+		return c.getByFlag(ctx, g, p, "id", "/v1/approvals/", "", stdout, stderr)
 	case "approvals decide":
 		return c.writeBodyByFlag(ctx, g, p, "id", "/v1/approvals/", http.MethodPost, stdout, stderr, "/decide")
 

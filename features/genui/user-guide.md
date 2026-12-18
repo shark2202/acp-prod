@@ -52,6 +52,7 @@ export ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_TOKEN=$ACP_PROD_TOKEN
 - 只读重排、分页、重连只调用 `genui query`，不产生业务写入或模型调用。
 - 模型文本/工具返回中的 C0/C1/ESC/OSC/双向控制符会被可见转义（`\x1b`、`\u202e`）。
 - 风险动作走可信 CLI，页脚给出可直接复制的完整命令（窄屏自动折行，不截断）。
+- 表格/列表行可用 Tab 聚焦，↑/↓ 在行间移动并选中，Enter/空格 选中当前行；可信动作作用于当前选中行。
 - 对话模式：`./bin/acp-tui --session <id> --send "hello"` 或 `./bin/acp-tui --session <id>`。
 
 ### 3.1 MCP Apps 结果（L1/L3）与显式交接（L2）
@@ -79,11 +80,22 @@ cd webui && npm run dev
 
 打开 WebUI → 输入 API Base URL 与 Bearer token → 连接。左侧导航：
 
-- **工作台**（`/workbench`）：用共享 GenUI 定义驱动动态页面（模板切换、`?workbench=ops` 读取已发布工作台）。页面内“可信动作”区不在生成树内：选中待决审批后可“批准/拒绝”，先显示服务端规范化目标、参数、期望版本与后果的确认框，确认后才提交意图；服务端拒绝（412/403）会在界面呈现并刷新权威状态。
+- **工作台**（`/workbench`）：用共享 GenUI 定义驱动动态页面（模板切换、`?workbench=ops` 读取已发布工作台；路由 search 变化时立即切换/回到安全默认模板）。页面内“可信动作”区不在生成树内：选中待决审批后可“批准/拒绝”，先显示服务端规范化目标、参数、期望版本与后果的确认框，确认后才提交意图；服务端拒绝（412/403）会在界面呈现并刷新权威状态。
 - **交接兑换**（`/handoff/redeem?ticket=...`）：L2 浏览器侧一次性票据兑换与拒绝路径。
 - 其余页面（总览、会话、审批、升级、Agents、事件、设置）保持原有 React/OpenUI 能力。
 
 ## 5. 第三方接入：GenUI 定义与 MCP App 适配器
+
+### 5.0 审批读取与决定
+
+```bash
+./bin/acp approvals list --output json              # 列表（可按 status/session 过滤）
+./bin/acp approvals get --id apr_1 --output json    # 单条详情：GET /v1/approvals/{id}
+./bin/acp approvals decide --id apr_1 --data '{"decision":"approve","expected_version":0,"decision_key":"web-key-1"}'
+```
+
+- `GET /v1/approvals/{id}` 需要 `approvals:read`；返回 `id`、`session_id`、`kind`、`status`、`version`、`decision_key`、`decided_by`、`decided_at`、`expires_at`、`request`。未知 id 或跨租户一律 404。
+- 决定走版本化 CAS：`expected_version` 过期或审批已终态返回 412（`precondition_failed`），响应与审计都记录实际结果（approved/denied/rejected）、`decision_key` 与期望版本。
 
 ### 5.1 工作台定义与发布
 
@@ -99,6 +111,8 @@ cd webui && npm run dev
 ```
 
 未知组件、重复键、环、共享子树、悬空引用、HTML/脚本/URL、超限定义在编译期被拒绝（422），不会部分生效。
+
+发布冲突（`base` 不等于当前修订）返回 **409**，响应体除 `code: "revision_conflict"` 外还带 `current_revision`、`current_digest` 与字段级 `diff`（JSON pointer + `added/removed/changed` + before/after，仅结构/符号）。WebUI 的工作台页在“可信动作”区提供“编辑 / 发布定义”：可编辑定义 JSON、设置 base、发布、查看冲突差异并“载入当前修订并重新应用”或回滚到上一修订。
 
 ### 5.2 动作意图（授权 + 确认 + 幂等）
 

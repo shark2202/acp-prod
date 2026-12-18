@@ -74,6 +74,15 @@ export function WorkbenchView() {
   const [lastReceipt, setLastReceipt] = useState<GenUIReceipt | null>(null);
   const [busy, setBusy] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(typeof window !== "undefined" ? window.innerWidth : 1280);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorText, setEditorText] = useState("");
+  const [editorBase, setEditorBase] = useState(0);
+  const [publishMsg, setPublishMsg] = useState("");
+  const [conflict, setConflict] = useState<{
+    detail?: string;
+    current_revision: number;
+    diff: Array<{ pointer: string; kind: string; before?: unknown; after?: unknown }>;
+  } | null>(null);
   const refreshSeq = useRef(0);
 
   const caps = useMemo<GenUICaps>(
@@ -208,6 +217,11 @@ export function WorkbenchView() {
       setLoadError(errorDetail(err));
     }
   }, [auth, workbench, templateId]);
+
+  useEffect(() => {
+    setWorkbench(requestedWorkbench);
+    setTemplateId(requestedTemplate || "sessions-approvals");
+  }, [requestedTemplate, requestedWorkbench]);
 
   useEffect(() => {
     void load();
@@ -355,6 +369,118 @@ export function WorkbenchView() {
     if (!plan) return [];
     return projectIntents(plan, snapshots, caps);
   }, [plan, snapshots, caps]);
+
+  function onRowKey(e: React.KeyboardEvent<HTMLElement>, rows: Row[], idx: number): void {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      setSelected((prev) => ({ ...prev, [active]: String(rows[idx]?.id ?? "") }));
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = e.key === "ArrowDown" ? Math.min(rows.length - 1, idx + 1) : Math.max(0, idx - 1);
+      setSelected((prev) => ({ ...prev, [active]: String(rows[next]?.id ?? "") }));
+      const el = e.currentTarget as HTMLElement;
+      const sib = e.key === "ArrowDown" ? el.nextElementSibling : el.previousElementSibling;
+      (sib as HTMLElement | null)?.focus?.();
+    }
+  }
+
+  function definitionOfPlan(p: GenUIPlan | null): Record<string, unknown> | null {
+    if (!p) return null;
+    const { schema, theme, home, navigation, pages, nodes, queries, actions } = p;
+    return { schema, theme, home, navigation, pages, nodes, queries, actions };
+  }
+
+  const editorWorkbench = workbench || "ops";
+
+  function openEditor(): void {
+    const current = plan ? definitionOfPlan(plan) : templates.find((t) => t.id === templateId)?.definition ?? null;
+    setEditorText(JSON.stringify(current ?? {}, null, 2));
+    setEditorBase(revision);
+    setConflict(null);
+    setPublishMsg("");
+    setEditorOpen(true);
+  }
+
+  async function publishDefinition(): Promise<void> {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(editorText);
+    } catch {
+      ui.toast("定义不是合法 JSON", "danger");
+      return;
+    }
+    try {
+      setBusy(true);
+      setConflict(null);
+      const out = await auth.client().genuiPublish(editorWorkbench, { base: editorBase, definition: parsed });
+      setPublishMsg(`已发布修订 ${out.revision}`);
+      const wb = await auth.client().genuiWorkbench(editorWorkbench);
+      setWorkbench(editorWorkbench);
+      setPlan(wb.plan);
+      setRevision(wb.revision);
+      setActive(wb.plan.home);
+      setEditorBase(wb.revision);
+      setEditorText(JSON.stringify(definitionOfPlan(wb.plan), null, 2));
+      setSnapshots({});
+      setSelected({});
+      ui.toast(`已发布修订 ${out.revision}`, "success");
+    } catch (err) {
+      if (isApiError(err) && err.status === 409) {
+        const p = err.problem;
+        setConflict({
+          detail: p.detail,
+          current_revision: Number(p.current_revision ?? 0),
+          diff: Array.isArray(p.diff) ? p.diff : [],
+        });
+        ui.toast("发布冲突", "warning", p.detail ?? "base 与当前修订不一致");
+      } else {
+        ui.toast("发布失败", "danger", errorDetail(err));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadCurrentRevision(): Promise<void> {
+    try {
+      const wb = await auth.client().genuiWorkbench(editorWorkbench);
+      setPlan(wb.plan);
+      setRevision(wb.revision);
+      setEditorBase(wb.revision);
+      setEditorText(JSON.stringify(definitionOfPlan(wb.plan), null, 2));
+      setConflict(null);
+      setPublishMsg(`已载入当前修订 ${wb.revision}`);
+      setSnapshots({});
+      setSelected({});
+    } catch (err) {
+      ui.toast("载入当前修订失败", "danger", errorDetail(err));
+    }
+  }
+
+  async function rollbackWorkbench(): Promise<void> {
+    const target = Math.max(1, (conflict?.current_revision ?? revision) - 1);
+    try {
+      setBusy(true);
+      const out = await auth.client().genuiRollback(editorWorkbench, target);
+      const wb = await auth.client().genuiWorkbench(editorWorkbench);
+      setWorkbench(editorWorkbench);
+      setPlan(wb.plan);
+      setRevision(wb.revision);
+      setEditorBase(wb.revision);
+      setEditorText(JSON.stringify(definitionOfPlan(wb.plan), null, 2));
+      setConflict(null);
+      setPublishMsg(`已回滚为修订 ${out.revision}`);
+      setSnapshots({});
+      setSelected({});
+      ui.toast(`已回滚为修订 ${out.revision}`, "success");
+    } catch (err) {
+      ui.toast("回滚失败", "danger", errorDetail(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function selectPage(page: string): void {
     setActive(page);
@@ -530,12 +656,16 @@ export function WorkbenchView() {
                       <p className="acp-muted">(无条目)</p>
                     ) : narrow ? (
                       <ul className="genui-list" data-testid="genui-table-narrow">
-                        {block.rows.map((row) => (
+                        {block.rows.map((row, idx) => (
                           <li
                             key={String(row.id)}
+                            tabIndex={0}
+                            role="option"
+                            aria-selected={selected[active] === String(row.id)}
                             className={selected[active] === String(row.id) ? "selected" : ""}
                             data-testid={`genui-row-${String(row.id)}`}
                             onClick={() => setSelected((prev) => ({ ...prev, [active]: String(row.id ?? "") }))}
+                            onKeyDown={(e) => onRowKey(e, block.rows, idx)}
                           >
                             {block.columns.map((col) => (
                               <div key={col.key}>
@@ -557,12 +687,16 @@ export function WorkbenchView() {
                           </tr>
                         </thead>
                         <tbody>
-                          {block.rows.map((row) => (
+                          {block.rows.map((row, idx) => (
                             <tr
                               key={String(row.id)}
+                              tabIndex={0}
+                              role="row"
+                              aria-selected={selected[active] === String(row.id)}
                               className={selected[active] === String(row.id) ? "selected" : ""}
                               data-testid={`genui-row-${String(row.id)}`}
                               onClick={() => setSelected((prev) => ({ ...prev, [active]: String(row.id ?? "") }))}
+                              onKeyDown={(e) => onRowKey(e, block.rows, idx)}
                             >
                               {block.columns.map((col) => (
                                 <td key={col.key}>
@@ -585,12 +719,16 @@ export function WorkbenchView() {
                       <p className="acp-muted">(无条目)</p>
                     ) : (
                       <ul className="genui-list">
-                        {block.rows.map((row) => (
+                        {block.rows.map((row, idx) => (
                           <li
                             key={String(row.id)}
+                            tabIndex={0}
+                            role="option"
+                            aria-selected={selected[active] === String(row.id)}
                             className={selected[active] === String(row.id) ? "selected" : ""}
                             data-testid={`genui-row-${String(row.id)}`}
                             onClick={() => setSelected((prev) => ({ ...prev, [active]: String(row.id ?? "") }))}
+                            onKeyDown={(e) => onRowKey(e, block.rows, idx)}
                           >
                             <strong>{String(row[block.primary] ?? "")}</strong>
                             {block.secondary ? <span className="acp-muted"> {String(row[block.secondary] ?? "")}</span> : null}
@@ -703,6 +841,75 @@ export function WorkbenchView() {
                 （版本 {lastReceipt.resource?.version ?? "-"}）
               </p>
             ) : null}
+
+            <section className="genui-editor" data-testid="genui-editor">
+              <h4>编辑与发布（{editorWorkbench} · 当前修订 {revision}）</h4>
+              {!editorOpen ? (
+                <button className="acp-button" type="button" data-testid="genui-editor-open" onClick={openEditor}>
+                  编辑 / 发布定义
+                </button>
+              ) : (
+                <>
+                  <div className="genui-action-row">
+                    <label className="acp-muted">
+                      base 修订
+                      <input
+                        className="acp-input"
+                        type="number"
+                        min={0}
+                        data-testid="genui-editor-base"
+                        value={editorBase}
+                        onChange={(e) => setEditorBase(Number(e.target.value))}
+                        style={{ width: 80, marginLeft: 6 }}
+                      />
+                    </label>
+                    <button className="acp-button" type="button" data-testid="genui-publish" disabled={busy} onClick={() => void publishDefinition()}>
+                      发布
+                    </button>
+                    <button className="acp-button" type="button" data-testid="genui-rollback" disabled={busy} onClick={() => void rollbackWorkbench()}>
+                      回滚到上一修订
+                    </button>
+                  </div>
+                  <textarea
+                    className="genui-editor-text"
+                    data-testid="genui-editor-text"
+                    aria-label="工作台定义 JSON"
+                    rows={10}
+                    value={editorText}
+                    onChange={(e) => setEditorText(e.target.value)}
+                  />
+                  {publishMsg ? (
+                    <p className="genui-receipt" data-testid="genui-publish-msg" role="status">
+                      {publishMsg}
+                    </p>
+                  ) : null}
+                  {conflict ? (
+                    <div className="genui-conflict" data-testid="genui-conflict" role="alert">
+                      <p>
+                        <strong>修订冲突</strong>：base {editorBase}，当前修订 {conflict.current_revision}
+                      </p>
+                      <p className="acp-muted">{conflict.detail}</p>
+                      <ul data-testid="genui-conflict-diff">
+                        {conflict.diff.map((d, i) => (
+                          <li key={i} data-testid="genui-conflict-row">
+                            <code>{d.pointer}</code> <span className="acp-muted">{d.kind}</span>
+                            {d.kind === "changed" ? (
+                              <span className="acp-muted">
+                                {" "}
+                                {JSON.stringify(d.before)} → {JSON.stringify(d.after)}
+                              </span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                      <button className="acp-button" type="button" data-testid="genui-reload-current" onClick={() => void loadCurrentRevision()}>
+                        载入当前修订并重新应用
+                      </button>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </section>
 
             {pendingConfirm ? (
               <div className="genui-confirm" role="dialog" aria-label="确认动作" data-testid="genui-confirm">

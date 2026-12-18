@@ -288,6 +288,17 @@ def run(h: Harness) -> None:
     h.check("SEED", "session, two pending approvals and a result are registered", bool(sid) and bool(apr1) and bool(apr2) and code == 200, f"{code}")
     code, pub = h.http("PUT", "/v1/genui/workbench/ops", {"base": 0, "template": "sessions-approvals"})
     h.check("SEED", "workbench ops published at rev 1", code == 200 and pub.get("revision") == 1, str(pub))
+    code, conflict = h.http("PUT", "/v1/genui/workbench/ops", {"base": 0, "template": "incident-triage"})
+    diff = conflict.get("diff") if isinstance(conflict, dict) else None
+    h.check("G02", "409 revision conflict returns current revision and a field-level structural diff",
+            code == 409 and conflict.get("current_revision") == 1 and isinstance(diff, list) and
+            any(d.get("pointer") == "/theme" for d in diff) and any(d.get("pointer") == "/home" for d in diff),
+            f"{code} {str(conflict)[:300]}")
+    code, one = h.http("GET", f"/v1/approvals/{apr1}")
+    h.check("GAP-5", "GET /v1/approvals/{id} returns the single approval with version/status",
+            code == 200 and one.get("id") == apr1 and one.get("status") == "pending" and one.get("version") == 0, f"{code} {one}")
+    code, missing = h.http("GET", "/v1/approvals/apr_missing")
+    h.check("GAP-5", "GET /v1/approvals/{id} unknown id is 404", code == 404, f"{code} {missing}")
 
     # --- TU02: real TUI projection (interactive PTY) ----------------------
     tui_proj_out = h.tui_pty("--project", "--template", "sessions-approvals")
@@ -316,7 +327,7 @@ def run(h: Harness) -> None:
     web_proj = json.loads(web_proj_path.read_text()) if web_proj_path.exists() else []
 
     def norm(items):
-        return sorted((i["operation"], i["resource_id"], int(i["expected_version"]), i["canonical_args"]) for i in items)
+        return sorted((i["operation"], i["resource_id"], int(i["expected_version"]), i["canonical_args"], i.get("intent_id", "")) for i in items)
 
     h.check("TU02", "browser and TUI derive identical intents for the same definition+snapshot",
             bool(norm(web_proj)) and norm(web_proj) == norm(tui_proj),
@@ -361,6 +372,12 @@ def run(h: Harness) -> None:
     h.check("TENANT", "tenant B cannot decide tenant A's approval", code in (404, 403), f"{code} {cross}")
     code, cross_ticket = h.http("POST", f"/v1/genui/handoff/tickets/{unused_ticket}/redeem", {"host": "webui"}, token=TOKEN_B)
     h.check("TENANT", "tenant B cannot redeem tenant A's ticket", code in (404, 403), f"{code} {cross_ticket}")
+    code, cross_get = h.http("GET", f"/v1/approvals/{apr1}", token=TOKEN_B)
+    h.check("TENANT", "tenant B GET /v1/approvals/{id} for tenant A is 404", code == 404 or cross_get.get("code") == "not_found", f"{code} {cross_get}")
+    confirm_body = {"operation": "approval.decide", "resource_id": apr1, "expected_version": 0,
+                    "args": {"approval_id": apr1, "decision": "approve"}}
+    code, cross_confirm = h.http("POST", "/v1/genui/intents/confirm", confirm_body, token=TOKEN_B)
+    h.check("TENANT", "tenant B confirm on tenant A approval id is 404 (no 201)", code == 404, f"{code} {cross_confirm}")
     code, bpub = h.http("PUT", "/v1/genui/workbench/ops", {"base": 0, "template": "incident-triage"}, token=TOKEN_B)
     code_a, awb = h.http("GET", "/v1/genui/workbench?workbench=ops")
     h.check("TENANT", "tenant B workbench is isolated from tenant A", code == 200 and code_a == 200 and awb.get("plan", {}).get("home") == "sessions", f"{code} {bpub}")
@@ -377,10 +394,13 @@ def run(h: Harness) -> None:
             "genui.handoff.issue" in genui_actions and "genui.handoff.redeem" in genui_actions,
             f"actions={sorted(str(x) for x in genui_actions)}")
     code_b, audit_b = h.http("GET", "/v1/audit?limit=500", token=TOKEN_B)
-    leaked = [a for a in audit_b.get("data", []) if isinstance(a, dict) and a.get("surface") == "genui" and a.get("resource") in (apr1, apr2)]
-    h.check("AUDIT", "tenant audit lists are isolated (tenant B sees none of tenant A's genui rows)",
-            code_b == 200 and not leaked and any(a.get("surface") == "genui" for a in audit.get("data", []) if isinstance(a, dict)),
-            f"code={code_b} leaked={len(leaked)}")
+    leaked = [a for a in audit_b.get("data", []) if isinstance(a, dict) and a.get("surface") == "genui"
+              and a.get("resource") in (apr1, apr2) and str(a.get("result")) in ("approved", "denied", "decided", "replayed", "redeemed")]
+    rejected_b = [a for a in audit_b.get("data", []) if isinstance(a, dict) and a.get("surface") == "genui"
+                  and a.get("resource") in (apr1, apr2) and str(a.get("result")) in ("not_found", "rejected", "precondition_failed")]
+    h.check("AUDIT", "tenant audit lists are isolated (tenant B sees none of tenant A's decisions, but its own refused attempts are audited)",
+            code_b == 200 and not leaked and bool(rejected_b) and any(a.get("surface") == "genui" for a in audit.get("data", []) if isinstance(a, dict)),
+            f"code={code_b} leaked={len(leaked)} rejected_b={len(rejected_b)}")
 
     # --- configurable L3 adapters (no recompile) --------------------------
     adapters_file = h.work / "adapters.json"

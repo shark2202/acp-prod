@@ -61,6 +61,7 @@ func genuiTestServer(t *testing.T) (*httptest.Server, *db.DB) {
 		Authenticator: staticAuth{tokens: map[string]ports.Principal{"tok": p}},
 		Authorizer:    scopeAuthz{},
 		GenUI:         svc,
+		ApprovalAdmin: fakeApprovalAdmin{},
 	})
 	return httptest.NewServer(srv.Handler()), d
 }
@@ -99,8 +100,15 @@ func TestGenUIHTTPFlow(t *testing.T) {
 	if code, out := call(t, ts, "PUT", "/v1/genui/workbench/ops", map[string]any{"base": 0, "template": "sessions-approvals"}); code != 200 || out["revision"].(float64) != 1 {
 		t.Fatalf("publish: %d %v", code, out)
 	}
-	if code, _ := call(t, ts, "PUT", "/v1/genui/workbench/ops", map[string]any{"base": 0, "template": "incident-triage"}); code != 409 {
-		t.Fatalf("stale publish must be 409, got %d", code)
+	if code, conflict := call(t, ts, "PUT", "/v1/genui/workbench/ops", map[string]any{"base": 0, "template": "incident-triage"}); code != 409 ||
+		conflict["code"] != "revision_conflict" || conflict["current_revision"].(float64) != 1 || conflict["diff"] == nil {
+		t.Fatalf("stale publish must be 409 with current revision and diff, got %d %v", code, conflict)
+	}
+	if code, got := call(t, ts, "GET", "/v1/approvals/apr_1", nil); code != 200 || got["version"] == nil || got["status"] != "pending" {
+		t.Fatalf("get approval: %d %v", code, got)
+	}
+	if code, _ := call(t, ts, "GET", "/v1/approvals/apr_missing", nil); code != 404 {
+		t.Fatalf("unknown approval must be 404, got %d", code)
 	}
 	if code, out := call(t, ts, "GET", "/v1/genui/workbench?workbench=ops", nil); code != 200 || out["revision"].(float64) != 1 {
 		t.Fatalf("get workbench: %d %v", code, out)
@@ -146,3 +154,25 @@ func TestGenUIHTTPFlow(t *testing.T) {
 		t.Fatalf("second redeem must be 412, got %d", code)
 	}
 }
+
+type fakeApprovalAdmin struct{}
+
+func (fakeApprovalAdmin) List(context.Context, ports.EnvScope, string, string, int) ([]map[string]any, error) {
+	return nil, nil
+}
+func (fakeApprovalAdmin) GetAPI(_ context.Context, env ports.EnvScope, id string) (map[string]any, error) {
+	if id != "apr_1" || env.WorkspaceID != "ws_1" {
+		return nil, ports.ErrNotFound
+	}
+	return map[string]any{"id": "apr_1", "status": "pending", "version": 0, "kind": "permission", "session_id": "sess_1"}, nil
+}
+func (fakeApprovalAdmin) RequestAPI(context.Context, ports.EnvScope, map[string]any) (map[string]any, error) {
+	return nil, nil
+}
+func (fakeApprovalAdmin) DecideAPI(context.Context, ports.EnvScope, string, map[string]any) (map[string]any, error) {
+	return nil, nil
+}
+func (fakeApprovalAdmin) ListRules(context.Context, ports.EnvScope, int) ([]ports.ApprovalRule, error) {
+	return nil, nil
+}
+func (fakeApprovalAdmin) DeleteRule(context.Context, ports.EnvScope, string) error { return nil }

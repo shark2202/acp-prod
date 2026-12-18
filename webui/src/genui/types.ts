@@ -65,6 +65,7 @@ export interface GenUIIntent {
   resource_id: string;
   expected_version: number;
   canonical_args: string;
+  intent_id: string;
   risky: boolean;
   scope: string;
   args: Record<string, unknown>;

@@ -260,6 +260,7 @@ func (s *Server) routes() {
 	// tool and no /v1 credential that can reach it — A3-5).
 	s.mux.HandleFunc("POST /v1/approvals", s.handleRequestApproval)
 	s.mux.HandleFunc("GET /v1/approvals", s.handleListApprovals)
+	s.mux.HandleFunc("GET /v1/approvals/{id}", s.handleGetApproval)
 	s.mux.HandleFunc("POST /v1/approvals/{id}/decide", s.handleDecideApproval)
 	// FR-A5: effective remembered rules are visible and revocable.
 	s.mux.HandleFunc("GET /v1/approval-rules", s.handleListApprovalRules)

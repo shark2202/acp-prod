@@ -155,15 +155,18 @@ func (s *Service) Publish(ctx context.Context, env ports.EnvScope, operator, wor
 	var out map[string]any
 	err := s.db.Do(ctx, func(tx *sql.Tx) error {
 		var current int64
+		var curDef, curDigest string
 		err := tx.QueryRowContext(ctx, `
-			SELECT revision FROM genui_workbench WHERE workspace_id=? AND environment_id=? AND workbench=?`,
-			env.WorkspaceID, env.EnvironmentID, workbench).Scan(&current)
+			SELECT revision, COALESCE(definition_json,''), COALESCE(digest,'') FROM genui_workbench WHERE workspace_id=? AND environment_id=? AND workbench=?`,
+			env.WorkspaceID, env.EnvironmentID, workbench).Scan(&current, &curDef, &curDigest)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		if base != current {
-			return &ports.Error{Code: "revision_conflict", HTTPStatus: 409,
-				Message: fmt.Sprintf("base %d does not match current revision %d", base, current)}
+			return &RevisionConflict{
+				Base: base, CurrentRevision: current, CurrentDigest: curDigest,
+				Diff: DiffDefinitions([]byte(curDef), defRaw), Message: conflictMessage(base, current),
+			}
 		}
 		next := current + 1
 		plan.Generation = next

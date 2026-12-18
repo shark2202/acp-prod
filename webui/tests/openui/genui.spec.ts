@@ -69,8 +69,12 @@ describe("GenUI shared projection (TU02)", () => {
       resource_id: "apr_1",
       expected_version: 2,
       canonical_args: '{"approval_id":"apr_1","decision":"approve"}',
+      intent_id: "int_b0c2ce66d837920d6ed92b18cd924cac",
       risky: true,
     });
+    expect(got.find((i) => i.resource_id === "apr_1" && i.canonical_args.includes("deny"))?.intent_id).toBe(
+      "int_ba3a033479f3fd0d180dde94f02e33c5",
+    );
     expect(got.find((i) => i.resource_id === "apr_2" && i.canonical_args.includes("deny"))?.expected_version).toBe(0);
     expect(got.some((i) => i.operation === "navigate")).toBe(false);
   });

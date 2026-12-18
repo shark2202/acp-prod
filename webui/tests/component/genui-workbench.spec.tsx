@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { AppProviders } from "../../src/app/Providers";
 import { WorkbenchView } from "../../src/genui/WorkbenchView";
 import { useAuthStore } from "../../src/state/auth";
@@ -109,6 +109,14 @@ const templates = [
   },
 ];
 
+function defaultSnapshotsForTest(): Record<string, { structured: Record<string, unknown> }> {
+  return {
+    "approvals.pending": { structured: { items: [] } },
+    "sessions.page": { structured: { items: [] } },
+    "escalations.open": { structured: { items: [] } },
+  };
+}
+
 function snapshotsFor(query: string): { status?: number; body: unknown } {
   switch (query) {
     case "approvals.pendingCount":
@@ -175,6 +183,11 @@ function renderWorkbench(entry = "/workbench") {
   return render(
     <AppProviders>
       <MemoryRouter initialEntries={[entry]}>
+        <nav>
+          <Link to="/workbench" data-testid="nav-workbench-link">
+            工作台
+          </Link>
+        </nav>
         <Routes>
           <Route path="/workbench" element={<WorkbenchView />} />
         </Routes>
@@ -232,6 +245,7 @@ describe("GenUI workbench (G01/T01, TU02, G03/G04)", () => {
       resource_id: "apr_1",
       expected_version: 0,
       canonical_args: '{"approval_id":"apr_1","decision":"approve"}',
+      intent_id: expect.stringMatching(/^int_[0-9a-f]{32}$/),
       risky: true,
     });
   });
@@ -278,6 +292,122 @@ describe("GenUI workbench (G01/T01, TU02, G03/G04)", () => {
       expect(useUiStore.getState().toasts.some((t) => t.message === "提交被拒绝" && t.detail?.includes("precondition_failed"))).toBe(true);
     });
     expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/genui/query").length).toBeGreaterThan(2);
+  });
+
+  it("presents a 409 revision conflict with field-level diff and lets the user reload/publish (G02)", async () => {
+    const definition = templates[0]!.definition;
+    const calls = installFetch(
+      baseRoutes({
+        "GET /v1/genui/workbench": (_body, url) => {
+          const wb = url.searchParams.get("workbench");
+          if (wb !== "ops") {
+            return { status: 404, body: { code: "not_found", detail: "workbench " + wb } };
+          }
+          return { body: { revision: 2, digest: "d2", plan: { ...definition, theme: "compact", generation: 2, digest: "d2" } } };
+        },
+        "PUT /v1/genui/workbench/ops": (body) => {
+          if (body.base !== 2) {
+            return {
+              status: 409,
+              body: {
+                code: "revision_conflict",
+                detail: "base 0 does not match current revision 2",
+                base: 0,
+                current_revision: 2,
+                current_digest: "d2",
+                diff: [
+                  { pointer: "/theme", kind: "changed", before: "default", after: "compact" },
+                  { pointer: "/home", kind: "changed", before: "sessions", after: "attention" },
+                ],
+              },
+            };
+          }
+          return { body: { workbench: "ops", revision: 3, digest: "d3" } };
+        },
+      }),
+    );
+    renderWorkbench("/workbench?workbench=ops");
+    await screen.findByRole("heading", { name: "ops" });
+    await userEvent.click(screen.getByTestId("genui-editor-open"));
+    const baseInput = screen.getByTestId("genui-editor-base") as HTMLInputElement;
+    expect(baseInput.value).toBe("2");
+    await userEvent.clear(baseInput);
+    await userEvent.type(baseInput, "0");
+    await userEvent.click(screen.getByTestId("genui-publish"));
+    const conflict = await screen.findByTestId("genui-conflict");
+    expect(conflict.textContent).toContain("base 0");
+    expect(conflict.textContent).toContain("当前修订 2");
+    const rows = screen.getAllByTestId("genui-conflict-row");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("/theme"),
+      expect.stringContaining("/home"),
+    ]);
+    expect(rows[0]!.textContent).toContain("changed");
+    expect(rows[0]!.textContent).toContain('"default"');
+    expect(rows[0]!.textContent).toContain('"compact"');
+    await userEvent.click(screen.getByTestId("genui-reload-current"));
+    await waitFor(() => expect((screen.getByTestId("genui-editor-base") as HTMLInputElement).value).toBe("2"));
+    expect((screen.getByTestId("genui-editor-text") as HTMLTextAreaElement).value).toContain('"compact"');
+    expect(screen.queryByTestId("genui-conflict")).toBeNull();
+    await userEvent.click(screen.getByTestId("genui-publish"));
+    const msg = await screen.findByTestId("genui-publish-msg");
+    expect(msg.textContent).toContain("已发布修订 3");
+    const publishes = calls.filter((c) => c.method === "PUT" && c.path === "/v1/genui/workbench/ops");
+    expect(publishes[publishes.length - 1]?.body).toMatchObject({ base: 2 });
+  });
+
+  it("returns to the safe default template when the route search changes (G05)", async () => {
+    installFetch(
+      baseRoutes({
+        "GET /v1/genui/workbench": (_body, url) => {
+          if (url.searchParams.get("workbench") === "does-not-exist") {
+            return { status: 404, body: { code: "not_found", detail: "workbench does-not-exist has no published revision" } };
+          }
+          return { body: { revision: 1, plan: { ...templates[0]!.definition, generation: 1, digest: "d" } } };
+        },
+      }),
+    );
+    renderWorkbench("/workbench?workbench=does-not-exist");
+    const err = await screen.findByTestId("genui-load-error");
+    expect(err.textContent).toContain("not_found");
+    // Same-route navigation (sidebar 工作台 -> /workbench) must recover without a full reload.
+    await userEvent.click(screen.getByTestId("nav-workbench-link"));
+    await screen.findByRole("heading", { name: "会话与审批" });
+    expect(screen.queryByTestId("genui-load-error")).toBeNull();
+    expect(screen.getByTestId("genui-nav-sessions")).toBeInTheDocument();
+  });
+
+  it("makes rows keyboard focusable and selectable (G07)", async () => {
+    const snaps = defaultSnapshotsForTest();
+    snaps["approvals.pending"] = {
+      structured: {
+        items: [
+          { id: "apr_1", session_id: "sess_1", kind: "permission", status: "pending", version: 0, expires_at: "2099-01-01T00:00:00Z" },
+          { id: "apr_2", session_id: "sess_1", kind: "permission", status: "pending", version: 0, expires_at: "2099-01-01T00:00:00Z" },
+        ],
+      },
+    };
+    installFetch(
+      baseRoutes({
+        "POST /v1/genui/query": (body) => ({ body: snaps[body.query] ?? snapshotsFor(body.query) }),
+      }),
+    );
+    renderWorkbench();
+    await screen.findByRole("heading", { name: "会话与审批" });
+    await userEvent.click(screen.getByTestId("genui-nav-approvals"));
+    const row1 = await screen.findByTestId("genui-row-apr_1");
+    const row2 = await screen.findByTestId("genui-row-apr_2");
+    expect(row1).toHaveAttribute("tabindex", "0");
+    expect(row2).toHaveAttribute("tabindex", "0");
+    row1.focus();
+    fireEvent.keyDown(row1, { key: "ArrowDown" });
+    await waitFor(() => expect(row2).toHaveAttribute("aria-selected", "true"));
+    expect(row1).toHaveAttribute("aria-selected", "false");
+    expect(document.activeElement).toBe(row2);
+    fireEvent.keyDown(row2, { key: "ArrowUp" });
+    await waitFor(() => expect(row1).toHaveAttribute("aria-selected", "true"));
+    fireEvent.keyDown(row1, { key: "Enter" });
+    expect(row1).toHaveAttribute("aria-selected", "true");
   });
 
   it("reflows to a narrow list without any business write (G03)", async () => {

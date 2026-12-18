@@ -640,3 +640,7 @@
 .genui-refusal { margin-top: 16px; padding: 12px; border: 1px solid #b42318; border-radius: 8px; }
 .genui-mounted { margin-top: 16px; padding: 12px; border: 1px solid var(--border, #d0d5dd); border-radius: 8px; }
 .genui-pre { overflow-x: auto; font-size: 0.85rem; }
+.genui-editor { margin-top: 16px; padding: 12px; border: 1px solid var(--border, #d0d5dd); border-radius: 8px; }
+.genui-editor-text { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; margin-top: 8px; }
+.genui-conflict { margin-top: 10px; padding: 10px; border: 1px solid #b54708; border-radius: 6px; }
+.genui-conflict ul { max-height: 180px; overflow: auto; font-size: 0.8rem; }

@@ -87,22 +87,28 @@ function timeoutSignal(external: AbortSignal | undefined, timeoutMs: number): Ab
 }
 
 async function readProblem(response: Response): Promise<Problem> {
-  let body: Partial<Problem> | null = null;
+  let body: Record<string, unknown> | null = null;
   try {
     const text = await response.text();
-    if (text) body = JSON.parse(text) as Partial<Problem>;
+    if (text) body = JSON.parse(text) as Record<string, unknown>;
   } catch {
     body = null;
   }
+  const b = (body ?? {}) as Partial<Problem> & Record<string, unknown>;
   return {
-    type: body?.type,
-    title: body?.title || response.statusText || "请求失败",
-    status: typeof body?.status === "number" ? body.status : response.status,
-    code: body?.code || `http_${response.status}`,
-    detail: body?.detail,
-    request_id: body?.request_id || response.headers.get("x-request-id") || undefined,
-    retry_after: body?.retry_after,
-    errors: body?.errors,
+    ...(b as object),
+    type: b.type,
+    title: b.title || response.statusText || "请求失败",
+    status: typeof b.status === "number" ? b.status : response.status,
+    code: b.code || `http_${response.status}`,
+    detail: b.detail,
+    request_id: b.request_id || response.headers.get("x-request-id") || undefined,
+    retry_after: b.retry_after,
+    errors: b.errors,
+    base: b.base,
+    current_revision: b.current_revision,
+    current_digest: b.current_digest,
+    diff: b.diff,
   };
 }
 

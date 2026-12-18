@@ -28,6 +28,7 @@ type SupervisionAdmin interface {
 // non-human/policy decider.
 type ApprovalAdmin interface {
 	List(ctx context.Context, env ports.EnvScope, status, sessionID string, limit int) ([]map[string]any, error)
+	GetAPI(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error)
 	RequestAPI(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
 	DecideAPI(ctx context.Context, env ports.EnvScope, id string, body map[string]any) (map[string]any, error)
 	ListRules(ctx context.Context, env ports.EnvScope, limit int) ([]ports.ApprovalRule, error)
@@ -345,6 +346,25 @@ func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": items})
+}
+
+func (s *Server) handleGetApproval(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r)
+	id := r.PathValue("id")
+	if err := s.authorize(r, "approvals:read", ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "approval", Key: id}); err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	if s.deps.ApprovalAdmin == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	out, err := s.deps.ApprovalAdmin.GetAPI(r.Context(), envScope(p), id)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleDecideApproval(w http.ResponseWriter, r *http.Request) {

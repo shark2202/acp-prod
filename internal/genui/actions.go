@@ -21,6 +21,24 @@ func (s *Service) authorize(ctx context.Context, p ports.Principal, spec ActionS
 		ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: spec.ResourceKind, Key: resourceID})
 }
 
+// resourceInScope rejects a foreign or unknown target before a confirmation is
+// issued, so cross-tenant ids behave exactly like missing ids (404).
+func (s *Service) resourceInScope(ctx context.Context, p ports.Principal, spec ActionSpec, resourceID string) error {
+	switch spec.ResourceKind {
+	case "approval":
+		var n int
+		if err := s.db.QueryRowContext(ctx, `
+			SELECT COUNT(*) FROM approval WHERE id=? AND workspace_id=? AND environment_id=?`,
+			resourceID, p.WorkspaceID, p.EnvironmentID).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			return ports.ErrNotFound
+		}
+	}
+	return nil
+}
+
 func (s *Service) scopeKey(p ports.Principal) string {
 	return ScopeKey(PrincipalKey(p), p.WorkspaceID, p.EnvironmentID)
 }
@@ -64,6 +82,10 @@ func (s *Service) ConfirmIntent(ctx context.Context, p ports.Principal, body map
 			Message: errs[0].Pointer + " " + errs[0].Message, Pointers: pointers(errs)}
 	}
 	if err := s.authorize(ctx, p, spec, resourceID); err != nil {
+		return nil, err
+	}
+	if err := s.resourceInScope(ctx, p, spec, resourceID); err != nil {
+		s.auditReject(ctx, p, "genui.intent.confirm", resourceID, err)
 		return nil, err
 	}
 	intent := NewIntent(s.scopeKey(p), op, resourceID, expectedVersion, args)

@@ -169,6 +169,11 @@ export interface Problem {
   request_id?: string;
   retry_after?: number;
   errors?: Array<{ field?: string; code?: string; detail?: string }>;
+  base?: number;
+  current_revision?: number;
+  current_digest?: string;
+  diff?: Array<{ pointer: string; kind: string; before?: unknown; after?: unknown }>;
+  extra?: Record<string, unknown>;
 }
 
 export interface Page<T> {

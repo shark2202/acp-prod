@@ -438,6 +438,11 @@ func (s *Service) RequestAPI(ctx context.Context, env ports.EnvScope, body map[s
 	return s.approvalMap(ctx, string(id), env)
 }
 
+// GetAPI returns one approval in the caller's scope (GET /v1/approvals/{id}).
+func (s *Service) GetAPI(ctx context.Context, env ports.EnvScope, id string) (map[string]any, error) {
+	return s.approvalMap(ctx, id, env)
+}
+
 // DecideAPI applies a human decision from the access plane.
 func (s *Service) DecideAPI(ctx context.Context, env ports.EnvScope, id string, body map[string]any) (map[string]any, error) {
 	appr, err := s.load(ctx, id)
