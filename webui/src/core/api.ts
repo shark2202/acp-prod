@@ -332,6 +332,21 @@ export class ApiClient {
     );
   }
 
+  genuiExport(workbench: string) {
+    return this.request<{ format: string; schema: number; digest: string; definition: unknown }>(
+      `/v1/genui/workbench/${encodeURIComponent(workbench)}/export`,
+    );
+  }
+
+  genuiImport(workbench: string, body: { base: number; template?: unknown; definition?: unknown }) {
+    return this.request<{
+      workbench: string;
+      revision: number;
+      digest: string;
+      rebound?: { dropped_actions: string[]; dropped_queries: string[]; downgraded_nodes: string[] };
+    }>(`/v1/genui/workbench/${encodeURIComponent(workbench)}/import`, { method: "POST", body });
+  }
+
   genuiRollback(workbench: string, toRevision: number) {
     return this.request<{ workbench: string; revision: number; digest: string }>(
       `/v1/genui/workbench/${encodeURIComponent(workbench)}/rollback`,

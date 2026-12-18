@@ -175,6 +175,41 @@ CGO_ENABLED=0 go build -o bin/app ./app
   - `ACP_PROD_GENUI_ADAPTERS=/path/a.json:/path/b.json ./bin/acp-tui --result <call_id>`
 - 配置错误（未知 kind、非法签名、缺字段、文件不存在）只打印“适配器配置警告”并退回 L1，不影响其他任务。
 
+## 5.3 团队模板：导出 / 导入 / 按权限重绑（G09）
+
+```bash
+# 导出：只含结构与符号引用（schema/theme/home/navigation/pages/nodes/queries/actions），
+# 不含业务结果、凭据、token、票据、租户/账户标识、审计或修订操作者信息
+./bin/acp genui export --workbench ops --output json > team-template.json
+
+# 导入到另一账户/租户的工作台（接收方按自己的 scope 重新绑定符号；base 为乐观并发修订）
+./bin/acp genui import --workbench ops --file team-template.json --base 0 --output json
+```
+
+导出件 JSON 结构：
+
+```json
+{
+  "format": "acp-genui-template",
+  "schema": 1,
+  "digest": "<definition sha256>",
+  "definition": {
+    "schema": 1, "theme": "default", "home": "sessions",
+    "navigation": {"placement": "top", "items": ["sessions", "approvals"]},
+    "pages": {"sessions": {"root": "..."}},
+    "nodes": {"...": {"kind": "Table", "query": "sessions"}},
+    "queries": {"sessions": "sessions.page"},
+    "actions": {"approve": {"kind": "approval.decide", "params": {"decision": "approve"}}}
+  }
+}
+```
+
+- **按权限重绑**：导入时服务端按接收方 principal 的 scope 过滤符号——缺少 `approvals:write` 时 `approval.decide` 动作被移除、对应按钮降级为只读提示；缺少 `approvals:read` / `supervision:read` / `sessions:read` 时对应查询绑定被移除、引用节点降级为 `(无权限查看该数据)`。响应带 `rebound: {dropped_actions, dropped_queries, downgraded_nodes}`，绝不扩大权限、绝不带入导出方数据（查询在接收方作用域执行）。
+- **不部分生效**：格式/符号未知或重绑后编译失败的导入整单拒绝（422），不产生新修订。
+- **并发不覆盖**：两个成员从同一 `base` 导入/发布，先到者生成新修订，后到者收到 `409 application/problem+json`（`type=https://acp.prod/errors/revision_conflict`），带 `current_revision`、`current_digest` 与字段级 `diff`；载入当前修订（`base=current_revision`）重试即可合并自己的修改。
+- **WebUI**：工作台页「编辑 / 发布定义」中提供「导出模板」「导入模板」按钮与冲突差异面板（载入当前修订并重新应用 / 回滚上一修订）。
+- **HTTP**：`GET /v1/genui/workbench/{workbench}/export`（`genui:read`）、`POST /v1/genui/workbench/{workbench}/import`（`genui:write`，body `{base, template}`）。
+
 ## 5.4 MCP 工具桥（`app mcp` 或独立 `acp-mcp`）
 
 ```bash

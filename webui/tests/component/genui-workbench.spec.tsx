@@ -396,6 +396,73 @@ describe("GenUI workbench (G01/T01, TU02, G03/G04)", () => {
     expect(screen.queryByTestId("genui-template")).toBeNull();
   });
 
+  it("exports a structure-only team template, imports with scope rebind and shows conflicts (G09)", async () => {
+    const definition = templates[0]!.definition;
+    const exported = { format: "acp-genui-template", schema: 1, digest: "d1", definition: { ...definition, theme: "mono" } };
+    let importAttempts = 0;
+    const calls = installFetch(
+      baseRoutes({
+        "GET /v1/genui/workbench": () => ({
+          body: { revision: 2, digest: "d2", plan: { ...definition, generation: 2, digest: "d2" } },
+        }),
+        "GET /v1/genui/workbench/ops/export": () => ({ body: exported }),
+        "POST /v1/genui/workbench/ops/import": (body) => {
+          importAttempts += 1;
+          if (importAttempts === 1) {
+            return {
+              status: 409,
+              body: {
+                code: "revision_conflict",
+                detail: "base 1 does not match current revision 2",
+                base: 1,
+                current_revision: 2,
+                current_digest: "d2",
+                diff: [{ pointer: "/theme", kind: "changed", before: "default", after: "mono" }],
+              },
+            };
+          }
+          return {
+            body: {
+              workbench: "ops",
+              revision: 3,
+              digest: "d3",
+              rebound: { dropped_actions: ["approve"], dropped_queries: ["pendingApprovals"], downgraded_nodes: ["n1"] },
+            },
+          };
+        },
+      }),
+    );
+    renderWorkbench("/workbench?workbench=ops");
+    await screen.findByRole("heading", { name: "ops" });
+    await userEvent.click(screen.getByTestId("genui-editor-open"));
+    // Export fills the editor with the shareable template (no business data).
+    await userEvent.click(screen.getByTestId("genui-export"));
+    await waitFor(() =>
+      expect((screen.getByTestId("genui-editor-text") as HTMLTextAreaElement).value).toContain("acp-genui-template"),
+    );
+    expect(screen.getByTestId("genui-publish-msg").textContent).toContain("已导出模板");
+    // Import from a stale base shows the conflict diff and does not overwrite.
+    await userEvent.click(screen.getByTestId("genui-import"));
+    const conflict = await screen.findByTestId("genui-conflict");
+    expect(conflict.textContent).toContain("当前修订 2");
+    expect(screen.getAllByTestId("genui-conflict-row")[0]!.textContent).toContain("/theme");
+    // Reload current revision, retry import -> succeeds and reports scope rebind.
+    await userEvent.click(screen.getByTestId("genui-reload-current"));
+    await waitFor(() => expect((screen.getByTestId("genui-editor-base") as HTMLInputElement).value).toBe("2"));
+    // Re-export to get the template back into the editor, then import at base 2.
+    await userEvent.click(screen.getByTestId("genui-export"));
+    await waitFor(() =>
+      expect((screen.getByTestId("genui-editor-text") as HTMLTextAreaElement).value).toContain("acp-genui-template"),
+    );
+    await userEvent.click(screen.getByTestId("genui-import"));
+    const msg = await screen.findByTestId("genui-publish-msg");
+    expect(msg.textContent).toContain("已导入修订 3");
+    expect(msg.textContent).toContain("降级");
+    const importCalls = calls.filter((c) => c.method === "POST" && c.path === "/v1/genui/workbench/ops/import");
+    expect(importCalls.length).toBe(2);
+    expect(importCalls[1]!.body).toMatchObject({ base: 2 });
+  });
+
   it("returns to the safe default template when the route search changes (G05)", async () => {
     installFetch(
       baseRoutes({

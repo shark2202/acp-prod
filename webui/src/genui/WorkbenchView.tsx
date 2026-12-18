@@ -578,6 +578,71 @@ export function WorkbenchView() {
     }
   }
 
+  async function exportTemplate(): Promise<void> {
+    try {
+      setBusy(true);
+      const exp = await auth.client().genuiExport(editorWorkbench);
+      setEditorText(JSON.stringify(exp, null, 2));
+      setConflict(null);
+      setPublishMsg("已导出模板（仅结构/符号引用，不含业务数据/凭据）");
+    } catch (err) {
+      ui.toast("导出失败", "danger", errorDetail(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importTemplate(): Promise<void> {
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(editorText) as Record<string, unknown>;
+    } catch {
+      ui.toast("模板不是合法 JSON", "danger");
+      return;
+    }
+    if (parsed.format !== "acp-genui-template" && !parsed.definition) {
+      ui.toast("导入需要 acp-genui-template 格式（可先导出查看结构）", "warning");
+      return;
+    }
+    try {
+      setBusy(true);
+      setConflict(null);
+      const out = await auth.client().genuiImport(editorWorkbench, { base: editorBase, template: parsed });
+      const rb = out.rebound;
+      const reboundNote = rb && (rb.dropped_actions.length || rb.dropped_queries.length)
+        ? `（按当前权限降级：动作 ${rb.dropped_actions.join(",") || "-"}；查询 ${rb.dropped_queries.join(",") || "-"}）`
+        : "";
+      setPublishMsg(`已导入修订 ${out.revision}${reboundNote}`);
+      const wb = await auth.client().genuiWorkbench(editorWorkbench);
+      if (requestedWorkbench !== editorWorkbench) {
+        setParams({ workbench: editorWorkbench }, { replace: true });
+      }
+      setWorkbench(editorWorkbench);
+      setPlan(wb.plan);
+      setRevision(wb.revision);
+      setActive(wb.plan.home);
+      setEditorBase(wb.revision);
+      setEditorText(JSON.stringify(definitionOfPlan(wb.plan), null, 2));
+      setSnapshots({});
+      setSelected({});
+      ui.toast(`已导入修订 ${out.revision}`, "success");
+    } catch (err) {
+      if (isApiError(err) && err.status === 409) {
+        const p = err.problem;
+        setConflict({
+          detail: p.detail,
+          current_revision: Number(p.current_revision ?? 0),
+          diff: Array.isArray(p.diff) ? p.diff : [],
+        });
+        ui.toast("导入冲突", "warning", p.detail ?? "base 与当前修订不一致");
+      } else {
+        ui.toast("导入失败", "danger", errorDetail(err));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function selectPage(page: string): void {
     setActive(page);
     const node = selectableNode(page);
@@ -972,6 +1037,12 @@ export function WorkbenchView() {
                     </button>
                     <button className="acp-button" type="button" data-testid="genui-rollback" disabled={busy} onClick={() => void rollbackWorkbench()}>
                       回滚到上一修订
+                    </button>
+                    <button className="acp-button" type="button" data-testid="genui-export" disabled={busy} onClick={() => void exportTemplate()}>
+                      导出模板
+                    </button>
+                    <button className="acp-button" type="button" data-testid="genui-import" disabled={busy} onClick={() => void importTemplate()}>
+                      导入模板
                     </button>
                   </div>
                   <textarea

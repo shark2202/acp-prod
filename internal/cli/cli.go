@@ -607,6 +607,39 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 			return usageErr(stderr, "usage: genui publish --workbench <name> --file <definition.json>")
 		}
 		return c.writeBody(ctx, g, p, http.MethodPut, "/v1/genui/workbench/"+esc(wb), stdout, stderr)
+	case "genui export":
+		wb := p.flags["workbench"]
+		if wb == "" {
+			return usageErr(stderr, "usage: genui export --workbench <name> [--output json] > template.json")
+		}
+		return c.read(ctx, g, "/v1/genui/workbench/"+esc(wb)+"/export", stdout, stderr)
+	case "genui import":
+		wb := p.flags["workbench"]
+		if wb == "" {
+			return usageErr(stderr, "usage: genui import --workbench <name> --file <template.json> [--base N]")
+		}
+		raw, err := loadBody(p)
+		if err != nil || raw == nil {
+			_, _ = io.WriteString(stderr, "usage: genui import --workbench <name> --file <template.json> [--base N]\n")
+			return ExitUsage, nil
+		}
+		body := map[string]any{}
+		if b := p.flags["base"]; b != "" {
+			n, err := strconv.ParseInt(b, 10, 64)
+			if err != nil || n < 0 {
+				_, _ = io.WriteString(stderr, "--base must be a non-negative integer\n")
+				return ExitUsage, nil
+			}
+			body["base"] = n
+		} else {
+			body["base"] = 0
+		}
+		if raw["format"] == "acp-genui-template" || raw["definition"] != nil {
+			body["template"] = raw
+		} else {
+			body["definition"] = raw
+		}
+		return c.write(ctx, g, p, http.MethodPost, "/v1/genui/workbench/"+esc(wb)+"/import", body, stdout, stderr)
 	case "genui rollback":
 		wb := p.flags["workbench"]
 		if wb == "" {

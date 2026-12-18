@@ -33,6 +33,7 @@ from pathlib import Path
 
 TOKEN_A = "cross-a-" + datetime.datetime.now().strftime("%H%M%S")
 TOKEN_B = "cross-b-" + datetime.datetime.now().strftime("%H%M%S")
+TOKEN_C = "cross-c-" + datetime.datetime.now().strftime("%H%M%S")
 
 
 def free_port() -> int:
@@ -151,7 +152,8 @@ class Harness:
             "ACP_PROD_RATE_LIMIT": "1200",
             "ACP_PROD_EVENT_CALLBACK_ALLOW_PRIVATE": "1",
             "ACP_PROD_EXTRA_KEYS": json.dumps([
-                {"token": TOKEN_B, "workspace_id": "ws_b", "environment_id": "dev", "scopes": ["admin:*"]}
+                {"token": TOKEN_B, "workspace_id": "ws_b", "environment_id": "dev", "scopes": ["admin:*"]},
+                {"token": TOKEN_C, "workspace_id": "ws_c", "environment_id": "dev", "scopes": ["genui:read", "genui:write", "sessions:read"]},
             ]),
         }
         self.server = subprocess.Popen([
@@ -408,6 +410,69 @@ def run(h: Harness) -> None:
     code, bpub = h.http("PUT", "/v1/genui/workbench/ops", {"base": 0, "template": "incident-triage"}, token=TOKEN_B)
     code_a, awb = h.http("GET", "/v1/genui/workbench?workbench=ops")
     h.check("TENANT", "tenant B workbench is isolated from tenant A", code == 200 and code_a == 200 and awb.get("plan", {}).get("home") == "sessions", f"{code} {bpub}")
+
+    # --- G09 team templates: export / rebind import / concurrent edits ----
+    code, _ = h.http("PUT", "/v1/genui/workbench/team", {"base": 0, "template": "sessions-approvals"})
+    code, exp_out, err = h.cli("genui", "export", "--workbench", "team", "--output", "json", token=TOKEN_A)
+    export_text = exp_out
+    try:
+        exported = json.loads(exp_out)
+    except Exception:
+        exported = {}
+    (h.ev / "g09-export-template.json").write_text(export_text)
+    forbidden = [sid, apr1, apr2, TOKEN_A, "token", "secret", "ticket", "operator", "revision", "created_at", "session_id", "workspace", "environment"]
+    leaked = [f for f in forbidden if f and f in export_text]
+    h.check("G09", "export contains only structure/symbol references (no business data, credentials or tenant ids)",
+            code == 0 and exported.get("format") == "acp-genui-template" and not leaked and
+            set(exported.keys()) == {"format", "schema", "digest", "definition"} and
+            set(exported.get("definition", {}).keys()) <= {"schema", "theme", "home", "navigation", "pages", "nodes", "queries", "actions"},
+            f"code={code} leaked={leaked} keys={list(exported.keys())}")
+    exp_file = h.work / "team-template.json"
+    exp_file.write_text(export_text)
+    code, imp_b, err = h.cli("genui", "import", "--workbench", "team", "--file", str(exp_file), "--base", "0", "--output", "json", token=TOKEN_B)
+    try:
+        imp_b_json = json.loads(imp_b)
+    except Exception:
+        imp_b_json = {}
+    code_q, qb = h.http("POST", "/v1/genui/query", {"query": "sessions.page", "args": {"limit": 50}}, token=TOKEN_B)
+    b_items = (qb.get("structured", {}) or {}).get("items", []) if isinstance(qb, dict) else []
+    h.check("G09", "tenant B imports into its own scope and only sees its own data",
+            code == 0 and imp_b_json.get("revision") == 1 and
+            not any(it.get("id") == sid for it in b_items),
+            f"{code} {imp_b_json} items={b_items}")
+    # Limited-scope tenant C: unpermitted symbols are downgraded, never widened.
+    code, imp_c, err = h.cli("genui", "import", "--workbench", "team", "--file", str(exp_file), "--base", "0", "--output", "json", token=TOKEN_C)
+    try:
+        imp_c_json = json.loads(imp_c)
+    except Exception:
+        imp_c_json = {}
+    rebound = imp_c_json.get("rebound", {}) if isinstance(imp_c_json, dict) else {}
+    code_wb, wb_c = h.http("GET", "/v1/genui/workbench?workbench=team", token=TOKEN_C)
+    plan_c = (wb_c.get("plan", {}) if isinstance(wb_c, dict) else {}) or {}
+    h.check("G09", "limited-scope receiver gets explicit downgrade (no permission widening)",
+            code == 0 and "approve" in rebound.get("dropped_actions", []) and "pendingApprovals" in rebound.get("dropped_queries", []) and
+            "approve" not in (plan_c.get("actions") or {}) and "sessions" in (plan_c.get("queries") or {}),
+            f"{code} rebound={rebound} plan_actions={list((plan_c.get('actions') or {}).keys())}")
+    # Two members editing the same base: second edit is rejected with a field diff, retry works.
+    def edited(theme):
+        doc = json.loads(export_text)
+        doc["definition"]["theme"] = theme
+        return doc
+    code1, r1 = h.http("PUT", "/v1/genui/workbench/team", {"base": 1, "definition": edited("compact")["definition"]}, token=TOKEN_B)
+    code2, conflict2 = h.http("POST", "/v1/genui/workbench/team/import", {"base": 1, "template": edited("mono")}, token=TOKEN_B)
+    diff2 = conflict2.get("diff") if isinstance(conflict2, dict) else None
+    h.check("G09", "concurrent member edits never overwrite silently (409 + current revision + field diff)",
+            code1 == 200 and code2 == 409 and conflict2.get("current_revision") == 2 and
+            any(d.get("pointer") == "/theme" and d.get("before") == "compact" and d.get("after") == "mono" for d in (diff2 or [])),
+            f"{code1}/{code2} {str(conflict2)[:250]}")
+    code3, retry = h.http("POST", "/v1/genui/workbench/team/import", {"base": 2, "template": edited("mono")}, token=TOKEN_B)
+    h.check("G09", "retry after reloading the current revision succeeds as a new revision",
+            code3 == 200 and retry.get("revision") == 3, f"{code3} {retry}")
+    code_a, wb_a = h.http("GET", "/v1/genui/workbench?workbench=team")
+    h.check("G09", "exporter workbench is untouched by receiver imports/edits", code_a == 200 and wb_a.get("revision") == 1, f"{code_a} {wb_a.get('revision')}")
+    h.http("PUT", "/v1/genui/workbench/a-only", {"base": 0, "template": "sessions-approvals"})
+    code_x, _ = h.http("GET", "/v1/genui/workbench/a-only/export", token=TOKEN_B)
+    h.check("G09", "tenant B cannot export tenant A's workbench", code_x == 404, f"{code_x}")
 
     # --- audit trail ------------------------------------------------------
     code, audit = h.http("GET", "/v1/audit?limit=500")
