@@ -296,6 +296,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/genui/workbench", s.handleGenUIWorkbenchGet)
 	s.mux.HandleFunc("PUT /v1/genui/workbench/{workbench}", s.handleGenUIWorkbenchPublish)
 	s.mux.HandleFunc("POST /v1/genui/workbench/{workbench}/rollback", s.handleGenUIWorkbenchRollback)
+	s.mux.HandleFunc("GET /v1/genui/workbench/{workbench}/export", s.handleGenUIWorkbenchExport)
+	s.mux.HandleFunc("POST /v1/genui/workbench/{workbench}/import", s.handleGenUIWorkbenchImport)
 	s.mux.HandleFunc("POST /v1/genui/query", s.handleGenUIQuery)
 	s.mux.HandleFunc("POST /v1/genui/intents/confirm", s.handleGenUIIntentConfirm)
 	s.mux.HandleFunc("POST /v1/genui/intents", s.handleGenUIIntentSubmit)

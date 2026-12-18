@@ -129,6 +129,30 @@ func TestGenUIHTTPFlow(t *testing.T) {
 	} else if conflict["type"] != "https://acp.prod/errors/revision_conflict" || conflict["title"] != "Conflict" {
 		t.Fatalf("409 problem type/title not normalized: %v", conflict)
 	}
+	// Team template export/import (G09): structure-only export, scope rebind,
+	// and the same 409 conflict contract as publish.
+	if code, exp := call(t, ts, "GET", "/v1/genui/workbench/ops/export", nil); code != 200 || exp["format"] != "acp-genui-template" {
+		t.Fatalf("export: %d %v", code, exp)
+	} else if raw, _ := json.Marshal(exp); bytes.Contains(raw, []byte("ws_1")) || bytes.Contains(raw, []byte("api_key")) {
+		t.Fatalf("export leaks tenant/operator: %s", raw)
+	}
+	code, exp := call(t, ts, "GET", "/v1/genui/workbench/ops/export", nil)
+	if code != 200 {
+		t.Fatalf("export2: %d", code)
+	}
+	if code, imp := call(t, ts, "POST", "/v1/genui/workbench/team/import", map[string]any{"base": 0, "template": exp}); code != 200 || imp["revision"].(float64) != 1 {
+		t.Fatalf("import: %d %v", code, imp)
+	}
+	rawExp, _ := json.Marshal(exp)
+	var edited map[string]any
+	_ = json.Unmarshal(rawExp, &edited)
+	edited["definition"].(map[string]any)["theme"] = "compact"
+	if code, conflict, ctype := callCT(t, ts, "POST", "/v1/genui/workbench/team/import", map[string]any{"base": 0, "template": edited}); code != 409 || ctype != "application/problem+json" || conflict["diff"] == nil {
+		t.Fatalf("stale import must be 409 problem+json with diff, got %d %v %s", code, conflict, ctype)
+	}
+	if code, _ := call(t, ts, "POST", "/v1/genui/workbench/team/import", map[string]any{"base": 1, "template": map[string]any{"format": "other", "definition": map[string]any{}}}); code != 422 {
+		t.Fatalf("unsupported format must be 422, got %d", code)
+	}
 	if code, got := call(t, ts, "GET", "/v1/approvals/apr_1", nil); code != 200 || got["version"] == nil || got["status"] != "pending" {
 		t.Fatalf("get approval: %d %v", code, got)
 	}

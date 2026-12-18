@@ -21,9 +21,12 @@ type ComponentSpec struct {
 	Fields      map[string]FieldSpec `json:"fields,omitempty"`
 }
 
-// QuerySpec is a registered read-only data binding.
+// QuerySpec is a registered read-only data binding. Scope is the caller scope
+// required to bind/read it; a template import by a principal without the scope
+// downgrades the binding instead of widening permissions.
 type QuerySpec struct {
 	Name   string               `json:"name"`
+	Scope  string               `json:"scope,omitempty"`
 	Args   map[string]FieldSpec `json:"args,omitempty"`
 	Fields []string             `json:"fields,omitempty"`
 	Unit   string               `json:"unit,omitempty"`
@@ -157,30 +160,30 @@ func NewRegistry() *Registry {
 		},
 		Queries: map[string]QuerySpec{
 			"sessions.page": {
-				Name: "sessions.page", Fields: []string{"id", "status", "agent_id", "name", "updated_at"},
+				Scope: "sessions:read", Name: "sessions.page", Fields: []string{"id", "status", "agent_id", "name", "updated_at"},
 				Args: map[string]FieldSpec{"limit": {Type: "int", Min: 1, Max: 100}},
 			},
-			"approvals.pendingCount": {Name: "approvals.pendingCount", Unit: "条"},
+			"approvals.pendingCount": {Scope: "approvals:read", Name: "approvals.pendingCount", Unit: "条"},
 			"approvals.pending": {
-				Name: "approvals.pending", Fields: []string{"id", "session_id", "kind", "status", "version", "expires_at", "created_at"},
+				Scope: "approvals:read", Name: "approvals.pending", Fields: []string{"id", "session_id", "kind", "status", "version", "expires_at", "created_at"},
 				Args: map[string]FieldSpec{"limit": {Type: "int", Min: 1, Max: 100}},
 			},
 			"escalations.open": {
-				Name: "escalations.open", Fields: []string{"id", "session_id", "kind", "status", "reason", "created_at"},
+				Scope: "supervision:read", Name: "escalations.open", Fields: []string{"id", "session_id", "kind", "status", "reason", "created_at"},
 				Args: map[string]FieldSpec{"limit": {Type: "int", Min: 1, Max: 100}},
 			},
-			"escalations.openCount": {Name: "escalations.openCount", Unit: "条"},
+			"escalations.openCount": {Scope: "supervision:read", Name: "escalations.openCount", Unit: "条"},
 			"turns.recent": {
-				Name: "turns.recent", Fields: []string{"id", "session_id", "status", "updated_at"},
+				Scope: "sessions:read", Name: "turns.recent", Fields: []string{"id", "session_id", "status", "updated_at"},
 				Args: map[string]FieldSpec{"session_id": strField(true, 128), "limit": {Type: "int", Min: 1, Max: 100}},
 			},
 			"turns.failed": {
-				Name: "turns.failed", Fields: []string{"id", "session_id", "status", "error", "updated_at"},
+				Scope: "sessions:read", Name: "turns.failed", Fields: []string{"id", "session_id", "status", "error", "updated_at"},
 				Args: map[string]FieldSpec{"limit": {Type: "int", Min: 1, Max: 100}},
 			},
-			"turns.failedCount": {Name: "turns.failedCount", Unit: "条"},
+			"turns.failedCount": {Scope: "sessions:read", Name: "turns.failedCount", Unit: "条"},
 			"agents.list": {
-				Name: "agents.list", Fields: []string{"id", "key", "status"},
+				Scope: "sessions:read", Name: "agents.list", Fields: []string{"id", "key", "status"},
 				Args: map[string]FieldSpec{"limit": {Type: "int", Min: 1, Max: 100}},
 			},
 		},

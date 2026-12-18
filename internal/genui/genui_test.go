@@ -642,3 +642,200 @@ func TestObservationItemsConfirmMismatchAndUnknownQuery(t *testing.T) {
 		t.Fatalf("conflict problem must be normalized: %v", body)
 	}
 }
+
+func TestExportTemplateIsStructureOnlyAndRedacted(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"*": true}}})
+	env := ports.EnvScope{WorkspaceID: "ws_secret_tenant", EnvironmentID: "prod"}
+	seedSession(t, d, "sess_1", "ws_secret_tenant", "prod")
+	seedApproval(t, d, "apr_1", "sess_1", "ws_secret_tenant", "prod")
+	if _, err := svc.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 0, "template": "sessions-approvals"}); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+	exp, err := svc.ExportTemplate(ctx, env, "ops")
+	if err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	raw, _ := json.Marshal(exp)
+	text := string(raw)
+	for _, forbidden := range []string{"ws_secret_tenant", "sess_1", "apr_1", "api_key", "operator", "created_at", "updated_at", "revision", "token", "secret", "ticket", "audit", "session_id", "workspace", "environment"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("export leaks forbidden content %q: %s", forbidden, text)
+		}
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["format"] != TemplateFormat || doc["schema"].(float64) != 1 {
+		t.Fatalf("unexpected export envelope: %v", doc)
+	}
+	for k := range doc {
+		if k != "format" && k != "schema" && k != "digest" && k != "definition" {
+			t.Fatalf("unexpected export key %q", k)
+		}
+	}
+	def := doc["definition"].(map[string]any)
+	for k := range def {
+		switch k {
+		case "schema", "theme", "home", "navigation", "pages", "nodes", "queries", "actions":
+		default:
+			t.Fatalf("export definition carries non-structural key %q", k)
+		}
+	}
+	if _, err := svc.ExportTemplate(ctx, env, "missing"); err == nil {
+		t.Fatal("exporting an unknown workbench must fail")
+	}
+}
+
+func TestImportTemplateRebindsToReceiverScopesAndTenant(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"*": true}}})
+	envA := ports.EnvScope{WorkspaceID: "ws_a", EnvironmentID: "dev"}
+	envB := ports.EnvScope{WorkspaceID: "ws_b", EnvironmentID: "dev"}
+	seedSession(t, d, "sess_a", "ws_a", "dev")
+	seedSession(t, d, "sess_b", "ws_b", "dev")
+	if _, err := svc.Publish(ctx, envA, "api_key", "ops", map[string]any{"base": 0, "template": "sessions-approvals"}); err != nil {
+		t.Fatalf("publish A: %v", err)
+	}
+	exp, err := svc.ExportTemplate(ctx, envA, "ops")
+	if err != nil {
+		t.Fatalf("export A: %v", err)
+	}
+	// Tenant B with only sessions:read (no approvals:write / approvals:read /
+	// supervision:read): unpermitted symbols are downgraded, never widened.
+	limited := ports.Principal{Kind: "api_key", WorkspaceID: "ws_b", EnvironmentID: "dev",
+		Scopes: []string{"genui:read", "genui:write", "sessions:read"}}
+	out, err := svc.ImportTemplate(ctx, limited, "ops", map[string]any{"base": 0, "template": exp})
+	if err != nil {
+		t.Fatalf("import B limited: %v", err)
+	}
+	report := out["rebound"].(RebindReport)
+	if len(report.DroppedActions) == 0 || len(report.DroppedQueries) == 0 || len(report.DowngradedNodes) == 0 {
+		t.Fatalf("limited receiver must downgrade unpermitted symbols: %+v", report)
+	}
+	for _, a := range report.DroppedActions {
+		if a == "approve" || a == "deny" {
+			continue
+		}
+	}
+	wbB, err := svc.GetWorkbench(ctx, envB, "ops")
+	if err != nil {
+		t.Fatalf("get B: %v", err)
+	}
+	planB := wbB["plan"].(Plan)
+	if _, still := planB.Actions["approve"]; still {
+		t.Fatal("dropped action survived in receiver plan (scope widened)")
+	}
+	if _, still := planB.Queries["pendingApprovals"]; still {
+		t.Fatal("dropped query survived in receiver plan (scope widened)")
+	}
+	if planB.Queries["sessions"] != "sessions.page" {
+		t.Fatalf("permitted query must be kept: %v", planB.Queries)
+	}
+	// A's workbench is untouched and B's queries only ever return B data.
+	wbA, _ := svc.GetWorkbench(ctx, envA, "ops")
+	if wbA["revision"].(int64) != 1 || len(wbA["plan"].(Plan).Actions) == 0 {
+		t.Fatalf("exporter workbench must not be modified by import: %v", wbA)
+	}
+	snapB, err := svc.Query(ctx, envB, map[string]any{"query": "sessions.page"})
+	if err != nil {
+		t.Fatalf("query B: %v", err)
+	}
+	items := snapB["structured"].(map[string]any)["items"].([]map[string]any)
+	if len(items) != 1 || items[0]["id"] != "sess_b" {
+		t.Fatalf("tenant B must only see tenant B data: %v", items)
+	}
+	// Full-scope receiver imports the whole template without downgrades.
+	full := ports.Principal{Kind: "api_key", WorkspaceID: "ws_c", EnvironmentID: "dev", Scopes: []string{"admin:*"}}
+	outFull, err := svc.ImportTemplate(ctx, full, "ops", map[string]any{"base": 0, "template": exp})
+	if err != nil {
+		t.Fatalf("import C full: %v", err)
+	}
+	repFull := outFull["rebound"].(RebindReport)
+	if len(repFull.DroppedActions) != 0 || len(repFull.DroppedQueries) != 0 {
+		t.Fatalf("admin receiver should keep all symbols: %+v", repFull)
+	}
+}
+
+func TestImportTemplateConflictAndAtomicFailure(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"*": true}}})
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev", Scopes: []string{"admin:*"}}
+	env := ports.EnvScope{WorkspaceID: "ws", EnvironmentID: "dev"}
+	if _, err := svc.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 0, "template": "sessions-approvals"}); err != nil {
+		t.Fatal(err)
+	}
+	exp, _ := svc.ExportTemplate(ctx, env, "ops")
+	// Each member edits their own copy of the same base template.
+	member1 := map[string]any{"format": TemplateFormat, "schema": 1, "definition": map[string]any{}}
+	member2 := map[string]any{"format": TemplateFormat, "schema": 1, "definition": map[string]any{}}
+	rawExp, _ := json.Marshal(exp)
+	_ = json.Unmarshal(rawExp, &member1)
+	_ = json.Unmarshal(rawExp, &member2)
+	member1["definition"].(map[string]any)["theme"] = "compact"
+	member2["definition"].(map[string]any)["theme"] = "mono"
+	// Member 1 imports at base 1 -> revision 2.
+	if _, err := svc.ImportTemplate(ctx, p, "ops", map[string]any{"base": 1, "template": member1}); err != nil {
+		t.Fatalf("member1 import: %v", err)
+	}
+	// Member 2 imports from the same stale base 1 -> 409 with current revision and diff.
+	_, err := svc.ImportTemplate(ctx, p, "ops", map[string]any{"base": 1, "template": member2})
+	var rc *RevisionConflict
+	if !errors.As(err, &rc) {
+		t.Fatalf("want RevisionConflict, got %v", err)
+	}
+	if rc.CurrentRevision != 2 || rc.Base != 1 || len(rc.Diff) == 0 {
+		t.Fatalf("conflict must carry current revision and field diff: %+v", rc)
+	}
+	themeChanged := false
+	for _, d := range rc.Diff {
+		if d.Pointer == "/theme" && d.Before == "compact" && d.After == "mono" {
+			themeChanged = true
+		}
+	}
+	if !themeChanged {
+		t.Fatalf("conflict diff must show member2's edit against current revision: %+v", rc.Diff)
+	}
+	// No silent overwrite: revision stayed at 2.
+	wb, _ := svc.GetWorkbench(ctx, env, "ops")
+	if wb["revision"].(int64) != 2 {
+		t.Fatalf("revision changed on conflict: %v", wb["revision"])
+	}
+	// Retry path: reload current revision (base 2) and import again -> revision 3.
+	retry, err := svc.ImportTemplate(ctx, p, "ops", map[string]any{"base": 2, "template": member2})
+	if err != nil {
+		t.Fatalf("retry import: %v", err)
+	}
+	if retry["revision"].(int64) != 3 {
+		t.Fatalf("retry revision=%v want 3", retry["revision"])
+	}
+	// Broken/unknown symbol template fails atomically with 422 and no new revision.
+	broken := map[string]any{
+		"format": TemplateFormat, "schema": 1,
+		"definition": map[string]any{
+			"schema": 1, "theme": "default", "home": "p",
+			"navigation": map[string]any{"placement": "top", "items": []any{"p"}},
+			"pages":      map[string]any{"p": map[string]any{"root": "n"}},
+			"nodes":      map[string]any{"n": map[string]any{"kind": "Table", "query": "ghost"}},
+			"queries":    map[string]any{"ghost": "not.registered"},
+			"actions":    map[string]any{},
+		},
+	}
+	if _, err := svc.ImportTemplate(ctx, p, "ops", map[string]any{"base": 3, "template": broken}); err == nil {
+		t.Fatal("broken template import must fail")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.HTTPStatus != 422 {
+		t.Fatalf("want 422 validation_failed, got %v", err)
+	}
+	wb2, _ := svc.GetWorkbench(ctx, env, "ops")
+	if wb2["revision"].(int64) != 3 {
+		t.Fatalf("failed import must not publish: revision=%v", wb2["revision"])
+	}
+	// Unsupported format is rejected explicitly.
+	if _, err := svc.ImportTemplate(ctx, p, "ops", map[string]any{"base": 3, "template": map[string]any{"format": "other", "definition": map[string]any{}}}); err == nil {
+		t.Fatal("unsupported format must fail")
+	}
+}

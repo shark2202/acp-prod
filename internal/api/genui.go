@@ -18,6 +18,8 @@ type GenUIAdmin interface {
 	GetWorkbench(ctx context.Context, env ports.EnvScope, workbench string) (map[string]any, error)
 	Publish(ctx context.Context, env ports.EnvScope, operator, workbench string, body map[string]any) (map[string]any, error)
 	Rollback(ctx context.Context, env ports.EnvScope, operator, workbench string, body map[string]any) (map[string]any, error)
+	ExportTemplate(ctx context.Context, env ports.EnvScope, workbench string) (map[string]any, error)
+	ImportTemplate(ctx context.Context, p ports.Principal, workbench string, body map[string]any) (map[string]any, error)
 	Query(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
 	ConfirmIntent(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
 	SubmitIntent(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
@@ -313,6 +315,52 @@ func (s *Server) handleGenUIResultGet(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := s.deps.GenUI.GetResult(r.Context(), envScope(p), r.PathValue("call_id"))
 	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIWorkbenchExport(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	workbench := r.PathValue("workbench")
+	p, ok := s.genuiAuth(w, r, "genui:read", "genui_workbench", workbench)
+	if !ok {
+		return
+	}
+	out, err := s.deps.GenUI.ExportTemplate(r.Context(), envScope(p), workbench)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIWorkbenchImport(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	workbench := r.PathValue("workbench")
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_workbench", workbench)
+	if !ok {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.GenUI.ImportTemplate(r.Context(), p, workbench, body)
+	if err != nil {
+		var conflict interface{ ConflictBody() map[string]any }
+		if errors.As(err, &conflict) {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(conflict.ConflictBody())
+			return
+		}
 		writeProblem(w, r, err)
 		return
 	}
