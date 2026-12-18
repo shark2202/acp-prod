@@ -1,6 +1,6 @@
 # GenUI 不变量与形式证明
 
-状态：已定稿、已实现并通过独立验收（第五轮 137/0/5；后续轮次修复：G08 样本内达标、货币成本未触发、真实模型样本 N=1；G09/G10 已验收）。当前 main `47e2b41`。设计状态最终以 codex 确认为准。
+状态：已定稿、已实现并通过独立验收（第五轮 137/0/5；后续轮次修复：G08 样本内达标、货币成本未触发、真实模型样本 N=1；G09/G10 已验收）。当前 main `47e2b41`。验收记录见 [验收台账](verification-log.md)；设计状态最终以 codex 确认为准。
 
 状态：随 [共享需求](README.md) 的状态段。权威需求来源：[docs/11-prd.md](../../docs/11-prd.md)、[design.md](design.md)、[terminal-proof.md](terminal-proof.md)。
 
