@@ -37,7 +37,7 @@ status: stable
 
 ### ADR-003：Headless 核心 + 单二进制 App，TUI / API / 文件 / MCP 同权
 
-**状态**：已定（修订自早期“Web 控制台是主入口”；2026-12-06 再修订：`app` 集成 WebUI 作为单一产品交付，核心 runtime 仍 headless）。
+**状态**　保留 Headless 核心和公开 API 优先的决定。2026-12-06 的单一集成交付限制已由 [PRD §0](11-prd.md) 取代。下文记录当时的取舍。
 
 **背景**：产品本质是一个运行时（harness），UI 不该被塞进运行时；而用户已经在 Claude Code / Codex / Pi-Agent 这类 TUI 里工作。早期设想带 Web 控制台，会把呈现与契约绑死，也让运行时背上前端负担。现在的交付决定是：核心 runtime 保持 headless，单二进制 `app` 把 runtime、内嵌 WebUI 与 CLI 集成在一起，作为同一个产品的默认客户端。
 

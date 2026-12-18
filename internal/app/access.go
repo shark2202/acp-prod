@@ -11,6 +11,7 @@ import (
 	"acpprod/internal/api"
 	"acpprod/internal/authn-authz"
 	"acpprod/internal/cli"
+	"acpprod/internal/genui"
 	mcptoken "acpprod/internal/mcp-token"
 	"acpprod/internal/object-store"
 	"acpprod/internal/observer"
@@ -87,6 +88,7 @@ type Access struct {
 	// the same store exposed to the /v1/mcp-tokens handlers.
 	authenticator *authn.BearerAuthenticator
 	mcpTokens     ports.MCPTokenStore
+	genui         *genui.Service
 	// checksOnce adds the runtime db/migration/plugin readiness probes exactly
 	// once, the first time a handler is built with an attached runtime (OB4).
 	checksOnce sync.Once
@@ -213,11 +215,21 @@ func (a *Access) Deps() api.Deps { return a.depsFor(a.runtime) }
 // only calls HandlerWith(rt) still gets dynamic token authentication.
 func (a *Access) DepsWith(rt *Runtime) api.Deps {
 	a.ensureMCPTokenStore(rt)
+	a.ensureGenUI(rt)
 	return a.depsFor(rt)
+}
+
+// ensureGenUI builds the shared GenUI service once the runtime database exists.
+func (a *Access) ensureGenUI(rt *Runtime) {
+	if rt == nil || rt.DB == nil || a.genui != nil {
+		return
+	}
+	a.genui = genui.New(rt.DB, genui.Options{Authz: a.Authorizer})
 }
 
 func (a *Access) depsFor(rt *Runtime) api.Deps {
 	a.ensureMCPTokenStore(rt)
+	a.ensureGenUI(rt)
 	d := api.Deps{
 		Authenticator: a.Authenticator,
 		Authorizer:    a.Authorizer,
@@ -225,6 +237,7 @@ func (a *Access) depsFor(rt *Runtime) api.Deps {
 		Observer:      a.Observer,
 		Ready:         a.Health.Ready,
 		MCPTokens:     a.mcpTokens,
+		GenUI:         a.genui,
 		RateLimit:     a.rateLimit,
 		RateWindow:    a.rateWindow,
 		WorkspaceRate: a.workspaceRate,

@@ -11,13 +11,16 @@ agent 要写文件/执行命令时停下来等审批；用户在客户端看到�
 非生产默认 `approve-reads`；per-session 显式值优先。
 
 ## Driving it with curl
+审批可以**直接创建**，不需要让 fake-agent 配合（实测：2026-12-13 维护运行）：
 ```bash
-# fake-agent 需要被配置成会请求权限（见 cmd/fake-agent 的 scenario flags）
-curl -sH "Authorization: Bearer $TOKEN" "$BASE_URL/v1/approvals?status=pending"
+AID=$(curl -sH "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"session_id\":\"$SID\",\"kind\":\"permission\",\"request\":{\"tool\":\"demo\"}}" \
+  "$BASE_URL/v1/approvals" | jq -r .id)
+curl -sH "Authorization: Bearer $TOKEN" "$BASE_URL/v1/approvals?status=pending&session_id=$SID"   # 含 $AID
 curl -sH "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"decision":"approve","option_id":"<agent 给的原生 id>"}' \
-  "$BASE_URL/v1/approvals/$AID/decide"
+  -d '{"decision":"deny"}' "$BASE_URL/v1/approvals/$AID/decide"                                   # status=denied/rejected
 ```
+真实 agent 的路径：agent 发 `session/request_permission` → Supervisor 建审批（要验这条才需要能触发权限的 agent 脚本）。
 
 ## Gotchas
 - 审批是**回合内阻塞**的：不决定就把回合挂在那里（直到超时 deny），不要以为请求已失败。

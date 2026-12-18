@@ -16,12 +16,24 @@ func TestReadSurfacesTurnsAgentsTriggerRuns(t *testing.T) {
 	callJSON(t, authReq(t, "POST", srv.URL+"/v1/sessions/"+sid+"/turns",
 		map[string]any{"text": "do work"}), http.StatusAccepted)
 
-	turns := callJSON(t, authReq(t, "GET", srv.URL+"/v1/sessions/"+sid+"/turns?limit=10", nil), http.StatusOK)
-	data, _ := turns["data"].([]any)
-	if len(data) == 0 {
-		t.Fatalf("no turns listed for %s", sid)
+	// The turn row exists as soon as POST returns, but `output` is written when the
+	// turn finishes. Wait for that state instead of racing the agent.
+	var first map[string]any
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		turns := callJSON(t, authReq(t, "GET", srv.URL+"/v1/sessions/"+sid+"/turns?limit=10", nil), http.StatusOK)
+		data, _ := turns["data"].([]any)
+		if len(data) > 0 {
+			first, _ = data[0].(map[string]any)
+			if out, _ := first["output"].(string); out != "" {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("turn list never exposed persisted output for %s: %v", sid, first)
+		}
+		time.Sleep(25 * time.Millisecond)
 	}
-	first, _ := data[0].(map[string]any)
 	tid, _ := first["id"].(string)
 	if tid == "" {
 		t.Fatalf("turn row missing id: %v", first)

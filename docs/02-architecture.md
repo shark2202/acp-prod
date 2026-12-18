@@ -8,6 +8,8 @@ status: stable
 
 # 02 · 总体架构
 
+本文记录 v1 基线。单机管理 10 万个 Agent、自主推进、成本控制与升级策略见 [Fleet 五年架构决策草案](../features/fleet/architecture.md)。
+
 ## 1. 分层
 
 ```mermaid

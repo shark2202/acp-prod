@@ -310,8 +310,8 @@ def bpmn_index() -> str:
         "",
         "生成物：`python3 modeling/diagram_export.py`；源是 `modeling/ontology/process/*.yaml`。",
         "",
-        "每个流程有两种形态：`bpmn/<id>.bpmn`（BPMN 2.0 XML，可导入 bpmn.io / Camunda）与",
-        "`bpmn/<id>.svg`（泳道 + 任务 + 排他网关 + 失败分支，直接可看）。",
+        "每个流程有两种形态：`<id>.bpmn`（BPMN 2.0 XML，可导入 bpmn.io / Camunda）与",
+        "`<id>.svg`（泳道 + 任务 + 排他网关 + 失败分支，直接可看）。",
         "",
     ]
     for proc in processes():
@@ -321,7 +321,7 @@ def bpmn_index() -> str:
             "",
             f"- 类别：{proc.get('category', '')}；触发：{(proc.get('trigger') or {}).get('description', '')}",
             f"- 参与者：{'、'.join(proc.get('actors') or [])}",
-            f"- 图：[svg](bpmn/{pid}.svg) · [bpmn](bpmn/{pid}.bpmn)",
+            f"- 图：[svg]({pid}.svg) · [bpmn]({pid}.bpmn)",
             "",
             "```mermaid",
             "flowchart TD",

@@ -22,7 +22,7 @@ printf 'baseline %s\nrepo %s\nhead %s\n\n' "$TS" "$REPO" "$(git rev-parse --shor
 if [ "${BASELINE_A0:-0}" = 1 ]; then
   run G1 "make a0 (slow, flaky today)" make a0
 else
-  skip G1 "make a0" "set BASELINE_A0=1 (known flaky: SSE backlog + turn read surface)"
+  skip G1 "make a0" "set BASELINE_A0=1 (fixed 2026-12-13; run to confirm)"
 fi
 run G2 "contracts/check_closure.py"        python3 contracts/check_closure.py
 run G3 "contracts/check_consistency.py"    python3 contracts/check_consistency.py
@@ -34,6 +34,11 @@ else
   skip G7 "make ontology-check" "onto binary not installed"
 fi
 run G8 "ATDD 判据矩阵 is fresh"            python3 scripts/gen_acceptance_criteria.py --check
+if [ -n "${BASELINE_DB:-}" ]; then
+  run G9 "layer-2 产品指标 (${BASELINE_DB})" python3 scripts/acceptance_metrics.py --db "$BASELINE_DB" --since "${BASELINE_SINCE:-7d}" --check
+else
+  skip G9 "layer-2 产品指标" "set BASELINE_DB=<data>/acp.db after driving traffic (UNMEASURED without it)"
+fi
 ff=0
 if [ "${BASELINE_ACCEPTANCE:-0}" = 1 ]; then
   run G6 "make acceptance (slow)" make acceptance

@@ -1,7 +1,7 @@
 # ACP Prod — A0 architecture baseline gates.
 # Every target is a reproducible command (OPCTEAM.md 准则 1/4).
 
-.PHONY: a0 build vet fmt-check test deps migrate-check acceptance acceptance-list acceptance-criteria app-build app-test app-acceptance model model-check ontology ontology-check diagrams closure-check
+.PHONY: docs-check a0 build vet fmt-check test deps migrate-check acceptance acceptance-list acceptance-criteria app-build app-test app-acceptance model model-check ontology ontology-check diagrams closure-check
 
 # Full A0 gate: A0-1 (build/vet) + fmt + A0-2/A0-3 (deps) + A0-4/A0-5/A0-6 (tests).
 a0: build vet fmt-check deps test
@@ -86,3 +86,16 @@ ontology-check:
 	python3 modeling/diagram_export.py --check
 	python3 modeling/arch_diagrams.py --check
 	@if command -v onto >/dev/null; then onto validate docs/ontology/acp.onto; else echo "SKIP: onto not installed"; fi
+
+# Read-only checks for current contracts, design proposals and generated documentation.
+docs-check: closure-check model-check ontology-check
+	python3 scripts/check_doc_layout.py
+	python3 contracts/check_closure.py
+	python3 contracts/check_consistency.py
+	python3 features/agent-groups/tools/check_design.py
+	python3 webui/tools/check_design.py
+
+.PHONY: genui-proof
+genui-proof:
+	uv run --no-project --with z3-solver==4.13.4.0 python features/genui/prove.py
+	uv run --no-project --with z3-solver==4.13.4.0 python features/genui/prove_terminal.py

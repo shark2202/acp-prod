@@ -1,6 +1,6 @@
 # ACP Prod 交接文档（Handoff）
 
-> 写于 2026-12-01T13:45Z。用途：从零冷启动即可继续推进本项目。本文件是**续作唯一入口**；详细状态以 `STATUS.md`、变更以 `log.md` 为准，二者是单一事实源。
+> 写于 2026-12-01T13:45Z。用途：从零冷启动即可继续推进本项目。本文件保留交接时的操作记录。当前入口见 [README](README.md)，旧步骤须按当期版本复核；详细状态以 `STATUS.md`、变更以 `log.md` 为准，二者是单一事实源。
 > 注意：本文件 `README.md`/`OPCTEAM.md`/`SPEC.md`/`STATUS.md` 均无 OKF frontmatter，不是 concept，OKF 校验跳过。
 
 ---
@@ -90,7 +90,7 @@ bash scripts/release_gate.sh                # 期望打印 RELEASE GATE: PASS
 
 ---
 
-### 第 5 步：post-D 硬化（D 已关闭，非阻断）
+### 第 5 步：post-D 硬化（须先取得独立验证结论）
 D 机制在 `295d03e` 全绿，但独立 VERDICT 未成立、**D 未正式关闭**。之后只做非阻断硬化，不重开 D 机制：
 - `migrate.Open`：`busy_timeout` 先于 `journal_mode=WAL` + BUSY 有界重试，修复 pre-existing 重开 flake；回归 `internal/platform/migrate/migrate_busy_test.go`。
 - `contracts/openapi.yaml`：补 `/v1/audit`、`/v1/usage`；`docs/04`/`docs/16` 命名对齐；`usage show`/`audit export` 已于 P1（`59b8da5`）接线。

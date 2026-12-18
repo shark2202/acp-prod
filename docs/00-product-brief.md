@@ -27,11 +27,11 @@ Hive 在自己的架构里把这些问题解过一遍：单执行原语、事件
 1. 以**常驻会话**的形式活着；
 2. 被 **trigger / webhook / channel / email** 从外部唤醒；
 3. 在无人值守时被 **sentinel** 持续监督；
-4. 全过程通过 **HTTP API + JSON 配置** 被管理、观察和审计（核心 runtime 无自带特权 UI；`app` 内嵌 WebUI 仅作只读观测台）。
+4. 通过 HTTP API 管理、观察和审计工作。JSON 文件用于声明式配置。WebUI 使用公开 API，无额外权限。
 
 治理面拥有 **ACP** 与 **MCP** 两项能力；**skill / filesystem / bash 由 agent 引擎保障**（平台不代持，只做观测与处置，见 [capability-matrix.md](capability-matrix.md)）。
 
-一句话：**Agent 引擎用别人的，治理用我们的**——平台只管何时唤醒、能否继续、出了事谁负责；界面以 API / MCP 为一等公民，WebUI 只读。
+外部 Agent 负责推理和工具选择。平台负责唤醒、执行约束、监督和审计。
 
 ## 3. 目标用户
 
@@ -42,7 +42,7 @@ Hive 在自己的架构里把这些问题解过一遍：单执行原语、事件
 | **TUI 用户（业务 / 运维 / 开发）** | 在自己惯用的终端 agent（Claude Code / Codex / Pi-Agent）里设计配置、排查、处理升级 | 写 JSON、调 API、看事件流、审批；不需要专用 UI |
 | **Agent 自身（通过 MCP）** | 自主创建触发器、Webhook、发件器、通道，声明任务完成 | 稳定的工具契约、最小权限、不能自批高风险动作、不能回复自己的升级或修改监督策略 |
 
-前两类用户以 API（在自己 TUI 里调用 API / 编辑 JSON）为主，TUI 用户以此为操作台，Agent 自身通过 MCP 操作。它们都是**同一控制面的不同客户端**；核心 runtime 不提供特权 UI，`app` 内嵌 WebUI 仅作只读观测台。
+用户可通过 API、CLI、TUI 或 WebUI 工作。Agent 通过受限 MCP 工具操作，所有客户端遵守相同的权限规则。
 
 ## 4. 价值主张
 
@@ -54,18 +54,18 @@ Hive 在自己的架构里把这些问题解过一遍：单执行原语、事件
 
 ## 5. 产品形态
 
-**Headless 治理平台核心；单二进制 App 集成只读 WebUI 与 CLI 交付。**
+**默认独立运行 Headless 服务。CLI、WebUI 和集成 App 均可选。**
 
-- 产品核心是一个可执行的服务进程（`acp-prod serve`）加一套 HTTP API；交付形态 `app` 把 runtime、内嵌 WebUI 与 CLI 集成为单二进制；不交付独立 Web 控制台、桌面端或移动端。
+- [cmd/server](../cmd/server/main.go) 不依赖前端构建。可以单独部署 [WebUI](../webui/README.md)，也可以使用 [集成 App](../app/README.md)。
 - 对外契约收敛为两类入口：**JSON 文件**（声明式配置）+ **HTTP API**（`/v1`，含 WebSocket 双向实时；CLI 是它的薄客户端）。第三方系统用同一套 API；外部事件走 `https://<host>/hooks/{key}`。五个接入面（CLI / API / WS / 文件 / SQLite）的统一契约见 [12-access-plane.md](12-access-plane.md)。
-- **客户端以 API / MCP 为一等公民，TUI 是主要操作台**：人在 Claude Code / Codex / Pi-Agent 等终端 agent 里编辑 JSON、调用 API、看事件流；`app` WebUI 只读（看事件流、处理审批与升级、看会话状态），不做配置编辑器。**TUI 与 ACP 共用同一 agent 内核**（同一个 agent 二进制 / adapter），运行时把这个内核变成可常驻、可被事件唤醒、可被 API 驱动的服务，而不是另造一个引擎。
+- 用户可通过 WebUI 创建会话、发送回合和处理审批。客户端只调用公开接口，运行时复用外部 Agent 引擎。
 - 声明式配置：工作区有一份人类可编辑的 JSON 配置目录（`triggers.json`、`senders.json`、`webhooks.json`、`channels.json`、`supervision.json` 等），支持 Git 评审、离线编辑与冲突检测。
 - MCP：每个 ACP 会话可以注入 `acp_prod` MCP server，agent 用工具自主创建/修改自己的触发器、Webhook、发件器、通道，并在任务完成时用 `acp_session_complete` 显式声明；高风险动作进入人工审批。**升级回复与监督策略修改不暴露给 agent**（防止被监督方自解升级/关闭监督）。
-- 可观测性通过 events（WS 主 / SSE 降级 / API）、结构化日志、Prometheus 指标、审计暴露；任何图形界面都只经公开 API，`app` 内嵌 WebUI 只是只读观测台，SDK/第三方可自建；`web` channel 只是默认通知出口，不是控制面。
+- 事件、指标、日志与审计由服务端提供。Web 通知通道只负责投递。
 - 环境隔离：**dev / test / uat / prod 是硬边界**；默认一环境一部署（独立 DB、存储、密钥、config、ingress），配置跨环境提升只走显式 export/apply，运行态不共享。
 - **v1 基线：单机模式（参考 Hive）**——一个二进制进程 + **JSON 文件 + SQLite（WAL）** + 本机 ACP agent；零外部依赖，配置以文件为权威，运行时状态、事件、队列、outbox 都落在同一个 SQLite 文件与本地目录。这是默认与首选形态。
 - **规模化形态（可选，后置）**——API 无状态多副本 + Postgres + 对象存储 + 若干 runtime worker（每个 worker 托管常驻 agent 进程）+ 独立 ingress；资源与事件语义与单机完全一致，只换存储与拓扑。
-- v1 不做桌面端、不做插件市场、不做移动端原生 App、核心不捆绑独立 Web 控制台；`app` 内嵌 WebUI **只读**（看事件流、处理审批与升级、看会话状态），不做配置编辑器——配置以 JSON 文件 / API / MCP 为准。
+- v1 不做桌面端、插件市场或移动原生 App。配置通过 JSON 文件、API 或 MCP 管理。
 
 ## 6. 竞争与替代
 
@@ -80,9 +80,9 @@ Hive 在自己的架构里把这些问题解过一遍：单执行原语、事件
 
 ## 7. 北极星与关键指标
 
-**北极星：无人率（Unattended Ratio）= 1 − 需要任何人工输入的回合 / 总回合。** 它同时衡量"能跑""跑得久""不用人管"。
+**Fleet 目标**　在质量和时限达标的前提下，提高按期自主验收通过的目标数，降低单位成果总成本。详见 [PRD §1.3 与 §7](11-prd.md)。
 
-首版门槛：**无人率 ≥ 80%，审批介入率 ≤ 5%**（定义见 [GLOSSARY.md](../GLOSSARY.md)）。原北极星"每周无人值守回合数"降为规模指标，仅用于容量规划，不再单独作为成功判据。
+**v1 运行指标**　无人率 = 1 − 需要人工输入的回合数 / 总回合数。门槛为无人率 ≥ 80%，审批介入率 ≤ 5%。定义见 [GLOSSARY.md](../GLOSSARY.md)。回合数不能代替已验收成果数。
 
 | 类别 | 指标 | 目标（首个正式版） |
 | --- | --- | --- |
@@ -118,8 +118,8 @@ Hive 在自己的架构里把这些问题解过一遍：单执行原语、事件
 - 不做邮件营销平台；Sender 是 agent 的出口，不是 campaign 工具（v1 不做批量营销）。
 - 不实现 agent 引擎能力：**skill / filesystem / bash 由引擎保障**，平台不代持、不注入（ADR-0001）。
 - 不做启发式命令拦截（解码 bash 字符串做拦截不可靠，只制造假安全感；策略只作用于平台拥有的动作，ADR-0002）。
-- 不做 agent 分发与 registry（不分发、不签名、不更新 agent，agent 由客户自行安装登录）。
+- 不做外部 Agent 软件分发市场，保留本机配置注册（不分发、不签名、不更新 agent，agent 由客户自行安装登录）。
 
-## 10. 验收一句话
+## 10. v1 目标场景（实际覆盖见 [验收清单](18-acceptance-checklist.md)）
 
 > 一个只会写代码的团队，能在一天内把 Claude Code 或 Codex 通过 ACP 接进来，在自己的 TUI 里或用 API 开一个常驻会话，配一个 Webhook 触发器，让 agent 在 CI 失败时自动修复并把结果发到 Slack；这些配置既可以由人改 JSON 文件，也可以由 agent 通过 MCP 自己创建。人不在时，Sentinel 会把卡住的原因发到值班群，值班的人回一句话就能让同一个会话继续。全程不需要专门的 UI。

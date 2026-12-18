@@ -113,3 +113,29 @@ invariants:
     scope: [ConfigGeneration, AuditLog, Trigger, Sender, WebhookEndpoint, Channel]
     doc: docs/05-mechanisms.md §0.7；docs/11-prd.md FR-CFG1
     requirements: [FR-CFG1, FR-ACC5]
+
+  # ── Playbook 设计提案（not implemented；requirements 为空，不计入 FR 覆盖） ──
+
+  - id: M8
+    statement: "Playbook 不拥有第二套执行引擎：所有执行只经 AgentSession/Turn 管线，按 turn 终态收敛。"
+    scope: [Playbook, PlaybookRun, PlaybookItem, AgentSession, Turn]
+    doc: docs/reports/playbook-python-mcp-research-20261206.md §4/§6
+    requirements: []
+
+  - id: M9
+    statement: "PlaybookRun 的 completed 只表示编排 run 终止，不表示业务验收完成；业务完成必须由外部验证/接受。"
+    scope: [PlaybookRun, PlaybookItem, Turn]
+    doc: docs/reports/playbook-python-mcp-research-20261206.md §4/§6.3
+    requirements: []
+
+  - id: M10
+    statement: "Playbook 源码是管理员安装的不可变资产；agent 不能提交 inline Python、任意 SQL、安装包或修改版本。"
+    scope: [Playbook, PlaybookVersion, PlaybookRun]
+    doc: docs/reports/playbook-python-mcp-research-20261206.md §8/§10
+    requirements: []
+
+  - id: M11
+    statement: "Playbook 只选择已配置 Agent；不注册新 agent，不修改 adapter/argv/权限；不同 Agent 的权限不能互相借用。"
+    scope: [Playbook, PlaybookItem, Agent, AgentSession]
+    doc: docs/reports/playbook-python-mcp-research-20261206.md §6.2
+    requirements: []

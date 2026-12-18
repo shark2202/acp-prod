@@ -684,3 +684,117 @@ machines:
         to: disabled
         "on": "停用/删除"
     requirements: [FR-E4]
+
+  # ── Playbook 设计提案（not implemented；requirements 为空，不计入 FR 覆盖） ──
+
+  - id: SM-PLAYBOOK-RUN
+    name: Playbook 运行生命周期（设计提案）
+    subject: PlaybookRun
+    field: status
+    doc: docs/reports/playbook-python-mcp-research-20261206.md §6/§9
+    initial: queued
+    states:
+      - name: queued
+        description: "run 已创建，等待加载"
+      - name: loading
+        description: "解析版本、校验 hash/环境、加载 Python"
+      - name: running
+        description: "Python run(args) 正在执行并派发 item"
+      - name: completed
+        description: "run 正常返回；不代表业务验收"
+        terminal: true
+      - name: failed
+        description: "加载或运行失败；带类型化错误"
+        terminal: true
+      - name: stopped
+        description: "被显式取消；已完成的 item 保留"
+        terminal: true
+      - name: unsupported
+        description: "缺少 Python/运行时能力；零派发"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: queued
+        "on": "acp_playbook_run / POST playbook-runs"
+      - from: queued
+        to: loading
+        "on": "resolved immutable version and verified hash/env"
+      - from: queued
+        to: stopped
+        "on": "cancel before load"
+      - from: loading
+        to: running
+        "on": "Python bridge loaded and run(args) started"
+      - from: loading
+        to: failed
+        "on": "load error/hash mismatch/env mismatch"
+      - from: loading
+        to: unsupported
+        "on": "no Python 3.8+ interpreter"
+      - from: loading
+        to: stopped
+        "on": "cancel during load"
+      - from: running
+        to: completed
+        "on": "Python run returned"
+      - from: running
+        to: failed
+        "on": "run exception/bridge failure/stall"
+      - from: running
+        to: stopped
+        "on": "cancel playbook run"
+    requirements: []
+
+  - id: SM-PLAYBOOK-ITEM
+    name: Playbook 工作项（设计提案）
+    subject: PlaybookItem
+    field: status
+    doc: docs/reports/playbook-python-mcp-research-20261206.md §6.2/§6.3
+    initial: pending
+    states:
+      - name: pending
+        description: "尚未派发"
+      - name: dispatched
+        description: "已投递 turn，等待终态"
+      - name: succeeded
+        description: "对应 turn 成功；不代表业务验收"
+        terminal: true
+      - name: failed
+        description: "生命周期失败，可重试或进入 deadletter"
+      - name: waiting
+        description: "等待人/审批；不自动批准"
+      - name: deadletter
+        description: "未解决；run 结束仍保留"
+        terminal: true
+    transitions:
+      - from: "[*]"
+        to: pending
+        "on": "run materializes items"
+      - from: pending
+        to: dispatched
+        "on": "dispatch_turn accepted by runtime"
+      - from: pending
+        to: deadletter
+        "on": "run ends before dispatch"
+      - from: dispatched
+        to: succeeded
+        "on": "turn terminal success"
+      - from: dispatched
+        to: failed
+        "on": "turn failed/cancelled/timeout"
+      - from: dispatched
+        to: waiting
+        "on": "session/turn waiting for human or approval"
+      - from: failed
+        to: pending
+        "on": "lifecycle retry"
+      - from: failed
+        to: deadletter
+        "on": "retry exhausted"
+      - from: waiting
+        to: pending
+        "on": "human/approval resolved and retry allowed"
+      - from: waiting
+        to: deadletter
+        "on": "run ends while blocked"
+    requirements: []

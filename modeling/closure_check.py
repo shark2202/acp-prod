@@ -132,7 +132,9 @@ def main() -> int:
         if not (proc.get("outcomes") or {}).get("success") or not (proc.get("outcomes") or {}).get("failure"):
             add("过程·结果未声明", proc["id"])
         if not proc.get("requirements"):
-            add("过程·无 FR 追溯", proc["id"])
+            # proposed = 设计提案（schema 里的 status 字段），允许没有 FR，但要点名，不隐藏
+            group = "过程·提案未追溯" if proc.get("status") == "proposed" else "过程·无 FR 追溯"
+            add(group, proc["id"])
 
     for machine in machines:
         mid = machine["id"]

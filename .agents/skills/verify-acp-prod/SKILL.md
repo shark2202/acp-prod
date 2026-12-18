@@ -80,11 +80,11 @@ last response), and verify the side effect separately — `GET /v1/sessions/{id}
 the turn that `POST` returned, and the turn's `output` must be the agent's reply text. A 202 alone
 proves only that the request was accepted.
 
-Known gap to record honestly: `make a0` is **flaky**, not stably red. Two tests fail depending on
-machine load — `TestRuntimeSSEResumeLargeBacklogNoLoss` (SSE backlog: 1492/1500 seqs within 20 s) and
-`TestReadSurfacesTurnsAgentsTriggerRuns` (passed once, failed on `-count=5`). The public API does return
-`output` (verified `"output": "fake reply"`), so a turn-text journey should assert on the API; do not
-report a flaky unit test as a product defect, and do not report it as green either.
+`make a0` was **flaky** until 2026-12-13; both causes were test-side, not product-side:
+`TestReadSurfacesTurnsAgentsTriggerRuns` raced the turn's `output` write (now polls for the persisted
+text), and `TestRuntimeSSEResumeLargeBacklogNoLoss` tripped the documented slow-consumer lag path
+(now sets `EventSubBuffer: 8192` so a 1500-event replay is not classified as slow). If a gate goes red
+again, check whether a test asserts a timing property before blaming the server.
 
 ## Cleanup
 

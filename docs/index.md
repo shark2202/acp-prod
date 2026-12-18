@@ -1,5 +1,9 @@
 # 文档
 
+[目录规范与验证](README.md) · [Fleet 架构草案](../features/fleet/architecture.md) · [Fleet API 提案](../features/fleet/api-proposal.md)
+
+## 产品、契约与验收
+
 * [00 · 产品简报](00-product-brief.md) - 问题、用户、价值主张、定位、指标与商业模式
 * [01 · Hive 参考与取舍](01-hive-reference.md) - Hive 概念对照：借用、改造与不移植的清单
 * [02 · 总体架构](02-architecture.md) - 总体架构、常驻 ACP 监督器、事件总线与部署拓扑
@@ -19,6 +23,11 @@
 * [16 · CLI 参考（acp-prod）](16-cli-reference.md) - CLI 全量参考：命令、参数、映射端点、scope、退出码
 * [17 · 接口与端口全量目录](17-interface-catalog.md) - 外部线协议、运行时端口、数据契约
 * [18 · 验收清单矩阵](18-acceptance-checklist.md) - 功能点 / 业务线 / 产品面三张矩阵与交付数字
-* [独立黑盒验收工程](../acceptance/README.md) - 116 FR → 16 场景 → 每次运行 HTML/JSON 报告
+* [独立黑盒验收工程](../acceptance/README.md) - 用例与覆盖率见 [生成的验收判据](acceptance-criteria.md)
+
+## 研究资料与历史对照
+
+以下报告以撰写时的版本为准，不定义当前接口。
+
 * [OpenHuman Triggers 对照分析](reports/openhuman-trigger-vs-acp-prod.html) - 集成事件 + triage 与 acp_prod Trigger 的映射、差异与复刻路径
 * [acp_prod × OOMOL OpenConnector：MCP 集成与权限架构](reports/acp-prod-oomol-mcp-integration.html) - 控制面 MCP、工具面 MCP、事件面 HTTP 与 MCP 网关边界

@@ -15,20 +15,20 @@
       "modeling/ontology/process/processes.yaml",
       "modeling/ontology/process/state-machines.yaml"
     ],
-    "model_sha256": "79cc56721560ecdae087190dcbb9a397afc5123d7d3bd11f35c7d6572c29d600",
+    "model_sha256": "609d2d9f60aa69345727963be5725c1cf505d84ac47168c180f67bd61574b6f2",
     "meta_schema": "modeling/ontology/meta.schema.json"
   },
   "stats": {
-    "classes": 33,
-    "relations": 52,
-    "invariants": 18,
+    "classes": 37,
+    "relations": 60,
+    "invariants": 22,
     "surfaces": 12,
-    "processes": 15,
-    "process_steps": 105,
-    "process_calls": 20,
-    "state_machines": 14,
-    "states": 69,
-    "transitions": 103,
+    "processes": 17,
+    "process_steps": 120,
+    "process_calls": 23,
+    "state_machines": 16,
+    "states": 82,
+    "transitions": 123,
     "events": 76,
     "requirements": 116,
     "requirements_mapped": 116,
@@ -2882,6 +2882,364 @@
         "FR-ENV2",
         "FR-CLI3"
       ]
+    },
+    {
+      "id": "Playbook",
+      "name": "编排手册（设计提案）",
+      "layer": "automation",
+      "kind": "entity",
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md",
+      "summary": "【设计提案】管理员安装、版本不可变的可复用编排资产；只选择已配置 Agent，不拥有会话状态。",
+      "attributes": [
+        {
+          "name": "key",
+          "type": "string",
+          "required": true,
+          "description": "工作区内稳定标识；不可变"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "展示名"
+        },
+        {
+          "name": "current_version",
+          "type": "string",
+          "required": true,
+          "description": "当前启用的不可变版本指针"
+        },
+        {
+          "name": "runtime",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "python"
+          ],
+          "description": "编排脚本运行时"
+        },
+        {
+          "name": "enabled",
+          "type": "bool",
+          "required": true,
+          "description": "只有 enabled 才允许 run"
+        },
+        {
+          "name": "target_policy",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "existing_sessions",
+            "configured_agents"
+          ],
+          "description": "只允许复用已有会话，或额外允许用已配置 Agent 创建会话"
+        },
+        {
+          "name": "created_by",
+          "type": "string",
+          "required": true,
+          "description": "管理员主体；agent 不能安装"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "required": true,
+          "description": "安装时间"
+        }
+      ],
+      "constraints": [
+        "Playbook 不注册新 agent，也不修改 Agent 的 adapter/argv/权限",
+        "源码只读、版本不可变；agent 不能安装、更新或提交 inline 代码",
+        "playbook 不等于 workflow/DAG 引擎；执行仍只经过 AgentSession/Turn 管线"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "PlaybookVersion",
+      "name": "编排手册版本（设计提案）",
+      "layer": "automation",
+      "kind": "entity",
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md",
+      "summary": "【设计提案】一次安装产生的不可变源码/依赖快照；历史 run 固定引用该版本。",
+      "attributes": [
+        {
+          "name": "key",
+          "type": "string",
+          "required": true,
+          "description": "所属 Playbook"
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "required": true,
+          "description": "不可变版本标识"
+        },
+        {
+          "name": "source_sha256",
+          "type": "string",
+          "required": true,
+          "description": "入口脚本内容哈希"
+        },
+        {
+          "name": "requirements_sha256",
+          "type": "string",
+          "required": false,
+          "description": "requirements.lock 哈希；无第三方依赖时为空"
+        },
+        {
+          "name": "runtime",
+          "type": "string",
+          "required": true,
+          "description": "解释器要求，例如 python3.11"
+        },
+        {
+          "name": "runtime_fingerprint",
+          "type": "string",
+          "required": false,
+          "description": "受管 venv/依赖环境的指纹"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "installed",
+            "enabled",
+            "disabled",
+            "revoked"
+          ],
+          "description": "安装/启用/停用/撤销状态"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "required": true,
+          "description": "安装时间"
+        },
+        {
+          "name": "approved_by",
+          "type": "string",
+          "required": false,
+          "description": "审核人；启用前必须有"
+        }
+      ],
+      "constraints": [
+        "版本目录不可覆盖；新版本新增目录",
+        "run 固定 key + version + source_sha256，不能解析到新源码",
+        "venv 不在版本目录内；运行时校验 fingerprint"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "PlaybookRun",
+      "name": "编排运行（设计提案）",
+      "layer": "session",
+      "kind": "runtime_record",
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md",
+      "summary": "【设计提案】一次 playbook 执行；只表示编排 run 终态，不表示业务验收完成。",
+      "attributes": [
+        {
+          "name": "run_id",
+          "type": "string",
+          "required": true,
+          "description": "运行主键"
+        },
+        {
+          "name": "playbook_key",
+          "type": "string",
+          "required": true,
+          "description": "所属 Playbook"
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "required": true,
+          "description": "固定版本"
+        },
+        {
+          "name": "source_sha256",
+          "type": "string",
+          "required": true,
+          "description": "固定源码哈希"
+        },
+        {
+          "name": "workspace_id",
+          "type": "string",
+          "required": true,
+          "description": "所属工作区"
+        },
+        {
+          "name": "environment_id",
+          "type": "string",
+          "required": true,
+          "description": "所属环境"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "queued",
+            "loading",
+            "running",
+            "completed",
+            "failed",
+            "stopped",
+            "unsupported"
+          ],
+          "description": "运行生命周期"
+        },
+        {
+          "name": "args",
+          "type": "object",
+          "required": false,
+          "description": "run(args) 的 JSON 参数"
+        },
+        {
+          "name": "dispatched",
+          "type": "int",
+          "required": true,
+          "description": "已派发 item 数"
+        },
+        {
+          "name": "dead_lettered",
+          "type": "int",
+          "required": true,
+          "description": "未解决 item 数"
+        },
+        {
+          "name": "executor",
+          "type": "string",
+          "required": true,
+          "description": "system:playbook 服务主体"
+        },
+        {
+          "name": "created_by",
+          "type": "string",
+          "required": true,
+          "description": "发起者；agent 或人"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "required": true,
+          "description": "创建时间"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp",
+          "required": false,
+          "description": "开始执行时间"
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamp",
+          "required": false,
+          "description": "终态时间"
+        },
+        {
+          "name": "error",
+          "type": "object",
+          "required": false,
+          "description": "类型化错误；不记录凭据"
+        },
+        {
+          "name": "idempotency_key",
+          "type": "string",
+          "required": false,
+          "description": "重复 run 的唯一键"
+        }
+      ],
+      "constraints": [
+        "completed 只表示 run 终态，不是业务接受",
+        "run 固定版本与源码哈希",
+        "执行者不是调用者 token；权限必须显式委派"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "PlaybookItem",
+      "name": "编排项（设计提案）",
+      "layer": "session",
+      "kind": "runtime_record",
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md",
+      "summary": "【设计提案】run 内的一个工作项；记录目标 AgentSession、turn、attempts 与未解决原因。",
+      "attributes": [
+        {
+          "name": "run_id",
+          "type": "string",
+          "required": true,
+          "description": "所属 run"
+        },
+        {
+          "name": "item_key",
+          "type": "string",
+          "required": true,
+          "description": "run 内稳定键"
+        },
+        {
+          "name": "input",
+          "type": "object",
+          "required": false,
+          "description": "item 输入；不含凭据"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "pending",
+            "dispatched",
+            "succeeded",
+            "failed",
+            "waiting",
+            "deadletter"
+          ],
+          "description": "item 生命周期"
+        },
+        {
+          "name": "agent_key",
+          "type": "string",
+          "required": false,
+          "description": "已配置 Agent；仅创建/复用会话时使用"
+        },
+        {
+          "name": "session_id",
+          "type": "string",
+          "required": false,
+          "description": "目标 AgentSession"
+        },
+        {
+          "name": "turn_id",
+          "type": "string",
+          "required": false,
+          "description": "投递的 Turn"
+        },
+        {
+          "name": "attempts",
+          "type": "int",
+          "required": true,
+          "description": "生命周期重试次数；不重试业务判断"
+        },
+        {
+          "name": "last_error",
+          "type": "string",
+          "required": false,
+          "description": "最后错误，不含凭据"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "required": true,
+          "description": "更新时间"
+        }
+      ],
+      "constraints": [
+        "(run_id, item_key) 唯一",
+        "waiting 不自动批准，不自动继续",
+        "只重试生命周期失败；业务输出不自动重试"
+      ],
+      "requirements": []
     }
   ],
   "relations": [
@@ -3551,6 +3909,86 @@
       "requirements": [
         "FR-ENV2"
       ]
+    },
+    {
+      "id": "R-PLAYBOOK-VERSION",
+      "from": "Playbook",
+      "to": "PlaybookVersion",
+      "cardinality": "1:N",
+      "kind": "composition",
+      "label": "publishes",
+      "description": "一个 Playbook 有多个不可变版本；current_version 只做启用指针。",
+      "requirements": []
+    },
+    {
+      "id": "R-PLAYBOOK-RUN",
+      "from": "PlaybookVersion",
+      "to": "PlaybookRun",
+      "cardinality": "1:N",
+      "kind": "reference",
+      "label": "executes",
+      "description": "run 固定引用一个版本与源码 hash，后续版本不影响历史 run。",
+      "requirements": []
+    },
+    {
+      "id": "R-PLAYBOOK-RUN-ITEM",
+      "from": "PlaybookRun",
+      "to": "PlaybookItem",
+      "cardinality": "1:N",
+      "kind": "composition",
+      "label": "contains",
+      "description": "run 内的 item 账本；用于收敛、重试和未解决项。",
+      "requirements": []
+    },
+    {
+      "id": "R-PLAYBOOK-ITEM-AGENT",
+      "from": "PlaybookItem",
+      "to": "Agent",
+      "cardinality": "N:1",
+      "kind": "association",
+      "label": "selects",
+      "description": "item 可选择已配置 Agent；不注册新 agent、不修改 agent 定义。",
+      "requirements": []
+    },
+    {
+      "id": "R-PLAYBOOK-ITEM-SESSION",
+      "from": "PlaybookItem",
+      "to": "AgentSession",
+      "cardinality": "N:1",
+      "kind": "association",
+      "label": "targets",
+      "description": "item 复用已有会话，或用已配置 Agent 创建后绑定会话。",
+      "requirements": []
+    },
+    {
+      "id": "R-PLAYBOOK-ITEM-TURN",
+      "from": "PlaybookItem",
+      "to": "Turn",
+      "cardinality": "1:0..1",
+      "kind": "association",
+      "label": "dispatches",
+      "description": "每个 item 通过同一条 turn 管线执行；run 终态不等于业务验收。",
+      "requirements": []
+    },
+    {
+      "id": "R-PLAYBOOK-RUN-WS",
+      "from": "Workspace",
+      "to": "PlaybookRun",
+      "cardinality": "1:N",
+      "kind": "association",
+      "label": "owns",
+      "description": "run 属于一个 workspace；跨租户不可见。",
+      "requirements": []
+    },
+    {
+      "id": "R-PLAYBOOK-RUN-ENV",
+      "from": "Environment",
+      "to": "PlaybookRun",
+      "cardinality": "1:N",
+      "kind": "association",
+      "label": "isolates",
+      "description": "run 固定在一个环境；目标会话必须同环境。",
+      "requirements": []
     }
   ],
   "invariants": [
@@ -3849,6 +4287,53 @@
         "FR-CFG1",
         "FR-ACC5"
       ]
+    },
+    {
+      "id": "M8",
+      "statement": "Playbook 不拥有第二套执行引擎：所有执行只经 AgentSession/Turn 管线，按 turn 终态收敛。",
+      "scope": [
+        "Playbook",
+        "PlaybookRun",
+        "PlaybookItem",
+        "AgentSession",
+        "Turn"
+      ],
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md §4/§6",
+      "requirements": []
+    },
+    {
+      "id": "M9",
+      "statement": "PlaybookRun 的 completed 只表示编排 run 终止，不表示业务验收完成；业务完成必须由外部验证/接受。",
+      "scope": [
+        "PlaybookRun",
+        "PlaybookItem",
+        "Turn"
+      ],
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md §4/§6.3",
+      "requirements": []
+    },
+    {
+      "id": "M10",
+      "statement": "Playbook 源码是管理员安装的不可变资产；agent 不能提交 inline Python、任意 SQL、安装包或修改版本。",
+      "scope": [
+        "Playbook",
+        "PlaybookVersion",
+        "PlaybookRun"
+      ],
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md §8/§10",
+      "requirements": []
+    },
+    {
+      "id": "M11",
+      "statement": "Playbook 只选择已配置 Agent；不注册新 agent，不修改 adapter/argv/权限；不同 Agent 的权限不能互相借用。",
+      "scope": [
+        "Playbook",
+        "PlaybookItem",
+        "Agent",
+        "AgentSession"
+      ],
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md §6.2",
+      "requirements": []
     }
   ],
   "surfaces": [
@@ -5929,6 +6414,250 @@
         "FR-CLI5",
         "FR-CLI6"
       ]
+    },
+    {
+      "id": "P-PLAYBOOK",
+      "status": "proposed",
+      "name": "Playbook 编排（设计提案）",
+      "category": "control",
+      "goal": "【设计提案】用已配置 Agent 创建/复用 AgentSession，通过统一 turn 管线编排多个 Agent 协作；不注册新 agent，不拥有第二套执行引擎。",
+      "actors": [
+        "Agent",
+        "MCP",
+        "API",
+        "AuthService",
+        "ResourceStore",
+        "PlaybookService",
+        "PythonBridge",
+        "EventLog"
+      ],
+      "calls": [
+        "P-PLAYBOOK-DISPATCH"
+      ],
+      "trigger": {
+        "kind": "api",
+        "description": "MCP acp_playbook_run 或 POST /v1/playbook-runs"
+      },
+      "preconditions": [
+        "Playbook 已由管理员安装、启用且版本 hash 可校验",
+        "调用者具备 playbook run scope；目标 Agent/Session 在同一个 workspace+environment"
+      ],
+      "steps": [
+        {
+          "id": "PB1",
+          "actor": "Agent",
+          "action": "通过 MCP 调用 acp_playbook_run，传 key/version/args；agent 不提交源码",
+          "next": [
+            "PB2"
+          ]
+        },
+        {
+          "id": "PB2",
+          "actor": "API",
+          "action": "鉴权、scope、幂等键与目标范围校验；未授权或跨租户直接拒绝",
+          "next": [
+            "PB3"
+          ],
+          "on_failure": [
+            {
+              "when": "scope 不足",
+              "action": "403 insufficient_scope；不创建 run"
+            },
+            {
+              "when": "跨 workspace/environment",
+              "action": "404；不泄露存在性"
+            }
+          ]
+        },
+        {
+          "id": "PB3",
+          "actor": "ResourceStore",
+          "action": "创建 PlaybookRun(queued) 与 pending item 账本；写审计",
+          "next": [
+            "PB4"
+          ]
+        },
+        {
+          "id": "PB4",
+          "actor": "PlaybookService",
+          "action": "按 key+version 解析不可变版本，校验 source hash、runtime fingerprint 与权限",
+          "next": [
+            "PB5"
+          ],
+          "on_failure": [
+            {
+              "when": "hash/权限/环境不匹配",
+              "action": "run=failed + 类型化错误；零派发"
+            }
+          ]
+        },
+        {
+          "id": "PB5",
+          "actor": "PythonBridge",
+          "action": "启动外部 Python，发送 init；同步加载脚本并校验 meta/run",
+          "next": [
+            "PB6"
+          ],
+          "on_failure": [
+            {
+              "when": "解释器缺失/版本过低",
+              "action": "run=unsupported；零派发"
+            },
+            {
+              "when": "语法/meta 错误",
+              "action": "run=failed；带 traceback 摘要"
+            }
+          ]
+        },
+        {
+          "id": "PB6",
+          "actor": "PlaybookService",
+          "action": "执行 run(args)；每个未完成 item 调用 P-PLAYBOOK-DISPATCH；按结果更新 item 账本",
+          "next": [
+            "PB7"
+          ]
+        },
+        {
+          "id": "PB7",
+          "actor": "PlaybookService",
+          "action": "汇总 dispatched/dead_lettered/result；run 进入 completed/failed/stopped；不推断业务完成",
+          "next": [
+            "PB8"
+          ]
+        },
+        {
+          "id": "PB8",
+          "actor": "API",
+          "action": "提供 status/cancel；可选注入有界完成通知，不自动继续业务",
+          "next": [
+            "PB9"
+          ]
+        },
+        {
+          "id": "PB9",
+          "actor": "EventLog",
+          "action": "记录 run/item/session/turn 关联与审计；大结果进对象存储"
+        }
+      ],
+      "outcomes": {
+        "success": [
+          "run 固定版本与 hash；每个 item 有终态",
+          "多个已配置 Agent 的 Session 可串行/并行协作",
+          "waiting 不自动批准，deadletter 可审计"
+        ],
+        "failure": [
+          "加载失败零派发",
+          "agent/session 失败按生命周期重试，不重复副作用",
+          "取消不关闭已有会话"
+        ]
+      },
+      "state_machines": [
+        "SM-PLAYBOOK-RUN",
+        "SM-PLAYBOOK-ITEM"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "P-PLAYBOOK-DISPATCH",
+      "status": "proposed",
+      "name": "Playbook 单项派发（设计提案）",
+      "category": "control",
+      "goal": "【设计提案】把一个 item 映射到已有 AgentSession，或用已配置 Agent 创建 Session；投递 turn 并等待终态，不直接调用 agent 进程。",
+      "actors": [
+        "PlaybookService",
+        "ResourceStore",
+        "Supervisor",
+        "AgentSession",
+        "TurnQueue",
+        "ApprovalService"
+      ],
+      "calls": [
+        "P-SESSION",
+        "P-TURN"
+      ],
+      "trigger": {
+        "kind": "system",
+        "description": "P-PLAYBOOK 对 pending item 调用"
+      },
+      "preconditions": [
+        "item 属于同一 run，状态为 pending 或可重试",
+        "目标 session 同 workspace/environment；agent_key 已在 Agent Registry"
+      ],
+      "steps": [
+        {
+          "id": "PD1",
+          "actor": "PlaybookService",
+          "action": "选择 pending item；确定 target.session_id 或 target.agent_key",
+          "next": [
+            "PD2"
+          ]
+        },
+        {
+          "id": "PD2",
+          "actor": "ResourceStore",
+          "action": "校验已有 session 的归属/状态/权限；若只有 agent_key，则走 P-SESSION 创建受管会话",
+          "next": [
+            "PD3"
+          ],
+          "on_failure": [
+            {
+              "when": "agent 未注册/不可用",
+              "action": "item=failed 或 deadletter；不启动未知 agent"
+            }
+          ]
+        },
+        {
+          "id": "PD3",
+          "actor": "PlaybookService",
+          "action": "以 item 的 idempotency key 调 dispatch_turn；记录 session_id/turn_id",
+          "next": [
+            "PD4"
+          ]
+        },
+        {
+          "id": "PD4",
+          "actor": "TurnQueue",
+          "action": "通过 P-TURN 入队并执行；同 session 保持单活跃，不同 session 可并行",
+          "next": [
+            "PD5"
+          ]
+        },
+        {
+          "id": "PD5",
+          "actor": "Supervisor",
+          "action": "等待 turn 终态；waiting 标记 blocked，不自动批准；失败只按生命周期重试",
+          "next": [
+            "PD6"
+          ],
+          "on_failure": [
+            {
+              "when": "turn 超时/崩溃/取消",
+              "action": "item=failed；按 attempts 重试或 deadletter"
+            }
+          ]
+        },
+        {
+          "id": "PD6",
+          "actor": "PlaybookService",
+          "action": "把 output/turn_id/session_id 返回给 Python run；后续 item 可复用 session_id"
+        }
+      ],
+      "outcomes": {
+        "success": [
+          "item 有 succeeded/waiting/failed/deadletter 之一",
+          "agent 协作靠显式 output 传递，不共享隐藏上下文"
+        ],
+        "failure": [
+          "缺 agent/session 不伪造成功",
+          "审批等待不被自动通过"
+        ]
+      },
+      "state_machines": [
+        "SM-PLAYBOOK-ITEM",
+        "SM-SESSION",
+        "SM-TURN"
+      ],
+      "requirements": []
     }
   ],
   "state_machines": [
@@ -7191,6 +7920,190 @@
       "requirements": [
         "FR-E4"
       ]
+    },
+    {
+      "id": "SM-PLAYBOOK-RUN",
+      "name": "Playbook 运行生命周期（设计提案）",
+      "subject": "PlaybookRun",
+      "field": "status",
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md §6/§9",
+      "initial": "queued",
+      "states": [
+        {
+          "name": "queued",
+          "description": "run 已创建，等待加载"
+        },
+        {
+          "name": "loading",
+          "description": "解析版本、校验 hash/环境、加载 Python"
+        },
+        {
+          "name": "running",
+          "description": "Python run(args) 正在执行并派发 item"
+        },
+        {
+          "name": "completed",
+          "description": "run 正常返回；不代表业务验收",
+          "terminal": true
+        },
+        {
+          "name": "failed",
+          "description": "加载或运行失败；带类型化错误",
+          "terminal": true
+        },
+        {
+          "name": "stopped",
+          "description": "被显式取消；已完成的 item 保留",
+          "terminal": true
+        },
+        {
+          "name": "unsupported",
+          "description": "缺少 Python/运行时能力；零派发",
+          "terminal": true
+        }
+      ],
+      "transitions": [
+        {
+          "from": "[*]",
+          "to": "queued",
+          "on": "acp_playbook_run / POST playbook-runs"
+        },
+        {
+          "from": "queued",
+          "to": "loading",
+          "on": "resolved immutable version and verified hash/env"
+        },
+        {
+          "from": "queued",
+          "to": "stopped",
+          "on": "cancel before load"
+        },
+        {
+          "from": "loading",
+          "to": "running",
+          "on": "Python bridge loaded and run(args) started"
+        },
+        {
+          "from": "loading",
+          "to": "failed",
+          "on": "load error/hash mismatch/env mismatch"
+        },
+        {
+          "from": "loading",
+          "to": "unsupported",
+          "on": "no Python 3.8+ interpreter"
+        },
+        {
+          "from": "loading",
+          "to": "stopped",
+          "on": "cancel during load"
+        },
+        {
+          "from": "running",
+          "to": "completed",
+          "on": "Python run returned"
+        },
+        {
+          "from": "running",
+          "to": "failed",
+          "on": "run exception/bridge failure/stall"
+        },
+        {
+          "from": "running",
+          "to": "stopped",
+          "on": "cancel playbook run"
+        }
+      ],
+      "requirements": []
+    },
+    {
+      "id": "SM-PLAYBOOK-ITEM",
+      "name": "Playbook 工作项（设计提案）",
+      "subject": "PlaybookItem",
+      "field": "status",
+      "doc": "docs/reports/playbook-python-mcp-research-20261206.md §6.2/§6.3",
+      "initial": "pending",
+      "states": [
+        {
+          "name": "pending",
+          "description": "尚未派发"
+        },
+        {
+          "name": "dispatched",
+          "description": "已投递 turn，等待终态"
+        },
+        {
+          "name": "succeeded",
+          "description": "对应 turn 成功；不代表业务验收",
+          "terminal": true
+        },
+        {
+          "name": "failed",
+          "description": "生命周期失败，可重试或进入 deadletter"
+        },
+        {
+          "name": "waiting",
+          "description": "等待人/审批；不自动批准"
+        },
+        {
+          "name": "deadletter",
+          "description": "未解决；run 结束仍保留",
+          "terminal": true
+        }
+      ],
+      "transitions": [
+        {
+          "from": "[*]",
+          "to": "pending",
+          "on": "run materializes items"
+        },
+        {
+          "from": "pending",
+          "to": "dispatched",
+          "on": "dispatch_turn accepted by runtime"
+        },
+        {
+          "from": "pending",
+          "to": "deadletter",
+          "on": "run ends before dispatch"
+        },
+        {
+          "from": "dispatched",
+          "to": "succeeded",
+          "on": "turn terminal success"
+        },
+        {
+          "from": "dispatched",
+          "to": "failed",
+          "on": "turn failed/cancelled/timeout"
+        },
+        {
+          "from": "dispatched",
+          "to": "waiting",
+          "on": "session/turn waiting for human or approval"
+        },
+        {
+          "from": "failed",
+          "to": "pending",
+          "on": "lifecycle retry"
+        },
+        {
+          "from": "failed",
+          "to": "deadletter",
+          "on": "retry exhausted"
+        },
+        {
+          "from": "waiting",
+          "to": "pending",
+          "on": "human/approval resolved and retry allowed"
+        },
+        {
+          "from": "waiting",
+          "to": "deadletter",
+          "on": "run ends while blocked"
+        }
+      ],
+      "requirements": []
     }
   ],
   "events": [
@@ -9926,6 +10839,16 @@
       "name": "单执行原语：所有机制最终调用同一条『注入回合』路径，没有第二套执行路径。"
     },
     {
+      "id": "M10",
+      "kind": "invariant",
+      "name": "Playbook 源码是管理员安装的不可变资产；agent 不能提交 inline Python、任意 SQL、安装包或修改版本。"
+    },
+    {
+      "id": "M11",
+      "kind": "invariant",
+      "name": "Playbook 只选择已配置 Agent；不注册新 agent，不修改 adapter/argv/权限；不同 Agent 的权限不能互相借用。"
+    },
+    {
       "id": "M2",
       "kind": "invariant",
       "name": "定义与运行分离：Trigger/WebhookEndpoint/ChannelBinding/Supervision/Sender 是持久定义，进程与连接是可重"
@@ -9954,6 +10877,16 @@
       "id": "M7",
       "kind": "invariant",
       "name": "面面同权：文件、API、MCP 写同一资源、同一 generation、同一事件、同一审计，没有隐藏特权通道。"
+    },
+    {
+      "id": "M8",
+      "kind": "invariant",
+      "name": "Playbook 不拥有第二套执行引擎：所有执行只经 AgentSession/Turn 管线，按 turn 终态收敛。"
+    },
+    {
+      "id": "M9",
+      "kind": "invariant",
+      "name": "PlaybookRun 的 completed 只表示编排 run 终止，不表示业务验收完成；业务完成必须由外部验证/接受。"
     },
     {
       "id": "MCPToken",
@@ -10006,6 +10939,16 @@
       "name": "运维、排障与恢复"
     },
     {
+      "id": "P-PLAYBOOK",
+      "kind": "process",
+      "name": "Playbook 编排（设计提案）"
+    },
+    {
+      "id": "P-PLAYBOOK-DISPATCH",
+      "kind": "process",
+      "name": "Playbook 单项派发（设计提案）"
+    },
+    {
       "id": "P-PROMOTE",
       "kind": "process",
       "name": "跨环境配置提升"
@@ -10044,6 +10987,26 @@
       "id": "P-WEBHOOK",
       "kind": "process",
       "name": "Webhook 入站与匹配"
+    },
+    {
+      "id": "Playbook",
+      "kind": "class",
+      "name": "编排手册（设计提案）"
+    },
+    {
+      "id": "PlaybookItem",
+      "kind": "class",
+      "name": "编排项（设计提案）"
+    },
+    {
+      "id": "PlaybookRun",
+      "kind": "class",
+      "name": "编排运行（设计提案）"
+    },
+    {
+      "id": "PlaybookVersion",
+      "kind": "class",
+      "name": "编排手册版本（设计提案）"
     },
     {
       "id": "Plugin",
@@ -10149,6 +11112,46 @@
       "id": "R-MSG-SUPPRESSION",
       "kind": "relation",
       "name": "checks"
+    },
+    {
+      "id": "R-PLAYBOOK-ITEM-AGENT",
+      "kind": "relation",
+      "name": "selects"
+    },
+    {
+      "id": "R-PLAYBOOK-ITEM-SESSION",
+      "kind": "relation",
+      "name": "targets"
+    },
+    {
+      "id": "R-PLAYBOOK-ITEM-TURN",
+      "kind": "relation",
+      "name": "dispatches"
+    },
+    {
+      "id": "R-PLAYBOOK-RUN",
+      "kind": "relation",
+      "name": "executes"
+    },
+    {
+      "id": "R-PLAYBOOK-RUN-ENV",
+      "kind": "relation",
+      "name": "isolates"
+    },
+    {
+      "id": "R-PLAYBOOK-RUN-ITEM",
+      "kind": "relation",
+      "name": "contains"
+    },
+    {
+      "id": "R-PLAYBOOK-RUN-WS",
+      "kind": "relation",
+      "name": "owns"
+    },
+    {
+      "id": "R-PLAYBOOK-VERSION",
+      "kind": "relation",
+      "name": "publishes"
     },
     {
       "id": "R-POLICY-PLUGIN",
@@ -10414,6 +11417,16 @@
       "id": "SM-MESSAGE",
       "kind": "state_machine",
       "name": "Message 出站消息"
+    },
+    {
+      "id": "SM-PLAYBOOK-ITEM",
+      "kind": "state_machine",
+      "name": "Playbook 工作项（设计提案）"
+    },
+    {
+      "id": "SM-PLAYBOOK-RUN",
+      "kind": "state_machine",
+      "name": "Playbook 运行生命周期（设计提案）"
     },
     {
       "id": "SM-SESSION",

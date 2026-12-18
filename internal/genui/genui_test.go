@@ -1,0 +1,400 @@
+package genui
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"acpprod/internal/platform/db"
+	"acpprod/internal/ports"
+)
+
+func newTestDB(t *testing.T) *db.DB {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "genui.db")
+	d, err := db.Open("file:" + path)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	if err := d.Migrate(context.Background()); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	return d
+}
+
+type stubAuthz struct{ scopes map[string]bool }
+
+func (a stubAuthz) Authorize(_ context.Context, p ports.Principal, action ports.Action, _ ports.ResourceRef) error {
+	if a.scopes["*"] || a.scopes[action.Name] {
+		return nil
+	}
+	return &ports.Error{Code: "insufficient_scope", Message: "missing scope " + action.Name, HTTPStatus: 403}
+}
+
+func seedSession(t *testing.T, d *db.DB, sid, ws, env string) {
+	t.Helper()
+	now := time.Now().UTC().Format(time.RFC3339)
+	agentID := "agt_" + sid
+	if _, err := d.ExecContext(context.Background(), `
+		INSERT INTO agent (id, key, workspace_id, environment_id, name, adapter, argv, access_mode, status, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, 'fake', '[]', 'managed', 'available', ?, ?)`,
+		agentID, sid, ws, env, sid, now, now); err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+	if _, err := d.ExecContext(context.Background(), `
+		INSERT INTO agent_session
+		  (id, key, workspace_id, environment_id, agent_id, name, status, mode,
+		   permission_policy, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, 'idle', 'managed', 'approve-reads', ?, ?)`,
+		sid, sid, ws, env, agentID, sid, now, now); err != nil {
+		t.Fatalf("seed session: %v", err)
+	}
+}
+
+func seedApproval(t *testing.T, d *db.DB, id, sid, ws, env string) {
+	t.Helper()
+	now := time.Now().UTC().Format(time.RFC3339)
+	exp := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
+	if _, err := d.ExecContext(context.Background(), `
+		INSERT INTO approval (id, session_id, workspace_id, environment_id, kind, request, status, expires_at, created_at, version)
+		VALUES (?, ?, ?, ?, 'permission', '{"tool":"shell"}', 'pending', ?, ?, 0)`,
+		id, sid, ws, env, exp, now); err != nil {
+		t.Fatalf("seed approval: %v", err)
+	}
+}
+
+func compileDef(t *testing.T, def any) *Plan {
+	t.Helper()
+	raw, _ := json.Marshal(def)
+	plan, errs := Compile(raw, NewRegistry(), DefaultLimits())
+	if len(errs) > 0 {
+		t.Fatalf("compile errors: %+v", errs)
+	}
+	return plan
+}
+
+func TestBuiltinTemplatesCompile(t *testing.T) {
+	for _, tpl := range Templates() {
+		raw, _ := json.Marshal(tpl.Definition)
+		if _, errs := Compile(raw, NewRegistry(), DefaultLimits()); len(errs) > 0 {
+			t.Fatalf("template %s: %+v", tpl.ID, errs)
+		}
+	}
+	a, _ := TemplateByID("sessions-approvals")
+	b, _ := TemplateByID("incident-triage")
+	if a.Definition.Home == b.Definition.Home || a.Definition.Theme == b.Definition.Theme {
+		t.Fatal("templates must differ in home and theme")
+	}
+}
+
+func TestCompileRejectsUnsafeDefinitions(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		code string
+	}{
+		{"duplicate key", `{"schema":1,"schema":1}`, "invalid_json"},
+		{"unsupported schema", `{"schema":99}`, "unsupported_schema"},
+		{"unknown theme", `{"schema":1,"theme":"neon","home":"p","navigation":{"placement":"top","items":["p"]},"pages":{"p":{"root":"n"}},"nodes":{"n":{"kind":"Text","text":"x"}}}`, "unknown_theme"},
+		{"unknown component", `{"schema":1,"theme":"default","home":"p","navigation":{"placement":"top","items":["p"]},"pages":{"p":{"root":"n"}},"nodes":{"n":{"kind":"Script","text":"x"}}}`, "unknown_component"},
+		{"dangling child", `{"schema":1,"theme":"default","home":"p","navigation":{"placement":"top","items":["p"]},"pages":{"p":{"root":"n"}},"nodes":{"n":{"kind":"Section","title":"t","children":["ghost"]}}}`, "dangling_reference"},
+		{"cycle", `{"schema":1,"theme":"default","home":"p","navigation":{"placement":"top","items":["p"]},"pages":{"p":{"root":"a"}},"nodes":{"a":{"kind":"Section","title":"a","children":["b"]},"b":{"kind":"Section","title":"b","children":["a"]}}}`, "shared_subtree"},
+		{"shared subtree", `{"schema":1,"theme":"default","home":"p","navigation":{"placement":"top","items":["p","q"]},"pages":{"p":{"root":"a"},"q":{"root":"b"}},"nodes":{"a":{"kind":"Section","title":"a","children":["c"]},"b":{"kind":"Section","title":"b","children":["c"]},"c":{"kind":"Text","text":"x"}}}`, "shared_subtree"},
+		{"unreachable page", `{"schema":1,"theme":"default","home":"p","navigation":{"placement":"top","items":["p"]},"pages":{"p":{"root":"a"},"hidden":{"root":"b"}},"nodes":{"a":{"kind":"Text","text":"x"},"b":{"kind":"Text","text":"y"}}}`, "unreachable_page"},
+		{"html in text", `{"schema":1,"theme":"default","home":"p","navigation":{"placement":"top","items":["p"]},"pages":{"p":{"root":"n"}},"nodes":{"n":{"kind":"Text","text":"<script>alert(1)</script>"}}}`, "unsafe_content"},
+		{"bad openui", `{"schema":1,"theme":"default","home":"p","navigation":{"placement":"top","items":["p"]},"pages":{"p":{"root":"n"}},"nodes":{"n":{"kind":"OpenUI","content":"Card(title: \"x\") { Unknown("}}}`, "invalid_openui"},
+		{"half openui", "{\"schema\":1,\"theme\":\"default\",\"home\":\"p\",\"navigation\":{\"placement\":\"top\",\"items\":[\"p\"]},\"pages\":{\"p\":{\"root\":\"n\"}},\"nodes\":{\"n\":{\"kind\":\"OpenUI\",\"content\":\"Card(title: \\\"x\\\"\"}}}", "invalid_openui"},
+	}
+	for _, tc := range cases {
+		_, errs := Compile([]byte(tc.raw), NewRegistry(), DefaultLimits())
+		if len(errs) == 0 {
+			t.Fatalf("%s: expected error %s, got none", tc.name, tc.code)
+		}
+		found := false
+		for _, e := range errs {
+			if e.Code == tc.code {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("%s: expected code %s, got %+v", tc.name, tc.code, errs)
+		}
+	}
+}
+
+func TestOpenUIParserWhitelistAndRefs(t *testing.T) {
+	reg := NewRegistry()
+	refs := map[string]string{"pending": "approvals.pendingCount"}
+	calls, err := ParseOpenUI(`Card(title: "hi") { Text(text: "ok"); Badge(text: "3", tone: warning) }`, reg.OpenUIKinds, refs)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(calls) != 1 || len(calls[0].Children) != 2 {
+		t.Fatalf("unexpected tree: %+v", calls)
+	}
+	if _, err := ParseOpenUI(`Card(title: "hi") { Script(src: "x") }`, reg.OpenUIKinds, refs); err == nil {
+		t.Fatal("unknown component must be rejected")
+	}
+	if _, err := ParseOpenUI(`Card(title: Ref("missing"))`, reg.OpenUIKinds, refs); err == nil {
+		t.Fatal("unresolved ref must be rejected")
+	}
+	if _, err := ParseOpenUI(`Card(title: Ref("pending"))`, reg.OpenUIKinds, refs); err != nil {
+		t.Fatalf("resolved ref must parse: %v", err)
+	}
+	if _, err := ParseOpenUI(`Card(title: "x") { Text(text: "unterminated`, reg.OpenUIKinds, refs); err == nil {
+		t.Fatal("half syntax must be rejected")
+	}
+}
+
+func TestIntentIdentityAndCanonicalArgs(t *testing.T) {
+	a := NewIntent("s|ws|env", "approval.decide", "apr_1", 0, map[string]any{"approval_id": "apr_1", "decision": "approve"})
+	b := NewIntent("s|ws|env", "approval.decide", "apr_1", 0, map[string]any{"decision": "approve", "approval_id": "apr_1"})
+	if a.IntentID != b.IntentID {
+		t.Fatal("argument order must not change the intent id")
+	}
+	if a.CanonicalArgs != `{"approval_id":"apr_1","decision":"approve"}` {
+		t.Fatalf("canonical args: %s", a.CanonicalArgs)
+	}
+	c := NewIntent("s|ws|env", "approval.decide", "apr_1", 0, map[string]any{"approval_id": "apr_1", "decision": "deny"})
+	if a.IntentID == c.IntentID {
+		t.Fatal("different decisions must have different intent ids")
+	}
+}
+
+func TestPublishConflictAndRollback(t *testing.T) {
+	d := newTestDB(t)
+	svc := New(d, Options{})
+	ctx := context.Background()
+	env := ports.EnvScope{WorkspaceID: "ws", EnvironmentID: "dev"}
+	out, err := svc.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 0, "template": "sessions-approvals"})
+	if err != nil {
+		t.Fatalf("publish v1: %v", err)
+	}
+	if out["revision"].(int64) != 1 {
+		t.Fatalf("want revision 1, got %v", out["revision"])
+	}
+	if _, err := svc.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 0, "template": "incident-triage"}); err == nil {
+		t.Fatal("stale base must conflict")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "revision_conflict" {
+		t.Fatalf("want revision_conflict, got %v", err)
+	}
+	if _, err := svc.Publish(ctx, env, "api_key", "ops", map[string]any{"base": 1, "template": "incident-triage"}); err != nil {
+		t.Fatalf("publish v2: %v", err)
+	}
+	rb, err := svc.Rollback(ctx, env, "api_key", "ops", map[string]any{"to_revision": 1})
+	if err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+	if rb["revision"].(int64) != 3 {
+		t.Fatalf("rollback must publish a new revision, got %v", rb["revision"])
+	}
+	got, err := svc.GetWorkbench(ctx, env, "ops")
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	plan := got["plan"].(Plan)
+	if plan.Home != "sessions" {
+		t.Fatalf("rollback should restore template 1 home, got %s", plan.Home)
+	}
+}
+
+func TestApprovalIntentSingleDecision(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"approvals:write": true}}, Now: func() time.Time { return now }})
+	seedSession(t, d, "sess_1", "ws", "dev")
+	seedApproval(t, d, "apr_1", "sess_1", "ws", "dev")
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev"}
+
+	approve := map[string]any{"operation": "approval.decide", "resource_id": "apr_1", "expected_version": 0,
+		"args": map[string]any{"approval_id": "apr_1", "decision": "approve"}}
+	deny := map[string]any{"operation": "approval.decide", "resource_id": "apr_1", "expected_version": 0,
+		"args": map[string]any{"approval_id": "apr_1", "decision": "deny"}}
+
+	if _, err := svc.SubmitIntent(ctx, p, approve); err == nil {
+		t.Fatal("risk action without confirmation must be rejected")
+	}
+	conf, err := svc.ConfirmIntent(ctx, p, approve)
+	if err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+	approve["confirmation_id"] = conf["confirmation_id"]
+	rec, err := svc.SubmitIntent(ctx, p, approve)
+	if err != nil {
+		t.Fatalf("submit approve: %v", err)
+	}
+	if rec["outcome"] != "decided" || rec["decision"] != "approved" {
+		t.Fatalf("unexpected receipt: %v", rec)
+	}
+	replay, err := svc.SubmitIntent(ctx, p, approve)
+	if err != nil {
+		t.Fatalf("replay same intent: %v", err)
+	}
+	if replay["replayed"] != true || replay["intent_id"] != rec["intent_id"] {
+		t.Fatalf("replay must return the stored receipt: %v", replay)
+	}
+	conf2, err := svc.ConfirmIntent(ctx, p, deny)
+	if err != nil {
+		t.Fatalf("confirm deny: %v", err)
+	}
+	deny["confirmation_id"] = conf2["confirmation_id"]
+	if _, err := svc.SubmitIntent(ctx, p, deny); err == nil {
+		t.Fatal("competing decision must be rejected once terminal")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "precondition_failed" {
+		t.Fatalf("want precondition_failed, got %v", err)
+	}
+	var status string
+	var version int64
+	if err := d.QueryRowContext(ctx, `SELECT status, version FROM approval WHERE id='apr_1'`).Scan(&status, &version); err != nil {
+		t.Fatal(err)
+	}
+	if status != "approved" || version != 1 {
+		t.Fatalf("only one decision may apply: status=%s version=%d", status, version)
+	}
+}
+
+func TestApprovalIntentStaleVersionAndScope(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"approvals:write": true}}})
+	seedSession(t, d, "sess_1", "ws", "dev")
+	seedApproval(t, d, "apr_1", "sess_1", "ws", "dev")
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev"}
+	stale := map[string]any{"operation": "approval.decide", "resource_id": "apr_1", "expected_version": 7,
+		"args": map[string]any{"approval_id": "apr_1", "decision": "approve"}}
+	conf, err := svc.ConfirmIntent(ctx, p, stale)
+	if err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+	stale["confirmation_id"] = conf["confirmation_id"]
+	if _, err := svc.SubmitIntent(ctx, p, stale); err == nil || !strings.Contains(err.Error(), "stale_version") {
+		t.Fatalf("want stale_version rejection, got %v", err)
+	}
+	// A principal without approvals:write is rejected server-side.
+	limited := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{}}})
+	ok := map[string]any{"operation": "approval.decide", "resource_id": "apr_1", "expected_version": 0,
+		"args": map[string]any{"approval_id": "apr_1", "decision": "approve"}}
+	if _, err := limited.ConfirmIntent(ctx, p, ok); err == nil {
+		t.Fatal("missing approvals:write must be rejected")
+	}
+}
+
+func TestHandoffTicketLifecycle(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	clock := func() time.Time { return now }
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"sessions:read": true, "genui:write": true}}, Now: clock})
+	seedSession(t, d, "sess_1", "ws", "dev")
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev"}
+	if _, err := svc.PutResult(ctx, p, "call_1", map[string]any{"structured": map[string]any{"value": 3}, "safe_text": "three"}); err != nil {
+		t.Fatalf("put result: %v", err)
+	}
+	issue := func() string {
+		out, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 1, "host": "webui"})
+		if err != nil {
+			t.Fatalf("issue: %v", err)
+		}
+		return out["ticket_id"].(string)
+	}
+	if _, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 1, "host": "evil"}); err == nil {
+		t.Fatal("untrusted host must be rejected")
+	}
+	id := issue()
+	got, err := svc.RedeemHandoff(ctx, p, id, map[string]any{"host": "webui"})
+	if err != nil {
+		t.Fatalf("redeem: %v", err)
+	}
+	if got["read_only"] != true || got["implicit_approval"] != false || got["tool_reinvoked"] != false {
+		t.Fatalf("redeem must only mount the original result: %v", got)
+	}
+	if got["result"] == nil {
+		t.Fatalf("redeem must re-read the authorized result: %v", got)
+	}
+	if _, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 9, "host": "webui"}); err == nil {
+		t.Fatal("stale result version must be rejected")
+	}
+	if _, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_missing", "result_version": 1, "host": "webui"}); err == nil {
+		t.Fatal("unregistered result must be rejected")
+	}
+	if false {
+		t.Fatalf("redeem must only mount the original result: %v", got)
+	}
+	if _, err := svc.RedeemHandoff(ctx, p, id, nil); err == nil {
+		t.Fatal("second redeem must fail")
+	}
+	// Expired ticket.
+	id = issue()
+	now = now.Add(10 * time.Minute)
+	if _, err := svc.RedeemHandoff(ctx, p, id, nil); err == nil || !strings.Contains(err.Error(), "expired") {
+		t.Fatalf("expired ticket must fail: %v", err)
+	}
+	now = time.Now().UTC()
+	// Cancelled ticket.
+	id = issue()
+	if _, err := svc.RevokeHandoff(ctx, p, id); err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	if _, err := svc.RedeemHandoff(ctx, p, id, nil); err == nil || !strings.Contains(err.Error(), "cancelled") {
+		t.Fatalf("revoked ticket must fail: %v", err)
+	}
+	// Different account scope.
+	id = issue()
+	other := ports.Principal{Kind: "api_key", WorkspaceID: "ws2", EnvironmentID: "dev"}
+	if _, err := svc.RedeemHandoff(ctx, other, id, nil); err == nil {
+		t.Fatal("foreign account must be rejected")
+	}
+	// Session switch / epoch bump invalidates.
+	id = issue()
+	if _, err := svc.SwitchEpoch(ctx, p, "sess_1"); err != nil {
+		t.Fatalf("switch: %v", err)
+	}
+	if _, err := svc.RedeemHandoff(ctx, p, id, nil); err == nil || !strings.Contains(err.Error(), "epoch") {
+		t.Fatalf("stale epoch must fail: %v", err)
+	}
+	// Session switch context mismatch.
+	id = issue()
+	if _, err := svc.RedeemHandoff(ctx, p, id, map[string]any{"session_id": "sess_2"}); err == nil || !strings.Contains(err.Error(), "session") {
+		t.Fatalf("session mismatch must fail: %v", err)
+	}
+}
+
+func TestQuerySnapshotIsVersionedReadOnly(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{})
+	env := ports.EnvScope{WorkspaceID: "ws", EnvironmentID: "dev"}
+	seedSession(t, d, "sess_1", "ws", "dev")
+	seedApproval(t, d, "apr_1", "sess_1", "ws", "dev")
+	q1, err := svc.Query(ctx, env, map[string]any{"query": "approvals.pendingCount", "generation": 4})
+	if err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if q1["generation"].(int) != 4 {
+		t.Fatalf("generation must echo back: %v", q1)
+	}
+	q2, _ := svc.Query(ctx, env, map[string]any{"query": "approvals.pendingCount"})
+	if q1["result_version"] != q2["result_version"] {
+		t.Fatal("unchanged data must keep the same result version")
+	}
+	if _, err := svc.Query(ctx, env, map[string]any{"query": "no.such"}); err == nil {
+		t.Fatal("unknown query must be rejected")
+	}
+	list, err := svc.Query(ctx, env, map[string]any{"query": "approvals.pending", "args": map[string]any{"limit": float64(5)}})
+	if err != nil {
+		t.Fatalf("list query: %v", err)
+	}
+	st := list["structured"].(map[string]any)
+	if st["count"].(int) != 1 {
+		t.Fatalf("want one pending approval: %v", st)
+	}
+	rows := st["items"].([]map[string]any)
+	if rows[0]["version"].(int64) != 0 {
+		t.Fatalf("approval version must be exposed: %v", rows[0])
+	}
+}

@@ -4,12 +4,24 @@
   "title": "ACP Prod Requirements Ontology Source",
   "description": "机器契约：modeling/ontology/**.yaml 的结构定义。静态本体描述资源类、关系、不变量与接入面；过程本体描述运行时过程与状态机。生成物 modeling/dist/ontology.json 是同一内容的规范化导出。",
   "oneOf": [
-    { "$ref": "#/$defs/ClassesDocument" },
-    { "$ref": "#/$defs/RelationsDocument" },
-    { "$ref": "#/$defs/InvariantsDocument" },
-    { "$ref": "#/$defs/SurfacesDocument" },
-    { "$ref": "#/$defs/ProcessesDocument" },
-    { "$ref": "#/$defs/StateMachinesDocument" }
+    {
+      "$ref": "#/$defs/ClassesDocument"
+    },
+    {
+      "$ref": "#/$defs/RelationsDocument"
+    },
+    {
+      "$ref": "#/$defs/InvariantsDocument"
+    },
+    {
+      "$ref": "#/$defs/SurfacesDocument"
+    },
+    {
+      "$ref": "#/$defs/ProcessesDocument"
+    },
+    {
+      "$ref": "#/$defs/StateMachinesDocument"
+    }
   ],
   "$defs": {
     "FrId": {
@@ -18,305 +30,792 @@
     },
     "FrList": {
       "type": "array",
-      "items": { "$ref": "#/$defs/FrId" },
+      "items": {
+        "$ref": "#/$defs/FrId"
+      },
       "uniqueItems": true
     },
     "RequirementRefs": {
       "type": "array",
-      "items": { "$ref": "#/$defs/FrId" },
+      "items": {
+        "$ref": "#/$defs/FrId"
+      },
       "uniqueItems": true
     },
     "Attribute": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "type", "required", "description"],
+      "required": [
+        "name",
+        "type",
+        "required",
+        "description"
+      ],
       "properties": {
-        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
         "type": {
           "type": "string",
           "enum": [
-            "string", "int", "bool", "timestamp", "enum", "object",
-            "array<string>", "array<int>", "array<object>"
+            "string",
+            "int",
+            "bool",
+            "timestamp",
+            "enum",
+            "object",
+            "array<string>",
+            "array<int>",
+            "array<object>"
           ]
         },
-        "required": { "type": "boolean" },
-        "format": { "type": "string" },
-        "enum": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-        "description": { "type": "string", "minLength": 1 },
-        "sensitive": { "type": "boolean" }
+        "required": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": "string"
+        },
+        "enum": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sensitive": {
+          "type": "boolean"
+        }
       }
     },
     "Class": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "layer", "kind", "doc", "summary", "attributes", "requirements"],
+      "required": [
+        "id",
+        "name",
+        "layer",
+        "kind",
+        "doc",
+        "summary",
+        "attributes",
+        "requirements"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]+$" },
-        "name": { "type": "string", "minLength": 1 },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
         "layer": {
           "type": "string",
-          "enum": ["tenancy", "identity", "agent", "session", "automation", "delivery", "channel", "supervision", "events", "ops"]
+          "enum": [
+            "tenancy",
+            "identity",
+            "agent",
+            "session",
+            "automation",
+            "delivery",
+            "channel",
+            "supervision",
+            "events",
+            "ops"
+          ]
         },
-        "kind": { "type": "string", "enum": ["entity", "value_object", "runtime_record"] },
-        "doc": { "type": "string", "pattern": "^docs/" },
-        "summary": { "type": "string", "minLength": 1 },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "entity",
+            "value_object",
+            "runtime_record"
+          ]
+        },
+        "doc": {
+          "type": "string",
+          "pattern": "^docs/"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
         "attributes": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/Attribute" }
+          "items": {
+            "$ref": "#/$defs/Attribute"
+          }
         },
         "constraints": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": []
         },
-        "requirements": { "$ref": "#/$defs/FrList" }
+        "requirements": {
+          "$ref": "#/$defs/FrList"
+        }
       }
     },
     "ClassesDocument": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ontology_version", "document", "title", "description", "classes"],
+      "required": [
+        "ontology_version",
+        "document",
+        "title",
+        "description",
+        "classes"
+      ],
       "properties": {
-        "ontology_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-        "document": { "const": "static-classes" },
-        "title": { "type": "string" },
-        "description": { "type": "string" },
+        "ontology_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "document": {
+          "const": "static-classes"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
         "classes": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/Class" }
+          "items": {
+            "$ref": "#/$defs/Class"
+          }
         }
       }
     },
     "Relation": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "from", "to", "cardinality", "kind", "label", "description", "requirements"],
+      "required": [
+        "id",
+        "from",
+        "to",
+        "cardinality",
+        "kind",
+        "label",
+        "description",
+        "requirements"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^R-[A-Z0-9-]+$" },
-        "from": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]+$" },
-        "to": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]+$" },
-        "cardinality": { "type": "string", "enum": ["1:1", "1:N", "N:1", "N:M", "1:0..1", "0..1:N", "0..1:0..1"] },
-        "kind": { "type": "string", "enum": ["composition", "aggregation", "association", "reference"] },
-        "label": { "type": "string", "minLength": 1 },
-        "description": { "type": "string", "minLength": 1 },
-        "requirements": { "$ref": "#/$defs/FrList" }
+        "id": {
+          "type": "string",
+          "pattern": "^R-[A-Z0-9-]+$"
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]+$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]+$"
+        },
+        "cardinality": {
+          "type": "string",
+          "enum": [
+            "1:1",
+            "1:N",
+            "N:1",
+            "N:M",
+            "1:0..1",
+            "0..1:N",
+            "0..1:0..1"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "composition",
+            "aggregation",
+            "association",
+            "reference"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirements": {
+          "$ref": "#/$defs/FrList"
+        }
       }
     },
     "RelationsDocument": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ontology_version", "document", "title", "description", "relations"],
+      "required": [
+        "ontology_version",
+        "document",
+        "title",
+        "description",
+        "relations"
+      ],
       "properties": {
-        "ontology_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-        "document": { "const": "static-relations" },
-        "title": { "type": "string" },
-        "description": { "type": "string" },
+        "ontology_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "document": {
+          "const": "static-relations"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
         "relations": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/Relation" }
+          "items": {
+            "$ref": "#/$defs/Relation"
+          }
         }
       }
     },
     "Invariant": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "statement", "scope", "doc", "requirements"],
+      "required": [
+        "id",
+        "statement",
+        "scope",
+        "doc",
+        "requirements"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[KM][0-9]+$" },
-        "statement": { "type": "string", "minLength": 1 },
-        "scope": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-        "doc": { "type": "string" },
-        "requirements": { "$ref": "#/$defs/FrList" }
+        "id": {
+          "type": "string",
+          "pattern": "^[KM][0-9]+$"
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "doc": {
+          "type": "string"
+        },
+        "requirements": {
+          "$ref": "#/$defs/FrList"
+        }
       }
     },
     "InvariantsDocument": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ontology_version", "document", "title", "description", "invariants"],
+      "required": [
+        "ontology_version",
+        "document",
+        "title",
+        "description",
+        "invariants"
+      ],
       "properties": {
-        "ontology_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-        "document": { "const": "static-invariants" },
-        "title": { "type": "string" },
-        "description": { "type": "string" },
+        "ontology_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "document": {
+          "const": "static-invariants"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
         "invariants": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/Invariant" }
+          "items": {
+            "$ref": "#/$defs/Invariant"
+          }
         }
       }
     },
     "Surface": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "direction", "auth", "description", "requirements"],
+      "required": [
+        "id",
+        "name",
+        "direction",
+        "auth",
+        "description",
+        "requirements"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^S-[A-Z0-9-]+$" },
-        "name": { "type": "string", "minLength": 1 },
-        "path": { "type": "string" },
-        "direction": { "type": "string", "enum": ["inbound", "outbound", "bidirectional", "local"] },
-        "auth": { "type": "array", "items": { "type": "string" } },
-        "description": { "type": "string", "minLength": 1 },
-        "requirements": { "$ref": "#/$defs/FrList" }
+        "id": {
+          "type": "string",
+          "pattern": "^S-[A-Z0-9-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "inbound",
+            "outbound",
+            "bidirectional",
+            "local"
+          ]
+        },
+        "auth": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirements": {
+          "$ref": "#/$defs/FrList"
+        }
       }
     },
     "SurfacesDocument": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ontology_version", "document", "title", "description", "surfaces"],
+      "required": [
+        "ontology_version",
+        "document",
+        "title",
+        "description",
+        "surfaces"
+      ],
       "properties": {
-        "ontology_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-        "document": { "const": "static-surfaces" },
-        "title": { "type": "string" },
-        "description": { "type": "string" },
+        "ontology_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "document": {
+          "const": "static-surfaces"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
         "surfaces": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/Surface" }
+          "items": {
+            "$ref": "#/$defs/Surface"
+          }
         }
       }
     },
     "StepFailure": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["when", "action"],
+      "required": [
+        "when",
+        "action"
+      ],
       "properties": {
-        "when": { "type": "string", "minLength": 1 },
-        "action": { "type": "string", "minLength": 1 },
-        "emits": { "type": "array", "items": { "type": "string" } }
+        "when": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "emits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "Step": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "actor", "action"],
+      "required": [
+        "id",
+        "actor",
+        "action"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[A-Z0-9]+(\\.[A-Z0-9]+)*$" },
-        "actor": { "type": "string", "minLength": 1 },
-        "action": { "type": "string", "minLength": 1 },
-        "input": { "type": "array", "items": { "type": "string" } },
-        "emits": { "type": "array", "items": { "type": "string" } },
-        "next": { "type": "array", "items": { "type": "string" } },
-        "on_failure": { "type": "array", "items": { "$ref": "#/$defs/StepFailure" } }
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]+(\\.[A-Z0-9]+)*$"
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "emits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "on_failure": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StepFailure"
+          }
+        }
       }
     },
     "Process": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "category", "goal", "actors", "trigger", "steps", "outcomes", "state_machines", "requirements"],
+      "required": [
+        "id",
+        "name",
+        "category",
+        "goal",
+        "actors",
+        "trigger",
+        "steps",
+        "outcomes",
+        "state_machines",
+        "requirements"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^P-[A-Z0-9-]+$" },
-        "name": { "type": "string", "minLength": 1 },
-        "category": { "type": "string", "enum": ["core", "mechanism", "control", "ops"] },
-        "goal": { "type": "string", "minLength": 1 },
-        "actors": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-        "calls": { "type": "array", "items": { "type": "string", "pattern": "^P-[A-Z0-9-]+$" } },
+        "id": {
+          "type": "string",
+          "pattern": "^P-[A-Z0-9-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "core",
+            "mechanism",
+            "control",
+            "ops"
+          ]
+        },
+        "goal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "calls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^P-[A-Z0-9-]+$"
+          }
+        },
         "trigger": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "description"],
+          "required": [
+            "kind",
+            "description"
+          ],
           "properties": {
-            "kind": { "type": "string", "enum": ["api", "event", "schedule", "manual", "system", "inbound"] },
-            "description": { "type": "string", "minLength": 1 }
+            "kind": {
+              "type": "string",
+              "enum": [
+                "api",
+                "event",
+                "schedule",
+                "manual",
+                "system",
+                "inbound"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
-        "preconditions": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
         "steps": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/Step" }
+          "items": {
+            "$ref": "#/$defs/Step"
+          }
         },
         "outcomes": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["success", "failure"],
+          "required": [
+            "success",
+            "failure"
+          ],
           "properties": {
-            "success": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-            "failure": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+            "success": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "failure": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
           }
         },
-        "state_machines": { "type": "array", "items": { "type": "string" } },
-        "requirements": { "$ref": "#/$defs/FrList" }
+        "state_machines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requirements": {
+          "$ref": "#/$defs/FrList"
+        },
+        "status": {
+          "enum": [
+            "implemented",
+            "proposed"
+          ],
+          "default": "implemented",
+          "description": "proposed = 设计提案，尚未实现，允许无 FR 追溯；implemented 必须有 requirements"
+        }
       }
     },
     "ProcessesDocument": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ontology_version", "document", "title", "description", "processes"],
+      "required": [
+        "ontology_version",
+        "document",
+        "title",
+        "description",
+        "processes"
+      ],
       "properties": {
-        "ontology_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-        "document": { "const": "processes" },
-        "title": { "type": "string" },
-        "description": { "type": "string" },
+        "ontology_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "document": {
+          "const": "processes"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
         "processes": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/Process" }
+          "items": {
+            "$ref": "#/$defs/Process"
+          }
         }
       }
     },
     "State": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "description"],
+      "required": [
+        "name",
+        "description"
+      ],
       "properties": {
-        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
-        "description": { "type": "string", "minLength": 1 },
-        "terminal": { "type": "boolean" }
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "terminal": {
+          "type": "boolean"
+        }
       }
     },
     "Transition": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["from", "to", "on"],
+      "required": [
+        "from",
+        "to",
+        "on"
+      ],
       "properties": {
-        "from": { "type": "string", "minLength": 1 },
-        "to": { "type": "string", "minLength": 1 },
-        "on": { "type": "string", "minLength": 1 },
-        "guard": { "type": "string" },
-        "emits": { "type": "array", "items": { "type": "string" } },
-        "requirements": { "$ref": "#/$defs/FrList" }
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1
+        },
+        "on": {
+          "type": "string",
+          "minLength": 1
+        },
+        "guard": {
+          "type": "string"
+        },
+        "emits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requirements": {
+          "$ref": "#/$defs/FrList"
+        }
       }
     },
     "Machine": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "subject", "field", "doc", "initial", "states", "transitions", "requirements"],
+      "required": [
+        "id",
+        "name",
+        "subject",
+        "field",
+        "doc",
+        "initial",
+        "states",
+        "transitions",
+        "requirements"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^SM-[A-Z0-9-]+$" },
-        "name": { "type": "string", "minLength": 1 },
-        "subject": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]+$" },
-        "field": { "type": "string" },
-        "doc": { "type": "string" },
-        "initial": { "type": "string", "minLength": 1 },
+        "id": {
+          "type": "string",
+          "pattern": "^SM-[A-Z0-9-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]+$"
+        },
+        "field": {
+          "type": "string"
+        },
+        "doc": {
+          "type": "string"
+        },
+        "initial": {
+          "type": "string",
+          "minLength": 1
+        },
         "states": {
           "type": "array",
           "minItems": 2,
-          "items": { "$ref": "#/$defs/State" }
+          "items": {
+            "$ref": "#/$defs/State"
+          }
         },
         "transitions": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/Transition" }
+          "items": {
+            "$ref": "#/$defs/Transition"
+          }
         },
-        "requirements": { "$ref": "#/$defs/FrList" }
+        "requirements": {
+          "$ref": "#/$defs/FrList"
+        }
       }
     },
     "StateMachinesDocument": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ontology_version", "document", "title", "description", "machines"],
+      "required": [
+        "ontology_version",
+        "document",
+        "title",
+        "description",
+        "machines"
+      ],
       "properties": {
-        "ontology_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-        "document": { "const": "state-machines" },
-        "title": { "type": "string" },
-        "description": { "type": "string" },
+        "ontology_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "document": {
+          "const": "state-machines"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
         "machines": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/Machine" }
+          "items": {
+            "$ref": "#/$defs/Machine"
+          }
         }
       }
     }
