@@ -128,7 +128,13 @@ func TestGenUIHTTPFlow(t *testing.T) {
 		t.Fatalf("replay: %d %v", code, replay)
 	}
 
-	code, ticket := call(t, ts, "POST", "/v1/genui/handoff/tickets", map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 2, "host": "webui"})
+	if code, out := call(t, ts, "PUT", "/v1/genui/results/call_1", map[string]any{"structured": map[string]any{"value": 2}, "safe_text": "two"}); code != 200 {
+		t.Fatalf("put result: %d %v", code, out)
+	}
+	if code, out := call(t, ts, "GET", "/v1/genui/results/call_1", nil); code != 200 || out["result_version"].(float64) != 1 {
+		t.Fatalf("get result: %d %v", code, out)
+	}
+	code, ticket := call(t, ts, "POST", "/v1/genui/handoff/tickets", map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 1, "host": "webui"})
 	if code != 201 {
 		t.Fatalf("issue handoff: %d %v", code, ticket)
 	}

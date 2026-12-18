@@ -297,6 +297,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/genui/query", s.handleGenUIQuery)
 	s.mux.HandleFunc("POST /v1/genui/intents/confirm", s.handleGenUIIntentConfirm)
 	s.mux.HandleFunc("POST /v1/genui/intents", s.handleGenUIIntentSubmit)
+	s.mux.HandleFunc("PUT /v1/genui/results/{call_id}", s.handleGenUIResultPut)
+	s.mux.HandleFunc("GET /v1/genui/results/{call_id}", s.handleGenUIResultGet)
 	s.mux.HandleFunc("POST /v1/genui/handoff/tickets", s.handleGenUIHandoffIssue)
 	s.mux.HandleFunc("POST /v1/genui/handoff/tickets/{id}/redeem", s.handleGenUIHandoffRedeem)
 	s.mux.HandleFunc("DELETE /v1/genui/handoff/tickets/{id}", s.handleGenUIHandoffRevoke)

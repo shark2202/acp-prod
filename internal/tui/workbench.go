@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"acpprod/internal/genui"
+	"acpprod/internal/mcpapps"
 )
 
 type workbench struct {
@@ -737,9 +738,98 @@ func (w *workbench) Projection() []genui.RegisteredIntent {
 	return genui.ProjectIntents(scope, w.plan, w.snaps, w.caps, w.reg)
 }
 
+// runResult renders one MCP Apps result envelope at the highest level the
+// terminal supports (L3 adapter, else L1 structured/text/unavailable).
+func runResult(ctx context.Context, r Runner, out io.Writer, opts Options) error {
+	raw, err := runCLI(ctx, r, "genui", "result", "get", "--id", opts.Result, "--output", "json")
+	if err != nil {
+		return err
+	}
+	var env struct {
+		CallID        string         `json:"call_id"`
+		ResultVersion int64          `json:"result_version"`
+		Structured    map[string]any `json:"structured"`
+		SafeText      string         `json:"safe_text"`
+		AppRef        *genui.AppRef  `json:"app_ref"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return fmt.Errorf("decode result: %w", err)
+	}
+	res := genui.Result{CallID: env.CallID, ResultVersion: env.ResultVersion, Structured: env.Structured, SafeText: env.SafeText, AppRef: env.AppRef}
+	isTTY := opts.ForceInteractive || isCharDevice(os.Stdin)
+	caps := DetectCaps(opts, isTTY)
+	view := mcpapps.Resolve(res, mcpapps.NewRegistry(), caps)
+	width := caps.Width
+	if width <= 0 {
+		width = 80
+	}
+	lines := []string{fmt.Sprintf("MCP Apps 结果 %s v%d · %s/%s", Sanitize(view.CallID), view.ResultVersion, view.Level, view.Mode)}
+	switch view.Mode {
+	case "adapter":
+		for _, c := range view.Components {
+			switch c.Kind {
+			case "text":
+				for _, ln := range c.Lines {
+					lines = append(lines, wrapText(Sanitize(ln), width)...)
+				}
+			case "metric":
+				text := Sanitize(c.Label) + ": " + Sanitize(c.Value)
+				if c.Unit != "" {
+					text += " " + Sanitize(c.Unit)
+				}
+				lines = append(lines, wrapText(text, width)...)
+			default:
+				for _, it := range c.Items {
+					lines = append(lines, wrapText(Sanitize(fmt.Sprint(it)), width)...)
+				}
+			}
+		}
+	case "structured":
+		for _, ln := range mcpapps.StructuredLines(view.Structured) {
+			lines = append(lines, wrapText(Sanitize(ln), width)...)
+		}
+	case "text":
+		for _, ln := range strings.Split(Sanitize(view.Text), "\n") {
+			lines = append(lines, wrapText(ln, width)...)
+		}
+	default:
+		lines = append(lines, wrapText(Sanitize(view.Message), width)...)
+	}
+	if view.HandoffAvailable {
+		sid := opts.ResultSession
+		if sid == "" {
+			sid = "<session>"
+		}
+		host := opts.TrustedBridge
+		if host == "" {
+			host = "webui"
+		}
+		lines = append(lines, "显式交接（不会自动打开浏览器，也不会重调工具或隐式审批）:")
+		lines = append(lines, fmt.Sprintf("  acp genui handoff issue --data '{\"session_id\":\"%s\",\"call_id\":\"%s\",\"result_version\":%d,\"host\":\"%s\"}'",
+			Sanitize(sid), Sanitize(view.CallID), view.ResultVersion, Sanitize(host)))
+	}
+	fmt.Fprintln(out, strings.Join(lines, "\n"))
+	return nil
+}
+
+func runCLI(ctx context.Context, r Runner, args ...string) ([]byte, error) {
+	var out, errb bytes.Buffer
+	code, err := r.Run(ctx, args, strings.NewReader(""), &out, &errb)
+	if err != nil {
+		return nil, err
+	}
+	if code != 0 {
+		return nil, fmt.Errorf("%s: exit %d: %s", strings.Join(args, " "), code, strings.TrimSpace(errb.String()))
+	}
+	return out.Bytes(), nil
+}
+
 // Run renders the definition-driven workbench. It returns nil when the user
 // quits with q/ctrl-c.
 func Run(ctx context.Context, r Runner, in io.Reader, out io.Writer, opts Options) error {
+	if opts.Result != "" {
+		return runResult(ctx, r, out, opts)
+	}
 	wb := newWorkbench(r, in, opts)
 	if err := wb.loadPlan(ctx); err != nil {
 		return err

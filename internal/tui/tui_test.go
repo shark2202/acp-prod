@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"acpprod/internal/genui"
+	"acpprod/internal/mcpapps"
 )
 
 type wbRunner struct {
@@ -350,5 +351,89 @@ func TestChatLoopSendsEachLineUntilBlank(t *testing.T) {
 	}
 	if len(c.sent) != 2 || c.sent[0] != "first" || c.sent[1] != "second" {
 		t.Fatalf("want two messages, got %v", c.sent)
+	}
+}
+
+type resultRunner struct {
+	payload map[string]any
+	calls   [][]string
+}
+
+func (r *resultRunner) Run(_ context.Context, args []string, _ io.Reader, stdout, _ io.Writer) (int, error) {
+	r.calls = append(r.calls, append([]string(nil), args...))
+	raw, _ := json.Marshal(r.payload)
+	_, _ = stdout.Write(raw)
+	return 0, nil
+}
+
+func TestResultModeL1AndUnavailable(t *testing.T) {
+	r := &resultRunner{payload: map[string]any{"call_id": "call_1", "result_version": 3, "structured": map[string]any{"value": float64(2), "unit": "条"}}}
+	var out bytes.Buffer
+	if err := Run(context.Background(), r, strings.NewReader(""), &out, Options{Result: "call_1", Color: "never", Width: 80}); err != nil {
+		t.Fatalf("result: %v", err)
+	}
+	got := out.String()
+	if !strings.Contains(got, "L1/structured") || !strings.Contains(got, "value: 2") {
+		t.Fatalf("L1 structured view missing:\n%s", got)
+	}
+	r2 := &resultRunner{payload: map[string]any{"call_id": "call_1", "result_version": 1, "app_ref": map[string]any{"app_id": "x.y", "version": "1"}}}
+	var out2 bytes.Buffer
+	if err := Run(context.Background(), r2, strings.NewReader(""), &out2, Options{Result: "call_1", Color: "never", Width: 80}); err != nil {
+		t.Fatalf("result2: %v", err)
+	}
+	got2 := out2.String()
+	if !strings.Contains(got2, "无法显示") || strings.Contains(got2, "handoff issue") {
+		t.Fatalf("app-only without bridge must be explicit L1:\n%s", got2)
+	}
+	var out3 bytes.Buffer
+	if err := Run(context.Background(), r2, strings.NewReader(""), &out3, Options{Result: "call_1", Color: "never", Width: 80, TrustedBridge: "webui", ResultSession: "sess_1"}); err != nil {
+		t.Fatalf("result3: %v", err)
+	}
+	got3 := out3.String()
+	if !strings.Contains(got3, "acp genui handoff issue") || !strings.Contains(got3, `"host":"webui"`) || !strings.Contains(got3, `"session_id":"sess_1"`) {
+		t.Fatalf("explicit bridge must print the handoff command only:\n%s", got3)
+	}
+	if strings.Contains(strings.Join([]string{got3}, ""), "open ") {
+		t.Fatal("must never auto-open a browser")
+	}
+}
+
+func TestResultModeL3AdapterAndSafeText(t *testing.T) {
+	sig := "bad"
+	r := &resultRunner{payload: map[string]any{
+		"call_id": "call_2", "result_version": 1,
+		"structured": map[string]any{"title": "Incident", "unit": "次", "items": []any{map[string]any{"label": "errors", "value": float64(7)}}},
+		"app_ref":    map[string]any{"app_id": "acme.incident", "version": "2", "signature": sig},
+	}}
+	var out bytes.Buffer
+	if err := Run(context.Background(), r, strings.NewReader(""), &out, Options{Result: "call_2", Color: "never", Width: 100}); err != nil {
+		t.Fatalf("result: %v", err)
+	}
+	if !strings.Contains(out.String(), "L1/structured") {
+		t.Fatalf("bad signature must fall back to L1:\n%s", out.String())
+	}
+	good := &resultRunner{payload: map[string]any{
+		"call_id": "call_2", "result_version": 1,
+		"structured": map[string]any{"title": "Incident", "unit": "次", "items": []any{map[string]any{"label": "errors", "value": float64(7)}}},
+		"app_ref":    map[string]any{"app_id": mcpapps.IncidentAppID, "version": mcpapps.IncidentAppVersion, "signature": mcpapps.ExpectedIncidentSignature()},
+	}}
+	var outGood bytes.Buffer
+	if err := Run(context.Background(), good, strings.NewReader(""), &outGood, Options{Result: "call_2", Color: "never", Width: 100}); err != nil {
+		t.Fatalf("good result: %v", err)
+	}
+	if !strings.Contains(outGood.String(), "L3/adapter") || !strings.Contains(outGood.String(), "errors: 7 次") {
+		t.Fatalf("registered adapter must map to terminal components:\n%s", outGood.String())
+	}
+	textRunner := &resultRunner{payload: map[string]any{"call_id": "call_3", "result_version": 1, "safe_text": "ok\x1b[2J\u202e"}}
+	var outText bytes.Buffer
+	if err := Run(context.Background(), textRunner, strings.NewReader(""), &outText, Options{Result: "call_3", Color: "never", Width: 100}); err != nil {
+		t.Fatalf("text result: %v", err)
+	}
+	got := outText.String()
+	if strings.ContainsRune(got, 0x1b) || strings.ContainsRune(got, 0x202e) {
+		t.Fatalf("result text must be escaped:\n%q", got)
+	}
+	if !strings.Contains(got, `\x1b[2J`) {
+		t.Fatalf("visible escape missing:\n%s", got)
 	}
 }

@@ -289,17 +289,20 @@ func TestHandoffTicketLifecycle(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	clock := func() time.Time { return now }
-	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"sessions:read": true}}, Now: clock})
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"sessions:read": true, "genui:write": true}}, Now: clock})
 	seedSession(t, d, "sess_1", "ws", "dev")
 	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev"}
+	if _, err := svc.PutResult(ctx, p, "call_1", map[string]any{"structured": map[string]any{"value": 3}, "safe_text": "three"}); err != nil {
+		t.Fatalf("put result: %v", err)
+	}
 	issue := func() string {
-		out, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 3, "host": "webui"})
+		out, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 1, "host": "webui"})
 		if err != nil {
 			t.Fatalf("issue: %v", err)
 		}
 		return out["ticket_id"].(string)
 	}
-	if _, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 3, "host": "evil"}); err == nil {
+	if _, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 1, "host": "evil"}); err == nil {
 		t.Fatal("untrusted host must be rejected")
 	}
 	id := issue()
@@ -308,6 +311,18 @@ func TestHandoffTicketLifecycle(t *testing.T) {
 		t.Fatalf("redeem: %v", err)
 	}
 	if got["read_only"] != true || got["implicit_approval"] != false || got["tool_reinvoked"] != false {
+		t.Fatalf("redeem must only mount the original result: %v", got)
+	}
+	if got["result"] == nil {
+		t.Fatalf("redeem must re-read the authorized result: %v", got)
+	}
+	if _, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_1", "result_version": 9, "host": "webui"}); err == nil {
+		t.Fatal("stale result version must be rejected")
+	}
+	if _, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_missing", "result_version": 1, "host": "webui"}); err == nil {
+		t.Fatal("unregistered result must be rejected")
+	}
+	if false {
 		t.Fatalf("redeem must only mount the original result: %v", got)
 	}
 	if _, err := svc.RedeemHandoff(ctx, p, id, nil); err == nil {

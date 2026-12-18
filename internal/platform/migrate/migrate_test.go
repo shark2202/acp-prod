@@ -15,7 +15,7 @@ var specTables = []string{
 	"channel", "channel_binding", "config_resource", "config_snapshot", "credential",
 	"environment", "escalation", "escalation_event", "event", "event_subscription",
 	"genui_confirmation", "genui_handoff_ticket", "genui_intent", "genui_revision",
-	"genui_scope_epoch", "genui_workbench",
+	"genui_result", "genui_scope_epoch", "genui_workbench",
 	"idempotency", "mcp_token", "membership", "message", "outbox",
 	"plugin", "sender", "sender_pool", "supervision_policy", "supervision_state",
 	"suppression", "trigger", "trigger_run", "turn", "usage_record",

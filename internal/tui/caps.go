@@ -54,7 +54,7 @@ func DetectCaps(opts Options, isTTY bool) genui.Caps {
 		Interactive:    interactive,
 		Color:          color,
 		Unicode:        unicodeOK,
-		TrustedBridge:  false,
+		TrustedBridge:  opts.TrustedBridge != "",
 	}
 	if interactive {
 		caps.AvailableCommands = []string{"approval.decide"}

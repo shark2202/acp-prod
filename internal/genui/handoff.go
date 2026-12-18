@@ -100,11 +100,24 @@ func (s *Service) IssueHandoff(ctx context.Context, p ports.Principal, body map[
 	if ttl > handoffMaxTTL {
 		ttl = handoffMaxTTL
 	}
+	storedVersion, found, err := s.lookupResultVersion(ctx, p.WorkspaceID, p.EnvironmentID, callID)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, &ports.Error{Code: "not_found", Message: "result " + callID + " is not registered", HTTPStatus: 404}
+	}
+	if resultVersion == 0 {
+		resultVersion = storedVersion
+	}
+	if resultVersion != storedVersion {
+		return nil, &ports.Error{Code: "precondition_failed", Message: fmt.Sprintf("result %s is at version %d, not %d", callID, storedVersion, resultVersion), HTTPStatus: 412}
+	}
 	now := s.now()
 	expires := now.Add(ttl)
 	id := newID("ht_")
 	var epoch int64
-	err := s.db.Do(ctx, func(tx *sql.Tx) error {
+	err = s.db.Do(ctx, func(tx *sql.Tx) error {
 		var err error
 		epoch, err = s.currentEpoch(ctx, tx, p.WorkspaceID, p.EnvironmentID, PrincipalKey(p), sessionID)
 		if err != nil {
@@ -221,6 +234,10 @@ func (s *Service) RedeemHandoff(ctx context.Context, p ports.Principal, ticketID
 		if n, _ := res.RowsAffected(); n != 1 {
 			return &ports.Error{Code: "precondition_failed", Message: "ticket was already consumed", HTTPStatus: 412}
 		}
+		result, rerr := s.readResultTx(ctx, tx, p.WorkspaceID, p.EnvironmentID, t.CallID)
+		if rerr != nil {
+			return rerr
+		}
 		out = map[string]any{
 			"ticket_id":      t.ID,
 			"session_id":     t.SessionID,
@@ -233,6 +250,7 @@ func (s *Service) RedeemHandoff(ctx context.Context, p ports.Principal, ticketID
 				"call_id":        t.CallID,
 				"result_version": t.ResultVersion,
 			},
+			"result":            result,
 			"read_only":         true,
 			"implicit_approval": false,
 			"tool_reinvoked":    false,

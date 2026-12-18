@@ -19,6 +19,8 @@ type GenUIAdmin interface {
 	Query(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
 	ConfirmIntent(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
 	SubmitIntent(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
+	PutResult(ctx context.Context, p ports.Principal, callID string, body map[string]any) (map[string]any, error)
+	GetResult(ctx context.Context, env ports.EnvScope, callID string) (map[string]any, error)
 	IssueHandoff(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
 	RedeemHandoff(ctx context.Context, p ports.Principal, ticketID string, body map[string]any) (map[string]any, error)
 	RevokeHandoff(ctx context.Context, p ports.Principal, ticketID string) (map[string]any, error)
@@ -263,6 +265,44 @@ func (s *Server) handleGenUIEpochSwitch(w http.ResponseWriter, r *http.Request) 
 	}
 	sid, _ := body["session_id"].(string)
 	out, err := s.deps.GenUI.SwitchEpoch(r.Context(), p, strings.TrimSpace(sid))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIResultPut(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	callID := r.PathValue("call_id")
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_result", callID)
+	if !ok {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.GenUI.PutResult(r.Context(), p, callID, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIResultGet(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	p, ok := s.genuiAuth(w, r, "genui:read", "genui_result", r.PathValue("call_id"))
+	if !ok {
+		return
+	}
+	out, err := s.deps.GenUI.GetResult(r.Context(), envScope(p), r.PathValue("call_id"))
 	if err != nil {
 		writeProblem(w, r, err)
 		return

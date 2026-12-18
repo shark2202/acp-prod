@@ -38,6 +38,9 @@ type Options struct {
 	Project          bool          // print the shared intent projection and exit
 	ScopeKey         string        // scope key used for intent ids (default "client")
 	Page             string        // initial page id override (default definition home)
+	Result           string        // render one MCP Apps result by call id and exit
+	ResultSession    string        // session id used for the explicit handoff hint
+	TrustedBridge    string        // configured trusted browser host (empty = L1 only)
 }
 
 // Chat sends one turn to a resident session and follows it to a terminal state,

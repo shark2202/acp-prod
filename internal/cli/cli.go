@@ -655,6 +655,24 @@ func (c *Runner) Run(ctx context.Context, argv []string, stdin io.Reader, stdout
 		}
 	case "genui epoch":
 		return c.writeBody(ctx, g, p, http.MethodPost, "/v1/genui/epoch/switch", stdout, stderr)
+	case "genui result":
+		verb := ""
+		if len(p.pos) > 2 {
+			verb = p.pos[2]
+		}
+		switch verb {
+		case "put":
+			id := p.flags["id"]
+			if id == "" {
+				return usageErr(stderr, "usage: genui result put --id <call_id> --file <result.json>")
+			}
+			return c.writeBodyByFlag(ctx, g, p, "id", "/v1/genui/results/", http.MethodPut, stdout, stderr)
+		case "get":
+			return c.getByFlag(ctx, g, p, "id", "/v1/genui/results/", "", stdout, stderr)
+		default:
+			_, _ = io.WriteString(stderr, "usage: genui result <put|get> --id <call_id> [--file <result.json>]\n")
+			return ExitUsage, nil
+		}
 
 	// --- local db maintenance (CLI6) ------------------------------------------
 	case "db backup":
