@@ -229,16 +229,19 @@ func (s *Service) RedeemHandoff(ctx context.Context, p ports.Principal, ticketID
 		if t.IssuedFor != current || t.Epoch != current {
 			return &ports.Error{Code: "precondition_failed", Message: fmt.Sprintf("ticket epoch %d is stale (current %d)", t.IssuedFor, current), HTTPStatus: 412}
 		}
+		result, rerr := s.readResultTx(ctx, tx, p.WorkspaceID, p.EnvironmentID, t.CallID)
+		if rerr != nil {
+			return rerr
+		}
+		if cur, _ := asInt(result["result_version"]); cur != t.ResultVersion {
+			return &ports.Error{Code: "precondition_failed", Message: fmt.Sprintf("result version changed: ticket is bound to v%d, current v%d", t.ResultVersion, cur), HTTPStatus: 412}
+		}
 		res, err := tx.ExecContext(ctx, `UPDATE genui_handoff_ticket SET uses=1 WHERE id=? AND uses=0 AND revoked=0`, ticketID)
 		if err != nil {
 			return err
 		}
 		if n, _ := res.RowsAffected(); n != 1 {
 			return &ports.Error{Code: "precondition_failed", Message: "ticket was already consumed", HTTPStatus: 412}
-		}
-		result, rerr := s.readResultTx(ctx, tx, p.WorkspaceID, p.EnvironmentID, t.CallID)
-		if rerr != nil {
-			return rerr
 		}
 		out = map[string]any{
 			"ticket_id":      t.ID,

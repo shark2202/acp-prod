@@ -496,3 +496,41 @@ func TestPersistenceAcrossReopen(t *testing.T) {
 		t.Fatalf("want genui audit rows (publish/intent/approval/handoff), got %d", audits)
 	}
 }
+
+func TestHandoffTicketRejectsResultVersionChange(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"sessions:read": true, "genui:write": true}}})
+	seedSession(t, d, "sess_1", "ws", "dev")
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev"}
+	if _, err := svc.PutResult(ctx, p, "call_v", map[string]any{"structured": map[string]any{"value": 1}}); err != nil {
+		t.Fatalf("put v1: %v", err)
+	}
+	issued, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_v", "result_version": 1, "host": "webui"})
+	if err != nil {
+		t.Fatalf("issue: %v", err)
+	}
+	tid := issued["ticket_id"].(string)
+	// The result advances to v2: the v1 ticket must stop matching.
+	if _, err := svc.PutResult(ctx, p, "call_v", map[string]any{"result_version": 2, "structured": map[string]any{"value": 2}}); err != nil {
+		t.Fatalf("put v2: %v", err)
+	}
+	if _, err := svc.RedeemHandoff(ctx, p, tid, map[string]any{"host": "webui"}); err == nil {
+		t.Fatal("ticket bound to v1 must be rejected after the result advances to v2")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "precondition_failed" {
+		t.Fatalf("want precondition_failed, got %v", err)
+	}
+	// A ticket issued for the current version still redeems and returns v2.
+	issued2, err := svc.IssueHandoff(ctx, p, map[string]any{"session_id": "sess_1", "call_id": "call_v", "result_version": 2, "host": "webui"})
+	if err != nil {
+		t.Fatalf("issue v2: %v", err)
+	}
+	got, err := svc.RedeemHandoff(ctx, p, issued2["ticket_id"].(string), map[string]any{"host": "webui"})
+	if err != nil {
+		t.Fatalf("redeem v2: %v", err)
+	}
+	res := got["result"].(map[string]any)
+	if res["result_version"].(int64) != 2 {
+		t.Fatalf("want v2 result, got %v", res)
+	}
+}

@@ -19,6 +19,14 @@ func DetectCaps(opts Options, isTTY bool) genui.Caps {
 			}
 		}
 	}
+	if width <= 0 && isTTY {
+		for _, f := range []*os.File{os.Stdin, os.Stdout} {
+			if w, ok := ttyWidth(f); ok && w > 0 {
+				width = w
+				break
+			}
+		}
+	}
 	if width <= 0 {
 		if isTTY {
 			width = 100

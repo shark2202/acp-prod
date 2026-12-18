@@ -173,6 +173,9 @@ func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.Appro
 		status = "approved"
 	}
 	if d.ExpectedVersion != nil && *d.ExpectedVersion != appr.Version {
+		s.auditDecision(ctx, appr, "approval.decide", "rejected", map[string]any{
+			"decision": status, "by": d.By, "expected_version": *d.ExpectedVersion, "current_status": appr.Status, "current_version": appr.Version,
+		})
 		return &ports.Error{Code: "precondition_failed", Message: fmt.Sprintf("stale_version: approval is at version %d", appr.Version), HTTPStatus: 412}
 	}
 	key := d.Key
@@ -192,6 +195,9 @@ func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.Appro
 	}
 	affected, _ := res.RowsAffected()
 	if affected == 0 {
+		s.auditDecision(ctx, appr, "approval.decide", "rejected", map[string]any{
+			"decision": status, "by": d.By, "decision_key": key, "current_status": appr.Status, "current_version": appr.Version,
+		})
 		// Idempotent: repeating the same decision on an already-decided row is a
 		// no-op; a conflicting decision is a precondition failure. A remember
 		// retry on the same decision still converges on the rule.
@@ -203,6 +209,11 @@ func (s *Service) Decide(ctx context.Context, id ports.ApprovalID, d ports.Appro
 		}
 		return &ports.Error{Code: "precondition_failed", Message: fmt.Sprintf("approval is %s (version %d)", appr.Status, appr.Version), HTTPStatus: 412}
 	}
+	detail := map[string]any{"decision": status, "by": d.By, "decision_key": key}
+	if d.ExpectedVersion != nil {
+		detail["expected_version"] = *d.ExpectedVersion
+	}
+	s.auditDecision(ctx, appr, "approval.decide", status, detail)
 	s.emit(ctx, []ports.Event{{
 		WorkspaceID: appr.WorkspaceID, EnvironmentID: appr.EnvironmentID, SessionID: appr.SessionID, TurnID: appr.TurnID,
 		Type: "approval.decided",
@@ -661,4 +672,21 @@ func nullable(s string) any {
 		return nil
 	}
 	return s
+}
+
+// auditDecision appends a decision audit row carrying the actual outcome
+// (approved/denied/rejected), the decision key and the expected version so
+// approvals can be reconciled from the audit log alone.
+func (s *Service) auditDecision(ctx context.Context, appr *approvalRow, action, result string, detail map[string]any) {
+	if s.db == nil || appr == nil {
+		return
+	}
+	raw, _ := json.Marshal(detail)
+	var idb [8]byte
+	_, _ = rand.Read(idb[:])
+	_, _ = s.db.ExecContext(ctx, `
+		INSERT INTO audit_log (id, workspace_id, environment_id, surface, actor, action, resource, result, detail, created_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		"aud_"+hex.EncodeToString(idb[:]), appr.WorkspaceID, appr.EnvironmentID, "approval",
+		fmt.Sprint(detail["by"]), action, appr.ID, result, string(raw), nowRFC(s.opt.Now()))
 }

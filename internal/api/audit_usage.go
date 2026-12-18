@@ -73,7 +73,7 @@ func auditSurface(r *http.Request) string {
 // recordAudit appends one audit row for a successful state-changing request. It
 // is best-effort and bounded: a failed append never affects the response.
 func (s *Server) recordAudit(r *http.Request, p ports.Principal, status int) {
-	if s.deps.Audit == nil || status < 200 || status >= 300 {
+	if s.deps.Audit == nil || status < 200 {
 		return
 	}
 	if !strings.HasPrefix(r.URL.Path, "/v1/") {

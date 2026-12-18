@@ -22,7 +22,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   const connected = useAuthStore((state) => state.connected);
   const location = useLocation();
   if (!connected) {
-    return <Navigate to="/connect" replace state={{ next: location.pathname }} />;
+    return <Navigate to="/connect" replace state={{ next: location.pathname + location.search }} />;
   }
   return <>{children}</>;
 }

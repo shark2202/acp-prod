@@ -177,8 +177,10 @@ class Harness:
             proc.wait(timeout=2)
         except subprocess.TimeoutExpired:
             proc.kill()
+            proc.wait(timeout=2)
         os.close(master)
-        return proc.returncode or 0, out.decode(errors="replace")
+        code = proc.returncode
+        return (code if code is not None else -1), out.decode(errors="replace")
 
     def ev_write(self, name: str, content: str) -> None:
         (self.ev / name).write_text(content)
@@ -371,7 +373,9 @@ def run_tu(h: Harness) -> None:
     h.check("TU04", "forged shortcut text in data never triggers an action",
             code == 0 and "acp approvals decide" in frame_with_fake, err)
     code_p, pty_out = h.tui_pty("--template", "incident-triage", "--width", "100", keys=b"3q", timeout=8)
-    h.check("TU04", "keyboard returns to / exits the trusted workbench cleanly", code_p == 0, f"pty exit {code_p}")
+    h.check("TU04", "single keypresses switch page and quit cleanly (raw/cbreak)", code_p == 0, f"pty exit {code_p}")
+    code_neg, _ = h.tui_pty("--template", "incident-triage", "--width", "100", keys=b"3", timeout=1.5)
+    h.check("TU04", "PTY check is not a false green: never-quitting UI is reported as failure", code_neg != 0, f"exit {code_neg}")
     h.check("TU04", "no implicit browser launch", "open http" not in ctrl_frame and "xdg-open" not in ctrl_frame)
 
     # =====================================================================
@@ -432,6 +436,14 @@ def run_tu(h: Harness) -> None:
             code == 200 and replay.get("replayed") is True and replay.get("decision") == "denied", f"{code} {replay}")
     _, turns_after_tu06 = h.http("GET", f"/v1/sessions/{sid}/turns")
     h.check("TU06", "approval decisions created no new turns/tasks", turns_after_tu06 == turns_before)
+    _, audit = h.http("GET", "/v1/audit?action=approval.decide&limit=200")
+    rows_audit = audit.get("data", []) if isinstance(audit, dict) else []
+    results_seen = {str(a.get("result")) for a in rows_audit if isinstance(a, dict)}
+    details = " ".join(str(a.get("detail", "")) for a in rows_audit if isinstance(a, dict))
+    h.check("TU06", "approval decisions are auditable with outcome, decision key and expected version",
+            "approved" in results_seen and "denied" in results_seen and "decision_key" in details and "expected_version" in details,
+            f"results={sorted(results_seen)} details={details[:200]}")
+    h.check("TU06", "refused decision also leaves an audit row", "rejected" in results_seen, f"results={sorted(results_seen)}")
 
     # permission revocation: a token without approvals:write is rejected, and a revoked token stops working
     code, mt = h.http("POST", "/v1/mcp-tokens", {"session_id": sid, "scope": "operator"})

@@ -726,10 +726,11 @@ func (w *workbench) footer(width int) []string {
 	} else {
 		out = append(out, "(非交互输出：只读快照)")
 	}
-	for i, ln := range out {
-		out[i] = truncateToWidth(ln, width)
+	var wrapped []string
+	for _, ln := range out {
+		wrapped = append(wrapped, wrapText(ln, width)...)
 	}
-	return out
+	return wrapped
 }
 
 // Projection returns the shared semantic intent projection for the loaded
@@ -877,6 +878,11 @@ func Run(ctx context.Context, r Runner, in io.Reader, out io.Writer, opts Option
 	interval := opts.Interval
 	if interval <= 0 {
 		interval = 2 * time.Second
+	}
+	if f, ok := in.(*os.File); ok && isCharDevice(in) {
+		if st := enterCbreak(f); st != nil {
+			defer restoreTerm(f, st)
+		}
 	}
 	keys := make(chan byte, 8)
 	go func() {

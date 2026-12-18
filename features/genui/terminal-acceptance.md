@@ -1,16 +1,19 @@
 # 终端 GenUI 真机验收（TU01–TU08）
 
-[终端需求](terminal.md) · [跨端证明](terminal-proof.md) · 验收脚本 [acceptance/run_tu.py](acceptance/run_tu.py)
+[终端需求](terminal.md) · [跨端证明](terminal-proof.md) · [用户与接入指南](user-guide.md) · 验收脚本 [acceptance/run_tu.py](acceptance/run_tu.py)、[acceptance/run_crossend.py](acceptance/run_crossend.py)
 
 本文件记录 TU01–TU08 的实际验收结果。脚本从当前检出构建真实二进制（`acp-prod`、`acp`、`acp-tui`、`fake-agent`），在干净数据目录启动独立服务，经真实 HTTP `/v1`、真实 CLI 与真实 TUI（含 PTY 交互路径）取证，不依赖静态检查。
 
 ## 复跑
 
 ```bash
-python3 features/genui/acceptance/run_tu.py --repo .
+python3 features/genui/acceptance/run_tu.py --repo .        # TU01–TU08（真实 acp-prod / acp / acp-tui + PTY）
+python3 features/genui/acceptance/run_crossend.py --repo .  # 真实浏览器（Playwright/Chrome）↔ TUI/CLI 跨端 + 重启持久化 + 多租户 + 审计 + 适配器配置
+python3 scripts/check_traceability.py --self-test           # 追踪门禁自检（4 条反例必红）
 ```
 
-- 通过条件：全部检查 PASS，退出码 0。最近一次：**54/54 PASS**。
+- 通过条件：全部检查 PASS，退出码 0。最近一次（本分支）：`run_tu.py` **57/57 PASS**；`run_crossend.py` **22/22 PASS**（浏览器场景 23/23）。
+- `run_tu.py` 的 PTY 检查已修正假绿：`proc.kill()` 后等待回收，`returncode` 为 None/负值判失败；并附一条“永不退出必失败”的负对照。
 - 证据目录：`.verify/acp-prod/<UTC-ts>/`（`cmd.txt`、各 TU 帧与响应、`summary.json`、`server.log`）。
 - 提交前三件套：`make a0`、`make genui-proof`、`make docs-check`。
 
@@ -43,3 +46,33 @@ python3 features/genui/acceptance/run_tu.py --repo .
 - **L2 浏览器侧兑换 UI** 未在本分支；服务端原子校验/消费与各类拒绝已真机验证。
 - **L3 适配器**仅内置 `acme.incident@2` 示例；注册表按 `(app_id, version, signature)` 匹配。
 - 未测量真实模型调用计数；已验证的只读路径（模板、查询、渲染、重排、重连、投影）不产生任何写入，服务端亦无模型依赖。
+
+## 阶段二补充（WebUI ↔ TUI 跨端，真机取证）
+
+`run_crossend.py` 构建真实 Go 二进制与 `webui/dist`，启动多租户 `acp-prod`，经同源反向代理驱动真实 Chrome（Playwright）：
+
+| 项 | 判据 | 实测 |
+| --- | --- | --- |
+| G01 | 同一构建包内切换模板，首页/导航/分区/主题/动作同时改变 | PASS：`sessions-approvals` ↔ `incident-triage`，DOM 断言 + 截图 `g01-*.png` |
+| TU02 | 真实浏览器与真实 `acp-tui` 对同一份定义+快照投影出相同意图 | PASS：浏览器 `data-projection` 与 `acp-tui --project`（PTY）逐项相等（operation/resource_id/expected_version/canonical_args） |
+| TU06 | 浏览器经可信动作条批准 vs 终端 CLI/网关拒绝，两种顺序、不同键、重放 | PASS：确认框显示真实资源/参数/期望版本；先批后拒 exit 5；先拒后批 412 并在界面呈现；权威状态 version=1 唯一决定；同意图重放 `replayed=true` |
+| TU07 | 浏览器侧一次性票据兑换与拒绝路径 | PASS：加载不自动兑换；显式点击挂载原结果（只读/无隐式审批/无重调工具）；重复/取消/过期均显示拒绝原因；不产生新任务或审批 |
+| G03/G07 | 移动端重排只读、无横向溢出、键盘可达可信控件 | PASS：390px 重排 0 业务写入；溢出 0px；可信控件可聚焦 |
+| G04 | 重复提交不二次生效 | PASS：同意图重放返回原回执，审批版本保持 1 |
+| G05 | 刷新恢复结构并重新取数 | PASS：重载后主题/首页一致且 `genui query` 计数增加 |
+| G06 | 租户 B 看不到租户 A 的审批/意图 | PASS：浏览器切换 token 后投影为空且无租户 A 行 |
+| 持久化 | 服务重启后工作台修订、意图回执、审批决定、票据状态保留 | PASS：修订 1 与陈旧 base 409、回执 `replayed=true`、审批 approved/denied v1、已用票据仍 412、未用票据仍可兑换 |
+| 审计 | 动作与审批（含拒绝）留审计且可按租户对账 | PASS：`genui.intent.submit`、`approval.decide`（approved/denied/rejected，含 decision_key 与 expected_version）、`genui.handoff.issue/redeem`；租户 B 审计看不到租户 A 行 |
+| A3-3 | 第三方适配器不重编译即可注册，签名不符退 L1，不执行脚本 | PASS：`--adapters` 与 `ACP_PROD_GENUI_ADAPTERS` 均生效；错签名退 L1；`<script>` 不出现 |
+| TU07 版本绑定 | 结果升版后旧票据拒绝 | PASS（Go 测试 `TestHandoffTicketRejectsResultVersionChange` + 真机兑换校验） |
+
+独立验收（阶段一）提出的 8 项修复落在本分支：PTY 假绿、TUI raw/cbreak 单键与退出恢复、真实终端宽度与页脚命令折行、审批审计内容（决定/decision_key/expected_version）、拒绝留审计、票据版本校验、用户向文档 [user-guide.md](user-guide.md)、移除已提交的 `acp-tui` 并 gitignore。
+
+### 仍为边界/未覆盖（诚实标注）
+
+- **G02 并发编辑**：服务端版本 CAS 已测（陈旧 base 409）；WebUI 侧冲突差异预览与并发编辑流程未做界面级测试。
+- **G08 效率/质量/成本**：未做固定任务集对比与成本测量，仅验证只读路径无模型调用与无业务写入；不得据此宣称 T08 通过。
+- **G09 团队模板**：未实现（模板导出/跨账户重绑定）。
+- **G10 MCP Apps 隔离宿主**：WebUI 侧未嵌入第三方 HTML 沙箱宿主；L1/L3 终端侧与 L2 显式交接已实现。
+- **设计文件状态**：`features/genui/*.md` 仍保留“状态为设计提案”措辞（设计方 codex 负责定稿标注）；本分支只补了「权威需求来源」头与机检脚本。
+- 独立验收结论以验收方/owner 为准；本文件是实施方证据，不是验收结论。
