@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -169,18 +170,18 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 		where += ` AND u.day <= ?`
 		args = append(args, q.To.UTC().Format("2006-01-02"))
 	}
-	sql := `SELECT ` + keyExpr + ` AS k,
+	stmt := `SELECT ` + keyExpr + ` AS k,
 	               SUM(u.turns), SUM(u.input_tokens), SUM(u.output_tokens),
 	               SUM(u.active_minutes), SUM(u.cost_usd),
 	               SUM(u.cached_input_tokens), MAX(u.tokens_reported),
-	               MAX(u.context_reported), COALESCE(MAX(u.context_tokens), 0), COALESCE(MAX(u.context_used), 0),
+	               MAX(u.context_reported), MAX(u.context_tokens), MAX(u.context_used),
 	               COALESCE(MAX(u.model), ''), COALESCE(MAX(u.provider), '')
 	          FROM ` + from + where +
 		` GROUP BY ` + groupExpr + ` ORDER BY k DESC LIMIT ?`
 	args = append(args, limit)
 
 	table, pricingErr := pricing.LoadPricing(os.Getenv)
-	rows, err := r.DB.QueryContext(ctx, sql, args...)
+	rows, err := r.DB.QueryContext(ctx, stmt, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +189,8 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 	out := make([]map[string]any, 0)
 	for rows.Next() {
 		var key string
-		var turns, in, outTok, active, cached, reported, contextReported, contextTokens, contextUsed int64
+		var turns, in, outTok, active, cached, reported, contextReported int64
+		var contextTokens, contextUsed sql.NullInt64
 		var cost float64
 		var model, provider string
 		if err := rows.Scan(&key, &turns, &in, &outTok, &active, &cost,
@@ -203,11 +205,13 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 			"active_minutes":   active,
 			"model":            model, "provider": provider,
 		}
-		if contextReported == 1 {
-			// Unified naming with the session snapshot: context_used (used) and
-			// context_size (limit), never the old ambiguous context_tokens.
-			item["context_used"] = contextUsed
-			item["context_size"] = contextTokens
+		// Unified naming with the session snapshot: context_used (used) and
+		// context_size (limit). Legacy rows may carry the numbers without the
+		// context_reported flag, so surface non-null values regardless of it.
+		if contextReported == 1 || contextUsed.Valid || contextTokens.Valid {
+			item["context_reported"] = true
+			item["context_used"] = nullInt64(contextUsed)
+			item["context_size"] = nullInt64(contextTokens)
 		} else {
 			item["context_used"] = nil
 			item["context_size"] = nil
@@ -569,6 +573,13 @@ func projectTurnStatus(ctx context.Context, database *db.DB, ev ports.Event) {
 		                ended_at = ?, error = ?
 		 WHERE id = ? AND workspace_id = ? AND environment_id = ?`,
 		status, started, ended, errText, ev.TurnID, ev.WorkspaceID, ev.EnvironmentID)
+}
+
+func nullInt64(v sql.NullInt64) any {
+	if !v.Valid {
+		return nil
+	}
+	return v.Int64
 }
 
 func boolFromData(v any) bool {

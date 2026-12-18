@@ -74,6 +74,15 @@ func TestHelperProcess(t *testing.T) {
 			if len(srv.Script) > 0 {
 				srv.Script[0].StopReason = strings.TrimPrefix(a, "stop=")
 			}
+		case strings.HasPrefix(a, "context="):
+			parts := strings.SplitN(strings.TrimPrefix(a, "context="), "/", 2)
+			if len(parts) == 2 {
+				if used, err := strconv.ParseInt(parts[0], 10, 64); err == nil {
+					if size, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
+						srv.ContextUsed, srv.ContextSize = used, size
+					}
+				}
+			}
 		case a == "omit-usage=1":
 			srv.OmitUsage = true
 		case a == "crash=1":

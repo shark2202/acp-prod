@@ -114,3 +114,72 @@ func TestSnapshotUsageMatchesReportedPriced(t *testing.T) {
 		}
 	}
 }
+
+// A context-reporting agent (ACP usage_update) must produce identical context
+// numbers on both read surfaces, for unreported and priced usage.
+func TestSnapshotUsageMatchesContextReportingAgent(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		pricing string
+		status  string
+	}{
+		{"unreported", helperArgv("omit-usage=1", "context=30870/1000000"), "", "unreported_tokens"},
+		{"priced", helperArgv("context=30870/1000000"), `{"prices":{"*":{"input_per_mtok":1.0,"output_per_mtok":2.0,"currency":"USD","source":"https://example.test/pricing","fetched_at":"2026-12-18"}}}`, "ok"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.pricing != "" {
+				t.Setenv("ACP_PROD_PRICING_JSON", tc.pricing)
+			} else {
+				t.Setenv("ACP_PROD_PRICING_JSON", "")
+			}
+			_, rt, srv := startRuntime(t, filepath.Join(t.TempDir(), "ctx.db"), tc.args)
+			sid := createSession(t, srv)
+			callJSON(t, authReq(t, "POST", srv.URL+"/v1/sessions/"+sid+"/turns", map[string]any{"text": "work"}), http.StatusAccepted)
+			waitTurnCompleted(t, rt, sid, 1)
+			if !waitCond(t, 5*time.Second, func() bool {
+				bucket := usageBucketFor(t, srv, sid)
+				return bucket != nil && bucket["context_size"] != nil
+			}) {
+				t.Fatal("/v1/usage never returned context occupancy")
+			}
+			_, snapUsage := snapshotAndUsage(t, srv, sid)
+			bucket := usageBucketFor(t, srv, sid)
+			if snapUsage["context_used"] != bucket["context_used"] || snapUsage["context_used"] != float64(30870) {
+				t.Fatalf("context_used mismatch snapshot=%v usage=%v want 30870", snapUsage["context_used"], bucket["context_used"])
+			}
+			if snapUsage["context_size"] != bucket["context_size"] || snapUsage["context_size"] != float64(1000000) {
+				t.Fatalf("context_size mismatch snapshot=%v usage=%v want 1000000", snapUsage["context_size"], bucket["context_size"])
+			}
+			for _, k := range []string{"tokens_reported", "cost_status", "cost_usd"} {
+				if snapUsage[k] != bucket[k] {
+					t.Fatalf("%s mismatch snapshot=%v usage=%v", k, snapUsage[k], bucket[k])
+				}
+			}
+			if bucket["cost_status"] != tc.status {
+				t.Fatalf("cost_status=%v want %s", bucket["cost_status"], tc.status)
+			}
+		})
+	}
+}
+
+// Legacy rows may have context numbers without the context_reported flag
+// (written by an intermediate build). The read surface must still return them
+// instead of null, matching the snapshot.
+func TestUsageReturnsContextForLegacyRowsWithoutFlag(t *testing.T) {
+	_, rt, srv := startRuntime(t, filepath.Join(t.TempDir(), "legacy-ctx.db"), helperArgv("context=30870/1000000"))
+	sid := createSession(t, srv)
+	callJSON(t, authReq(t, "POST", srv.URL+"/v1/sessions/"+sid+"/turns", map[string]any{"text": "work"}), http.StatusAccepted)
+	waitTurnCompleted(t, rt, sid, 1)
+	if _, err := rt.DB.Exec(`UPDATE usage_record SET context_reported = 0 WHERE session_id = ?`, sid); err != nil {
+		t.Fatal(err)
+	}
+	_, snapUsage := snapshotAndUsage(t, srv, sid)
+	bucket := usageBucketFor(t, srv, sid)
+	if bucket["context_used"] != float64(30870) || bucket["context_size"] != float64(1000000) {
+		t.Fatalf("legacy row lost context: %v", bucket)
+	}
+	if bucket["context_used"] != snapUsage["context_used"] || bucket["context_size"] != snapUsage["context_size"] {
+		t.Fatalf("legacy context mismatch snapshot=%v usage=%v", snapUsage, bucket)
+	}
+}
