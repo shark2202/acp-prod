@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +70,86 @@ func TestUIURL(t *testing.T) {
 		if got := uiURL(in); got != want {
 			t.Fatalf("uiURL(%q)=%q want %q", in, got, want)
 		}
+	}
+}
+
+func fakeWorkbenchAPI(t *testing.T) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/genui/templates":
+			_, _ = w.Write([]byte(`{"templates":[{"id":"sessions-approvals","title":"会话与审批","definition":{"schema":1,"theme":"default","home":"sessions","navigation":{"placement":"top","items":["sessions"]},"pages":{"sessions":{"root":"p"}},"nodes":{"p":{"kind":"Section","title":"会话","children":["t"]},"t":{"kind":"Text","text":"ok"}},"queries":{},"actions":{}}}]}`))
+		default:
+			_, _ = w.Write([]byte(`{"query":"q","result_version":1,"cursor":1,"structured":{"items":[],"count":0}}`))
+		}
+	}))
+}
+
+func TestDispatchTUIOnceRendersWorkbench(t *testing.T) {
+	ts := fakeWorkbenchAPI(t)
+	defer ts.Close()
+	t.Setenv("ACP_PROD_API_URL", ts.URL)
+	t.Setenv("ACP_PROD_TOKEN", "tok")
+	var out, errb strings.Builder
+	handled, code := dispatch([]string{"tui", "--once", "--template", "sessions-approvals", "--color", "never"}, strings.NewReader(""), &out, &errb)
+	if !handled || code != 0 {
+		t.Fatalf("dispatch tui: handled=%v code=%d stderr=%s", handled, code, errb.String())
+	}
+	if !strings.Contains(out.String(), "会话与审批") || !strings.Contains(out.String(), "[1] sessions") {
+		t.Fatalf("app tui --once did not render the workbench:\n%s", out.String())
+	}
+}
+
+func TestDispatchMCPStdioKeepsStdoutJSONRPCOnly(t *testing.T) {
+	who := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"workspace_id":"ws","scopes":["mcp:self"]}`))
+	}))
+	defer who.Close()
+	spec := filepath.Join(t.TempDir(), "openapi.yaml")
+	if err := os.WriteFile(spec, []byte("openapi: 3.0.0\npaths:\n  /v1/things/{thing_id}:\n    get:\n      operationId: getThing\n      x-acp-tool: acp_thing_get\n      x-acp-scope: self\n      x-acp-risk: read\n      responses:\n        '200':\n          description: ok\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ACP_PROD_API_URL", who.URL)
+	t.Setenv("ACP_PROD_MCP_TOKEN", "tok")
+	t.Setenv("ACP_PROD_OPENAPI", spec)
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+	}, "\n") + "\n"
+	var out, errb strings.Builder
+	handled, code := dispatch([]string{"mcp"}, strings.NewReader(in), &out, &errb)
+	if !handled || code != 0 {
+		t.Fatalf("dispatch mcp: handled=%v code=%d stderr=%s", handled, code, errb.String())
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("want 2 JSON-RPC responses on stdout, got %d:\n%s\nstderr=%s", len(lines), out.String(), errb.String())
+	}
+	for _, ln := range lines {
+		if !strings.HasPrefix(ln, "{") || !strings.Contains(ln, `"jsonrpc":"2.0"`) {
+			t.Fatalf("stdout must be pure JSON-RPC wire, got: %q", ln)
+		}
+	}
+	if strings.Contains(errb.String(), "jsonrpc") {
+		t.Fatalf("JSON-RPC leaked to stderr: %s", errb.String())
+	}
+}
+
+func TestDispatchMCPMissingSpecFailsCleanly(t *testing.T) {
+	t.Setenv("ACP_PROD_OPENAPI", "")
+	t.Setenv("ACP_PROD_MCP_TOKEN", "tok")
+	var out, errb strings.Builder
+	handled, code := dispatch([]string{"mcp"}, strings.NewReader(""), &out, &errb)
+	if !handled || code != 2 {
+		t.Fatalf("handled=%v code=%d want 2", handled, code)
+	}
+	if out.String() != "" {
+		t.Fatalf("stdout must stay empty on config error, got %q", out.String())
+	}
+	if !strings.Contains(errb.String(), "spec") {
+		t.Fatalf("stderr should explain the missing spec: %q", errb.String())
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -469,5 +470,47 @@ func TestResultModeUsesConfiguredAdapterFile(t *testing.T) {
 	}
 	if !strings.Contains(out2.String(), "适配器配置警告") || !strings.Contains(out2.String(), "L1/structured") {
 		t.Fatalf("invalid config must warn and fall back to L1:\n%s", out2.String())
+	}
+}
+
+func TestPaginationIsLocalReadOnly(t *testing.T) {
+	f := newRunner()
+	items := make([]any, 0, 7)
+	for i := 1; i <= 7; i++ {
+		items = append(items, map[string]any{"id": fmt.Sprintf("sess_%d", i), "status": "idle", "agent_id": "fake", "name": fmt.Sprintf("s%d", i)})
+	}
+	f.snapshots["sessions.page"] = map[string]any{"structured": map[string]any{"items": items, "count": len(items)}}
+	var out bytes.Buffer
+	opts := Options{Template: "sessions-approvals", ForceInteractive: true, Color: "never", Unicode: "never", Width: 100, Interval: time.Hour}
+	if err := Run(context.Background(), f, strings.NewReader("npq"), &out, opts); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	got := out.String()
+	if !strings.Contains(got, "第 1/2 页") || !strings.Contains(got, "第 2/2 页") {
+		t.Fatalf("pagination indicators missing:\n%s", got)
+	}
+	if !strings.Contains(got, "sess_6") || !strings.Contains(got, "sess_7") {
+		t.Fatalf("second page rows missing:\n%s", got)
+	}
+	// Paging is purely local: same number of read-only queries as a single frame,
+	// and never any business write or model-triggering action.
+	if got := f.count("genui", "query"); got != 4 {
+		t.Fatalf("paging must not add queries: got %d query calls (want 4)", got)
+	}
+	for _, c := range f.calls {
+		if len(c) >= 2 && c[0] == "genui" && (c[1] == "act" || c[1] == "confirm" || c[1] == "publish" || c[1] == "rollback") {
+			t.Fatalf("paging must not write: %v", c)
+		}
+		if len(c) >= 2 && c[0] == "approvals" && c[1] == "decide" {
+			t.Fatalf("paging must not decide approvals: %v", c)
+		}
+	}
+	// Narrow width also paginates read-only.
+	var narrow bytes.Buffer
+	if err := Run(context.Background(), f, strings.NewReader("nq"), &narrow, Options{Template: "sessions-approvals", ForceInteractive: true, Color: "never", Unicode: "never", Width: 40, Interval: time.Hour}); err != nil {
+		t.Fatalf("narrow Run: %v", err)
+	}
+	if !strings.Contains(narrow.String(), "第 2/2 页") {
+		t.Fatalf("narrow pagination missing:\n%s", narrow.String())
 	}
 }

@@ -74,6 +74,7 @@ export function WorkbenchView() {
   const [lastReceipt, setLastReceipt] = useState<GenUIReceipt | null>(null);
   const [busy, setBusy] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(typeof window !== "undefined" ? window.innerWidth : 1280);
+  const [tableState, setTableState] = useState<Record<string, { filter: string; sortKey: string; sortDir: 1 | -1; page: number }>>({});
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorText, setEditorText] = useState("");
   const [editorBase, setEditorBase] = useState(0);
@@ -370,6 +371,92 @@ export function WorkbenchView() {
     return projectIntents(plan, snapshots, caps);
   }, [plan, snapshots, caps]);
 
+  const PAGE_SIZE = 5;
+  const tableStateOf = (binding: string) => tableState[binding] ?? { filter: "", sortKey: "", sortDir: 1 as const, page: 0 };
+  const updateTable = (binding: string, patch: Partial<{ filter: string; sortKey: string; sortDir: 1 | -1; page: number }>) =>
+    setTableState((prev) => ({ ...prev, [binding]: { ...tableStateOf(binding), ...patch } }));
+  const viewRows = (binding: string, rows: Row[]): { rows: Row[]; page: number; pages: number } => {
+    const st = tableStateOf(binding);
+    let out = rows;
+    const q = st.filter.trim().toLowerCase();
+    if (q) {
+      out = out.filter(
+        (r) =>
+          String(r.id ?? "").toLowerCase().includes(q) ||
+          Object.values(r).some((v) => String(v ?? "").toLowerCase().includes(q)),
+      );
+    }
+    if (st.sortKey) {
+      out = [...out].sort((a, b) => {
+        const av = String(a[st.sortKey] ?? "");
+        const bv = String(b[st.sortKey] ?? "");
+        return av < bv ? -st.sortDir : av > bv ? st.sortDir : 0;
+      });
+    }
+    const pages = Math.max(1, Math.ceil(out.length / PAGE_SIZE));
+    const page = Math.min(st.page, pages - 1);
+    return { rows: out.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE), page, pages };
+  };
+  function tableControls(binding: string, keys: string[]) {
+    const st = tableStateOf(binding);
+    const view = viewRows(binding, rowsOf(binding));
+    return (
+      <div className="genui-controls" data-testid={`genui-controls-${binding}`}>
+        <input
+          className="acp-input"
+          aria-label={`筛选 ${binding}`}
+          placeholder="筛选…"
+          data-testid={`genui-filter-${binding}`}
+          value={st.filter}
+          onChange={(e) => updateTable(binding, { filter: e.target.value, page: 0 })}
+        />
+        <select
+          className="acp-select"
+          aria-label={`排序 ${binding}`}
+          data-testid={`genui-sort-${binding}`}
+          value={st.sortKey}
+          onChange={(e) => updateTable(binding, { sortKey: e.target.value, page: 0 })}
+        >
+          <option value="">默认顺序</option>
+          {keys.map((k) => (
+            <option key={k} value={k}>
+              按 {k}
+            </option>
+          ))}
+        </select>
+        <button
+          className="acp-button"
+          type="button"
+          data-testid={`genui-sortdir-${binding}`}
+          onClick={() => updateTable(binding, { sortDir: st.sortDir === 1 ? -1 : 1, page: 0 })}
+        >
+          {st.sortDir === 1 ? "升序" : "降序"}
+        </button>
+        <button
+          className="acp-button"
+          type="button"
+          disabled={view.page <= 0}
+          data-testid={`genui-prev-${binding}`}
+          onClick={() => updateTable(binding, { page: Math.max(0, view.page - 1) })}
+        >
+          上一页
+        </button>
+        <span className="acp-muted" data-testid={`genui-page-${binding}`}>
+          第 {view.page + 1}/{view.pages} 页 · {view.rows.length} 条
+        </span>
+        <button
+          className="acp-button"
+          type="button"
+          disabled={view.page >= view.pages - 1}
+          data-testid={`genui-next-${binding}`}
+          onClick={() => updateTable(binding, { page: Math.min(view.pages - 1, view.page + 1) })}
+        >
+          下一页
+        </button>
+      </div>
+    );
+  }
+
   function onRowKey(e: React.KeyboardEvent<HTMLElement>, rows: Row[], idx: number): void {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -657,15 +744,18 @@ export function WorkbenchView() {
                     )}
                   </div>
                 );
-              case "table":
+              case "table": {
+                const view = viewRows(block.binding, block.rows);
+                const keys = block.columns.map((c) => c.key);
                 return (
                   <section key={bi} className="genui-block">
                     {block.title ? <h3>{block.title}</h3> : null}
+                    {block.rows.length ? tableControls(block.binding, keys) : null}
                     {!block.rows.length ? (
                       <p className="acp-muted">(无条目)</p>
                     ) : narrow ? (
                       <ul className="genui-list" data-testid="genui-table-narrow">
-                        {block.rows.map((row, idx) => (
+                        {view.rows.map((row, idx) => (
                           <li
                             key={String(row.id)}
                             tabIndex={0}
@@ -674,7 +764,7 @@ export function WorkbenchView() {
                             className={selected[active] === String(row.id) ? "selected" : ""}
                             data-testid={`genui-row-${String(row.id)}`}
                             onClick={() => setSelected((prev) => ({ ...prev, [active]: String(row.id ?? "") }))}
-                            onKeyDown={(e) => onRowKey(e, block.rows, idx)}
+                            onKeyDown={(e) => onRowKey(e, view.rows, idx)}
                           >
                             {block.columns.map((col) => (
                               <div key={col.key}>
@@ -696,7 +786,7 @@ export function WorkbenchView() {
                           </tr>
                         </thead>
                         <tbody>
-                          {block.rows.map((row, idx) => (
+                          {view.rows.map((row, idx) => (
                             <tr
                               key={String(row.id)}
                               tabIndex={0}
@@ -705,7 +795,7 @@ export function WorkbenchView() {
                               className={selected[active] === String(row.id) ? "selected" : ""}
                               data-testid={`genui-row-${String(row.id)}`}
                               onClick={() => setSelected((prev) => ({ ...prev, [active]: String(row.id ?? "") }))}
-                              onKeyDown={(e) => onRowKey(e, block.rows, idx)}
+                              onKeyDown={(e) => onRowKey(e, view.rows, idx)}
                             >
                               {block.columns.map((col) => (
                                 <td key={col.key}>
@@ -720,15 +810,19 @@ export function WorkbenchView() {
                     )}
                   </section>
                 );
-              case "list":
+              }
+              case "list": {
+                const view = viewRows(block.binding, block.rows);
+                const keys = block.rows.length ? Object.keys(block.rows[0] ?? {}).sort() : [block.primary, block.secondary].filter(Boolean);
                 return (
                   <section key={bi} className="genui-block">
                     {block.title ? <h3>{block.title}</h3> : null}
+                    {block.rows.length ? tableControls(block.binding, keys) : null}
                     {!block.rows.length ? (
                       <p className="acp-muted">(无条目)</p>
                     ) : (
                       <ul className="genui-list">
-                        {block.rows.map((row, idx) => (
+                        {view.rows.map((row, idx) => (
                           <li
                             key={String(row.id)}
                             tabIndex={0}
@@ -737,7 +831,7 @@ export function WorkbenchView() {
                             className={selected[active] === String(row.id) ? "selected" : ""}
                             data-testid={`genui-row-${String(row.id)}`}
                             onClick={() => setSelected((prev) => ({ ...prev, [active]: String(row.id ?? "") }))}
-                            onKeyDown={(e) => onRowKey(e, block.rows, idx)}
+                            onKeyDown={(e) => onRowKey(e, view.rows, idx)}
                           >
                             <strong>{String(row[block.primary] ?? "")}</strong>
                             {block.secondary ? <span className="acp-muted"> {String(row[block.secondary] ?? "")}</span> : null}
@@ -747,6 +841,7 @@ export function WorkbenchView() {
                     )}
                   </section>
                 );
+              }
               case "keyvalue":
                 return (
                   <section key={bi} className="genui-block">

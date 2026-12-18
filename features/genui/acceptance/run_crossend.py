@@ -131,7 +131,7 @@ class Harness:
         self.httpd: socketserver.TCPServer | None = None
 
     def build(self) -> None:
-        for name, pkg in (("acp-prod", "./cmd/server"), ("acp", "./cmd/acp"), ("acp-tui", "./cmd/acp-tui"), ("fake-agent", "./cmd/fake-agent")):
+        for name, pkg in (("acp-prod", "./cmd/server"), ("acp", "./cmd/acp"), ("acp-tui", "./cmd/acp-tui"), ("app", "./app"), ("fake-agent", "./cmd/fake-agent")):
             r = subprocess.run(["go", "build", "-o", str(self.bin / name), pkg], cwd=self.repo,
                                env={**os.environ, "CGO_ENABLED": "0"}, capture_output=True, text=True)
             if r.returncode != 0:
@@ -294,6 +294,17 @@ def run(h: Harness) -> None:
             code == 409 and conflict.get("current_revision") == 1 and isinstance(diff, list) and
             any(d.get("pointer") == "/theme" for d in diff) and any(d.get("pointer") == "/home" for d in diff),
             f"{code} {str(conflict)[:300]}")
+    h.check("OBS-1", "409 problem type/title are normalized (not about:blank / raw code)",
+            conflict.get("type") == "https://acp.prod/errors/revision_conflict" and conflict.get("title") == "Conflict",
+            f"{conflict.get('type')} / {conflict.get('title')}")
+    code, bad_q = h.http("POST", "/v1/genui/query", {"query": "no.such.query"})
+    h.check("OBS-3", "unknown query name is 400 invalid_request (aligned with other endpoints)",
+            code == 400 and isinstance(bad_q, dict) and bad_q.get("code") == "invalid_request", f"{code} {bad_q}")
+    code, mismatch = h.http("POST", "/v1/genui/intents/confirm", {
+        "operation": "approval.decide", "resource_id": apr1, "expected_version": 0,
+        "args": {"approval_id": apr2, "decision": "approve"}})
+    h.check("OBS-2", "confirm rejects resource_id / args.approval_id mismatch before submit",
+            code == 422 and isinstance(mismatch, dict) and mismatch.get("code") == "validation_failed", f"{code} {mismatch}")
     code, one = h.http("GET", f"/v1/approvals/{apr1}")
     h.check("GAP-5", "GET /v1/approvals/{id} returns the single approval with version/status",
             code == 200 and one.get("id") == apr1 and one.get("status") == "pending" and one.get("version") == 0, f"{code} {one}")
@@ -417,6 +428,28 @@ def run(h: Harness) -> None:
     h.check("AUDIT", "tenant audit lists are isolated (tenant B sees none of tenant A's decisions, but its own refused attempts are audited)",
             code_b == 200 and not leaked and bool(rejected_b) and any(a.get("surface") == "genui" for a in audit.get("data", []) if isinstance(a, dict)),
             f"code={code_b} leaked={len(leaked)} rejected_b={len(rejected_b)}")
+
+    # --- single-binary app subcommands: app tui + app mcp -----------------
+    app_env = {**os.environ, "ACP_PROD_API_URL": h.base, "ACP_PROD_TOKEN": TOKEN_A, "NO_COLOR": "1"}
+    r_tui = subprocess.run([str(h.bin / "app"), "tui", "--once", "--template", "sessions-approvals", "--color", "never"],
+                           env=app_env, capture_output=True, text=True, timeout=60)
+    (h.ev / "app-tui-once.txt").write_text(r_tui.stdout)
+    h.check("APP", "app tui --once renders the shared workbench (single binary)",
+            r_tui.returncode == 0 and "会话与审批" in r_tui.stdout and "[1] sessions" in r_tui.stdout, r_tui.stderr[-300:])
+    r_doc = subprocess.run([str(h.bin / "app"), "doctor"], env=app_env, capture_output=True, text=True, timeout=30)
+    h.check("APP", "app doctor reports tui and mcp bridge availability",
+            "tui:           available" in r_doc.stdout and "mcp bridge:    available" in r_doc.stdout, r_doc.stdout[-300:])
+    spec_path = str(h.repo / "contracts" / "openapi.yaml")
+    mcp_env = {**os.environ, "ACP_PROD_API_URL": h.base, "ACP_PROD_MCP_TOKEN": TOKEN_A, "ACP_PROD_OPENAPI": spec_path}
+    mcp_in = ("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{},\"clientInfo\":{\"name\":\"tu\",\"version\":\"1\"}}}\n"
+              "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n"
+              "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}\n")
+    r_mcp = subprocess.run([str(h.bin / "app"), "mcp"], input=mcp_in, env=mcp_env, capture_output=True, text=True, timeout=60)
+    (h.ev / "app-mcp-stdio.txt").write_text(r_mcp.stdout + "\n--- stderr ---\n" + r_mcp.stderr)
+    lines = [ln for ln in r_mcp.stdout.splitlines() if ln.strip()]
+    h.check("APP", "app mcp stdio keeps stdout JSON-RPC-only and lists tools",
+            r_mcp.returncode == 0 and len(lines) == 2 and all(ln.startswith("{") and '"jsonrpc":"2.0"' in ln for ln in lines)
+            and '"tools"' in lines[1], f"rc={r_mcp.returncode} lines={len(lines)} stderr={r_mcp.stderr[-200:]}")
 
     # --- configurable L3 adapters (no recompile) --------------------------
     adapters_file = h.work / "adapters.json"

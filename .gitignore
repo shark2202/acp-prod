@@ -33,7 +33,8 @@ acceptance/reports/acceptance-*.json
 
 # Integrated app generated artifacts
 app/dist/
-app/webui/dist/
+app/webui/dist/*
+!app/webui/dist/.gitkeep
 app/acceptance/tmp/
 app/acceptance/reports/
 app/acceptance/browser-smoke.json

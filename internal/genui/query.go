@@ -14,7 +14,7 @@ func (s *Service) Query(ctx context.Context, env ports.EnvScope, body map[string
 	name, _ := body["query"].(string)
 	spec, ok := s.reg.Query(name)
 	if !ok {
-		return nil, validationFailed("unknown query "+name, "/query")
+		return nil, invalidRequest("unknown query "+name, "/query")
 	}
 	args, _ := body["args"].(map[string]any)
 	if args == nil {

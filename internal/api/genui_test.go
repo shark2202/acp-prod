@@ -126,6 +126,8 @@ func TestGenUIHTTPFlow(t *testing.T) {
 		t.Fatalf("stale publish must be 409 with current revision and diff, got %d %v", code, conflict)
 	} else if ctype != "application/problem+json" {
 		t.Fatalf("409 conflict content-type=%q want application/problem+json", ctype)
+	} else if conflict["type"] != "https://acp.prod/errors/revision_conflict" || conflict["title"] != "Conflict" {
+		t.Fatalf("409 problem type/title not normalized: %v", conflict)
 	}
 	if code, got := call(t, ts, "GET", "/v1/approvals/apr_1", nil); code != 200 || got["version"] == nil || got["status"] != "pending" {
 		t.Fatalf("get approval: %d %v", code, got)

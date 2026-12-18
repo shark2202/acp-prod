@@ -105,6 +105,12 @@ func (s *Service) ConfirmIntent(ctx context.Context, p ports.Principal, body map
 	if errs := validateFields(args, spec.SubmitArgs, "/args"); len(errs) > 0 {
 		return nil, fieldErrorsToPortError(errs)
 	}
+	if spec.ResourceKind == "approval" {
+		if aid, _ := args["approval_id"].(string); aid != resourceID {
+			return nil, &ports.Error{Code: "validation_failed", HTTPStatus: 422,
+				Message: "args.approval_id must match resource_id", Pointers: []string{"/args/approval_id"}}
+		}
+	}
 	if err := s.authorize(ctx, p, spec, resourceID); err != nil {
 		return nil, err
 	}
