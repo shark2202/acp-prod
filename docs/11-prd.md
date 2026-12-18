@@ -32,11 +32,13 @@ ACP Prod 通过 ACP 协议驱动同机的外部 Harness。默认交付独立的 
 
 **三个交付面。** Headless 提供业务状态、动作与结果。WebUI 和 [TUI](../cmd/acp-tui/main.go) 是可独立使用的客户端。两者共享资源 ID、权限和审计语义，按各自能力呈现。[跨端验收](../features/genui/README.md) 要求关闭任一客户端后仍可查询原任务，恢复显示不触发重做。
 
-**GenUI 优先。** WebUI 的目标是根据用户意图生成整个工作台，包括导航、路由、布局、数据与交互。身份、授权、可信确认与恢复机制由宿主控制。详见 [应用级 GenUI 提案](../features/genui/README.md)。这不增加 Headless 服务的前端依赖。
+**GenUI 优先。** WebUI 与 TUI 都以用户意图生成整个工作台为目标，包括导航、路由、布局、数据与交互。身份、授权、可信确认与恢复机制由宿主控制。详见 [应用级 GenUI 提案](../features/genui/README.md)。这不增加 Headless 服务的前端依赖。
 
-**MCP Apps 属于 [WebUI 可选交互能力](../webui/docs/02-requirements.md)。** MCP Server 提供应用资源，WebUI 负责展示、交互和沙箱隔离。Harness 负责工具选择与调用。Runtime 管理 MCP 配置、凭据及受控路径上的授权与审计，不依赖浏览器。协议转发按需另行设计。ACP Prod 自身对外提供 MCP Apps 属于独立的服务端扩展，不纳入核心交付。
+**跨端呈现。** 同一份语义定义可投影到浏览器与终端。TUI 原生渲染受限的 OpenUI Lang 子集，动态组织导航、分区、表单、列表与操作。参见 [终端需求与设计](../features/genui/terminal.md)。这些是拟议能力。
 
-关闭 WebUI 后，无需人工输入的任务必须继续执行。确需人工决定时，仅暂停受影响的动作，保留 API 审批或答复路径。缺少界面不能视为授权。
+**MCP Apps。** MCP Server 提供应用资源。[WebUI 可选宿主](../webui/docs/02-requirements.md) 负责 HTML 交互与沙箱。TUI 优先展示结构化结果，可由用户显式转交受信浏览器，或使用专用终端适配器。Harness 负责工具选择与调用。Runtime 管理 MCP 配置、凭据及受控路径上的授权与审计，不依赖浏览器。协议转发按需另行设计。ACP Prod 自身对外提供 MCP Apps 属于独立的服务端扩展，不纳入核心交付。
+
+关闭 WebUI 和 TUI 后，无需人工输入的任务必须继续执行。确需人工决定时，仅暂停受影响的动作，保留 API 审批或答复路径。缺少界面不能视为授权。
 
 ### 0.1 与其它文档的关系
 

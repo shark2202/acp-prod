@@ -98,3 +98,4 @@ docs-check: closure-check model-check ontology-check
 .PHONY: genui-proof
 genui-proof:
 	uv run --no-project --with z3-solver==4.13.4.0 python features/genui/prove.py
+	uv run --no-project --with z3-solver==4.13.4.0 python features/genui/prove_terminal.py
