@@ -9,11 +9,13 @@ import (
 )
 
 // specTables is the exact table set from data-schema.md §1 (34 tables) plus the
-// FR-A5 approval_rule table (0008).
+// FR-A5 approval_rule table (0008) and the shared GenUI contract tables (0010).
 var specTables = []string{
 	"agent", "agent_session", "api_key", "approval", "approval_rule", "audit_log",
 	"channel", "channel_binding", "config_resource", "config_snapshot", "credential",
 	"environment", "escalation", "escalation_event", "event", "event_subscription",
+	"genui_confirmation", "genui_handoff_ticket", "genui_intent", "genui_revision",
+	"genui_scope_epoch", "genui_workbench",
 	"idempotency", "mcp_token", "membership", "message", "outbox",
 	"plugin", "sender", "sender_pool", "supervision_policy", "supervision_state",
 	"suppression", "trigger", "trigger_run", "turn", "usage_record",

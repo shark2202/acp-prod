@@ -1,0 +1,271 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"strings"
+
+	"acpprod/internal/ports"
+)
+
+// GenUIAdmin is the shared GenUI semantic contract surface. Structural so api
+// never imports the implementation package.
+type GenUIAdmin interface {
+	Contract() map[string]any
+	Templates() map[string]any
+	GetWorkbench(ctx context.Context, env ports.EnvScope, workbench string) (map[string]any, error)
+	Publish(ctx context.Context, env ports.EnvScope, operator, workbench string, body map[string]any) (map[string]any, error)
+	Rollback(ctx context.Context, env ports.EnvScope, operator, workbench string, body map[string]any) (map[string]any, error)
+	Query(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	ConfirmIntent(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
+	SubmitIntent(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
+	IssueHandoff(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
+	RedeemHandoff(ctx context.Context, p ports.Principal, ticketID string, body map[string]any) (map[string]any, error)
+	RevokeHandoff(ctx context.Context, p ports.Principal, ticketID string) (map[string]any, error)
+	SwitchEpoch(ctx context.Context, p ports.Principal, sessionID string) (map[string]any, error)
+}
+
+func (s *Server) genuiReady(w http.ResponseWriter, r *http.Request) bool {
+	if s.deps.GenUI == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return false
+	}
+	return true
+}
+
+func (s *Server) genuiAuth(w http.ResponseWriter, r *http.Request, scope, kind, key string) (ports.Principal, bool) {
+	p, _ := principalFrom(r)
+	if err := s.authorizeP(r.Context(), p, scope, ports.ResourceRef{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: kind, Key: key}); err != nil {
+		writeProblem(w, r, err)
+		return p, false
+	}
+	return p, true
+}
+
+func (s *Server) handleGenUIRegistry(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	if _, ok := s.genuiAuth(w, r, "genui:read", "genui_registry", ""); !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, s.deps.GenUI.Contract())
+}
+
+func (s *Server) handleGenUITemplates(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	if _, ok := s.genuiAuth(w, r, "genui:read", "genui_template", ""); !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, s.deps.GenUI.Templates())
+}
+
+func (s *Server) handleGenUIWorkbenchGet(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	p, ok := s.genuiAuth(w, r, "genui:read", "genui_workbench", r.URL.Query().Get("workbench"))
+	if !ok {
+		return
+	}
+	workbench := r.URL.Query().Get("workbench")
+	if workbench == "" {
+		workbench = "default"
+	}
+	out, err := s.deps.GenUI.GetWorkbench(r.Context(), envScope(p), workbench)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIWorkbenchPublish(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	workbench := r.PathValue("workbench")
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_workbench", workbench)
+	if !ok {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.GenUI.Publish(r.Context(), envScope(p), p.Kind, workbench, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIWorkbenchRollback(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	workbench := r.PathValue("workbench")
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_workbench", workbench)
+	if !ok {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.GenUI.Rollback(r.Context(), envScope(p), p.Kind, workbench, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIQuery(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	p, ok := s.genuiAuth(w, r, "genui:read", "genui_query", "")
+	if !ok {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.GenUI.Query(r.Context(), envScope(p), body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIIntentConfirm(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_intent", "")
+	if !ok {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.GenUI.ConfirmIntent(r.Context(), p, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) handleGenUIIntentSubmit(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_intent", "")
+	if !ok {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.GenUI.SubmitIntent(r.Context(), p, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIHandoffIssue(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_handoff", "")
+	if !ok {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	out, err := s.deps.GenUI.IssueHandoff(r.Context(), p, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) handleGenUIHandoffRedeem(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	id := r.PathValue("id")
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_handoff", id)
+	if !ok {
+		return
+	}
+	body := map[string]any{}
+	if r.ContentLength != 0 {
+		_ = decodeJSON(r, &body)
+	}
+	out, err := s.deps.GenUI.RedeemHandoff(r.Context(), p, id, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIHandoffRevoke(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	id := r.PathValue("id")
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_handoff", id)
+	if !ok {
+		return
+	}
+	out, err := s.deps.GenUI.RevokeHandoff(r.Context(), p, id)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIEpochSwitch(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	p, ok := s.genuiAuth(w, r, "genui:write", "genui_epoch", "")
+	if !ok {
+		return
+	}
+	var body map[string]any
+	if err := decodeJSON(r, &body); err != nil {
+		writeProblem(w, r, invalidRequest("invalid JSON body"))
+		return
+	}
+	sid, _ := body["session_id"].(string)
+	out, err := s.deps.GenUI.SwitchEpoch(r.Context(), p, strings.TrimSpace(sid))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
