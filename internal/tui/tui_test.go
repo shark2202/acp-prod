@@ -514,3 +514,16 @@ func TestPaginationIsLocalReadOnly(t *testing.T) {
 		t.Fatalf("narrow pagination missing:\n%s", narrow.String())
 	}
 }
+
+func TestRunCLIErrorPrefixUsesProgramName(t *testing.T) {
+	var out, errb bytes.Buffer
+	t.Setenv("ACP_PROD_API_URL", "http://127.0.0.1:1")
+	t.Setenv("ACP_PROD_TOKEN", "tok")
+	code := RunCLIAs("app tui", []string{"--once", "--template", "no-such-template"}, strings.NewReader(""), &out, &errb)
+	if code == 0 {
+		t.Fatal("unknown template must fail")
+	}
+	if !strings.Contains(errb.String(), "app tui: ") || strings.Contains(errb.String(), "acp-tui: ") {
+		t.Fatalf("error prefix must match the invoking program: %q", errb.String())
+	}
+}

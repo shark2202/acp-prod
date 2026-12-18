@@ -52,7 +52,7 @@ func main() {
 func dispatch(args []string, stdin io.Reader, stdout, stderr io.Writer) (bool, int) {
 	switch args[0] {
 	case "tui":
-		return true, tui.RunCLI(args[1:], stdin, stdout, stderr)
+		return true, tui.RunCLIAs("app tui", args[1:], stdin, stdout, stderr)
 	case "mcp":
 		return true, mcpbridge.Run(args[1:], stdin, stdout, stderr, os.Getenv)
 	case "version", "--version", "-v":
@@ -107,6 +107,7 @@ func withUI(api http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/v1/", api)
 	mux.Handle("/hooks/", api)
+	mux.Handle("/app-view/", api)
 	mux.Handle("/healthz", api)
 	mux.Handle("/readyz", api)
 	mux.Handle("/metrics", api)

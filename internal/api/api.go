@@ -173,9 +173,18 @@ func (s *Server) buildHandler() http.Handler {
 	hooks := http.NewServeMux()
 	hooks.HandleFunc("POST /hooks/{key}", s.handleHook)
 	hooksHandler := s.withHookGuard(hooks)
+	appViews := http.NewServeMux()
+	appViews.HandleFunc("GET /app-view/{ticket}", s.handleAppView)
+	appViewHandler := s.withHookGuard(appViews)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/hooks/") {
 			hooksHandler.ServeHTTP(w, r)
+			return
+		}
+		// The sandboxed MCP App iframe loads this URL without the parent bearer;
+		// a one-time short-lived ticket is the only capability it carries.
+		if strings.HasPrefix(r.URL.Path, "/app-view/") {
+			appViewHandler.ServeHTTP(w, r)
 			return
 		}
 		main.ServeHTTP(w, r)
@@ -303,6 +312,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/genui/intents", s.handleGenUIIntentSubmit)
 	s.mux.HandleFunc("PUT /v1/genui/results/{call_id}", s.handleGenUIResultPut)
 	s.mux.HandleFunc("GET /v1/genui/results/{call_id}", s.handleGenUIResultGet)
+	s.mux.HandleFunc("POST /v1/genui/results/{call_id}/app-ticket", s.handleGenUIAppTicket)
 	s.mux.HandleFunc("POST /v1/genui/handoff/tickets", s.handleGenUIHandoffIssue)
 	s.mux.HandleFunc("POST /v1/genui/handoff/tickets/{id}/redeem", s.handleGenUIHandoffRedeem)
 	s.mux.HandleFunc("DELETE /v1/genui/handoff/tickets/{id}", s.handleGenUIHandoffRevoke)

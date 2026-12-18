@@ -22,6 +22,12 @@ func (a runnerAdapter) Run(ctx context.Context, args []string, stdin io.Reader, 
 // MCP-result mode. It is shared by cmd/acp-tui and the integrated `app tui`
 // subcommand so both binaries have identical flag semantics.
 func RunCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return RunCLIAs("acp-tui", args, stdin, stdout, stderr)
+}
+
+// RunCLIAs is RunCLI with an explicit program name for error prefixes, so the
+// integrated binary reports "app tui: ..." instead of "acp-tui: ...".
+func RunCLIAs(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	once := fs.Bool("once", false, "render one frame and exit (scriptable)")
@@ -48,7 +54,7 @@ func RunCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	runner := cli.New("", "").WithProfiles()
 	fail := func(err error) int {
-		stderr.Write([]byte("acp-tui: " + err.Error() + "\n"))
+		stderr.Write([]byte(name + ": " + err.Error() + "\n"))
 		return 1
 	}
 	if *result != "" {

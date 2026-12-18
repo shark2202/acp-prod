@@ -240,6 +240,8 @@ describe("GenUI workbench (G01/T01, TU02, G03/G04)", () => {
     installFetch(baseRoutes());
     renderWorkbench();
     await screen.findByRole("heading", { name: "会话与审批" });
+    await userEvent.click(screen.getByTestId("genui-nav-approvals"));
+    await screen.findByTestId("genui-row-apr_1");
     await waitFor(() => {
       const proj = JSON.parse(screen.getByTestId("genui-workbench").getAttribute("data-projection") || "[]");
       expect(proj).toHaveLength(2);
@@ -261,7 +263,7 @@ describe("GenUI workbench (G01/T01, TU02, G03/G04)", () => {
     renderWorkbench();
     await screen.findByRole("heading", { name: "会话与审批" });
     await userEvent.click(screen.getByTestId("genui-nav-approvals"));
-    await screen.findByText("审批列表");
+    await screen.findByTestId("genui-row-apr_1");
     await userEvent.click(screen.getByTestId("genui-approve"));
     const dialog = await screen.findByTestId("genui-confirm");
     expect(dialog.textContent).toContain('{"approval_id":"apr_1","decision":"approve"}');
@@ -539,7 +541,7 @@ describe("GenUI workbench (G01/T01, TU02, G03/G04)", () => {
     renderWorkbench();
     await screen.findByRole("heading", { name: "会话与审批" });
     await userEvent.click(screen.getByTestId("genui-nav-approvals"));
-    await screen.findByText("审批列表");
+    await screen.findByTestId("genui-row-apr_1");
     const callsAfterLoad = calls.length;
     // page 1 shows 5 of 7 rows
     expect(screen.getAllByTestId(/^genui-row-/).length).toBe(5);

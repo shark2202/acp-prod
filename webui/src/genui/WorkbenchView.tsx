@@ -46,6 +46,29 @@ function errorDetail(err: unknown): string {
   return err instanceof Error ? err.message : "请求失败";
 }
 
+function templatesCacheKey(baseUrl: string): string {
+  return `acp.genui.templates.${baseUrl}`;
+}
+
+function readTemplatesCache(key: string): GenUITemplate[] | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as GenUITemplate[];
+    return Array.isArray(parsed) && parsed.length ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeTemplatesCache(key: string, templates: GenUITemplate[]): void {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(templates));
+  } catch {
+    // storage may be unavailable; the workbench still works without the cache
+  }
+}
+
 export function WorkbenchView() {
   const auth = useAuthStore();
   const events = useEventsStore();
@@ -54,13 +77,21 @@ export function WorkbenchView() {
   const requestedTemplate = params.get("template") ?? "";
   const requestedWorkbench = params.get("workbench") ?? "";
 
-  const [templates, setTemplates] = useState<GenUITemplate[]>([]);
-  const [templateId, setTemplateId] = useState(requestedTemplate || "sessions-approvals");
+  // Built-in template definitions are cached in sessionStorage: restore the
+  // compiled structure synchronously on reload/first render (snapshots are
+  // still re-fetched) so reload recovery does not wait for a definition fetch.
+  const cachedTemplates = useMemo(() => readTemplatesCache(templatesCacheKey(auth.baseUrl || "")) ?? [], [auth.baseUrl]);
+  const initialTemplateId = requestedTemplate || "sessions-approvals";
+  const cachedChosen = !requestedWorkbench ? cachedTemplates.find((t) => t.id === initialTemplateId) ?? cachedTemplates[0] : undefined;
+  const [templates, setTemplates] = useState<GenUITemplate[]>(cachedTemplates);
+  const [templateId, setTemplateId] = useState(initialTemplateId);
   const [workbench, setWorkbench] = useState(requestedWorkbench);
-  const [plan, setPlan] = useState<GenUIPlan | null>(null);
+  const [plan, setPlan] = useState<GenUIPlan | null>(
+    cachedChosen ? { ...cachedChosen.definition, generation: 0, digest: "" } : null,
+  );
   const [revision, setRevision] = useState(0);
   const [snapshots, setSnapshots] = useState<Record<string, GenUISnapshot | undefined>>({});
-  const [active, setActive] = useState("");
+  const [active, setActive] = useState(cachedChosen ? cachedChosen.definition.home : "");
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -85,6 +116,9 @@ export function WorkbenchView() {
     diff: Array<{ pointer: string; kind: string; before?: unknown; after?: unknown }>;
   } | null>(null);
   const refreshSeq = useRef(0);
+  const lastRefreshAt = useRef(0);
+  const lastEventSeq = useRef(0);
+  const eventRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const caps = useMemo<GenUICaps>(
     () => ({
@@ -164,30 +198,64 @@ export function WorkbenchView() {
     [selectableNode],
   );
 
-  const refresh = useCallback(async (): Promise<void> => {
-    if (!plan) return;
-    const seq = ++refreshSeq.current;
-    setLoading(true);
-    try {
-      const client = auth.client();
-      const next: Record<string, GenUISnapshot | undefined> = { ...snapshots };
-      for (const binding of Object.keys(plan.queries).sort()) {
-        const registered = plan.queries[binding];
-        if (!registered || registered === "turns.recent") continue;
-        try {
-          next[binding] = await client.genuiQuery({ query: registered, args: {} });
-        } catch {
-          next[binding] = undefined;
+  // pageBindings returns the query bindings referenced by one page's node tree
+  // (excluding turns.recent which is bound dynamically to the selected session).
+  const pageBindings = useCallback(
+    (page: string): string[] => {
+      if (!plan) return [];
+      const root = plan.pages[page]?.root;
+      if (!root) return [];
+      const out = new Set<string>();
+      const walk = (name: string): void => {
+        const node = plan.nodes[name];
+        if (!node) return;
+        if (node.query && plan.queries[node.query] && plan.queries[node.query] !== "turns.recent") {
+          out.add(node.query);
         }
+        for (const child of node.children ?? []) walk(child);
+      };
+      walk(root);
+      return Array.from(out).sort();
+    },
+    [plan],
+  );
+
+  const refresh = useCallback(
+    async (force = true): Promise<void> => {
+      if (!plan) return;
+      const seq = ++refreshSeq.current;
+      lastRefreshAt.current = Date.now();
+      setLoading(true);
+      try {
+        const client = auth.client();
+        const next: Record<string, GenUISnapshot | undefined> = { ...snapshots };
+        const all = pageBindings(active);
+        // Lazy per-page snapshots: initial load/reload/page switch only fetches
+        // the bindings the active page needs (parallel); explicit refresh and
+        // resync force re-read all bindings of the active page.
+        const bindings = force ? all : all.filter((b) => next[b] === undefined);
+        if (bindings.length > 0) {
+          const results = await Promise.all(
+            bindings.map(async (binding) => {
+              try {
+                return [binding, await client.genuiQuery({ query: plan.queries[binding]!, args: {} })] as const;
+              } catch {
+                return [binding, undefined] as const;
+              }
+            }),
+          );
+          for (const [binding, snap] of results) next[binding] = snap;
+        }
+        if (seq !== refreshSeq.current) return; // stale response discarded
+        setSnapshots(next);
+        validateSelection(next);
+        ensureSelection(active, next);
+      } finally {
+        if (seq === refreshSeq.current) setLoading(false);
       }
-      if (seq !== refreshSeq.current) return; // stale response discarded
-      setSnapshots(next);
-      validateSelection(next);
-      ensureSelection(active, next);
-    } finally {
-      if (seq === refreshSeq.current) setLoading(false);
-    }
-  }, [plan, auth, snapshots, validateSelection, ensureSelection, active]);
+    },
+    [plan, auth, snapshots, validateSelection, ensureSelection, active, pageBindings],
+  );
 
   const load = useCallback(async (): Promise<void> => {
     setLoadError("");
@@ -199,8 +267,16 @@ export function WorkbenchView() {
         setRevision(wb.revision);
         setActive(wb.plan.home);
       } else {
-        const res = await client.genuiTemplates();
-        const list = res.templates ?? [];
+        // Built-in template definitions are structural/immutable: cache them in
+        // sessionStorage so reload/switch restores structure instantly while
+        // snapshots (business data) are always re-fetched.
+        const cacheKey = templatesCacheKey(auth.baseUrl || "");
+        let list = readTemplatesCache(cacheKey) ?? [];
+        if (!list.some((t) => t.id === templateId)) {
+          const res = await client.genuiTemplates();
+          list = res.templates ?? [];
+          writeTemplatesCache(cacheKey, list);
+        }
         setTemplates(list);
         const chosen = list.find((t) => t.id === templateId) ?? list[0];
         if (!chosen) {
@@ -208,6 +284,14 @@ export function WorkbenchView() {
           return;
         }
         setTemplateId(chosen.id);
+        const sameStructure =
+          plan && plan.generation === 0 && JSON.stringify(definitionOfPlan(plan)) === JSON.stringify(chosen.definition);
+        if (sameStructure && active === chosen.definition.home) {
+          // Structure already restored from cache; the [plan, active] effect
+          // re-fetches the business snapshots.
+          setLoadError("");
+          return;
+        }
         setPlan({ ...chosen.definition, generation: 0, digest: "" });
         setRevision(0);
         setActive(chosen.definition.home);
@@ -230,9 +314,9 @@ export function WorkbenchView() {
   }, [templateId, workbench, auth.workspace, auth.environment]);
 
   useEffect(() => {
-    if (plan) void refresh();
+    if (plan) void refresh(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan]);
+  }, [plan, active]);
 
   useEffect(() => {
     const onResize = () => setViewportWidth(window.innerWidth);
@@ -241,9 +325,27 @@ export function WorkbenchView() {
   }, []);
 
   useEffect(() => {
-    if (events.resyncToken > 0 && plan) void refresh();
+    // A resync right after a fresh load/refresh would duplicate the same
+    // authoritative reads; skip it when a refresh just completed.
+    if (events.resyncToken > 0 && plan && Date.now() - lastRefreshAt.current > 400) void refresh(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events.resyncToken]);
+
+  useEffect(() => {
+    // Live approval/escalation events refresh the active page snapshots
+    // (debounced); other event types still rely on resync or explicit refresh.
+    const fresh = events.visible.filter((e) => e.seq > lastEventSeq.current);
+    if (!fresh.length) return;
+    lastEventSeq.current = Math.max(...fresh.map((e) => e.seq));
+    if (!fresh.some((e) => /^(approval|escalation)\./.test(e.type))) return;
+    if (eventRefreshTimer.current) clearTimeout(eventRefreshTimer.current);
+    eventRefreshTimer.current = setTimeout(() => {
+      if (Date.now() - lastRefreshAt.current > 200) void refresh(true);
+    }, 150);
+    return () => {
+      if (eventRefreshTimer.current) clearTimeout(eventRefreshTimer.current);
+    };
+  }, [events.visible, refresh]);
 
   const blockFromNode = useCallback(
     (name: string, out: Block[]): void => {
@@ -701,7 +803,7 @@ export function WorkbenchView() {
       setPendingConfirm(null);
       setPendingIntent(null);
       setBusy(false);
-      await refresh();
+      await refresh(true);
     }
   }
 

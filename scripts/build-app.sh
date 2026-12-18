@@ -24,6 +24,7 @@ echo "==> webui build"
 echo "==> stage embedded assets"
 rm -rf app/webui/dist
 mkdir -p app/webui/dist
+touch app/webui/dist/.gitkeep
 cp -R webui/dist/. app/webui/dist/
 
 echo "==> go build app ($VERSION)"

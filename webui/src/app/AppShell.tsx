@@ -44,6 +44,7 @@ export function AppShell() {
           <NavLink to="/events" className={linkClass} data-testid="nav-events">{t("nav.events")}</NavLink>
           <NavLink to="/workbench" className={linkClass} data-testid="nav-workbench">{t("nav.workbench")}</NavLink>
           <NavLink to="/handoff/redeem" className={linkClass} data-testid="nav-handoff">{t("nav.handoff")}</NavLink>
+          <NavLink to="/mcp-app" className={linkClass} data-testid="nav-mcp-app">{t("nav.mcpApp")}</NavLink>
           <NavLink to="/settings" className={linkClass} data-testid="nav-settings">{t("nav.settings")}</NavLink>
         </nav>
         <div className="acp-nav-sep" />

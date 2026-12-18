@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -225,3 +226,186 @@ func (fakeApprovalAdmin) ListRules(context.Context, ports.EnvScope, int) ([]port
 	return nil, nil
 }
 func (fakeApprovalAdmin) DeleteRule(context.Context, ports.EnvScope, string) error { return nil }
+
+func TestAppViewHTTPServesSandboxedHTMLWithoutBearer(t *testing.T) {
+	ts, _ := genuiTestServer(t)
+	defer ts.Close()
+	code, out := call(t, ts, "PUT", "/v1/genui/results/call_app", map[string]any{
+		"app_ref":  map[string]any{"app_id": "acme.incident", "version": "2", "mime_type": "text/html"},
+		"app_html": `<script>try{parent.document.body.innerHTML="x"}catch(e){}</script><p>app</p>`,
+	})
+	if code != 200 {
+		t.Fatalf("put app result: %d %v", code, out)
+	}
+	code, ticket := call(t, ts, "POST", "/v1/genui/results/call_app/app-ticket", nil)
+	if code != 201 {
+		t.Fatalf("app ticket: %d %v", code, ticket)
+	}
+	path, _ := ticket["path"].(string)
+	if !strings.HasPrefix(path, "/app-view/") {
+		t.Fatalf("unexpected ticket path: %v", ticket)
+	}
+	// The iframe loads the app view without any Authorization header.
+	req, _ := http.NewRequest("GET", ts.URL+path, nil)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("app view: %v", err)
+	}
+	raw, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || !bytes.Contains(raw, []byte("<p>app</p>")) {
+		t.Fatalf("app view status=%d body=%s", res.StatusCode, raw)
+	}
+	csp := res.Header.Get("Content-Security-Policy")
+	if !strings.Contains(csp, "sandbox allow-scripts") || strings.Contains(csp, "allow-same-origin") || !strings.Contains(csp, "default-src 'none'") {
+		t.Fatalf("app view CSP must be sandboxed without same-origin: %q", csp)
+	}
+	if res.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("app view must not be cached: %q", res.Header.Get("Cache-Control"))
+	}
+	// One-time: replay without auth is 404.
+	res2, err := http.Get(ts.URL + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res2.Body.Close()
+	if res2.StatusCode != 404 {
+		t.Fatalf("replay status=%d want 404", res2.StatusCode)
+	}
+	// Unauthenticated ticket issuance stays closed.
+	buf, _ := json.Marshal(map[string]any{})
+	req3, _ := http.NewRequest("POST", ts.URL+"/v1/genui/results/call_app/app-ticket", bytes.NewReader(buf))
+	res3, err := http.DefaultClient.Do(req3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res3.Body.Close()
+	if res3.StatusCode != 401 {
+		t.Fatalf("unauthenticated ticket status=%d want 401", res3.StatusCode)
+	}
+}
+
+func TestGenUIQueryEnforcesPerQueryScopeOverHTTP(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "api-genui-scope.db")
+	d, err := db.Open("file:" + path)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if err := d.Migrate(context.Background()); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	svc := genui.New(d, genui.Options{Authz: scopeAuthz{}})
+	limited := ports.Principal{Kind: "api_key", WorkspaceID: "ws_1", EnvironmentID: "env_1",
+		Scopes: []string{"genui:read", "sessions:read"}}
+	srv := NewServer(Deps{
+		Authenticator: staticAuth{tokens: map[string]ports.Principal{"tok": limited}},
+		Authorizer:    scopeAuthz{},
+		GenUI:         svc,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	if code, out := call(t, ts, "POST", "/v1/genui/query", map[string]any{"query": "sessions.page"}); code != 200 {
+		t.Fatalf("permitted query: %d %v", code, out)
+	}
+	code, out := call(t, ts, "POST", "/v1/genui/query", map[string]any{"query": "escalations.open"})
+	if code != 403 || out["code"] != "insufficient_scope" {
+		t.Fatalf("raw query beyond scope must be 403 insufficient_scope, got %d %v", code, out)
+	}
+}
+
+func TestAppViewHeadDoesNotConsumeTicket(t *testing.T) {
+	ts, _ := genuiTestServer(t)
+	defer ts.Close()
+	code, _ := call(t, ts, "PUT", "/v1/genui/results/call_head", map[string]any{
+		"app_ref":  map[string]any{"app_id": "acme.incident", "version": "2", "mime_type": "text/html"},
+		"app_html": "<p>head app</p>",
+	})
+	if code != 200 {
+		t.Fatalf("put: %d", code)
+	}
+	code, ticket := call(t, ts, "POST", "/v1/genui/results/call_head/app-ticket", nil)
+	if code != 201 {
+		t.Fatalf("ticket: %d %v", code, ticket)
+	}
+	path, _ := ticket["path"].(string)
+	// HEAD is a probe: 200 without consuming the one-time ticket.
+	req, _ := http.NewRequest("HEAD", ts.URL+path, nil)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatalf("HEAD status=%d want 200", res.StatusCode)
+	}
+	// GET after HEAD still succeeds (ticket not burned).
+	res2, err := http.Get(ts.URL + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res2.Body.Close()
+	if res2.StatusCode != 200 {
+		t.Fatalf("GET after HEAD status=%d want 200", res2.StatusCode)
+	}
+	// HEAD on a consumed ticket is 404.
+	req3, _ := http.NewRequest("HEAD", ts.URL+path, nil)
+	res3, err := http.DefaultClient.Do(req3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res3.Body.Close()
+	if res3.StatusCode != 404 {
+		t.Fatalf("HEAD on consumed ticket status=%d want 404", res3.StatusCode)
+	}
+}
+
+func TestGenUIResultReadRequiresDataScope(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "api-genui-result-scope.db")
+	d, err := db.Open("file:" + path)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if err := d.Migrate(context.Background()); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	svc := genui.New(d, genui.Options{Authz: scopeAuthz{}})
+	admin := ports.Principal{Kind: "api_key", WorkspaceID: "ws_1", EnvironmentID: "env_1", Scopes: []string{"*"}}
+	if _, err := svc.PutResult(context.Background(), admin, "call_scope", map[string]any{"structured": map[string]any{"value": 1}}); err != nil {
+		t.Fatalf("put result: %v", err)
+	}
+	onlyContract := ports.Principal{Kind: "api_key", WorkspaceID: "ws_1", EnvironmentID: "env_1", Scopes: []string{"genui:read"}}
+	srv := NewServer(Deps{
+		Authenticator: staticAuth{tokens: map[string]ports.Principal{"contract": onlyContract, "admin": admin}},
+		Authorizer:    scopeAuthz{},
+		GenUI:         svc,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	do := func(method, path, token string) (int, map[string]any) {
+		req, _ := http.NewRequest(method, ts.URL+path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		raw, _ := io.ReadAll(res.Body)
+		var out map[string]any
+		_ = json.Unmarshal(raw, &out)
+		return res.StatusCode, out
+	}
+	// Only genui:read (no sessions:read) must not read the business result envelope.
+	code, out := do("GET", "/v1/genui/results/call_scope", "contract")
+	if code != 403 || out["code"] != "insufficient_scope" {
+		t.Fatalf("result read with only genui:read must be 403 insufficient_scope, got %d %v", code, out)
+	}
+	code, _ = do("POST", "/v1/genui/results/call_scope/app-ticket", "contract")
+	if code != 403 {
+		t.Fatalf("app-ticket with only genui:read must be 403, got %d", code)
+	}
+	if code, _ := do("GET", "/v1/genui/results/call_scope", "admin"); code != 200 {
+		t.Fatalf("admin result read status=%d want 200", code)
+	}
+}
