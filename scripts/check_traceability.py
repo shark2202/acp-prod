@@ -109,20 +109,39 @@ def report_files(root: Path) -> list[Path]:
     return out
 
 
+NEGATION_BEFORE = re.compile(r"(不得|不可|不能|禁止|不是|并非|勿|不要|严禁|无权|未|非)[^。；;\n]{0,16}$")
+
+
+def is_negated_claim(line: str, idx: int) -> bool:
+    """A negation right before the occurrence (e.g. 不得自判已验收) is a
+    prohibition, not a claim, and needs no evidence path."""
+    prefix = line[max(0, idx - 24):idx]
+    return bool(NEGATION_BEFORE.search(prefix))
+
+
 def check_acceptance_claims(root: Path) -> list[str]:
     errs: list[str] = []
     for path in report_files(root):
         for lineno, line in enumerate(read(path).splitlines(), 1):
             if "已验收" not in line:
                 continue
-            ok = False
-            for match in PATH_RE.finditer(line):
-                rel = match.group(1).lstrip("./")
-                if (root / rel).exists() or (root / "features/genui" / rel).exists():
-                    ok = True
+            start = 0
+            while True:
+                idx = line.find("已验收", start)
+                if idx < 0:
                     break
-            if not ok:
-                errs.append(f"{path.relative_to(root)}:{lineno}: claims 已验收 without an existing evidence path")
+                start = idx + len("已验收")
+                if is_negated_claim(line, idx):
+                    continue
+                ok = False
+                for match in PATH_RE.finditer(line):
+                    rel = match.group(1).lstrip("./")
+                    if (root / rel).exists() or (root / "features/genui" / rel).exists():
+                        ok = True
+                        break
+                if not ok:
+                    errs.append(f"{path.relative_to(root)}:{lineno}: claims 已验收 without an existing evidence path")
+                    break
     return errs
 
 
@@ -136,7 +155,8 @@ def run_checks(root: Path) -> dict[str, list[str]]:
 
 
 def _fixture(base: Path, *, orphan_id: bool = False, missing_header: bool = False,
-             missing_test: bool = False, claim_no_evidence: bool = False) -> Path:
+             missing_test: bool = False, claim_no_evidence: bool = False,
+             negated_claim: bool = False) -> Path:
     for d in ("features/genui", "docs", "internal/tui"):
         (base / d).mkdir(parents=True, exist_ok=True)
     tus = ["TU01"] + (["TU99"] if orphan_id else [])
@@ -150,9 +170,13 @@ def _fixture(base: Path, *, orphan_id: bool = False, missing_header: bool = Fals
     for name in ("design.md", "proof.md", "terminal-proof.md"):
         header = "# doc\n\n" + ("" if missing_header else "状态：随需求。权威需求来源：docs/11-prd.md。\n")
         (base / "features/genui" / name).write_text(header, encoding="utf-8")
-    (base / "features/genui/terminal-acceptance.md").write_text(
-        "# evidence\n\n" + ("已完成 已验收。\n" if claim_no_evidence else "已完成，证据见 features/genui/terminal-acceptance.md。\n"),
-        encoding="utf-8")
+    if claim_no_evidence:
+        ev_line = "已完成 已验收。\n"
+    elif negated_claim:
+        ev_line = "实施方不得用该报告自判已验收；验收由独立验收方判定。\n"
+    else:
+        ev_line = "已完成，证据见 features/genui/terminal-acceptance.md。\n"
+    (base / "features/genui/terminal-acceptance.md").write_text("# evidence\n\n" + ev_line, encoding="utf-8")
     cited = "`TestExists`" + (" `TestMissing`" if missing_test else "")
     (base / "docs/18-acceptance-checklist.md").write_text(
         f"# checklist\n\n| {cited} |\n", encoding="utf-8")
@@ -180,6 +204,11 @@ def self_test() -> int:
             ("checklist cites missing test", {"missing_test": True}, "checklist tests"),
             ("已验收 without evidence path", {"claim_no_evidence": True}, "acceptance claims"),
         ]
+        # Negated mention (不得…已验收) is a prohibition, not a claim: must stay green.
+        ok_neg = _fixture(Path(td) / "negated", negated_claim=True)
+        res_neg = run_checks(ok_neg)
+        if res_neg["acceptance claims"]:
+            failures.append(f"negated claim fixture wrongly flagged: {res_neg['acceptance claims']}")
         for i, (label, kwargs, expected_check) in enumerate(cases):
             bad = _fixture(Path(td) / f"bad{i}", **kwargs)
             res = run_checks(bad)
@@ -189,7 +218,7 @@ def self_test() -> int:
         for f in failures:
             print("FAIL:", f)
         return 1
-    print("PASS: traceability self-test (4 negative fixtures all go red, positive fixture green)")
+    print("PASS: traceability self-test (4 negative fixtures all go red, positive + negated-claim fixtures green)")
     return 0
 
 

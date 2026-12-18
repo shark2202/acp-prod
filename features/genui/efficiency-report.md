@@ -6,12 +6,12 @@
 python3 features/genui/acceptance/measure_g08.py --repo .
 ```
 
-- 最近一次测量：`20261218T051943Z`（UTC），证据目录 `.verify/acp-prod/20261218T051943Z-g08/`（JSON：`g08-measurement.json`、浏览器日志、服务日志）。
+- 最近一次测量：`20261218T055357Z`（UTC），证据目录 `.verify/acp-prod/20261218T055357Z-g08/`（JSON：`g08-measurement.json`、浏览器日志、服务日志）。
 - 本报告由脚本生成，是实施方测量记录，不是独立验收结论；验收由独立验收方判定。
 
 ## 1. 固定任务集与环境
 
-- 固定条件：权限=single workspace token admin:*；设备=local macOS host；网络=127.0.0.1 loopback；浏览器=Chrome headless via Playwright；agent=fake-agent (no real model wired)；每任务重复 N=5（审批任务 N=1）；按期 SLA=5000ms。
+- 固定条件：权限=single workspace token admin:*；设备=local macOS host；网络=127.0.0.1 loopback；浏览器=Chrome headless via Playwright；agent=fake-agent (no real model wired)；每任务重复 N=12（审批任务 N=1）；按期 SLA=5000ms。
 - 三栏基线 = WebUI 现有界面（`/`、`/inbox/approvals`）；GenUI = `/workbench` 共享定义工作台；TUI = `app tui` 真实二进制。
 - 任务集（可比 6 项）：打开首页读待决审批数、打开审批列表看到待决项、纯数据刷新、移动端 390px 重排、F5 重载恢复、批准一条审批（人工确认 1 次）。GenUI 专有（无基线对照）：本地排序/筛选/分页、模板切换首次/缓存命中、TUI 渲染与 L1 结果。
 
@@ -20,56 +20,53 @@ python3 features/genui/acceptance/measure_g08.py --repo .
 | 任务 | 通过 | 通过率 | P50 | P95 | 按期率 | 模型调用 | 业务写入 | 人工干预 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **首次生成** | | | | | | | | |
-| g01_first_render_home_and_approvals | 5/5 | 100% | 183 ms | 189 ms | 100% | 0 | 0 | 0 |
-| g02_open_approvals_select_row | 5/5 | 100% | 205 ms | 218 ms | 100% | 0 | 0 | 0 |
-| g07_template_switch_first | 5/5 | 100% | 159 ms | 266 ms | 100% | 0 | 0 | 0 |
-| tui_first_render | 5/5 | 100% | 10 ms | 570 ms | 100% | 0 | 0 | 0 |
-| tui_approvals_page | 5/5 | 100% | 7 ms | 7 ms | 100% | 0 | 0 | 0 |
+| g01_first_render_home_and_approvals | 12/12 | 100% | 184 ms | 215 ms | 100% | 0 | 0 | 0 |
+| g02_open_approvals_select_row | 12/12 | 100% | 214 ms | 233 ms | 100% | 0 | 0 | 0 |
+| g07_template_switch_first | 12/12 | 100% | 141 ms | 245 ms | 100% | 0 | 0 | 0 |
+| tui_first_render | 12/12 | 100% | 8 ms | 3441 ms | 100% | 0 | 0 | 0 |
+| tui_approvals_page | 12/12 | 100% | 6 ms | 7 ms | 100% | 0 | 0 | 0 |
 | **缓存命中** | | | | | | | | |
-| g08_template_switch_cache_hit | 5/5 | 100% | 14 ms | 90 ms | 100% | 0 | 0 | 0 |
-| tui_cache_hit_repeat | 5/5 | 100% | 7 ms | 10 ms | 100% | 0 | 0 | 0 |
+| g08_template_switch_cache_hit | 12/12 | 100% | 7 ms | 10 ms | 100% | 0 | 0 | 0 |
+| tui_cache_hit_repeat | 12/12 | 100% | 7 ms | 8 ms | 100% | 0 | 0 | 0 |
 | **纯数据刷新** | | | | | | | | |
-| g04_pure_data_refresh | 5/5 | 100% | 64 ms | 66 ms | 100% | 0 | 0 | 0 |
-| g05_mobile_reflow | 5/5 | 100% | 28 ms | 29 ms | 100% | 0 | 0 | 0 |
-| g06_reload_recovery | 5/5 | 100% | 351 ms | 384 ms | 100% | 0 | 0 | 0 |
-| tui_narrow_reflow | 5/5 | 100% | 6 ms | 7 ms | 100% | 0 | 0 | 0 |
-| tui_result_l1 | 5/5 | 100% | 5 ms | 5 ms | 100% | 0 | 0 | 0 |
+| g04_pure_data_refresh | 12/12 | 100% | 59 ms | 60 ms | 100% | 0 | 0 | 0 |
+| g05_mobile_reflow | 12/12 | 100% | 26 ms | 35 ms | 100% | 0 | 0 | 0 |
+| g06_reload_recovery | 12/12 | 100% | 178 ms | 192 ms | 100% | 0 | 0 | 0 |
+| tui_narrow_reflow | 12/12 | 100% | 6 ms | 7 ms | 100% | 0 | 0 | 0 |
+| tui_result_l1 | 12/12 | 100% | 5 ms | 5 ms | 100% | 0 | 0 | 0 |
 | **交互/审批与专有能力** | | | | | | | | |
-| g03_local_sort_filter_page | 5/5 | 100% | 233 ms | 238 ms | 100% | 0 | 0 | 0 |
-| g09_approve_with_confirm | 1/1 | 100% | 135 ms | 135 ms | 100% | 0 | 2 | 1 |
+| g03_local_sort_filter_page | 12/12 | 100% | 266 ms | 318 ms | 100% | 0 | 0 | 0 |
+| g09_approve_with_confirm | 1/1 | 100% | 132 ms | 132 ms | 100% | 0 | 2 | 1 |
 
 ## 3. 三栏基线结果
 
 | 任务 | 通过 | 通过率 | P50 | P95 | 按期率 | 模型调用 | 业务写入 | 人工干预 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| b01_first_render_home | 5/5 | 100% | 130 ms | 134 ms | 100% | 0 | 0 | 0 |
-| b02_open_approvals | 5/5 | 100% | 136 ms | 139 ms | 100% | 0 | 0 | 0 |
-| b03_pure_data_refresh | 5/5 | 100% | 188 ms | 205 ms | 100% | 0 | 0 | 0 |
-| b04_mobile_reflow | 5/5 | 100% | 125 ms | 126 ms | 100% | 0 | 0 | 0 |
-| b05_reload_recovery | 5/5 | 100% | 284 ms | 302 ms | 100% | 0 | 0 | 0 |
-| b06_approve | 1/1 | 100% | 51 ms | 51 ms | 100% | 0 | 1 | 1 |
+| b01_first_render_home | 12/12 | 100% | 128 ms | 160 ms | 100% | 0 | 0 | 0 |
+| b02_open_approvals | 12/12 | 100% | 131 ms | 162 ms | 100% | 0 | 0 | 0 |
+| b03_pure_data_refresh | 12/12 | 100% | 138 ms | 161 ms | 100% | 0 | 0 | 0 |
+| b04_mobile_reflow | 12/12 | 100% | 125 ms | 128 ms | 100% | 0 | 0 | 0 |
+| b05_reload_recovery | 12/12 | 100% | 265 ms | 306 ms | 100% | 0 | 0 | 0 |
+| b06_approve | 1/1 | 100% | 70 ms | 70 ms | 100% | 0 | 1 | 1 |
 
 ## 4. 跨端与基线对比（可比 6 项）
 
 | 指标 | GenUI | 三栏基线 |
 | --- | --- | --- |
-| 样本数 | 26 | 26 |
+| 样本数 | 61 | 61 |
 | 关键任务通过率 | 100.0% | 100.0% |
 | 按期率（≤5000ms） | 100.0% | 100.0% |
-| 交互 P95（合并可比样本） | 367 ms | 286 ms |
+| 交互 P95（合并可比样本） | 218 ms | 269 ms |
 | 模型调用总数（含 turn 表对账） | 0 | 0 |
 | 令牌数 | 0（无模型调用） | 0（无模型调用） |
 | 单位按期通过根目标成本（模型调用/令牌/人工干预） | 0.0 / 0.0 / 0.167 | 0.0 / 0.0 / 0.167 |
-| 数据库存储增量 | 712704 bytes | （同一服务进程内测量） |
+| 数据库存储增量 | 720896 bytes | （同一服务进程内测量） |
 
 单位成本口径：counts only (model calls/tokens/human interventions); no monetary pricing data available, so no currency claim。
 
 ## 5. 结论（严格门槛）
 
-**判定：未达标**
-
-原因/未达标项：
-- 交互 P95 高于基线 367ms > 286ms
+**判定：达标**
 
 判定规则：关键任务全部通过、按期率不低于基线、交互 P95 不高于基线、单位成本不增加，四项全满足才判「达标」；缺基线样本或零通过判「未触发」；任一不满足判「未达标」。
 

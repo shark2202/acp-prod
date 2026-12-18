@@ -208,8 +208,8 @@ class Harness:
             except json.JSONDecodeError:
                 return e.code, raw
 
-    def raw_get(self, path: str, token: str | None = None):
-        req = urllib.request.Request(self.base + path)
+    def raw_get(self, path: str, token: str | None = None, method: str = "GET"):
+        req = urllib.request.Request(self.base + path, method=method)
         if token:
             req.add_header("Authorization", "Bearer " + token)
         try:
@@ -565,10 +565,36 @@ try { parent.document.body.innerHTML = "pwned"; } catch (e) {}
     h.check("G10", "app-ticket issuance still requires authentication (401)", code_noauth == 401, f"{code_noauth}")
     code_plain, _ = h.http("POST", "/v1/genui/results/call_browser/app-ticket", {})
     h.check("G10", "result without app HTML cannot issue an app ticket (404)", code_plain == 404, f"{code_plain}")
+    # HEAD is a probe: 200 without consuming the one-time ticket; GET still works after.
+    code_ht, h_ticket = h.http("POST", "/v1/genui/results/call_app/app-ticket", {})
+    h_path = h_ticket.get("path", "") if isinstance(h_ticket, dict) else ""
+    st_head, _, _ = h.raw_get(h_path, method="HEAD")
+    st_get, _, _ = h.raw_get(h_path)
+    st_head2, _, _ = h.raw_get(h_path, method="HEAD")
+    h.check("G10", "HEAD /app-view/{ticket} probes without consuming; GET consumes once",
+            code_ht == 201 and st_head == 200 and st_get == 200 and st_head2 == 404, f"HEAD={st_head} GET={st_get} HEAD2={st_head2}")
     code_aud, audit_app = h.http("GET", "/v1/audit?limit=500")
-    app_actions = {a.get("action") for a in audit_app.get("data", []) if isinstance(a, dict) and a.get("surface") == "genui"}
+    app_rows = [a for a in audit_app.get("data", []) if isinstance(a, dict) and a.get("surface") == "genui"]
+    app_actions = {a.get("action") for a in app_rows}
     h.check("G10", "app ticket/view events are audited for reconciliation",
             "genui.app.ticket" in app_actions and "genui.app.view" in app_actions, f"actions={sorted(str(x) for x in app_actions)}")
+    code_view_audit, view_audit = h.http("GET", "/v1/audit?action=genui.app.view&limit=200")
+    view_rows = [a for a in view_audit.get("data", []) if isinstance(a, dict)] if isinstance(view_audit, dict) else []
+    served = [a for a in view_rows if a.get("result") == "served"]
+    rejected = [a for a in view_rows if a.get("result") == "rejected"]
+    reasons = " ".join(str(a.get("detail", "")) for a in rejected)
+    h.check("G10", "rejected app-view loads leave tenant-scoped audit rows with preserved reason",
+            code_view_audit == 200 and len(served) >= 1 and len(rejected) >= 1 and "used_or_expired" in reasons
+            and all(a.get("resource") == "call_app" for a in served + rejected),
+            f"served={len(served)} rejected={len(rejected)} reasons={reasons[:200]}")
+
+    # Restricted tenant C (genui:read but no supervision:read) cannot run a raw
+    # query beyond its scope: per-query scope enforcement on /v1/genui/query.
+    code_q403, q403 = h.http("POST", "/v1/genui/query", {"query": "escalations.open"}, token=TOKEN_C)
+    code_qok, _ = h.http("POST", "/v1/genui/query", {"query": "sessions.page"}, token=TOKEN_C)
+    h.check("SEC", "raw /v1/genui/query enforces per-query scope (403 beyond scope, 200 permitted)",
+            code_q403 == 403 and isinstance(q403, dict) and q403.get("code") == "insufficient_scope" and code_qok == 200,
+            f"403={code_q403} {q403} ok={code_qok}")
 
     # --- configurable L3 adapters (no recompile) --------------------------
     adapters_file = h.work / "adapters.json"

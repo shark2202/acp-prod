@@ -9,8 +9,29 @@ import (
 )
 
 // Query executes one registered read-only binding and returns a versioned
-// snapshot. It never writes and never calls a model.
+// snapshot. It never writes and never calls a model. Callers on the access
+// plane must use QueryFor so the binding's required scope is enforced.
 func (s *Service) Query(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error) {
+	return s.queryEnv(ctx, env, body)
+}
+
+// QueryFor executes a registered query after checking the caller's scope
+// against the query's required scope (e.g. escalations.* needs
+// supervision:read). A missing scope is rejected with 403 insufficient_scope;
+// a raw query name can never bypass the per-symbol scope enforced at import.
+func (s *Service) QueryFor(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error) {
+	name, _ := body["query"].(string)
+	spec, ok := s.reg.Query(name)
+	if !ok {
+		return nil, invalidRequest("unknown query "+name, "/query")
+	}
+	if spec.Scope != "" && !hasScope(p.Scopes, spec.Scope) {
+		return nil, &ports.Error{Code: "insufficient_scope", Message: "missing scope " + spec.Scope + " for query " + name, HTTPStatus: 403}
+	}
+	return s.queryEnv(ctx, ports.EnvScope{WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID}, body)
+}
+
+func (s *Service) queryEnv(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error) {
 	name, _ := body["query"].(string)
 	spec, ok := s.reg.Query(name)
 	if !ok {

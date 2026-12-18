@@ -60,8 +60,8 @@ const REPS = Number(cfg.reps || 5);
         await page.getByRole("heading", { name: "会话与审批" }).waitFor();
         await page.getByTestId("genui-nav-sessions").waitFor();
         await page.getByTestId("genui-nav-approvals").click();
-        await page.getByText("审批列表").waitFor();
-        return (await page.getByTestId(`genui-row-${cfg.aprKeep}`).count()) === 1;
+        await page.getByTestId(`genui-row-${cfg.aprKeep}`).waitFor();
+        return true;
       });
       push(out.genui, "g01_first_render_home_and_approvals", r);
     }
@@ -133,15 +133,15 @@ const REPS = Number(cfg.reps || 5);
       out.genui["g05_mobile_reflow"].writes += writesSince(before).length;
       await page.setViewportSize({ width: 1280, height: 900 });
     }
-    // g06 重载恢复（F5）
+    // g06 重载恢复（F5）：结构与数据恢复（与基线 b05 同口径：goto 后仅计 reload→恢复）
     for (let i = 0; i < REPS; i++) {
+      await page.goto(cfg.base + "/workbench?template=sessions-approvals");
+      await page.getByRole("heading", { name: "会话与审批" }).waitFor();
+      await page.getByTestId("genui-nav-sessions").waitFor();
       const r = await timed(async () => {
-        await page.goto(cfg.base + "/workbench?template=sessions-approvals");
-        await page.getByRole("heading", { name: "会话与审批" }).waitFor();
-        await page.getByTestId("genui-nav-approvals").click();
-        await page.getByTestId(`genui-row-${cfg.aprKeep}`).waitFor();
         await page.reload();
         await page.getByRole("heading", { name: "会话与审批" }).waitFor();
+        await page.getByTestId("genui-nav-sessions").waitFor();
         await page.getByTestId("genui-nav-approvals").click();
         await page.getByTestId(`genui-row-${cfg.aprKeep}`).waitFor();
         return true;

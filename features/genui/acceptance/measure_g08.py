@@ -36,7 +36,7 @@ import urllib.request
 from pathlib import Path
 
 SLA_MS = 5000
-REPS = 5
+REPS = 12
 
 
 def free_port() -> int:

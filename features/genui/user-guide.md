@@ -78,7 +78,10 @@ WebUI 只消费公开 `/v1`，必须与 API 同源（反向代理）或由集成
 ```bash
 # 开发：vite dev server 代理 /v1（见 webui/vite.config.ts）
 cd webui && npm run dev
-# 生产：把 webui/dist 交给同源反向代理，/v1、/healthz、/readyz 转发到 acp-prod
+# 生产：把 webui/dist 交给同源反向代理；除静态资源外，必须把
+# /v1/、/hooks/、/app-view/、/healthz、/readyz 都转发到 acp-prod
+# （/app-view/ 是隔离 iframe 加载第三方应用 HTML 的免 Bearer 一次性票据入口，
+#   漏转发会导致 MCP Apps 宿主加载失败；/hooks/ 是入站 webhook）
 # 或使用集成包（内嵌 WebUI，同源托管 API + 静态资源）：
 scripts/build-app.sh            # 构建 webui/dist 并内嵌，产物是 app/dist/app（需要 Node/npm）
 ./app/dist/app doctor           # 应显示 ui embedded: true
@@ -218,7 +221,8 @@ WebUI 路由 `/mcp-app?call=<call_id>` 在浏览器内以隔离 iframe 承载第
 - **只传白名单结果**：父页只通过 `postMessage` 向 iframe 发送已授权的白名单结果数据（`call_id`、`result_version`、`structured`、`safe_text`），不含 token、审批、会话列表或票据；父页只接受 `mcp-app:ready` / `mcp-app:probe` / `acp:result:ack` 通知，其余消息（伪造 `approval.decide`、`acp:result`、`navigate` 等）一律忽略并记入页面的安全日志，绝不触发审批、票据或导航。
 - **可信操作区**：位于 iframe 之外（`.genui-trusted`），iframe 容器有固定最大高度、无全屏权限，不能覆盖可信区域。
 - **能力协商与回退**：当 iframe 能力未协商/被禁用（例如 `?cap=off` 或 `?noiframe=1`，或运行环境无 `HTMLIFrameElement`）时回退到 L1 结构化 / 安全摘要 / 明确不可显示提示，不加载第三方 HTML，也不阻塞其它页面与任务。
-- **服务端**：`PUT /v1/genui/results/{call_id}` 可携带 `app_ref` + `app_html`（≤64KB）；`POST /v1/genui/results/{call_id}/app-ticket`（需 `genui:read`）签发一次性票据；`GET /app-view/{ticket}` 免 Bearer 但一次性消费、过期/重放/结果版本变化/未知票据一律 404，签发与消费（含拒绝）写入审计（`genui.app.ticket` / `genui.app.view`），不放宽任何 `/v1` 授权。
+- **服务端**：`PUT /v1/genui/results/{call_id}` 可携带 `app_ref` + `app_html`（≤64KB）；`POST /v1/genui/results/{call_id}/app-ticket`（需 `genui:read`）签发一次性票据；`GET /app-view/{ticket}` 免 Bearer 但一次性消费、过期/重放/结果版本变化/未知票据一律 404，签发与消费/拒绝写入审计（`genui.app.ticket` / `genui.app.view`，拒绝行带正确租户作用域、call id 与 reason：`used_or_expired` / `result_changed_or_missing` / `unknown_ticket`，可在 `/v1/audit?action=genui.app.view` 对账）；`HEAD /app-view/{ticket}` 仅探测（200/404）不消费票据；不放宽任何 `/v1` 授权。
+- **逐查询鉴权**：`POST /v1/genui/query` 按 `QuerySpec.Scope` 校验调用方 scope（如 `escalations.*` 需 `supervision:read`、`approvals.*` 需 `approvals:read`、`sessions.*`/`turns.*` 需 `sessions:read`），越权返回 `403 insufficient_scope`；导入重绑与裸查询接口口径一致。
 
 ## 5.4 MCP 工具桥（`app mcp` 或独立 `acp-mcp`）
 
@@ -242,7 +246,7 @@ python3 features/genui/acceptance/measure_g08.py --repo .
 
 - 脚本会构建真实 Go 二进制（`acp-prod`/`acp`/`app`）与 `webui/dist`，在干净数据目录启动独立服务并起同源反向代理，用真实 Chrome（Playwright）跑 GenUI 工作台与三栏基线（`/`、`/inbox/approvals`）的固定 6 项可比任务，再用真实 `app tui --once` 测 TUI 任务；输出 `features/genui/efficiency-report.md` 与 `.verify/acp-prod/<ts>-g08/g08-measurement.json`。
 - 记录：每任务通过/失败、P50/P95、按期率（SLA 5s）、模型调用（`turn` 表增量对账，只读重排/刷新目标 0）、令牌（无真实模型时 0）、业务写入数、人工干预次数、DB 存储增量、单位按期通过根目标成本（模型调用/令牌/人工干预计数，不做货币换算）。
-- 结论由严格门槛自动判定并写入报告：关键任务全通过、按期率不低于基线、交互 P95 不高于基线、单位成本不增加 → 达标；缺基线/零通过 → 未触发；任一不满足 → 未达标（列出原因）。**实施方不得用该报告自判已验收。**
+- 结论由严格门槛自动判定并写入报告：关键任务全通过、按期率不低于基线、交互 P95 不高于基线、单位成本不增加 → 达标；缺基线/零通过 → 未触发；任一不满足 → 未达标（列出原因）。**实施方不得用该报告自判通过或验收结论；验收由独立验收方判定。**
 
 ## 6. 验证与排障
 

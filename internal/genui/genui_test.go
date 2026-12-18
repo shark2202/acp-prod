@@ -899,3 +899,122 @@ func TestAppViewTicketIsOneTimeShortLivedAndScoped(t *testing.T) {
 		t.Fatalf("want app ticket/view audit rows, got %d", audits)
 	}
 }
+
+func TestQueryForEnforcesPerQueryScope(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"*": true}}})
+	seedSession(t, d, "sess_1", "ws", "dev")
+	seedApproval(t, d, "apr_1", "sess_1", "ws", "dev")
+	limited := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev",
+		Scopes: []string{"genui:read", "sessions:read"}}
+	if _, err := svc.QueryFor(ctx, limited, map[string]any{"query": "sessions.page"}); err != nil {
+		t.Fatalf("permitted query must succeed: %v", err)
+	}
+	for _, q := range []string{"escalations.open", "escalations.openCount", "approvals.pending", "approvals.pendingCount"} {
+		_, err := svc.QueryFor(ctx, limited, map[string]any{"query": q})
+		if err == nil {
+			t.Fatalf("query %s must be rejected for a limited principal", q)
+		}
+		pe, ok := err.(*ports.Error)
+		if !ok || pe.Code != "insufficient_scope" || pe.HTTPStatus != 403 {
+			t.Fatalf("query %s: want 403 insufficient_scope, got %v", q, err)
+		}
+	}
+	admin := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev", Scopes: []string{"admin:*"}}
+	for _, q := range []string{"sessions.page", "approvals.pending", "escalations.open", "turns.failed"} {
+		if _, err := svc.QueryFor(ctx, admin, map[string]any{"query": q}); err != nil {
+			t.Fatalf("admin query %s must succeed: %v", q, err)
+		}
+	}
+}
+
+func TestAppViewRejectionsAreAuditedAndHeadDoesNotConsume(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"genui:read": true, "genui:write": true}}, Now: func() time.Time { return now }})
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws_audit", EnvironmentID: "dev"}
+	ref := map[string]any{"app_id": "acme.incident", "version": "2", "mime_type": "text/html"}
+	if _, err := svc.PutResult(ctx, p, "call_audit", map[string]any{"app_ref": ref, "app_html": "<p>app</p>"}); err != nil {
+		t.Fatalf("put: %v", err)
+	}
+	issue := func() string {
+		out, err := svc.IssueAppTicket(ctx, p, "call_audit", nil)
+		if err != nil {
+			t.Fatalf("issue: %v", err)
+		}
+		return out["ticket"].(string)
+	}
+	// HEAD probe (PeekAppView) must not consume the one-time ticket.
+	t1 := issue()
+	if _, err := svc.PeekAppView(ctx, t1); err != nil {
+		t.Fatalf("peek: %v", err)
+	}
+	if _, err := svc.ServeAppView(ctx, t1); err != nil {
+		t.Fatalf("serve after peek must succeed: %v", err)
+	}
+	// Replay -> rejected used_or_expired audit row with tenant scope and call id.
+	if _, err := svc.ServeAppView(ctx, t1); err == nil {
+		t.Fatal("replay must fail")
+	}
+	// Expired ticket -> rejected used_or_expired.
+	t2 := issue()
+	now = now.Add(2 * time.Minute)
+	if _, err := svc.ServeAppView(ctx, t2); err == nil {
+		t.Fatal("expired must fail")
+	}
+	// Result version advances -> old ticket rejected result_changed_or_missing.
+	now = time.Now().UTC()
+	t3 := issue()
+	if _, err := svc.PutResult(ctx, p, "call_audit", map[string]any{"result_version": 2, "app_ref": ref, "app_html": "<p>v2</p>"}); err != nil {
+		t.Fatalf("put v2: %v", err)
+	}
+	if _, err := svc.ServeAppView(ctx, t3); err == nil {
+		t.Fatal("stale version ticket must fail")
+	}
+	// Unknown ticket -> rejected unknown_ticket.
+	if _, err := svc.ServeAppView(ctx, "avt_unknown"); err == nil {
+		t.Fatal("unknown ticket must fail")
+	}
+	type row struct{ ws, eid, resource, result, detail string }
+	rows, err := d.QueryContext(ctx, `
+		SELECT workspace_id, environment_id, resource, result, COALESCE(detail,'')
+		  FROM audit_log WHERE action='genui.app.view' ORDER BY created_at`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var served, rejected int
+	reasons := map[string]int{}
+	scopedRejected := 0
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.ws, &r.eid, &r.resource, &r.result, &r.detail); err != nil {
+			t.Fatal(err)
+		}
+		if r.result == "served" {
+			served++
+			if r.ws != "ws_audit" || r.eid != "dev" || r.resource != "call_audit" {
+				t.Fatalf("served audit row not tenant/call scoped: %+v", r)
+			}
+		}
+		if r.result == "rejected" {
+			rejected++
+			if r.ws == "ws_audit" && r.eid == "dev" && r.resource == "call_audit" {
+				scopedRejected++
+			}
+			for _, reason := range []string{"used_or_expired", "result_changed_or_missing", "unknown_ticket"} {
+				if strings.Contains(r.detail, reason) {
+					reasons[reason]++
+				}
+			}
+		}
+	}
+	if served != 1 || rejected < 4 || scopedRejected < 3 {
+		t.Fatalf("served=%d rejected=%d scopedRejected=%d want served=1 rejected>=4 scoped>=3", served, rejected, scopedRejected)
+	}
+	if reasons["used_or_expired"] < 2 || reasons["result_changed_or_missing"] < 1 || reasons["unknown_ticket"] < 1 {
+		t.Fatalf("rejection reasons not preserved in audit detail: %v", reasons)
+	}
+}

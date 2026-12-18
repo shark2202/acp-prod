@@ -21,12 +21,14 @@ type GenUIAdmin interface {
 	ExportTemplate(ctx context.Context, env ports.EnvScope, workbench string) (map[string]any, error)
 	ImportTemplate(ctx context.Context, p ports.Principal, workbench string, body map[string]any) (map[string]any, error)
 	Query(ctx context.Context, env ports.EnvScope, body map[string]any) (map[string]any, error)
+	QueryFor(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
 	ConfirmIntent(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
 	SubmitIntent(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
 	PutResult(ctx context.Context, p ports.Principal, callID string, body map[string]any) (map[string]any, error)
 	GetResult(ctx context.Context, env ports.EnvScope, callID string) (map[string]any, error)
 	IssueAppTicket(ctx context.Context, p ports.Principal, callID string, body map[string]any) (map[string]any, error)
 	ServeAppView(ctx context.Context, ticket string) (map[string]any, error)
+	PeekAppView(ctx context.Context, ticket string) (map[string]any, error)
 	IssueHandoff(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
 	RedeemHandoff(ctx context.Context, p ports.Principal, ticketID string, body map[string]any) (map[string]any, error)
 	RevokeHandoff(ctx context.Context, p ports.Principal, ticketID string) (map[string]any, error)
@@ -154,7 +156,7 @@ func (s *Server) handleGenUIQuery(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, invalidRequest("invalid JSON body"))
 		return
 	}
-	out, err := s.deps.GenUI.Query(r.Context(), envScope(p), body)
+	out, err := s.deps.GenUI.QueryFor(r.Context(), p, body)
 	if err != nil {
 		writeProblem(w, r, err)
 		return
@@ -401,7 +403,14 @@ func (s *Server) handleAppView(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, ports.ErrUnsupported)
 		return
 	}
-	out, err := s.deps.GenUI.ServeAppView(r.Context(), r.PathValue("ticket"))
+	var out map[string]any
+	var err error
+	if r.Method == http.MethodHead {
+		// HEAD is a probe: validate the ticket without consuming it.
+		out, err = s.deps.GenUI.PeekAppView(r.Context(), r.PathValue("ticket"))
+	} else {
+		out, err = s.deps.GenUI.ServeAppView(r.Context(), r.PathValue("ticket"))
+	}
 	if err != nil {
 		writeProblem(w, r, err)
 		return
