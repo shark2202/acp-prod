@@ -71,7 +71,7 @@ func (s *Service) SetOnDecide(fn func(ctx context.Context, a ports.Approval) err
 // rule writes a denied row. Only an unmatched request stays pending.
 func (s *Service) Request(ctx context.Context, req ports.ApprovalRequest) (ports.ApprovalID, error) {
 	if req.SessionID == "" {
-		return "", ports.New("validation_failed", "session_id is required")
+		return "", &ports.Error{Code: "invalid_request", Message: "session_id is required", HTTPStatus: 400, Pointers: []string{"/session_id"}}
 	}
 	ws, eid, ok, err := s.sessionScope(ctx, req.SessionID)
 	if err != nil {
@@ -488,7 +488,7 @@ func (s *Service) DecideAPI(ctx context.Context, env ports.EnvScope, id string, 
 			return nil, err
 		}
 	default:
-		return nil, ports.New("validation_failed", "decision must be approve or deny")
+		return nil, &ports.Error{Code: "invalid_request", Message: "decision must be approve or deny", HTTPStatus: 400, Pointers: []string{"/decision"}}
 	}
 	return s.approvalMap(ctx, id, env)
 }

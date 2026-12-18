@@ -299,6 +299,16 @@ def run(h: Harness) -> None:
             code == 200 and one.get("id") == apr1 and one.get("status") == "pending" and one.get("version") == 0, f"{code} {one}")
     code, missing = h.http("GET", "/v1/approvals/apr_missing")
     h.check("GAP-5", "GET /v1/approvals/{id} unknown id is 404", code == 404, f"{code} {missing}")
+    code, bad_req = h.http("POST", "/v1/approvals", {"kind": "permission", "request": {"tool": "shell"}})
+    h.check("ERRMAP", "POST /v1/approvals missing session_id is 400 invalid_request (not 500)",
+            code == 400 and isinstance(bad_req, dict) and bad_req.get("code") == "invalid_request"
+            and bad_req.get("title") != "Internal Server Error" and bad_req.get("status") == 400,
+            f"{code} {bad_req}")
+    code, bad_decide = h.http("POST", f"/v1/approvals/{apr1}/decide", {"decision": "maybe"})
+    h.check("ERRMAP", "decide with invalid decision is 400 invalid_request",
+            code == 400 and isinstance(bad_decide, dict) and bad_decide.get("code") == "invalid_request", f"{code} {bad_decide}")
+    code, bad_intent = h.http("POST", "/v1/genui/intents", {"operation": "nope", "resource_id": "x", "args": {}})
+    h.check("ERRMAP", "unknown intent operation is a 4xx validation error", 400 <= code < 500, f"{code} {bad_intent}")
 
     # --- TU02: real TUI projection (interactive PTY) ----------------------
     tui_proj_out = h.tui_pty("--project", "--template", "sessions-approvals")

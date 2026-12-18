@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { AppProviders } from "../../src/app/Providers";
 import { WorkbenchView } from "../../src/genui/WorkbenchView";
 import { useAuthStore } from "../../src/state/auth";
@@ -179,6 +179,11 @@ function baseRoutes(overrides: Record<string, Handler> = {}): Record<string, Han
   };
 }
 
+function LocationProbe() {
+  const loc = useLocation();
+  return <span data-testid="location-search">{loc.search}</span>;
+}
+
 function renderWorkbench(entry = "/workbench") {
   return render(
     <AppProviders>
@@ -188,6 +193,7 @@ function renderWorkbench(entry = "/workbench") {
             工作台
           </Link>
         </nav>
+        <LocationProbe />
         <Routes>
           <Route path="/workbench" element={<WorkbenchView />} />
         </Routes>
@@ -354,6 +360,40 @@ describe("GenUI workbench (G01/T01, TU02, G03/G04)", () => {
     expect(msg.textContent).toContain("已发布修订 3");
     const publishes = calls.filter((c) => c.method === "PUT" && c.path === "/v1/genui/workbench/ops");
     expect(publishes[publishes.length - 1]?.body).toMatchObject({ base: 2 });
+  });
+
+  it("publishes from the editor into the URL and keeps the workbench across navigation and reload (G05)", async () => {
+    const definition = templates[0]!.definition;
+    const opsPlan = { ...definition, theme: "compact", generation: 1, digest: "d1" };
+    const routes = baseRoutes({
+      "GET /v1/genui/workbench": (_body, url) => {
+        if (url.searchParams.get("workbench") !== "ops") {
+          return { status: 404, body: { code: "not_found", detail: "no workbench" } };
+        }
+        return { body: { revision: 1, digest: "d1", plan: opsPlan } };
+      },
+      "PUT /v1/genui/workbench/ops": () => ({ body: { workbench: "ops", revision: 1, digest: "d1" } }),
+    });
+    installFetch(routes);
+    const view = renderWorkbench("/workbench");
+    await screen.findByRole("heading", { name: "会话与审批" });
+    await userEvent.click(screen.getByTestId("genui-editor-open"));
+    await userEvent.click(screen.getByTestId("genui-publish"));
+    await screen.findByTestId("genui-publish-msg");
+    await waitFor(() => expect(screen.getByTestId("location-search").textContent).toContain("workbench=ops"));
+    await screen.findByRole("heading", { name: "ops" });
+    expect(screen.queryByTestId("genui-template")).toBeNull();
+    // Sidebar 工作台 (/workbench) returns to the default template.
+    await userEvent.click(screen.getByTestId("nav-workbench-link"));
+    await screen.findByRole("heading", { name: "会话与审批" });
+    expect(screen.getByTestId("location-search").textContent).toBe("");
+    // Reload (F5) on the published URL renders the published workbench, not the default template.
+    view.unmount();
+    installFetch(routes);
+    renderWorkbench("/workbench?workbench=ops");
+    await screen.findByRole("heading", { name: "ops" });
+    expect(screen.getByTestId("genui-workbench")).toHaveAttribute("data-theme", "compact");
+    expect(screen.queryByTestId("genui-template")).toBeNull();
   });
 
   it("returns to the safe default template when the route search changes (G05)", async () => {

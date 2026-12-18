@@ -29,7 +29,7 @@ func terminalEscalation(status string) bool {
 // (fail-safe) and an escalation.reply_failed entry is recorded.
 func (e *Evaluator) Reply(ctx context.Context, env ports.EnvScope, id, text, by string) (map[string]any, error) {
 	if text == "" {
-		return nil, ports.New("validation_failed", "reply text is required")
+		return nil, &ports.Error{Code: "invalid_request", Message: "reply text is required", HTTPStatus: 400, Pointers: []string{"/text"}}
 	}
 	if by == "" {
 		by = "human"

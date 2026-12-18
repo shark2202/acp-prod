@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -1104,11 +1105,17 @@ func writeProblem(w http.ResponseWriter, r *http.Request, err error) {
 
 	var pe *ports.Error
 	if errors.As(err, &pe) {
-		if pe.HTTPStatus > 0 {
-			status = pe.HTTPStatus
-		}
 		if pe.Code != "" {
 			code = pe.Code
+		}
+		switch {
+		case pe.HTTPStatus > 0:
+			status = pe.HTTPStatus
+		case codeStatus[code] > 0:
+			status = codeStatus[code]
+		default:
+			status = http.StatusInternalServerError
+			log.Printf("api: unmapped error code %q -> 500", code)
 		}
 		detail = pe.Message
 		ptrs = pe.Pointers

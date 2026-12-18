@@ -385,3 +385,13 @@ func TestDecideConcurrentCAS(t *testing.T) {
 		t.Fatalf("final status=%q want a terminal decision", final)
 	}
 }
+
+func TestRequestMissingSessionIDIsInvalidRequest400(t *testing.T) {
+	d := newApprovalDB(t)
+	s := New(d, Options{})
+	_, err := s.RequestAPI(context.Background(), testScope, map[string]any{"kind": "permission", "request": map[string]any{"tool": "shell"}})
+	var pe *ports.Error
+	if !errors.As(err, &pe) || pe.Code != "invalid_request" || pe.HTTPStatus != 400 {
+		t.Fatalf("err=%v want invalid_request/400", err)
+	}
+}

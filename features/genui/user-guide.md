@@ -94,6 +94,7 @@ cd webui && npm run dev
 ./bin/acp approvals decide --id apr_1 --data '{"decision":"approve","expected_version":0,"decision_key":"web-key-1"}'
 ```
 
+- 错误码遵循 [contracts/error-catalog.md](../../contracts/error-catalog.md)：缺必填字段/坏枚举返回 `400 invalid_request`，字段语义校验失败返回 `422 validation_failed`，版本/状态冲突 `412 precondition_failed`，未知资源或跨租户 `404 not_found`；不再把校验错误落成 500。
 - `GET /v1/approvals/{id}` 需要 `approvals:read`；返回 `id`、`session_id`、`kind`、`status`、`version`、`decision_key`、`decided_by`、`decided_at`、`expires_at`、`request`。未知 id 或跨租户一律 404。
 - 决定走版本化 CAS：`expected_version` 过期或审批已终态返回 412（`precondition_failed`），响应与审计都记录实际结果（approved/denied/rejected）、`decision_key` 与期望版本。
 

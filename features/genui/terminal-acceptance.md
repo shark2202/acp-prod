@@ -66,6 +66,8 @@ python3 scripts/check_traceability.py --self-test           # 追踪门禁自检
 | A3-3 | 第三方适配器不重编译即可注册，签名不符退 L1，不执行脚本 | PASS：`--adapters` 与 `ACP_PROD_GENUI_ADAPTERS` 均生效；错签名退 L1；`<script>` 不出现 |
 | TU07 版本绑定 | 结果升版后旧票据拒绝 | PASS（Go 测试 `TestHandoffTicketRejectsResultVersionChange` + 真机兑换校验） |
 
+第三轮独立验收（47177f8）剩余 1 项失败 + 待补错误码映射已修复：G05 编辑面板发布成功后 URL 写入 `?workbench=<name>`（回滚同理），侧栏导航回默认模板、F5 重载仍渲染已发布工作台（组件测试覆盖）；`writeProblem` 在 `HTTPStatus<=0` 时按 `contracts/error-catalog.md` 的 code→status 表映射（未知 code 才 500 并记日志），缺必填字段/坏枚举改为 `400 invalid_request`，`POST /v1/approvals` 缺 `session_id` 返回 400（服务层测试 + 表驱动 API 测试 + 真机断言）。
+
 第二轮独立验收（18a102a）提出的 4 项失败 + 2 个缺口也已修复：G02 服务端 409 带 `current_revision`/`current_digest`/字段级 `diff` 且 WebUI 增加编辑/发布/冲突差异/回滚 UI 与组件测试；G05 `/workbench` 响应 search 变化回到安全默认模板；G07 表格/列表行 `tabIndex` + ↑/↓/Enter 键盘选择；TU02 WebUI 投影补 `intent_id`（与 Go/TUI 逐字段一致，跨端脚本已按含 `intent_id` 比对）；`GET /v1/approvals/{id}`（`approvals:read` + 作用域校验 + 跨租户 404 + CLI `approvals get` + 测试与文档）；`POST /v1/genui/intents/confirm` 对跨租户审批 id 返回 404。
 
 独立验收（阶段一）提出的 8 项修复落在本分支：PTY 假绿、TUI raw/cbreak 单键与退出恢复、真实终端宽度与页脚命令折行、审批审计内容（决定/decision_key/expected_version）、拒绝留审计、票据版本校验、用户向文档 [user-guide.md](user-guide.md)、移除已提交的 `acp-tui` 并 gitignore。

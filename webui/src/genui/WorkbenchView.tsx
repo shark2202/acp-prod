@@ -416,6 +416,12 @@ export function WorkbenchView() {
       setConflict(null);
       const out = await auth.client().genuiPublish(editorWorkbench, { base: editorBase, definition: parsed });
       setPublishMsg(`已发布修订 ${out.revision}`);
+      setConflict(null);
+      // The URL is the source of truth: point it at the published workbench so
+      // navigation and reload (F5) keep rendering it instead of the default template.
+      if (requestedWorkbench !== editorWorkbench) {
+        setParams({ workbench: editorWorkbench }, { replace: true });
+      }
       const wb = await auth.client().genuiWorkbench(editorWorkbench);
       setWorkbench(editorWorkbench);
       setPlan(wb.plan);
@@ -464,6 +470,9 @@ export function WorkbenchView() {
     try {
       setBusy(true);
       const out = await auth.client().genuiRollback(editorWorkbench, target);
+      if (requestedWorkbench !== editorWorkbench) {
+        setParams({ workbench: editorWorkbench }, { replace: true });
+      }
       const wb = await auth.client().genuiWorkbench(editorWorkbench);
       setWorkbench(editorWorkbench);
       setPlan(wb.plan);
