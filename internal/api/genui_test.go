@@ -359,3 +359,53 @@ func TestAppViewHeadDoesNotConsumeTicket(t *testing.T) {
 		t.Fatalf("HEAD on consumed ticket status=%d want 404", res3.StatusCode)
 	}
 }
+
+func TestGenUIResultReadRequiresDataScope(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "api-genui-result-scope.db")
+	d, err := db.Open("file:" + path)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if err := d.Migrate(context.Background()); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	svc := genui.New(d, genui.Options{Authz: scopeAuthz{}})
+	admin := ports.Principal{Kind: "api_key", WorkspaceID: "ws_1", EnvironmentID: "env_1", Scopes: []string{"*"}}
+	if _, err := svc.PutResult(context.Background(), admin, "call_scope", map[string]any{"structured": map[string]any{"value": 1}}); err != nil {
+		t.Fatalf("put result: %v", err)
+	}
+	onlyContract := ports.Principal{Kind: "api_key", WorkspaceID: "ws_1", EnvironmentID: "env_1", Scopes: []string{"genui:read"}}
+	srv := NewServer(Deps{
+		Authenticator: staticAuth{tokens: map[string]ports.Principal{"contract": onlyContract, "admin": admin}},
+		Authorizer:    scopeAuthz{},
+		GenUI:         svc,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	do := func(method, path, token string) (int, map[string]any) {
+		req, _ := http.NewRequest(method, ts.URL+path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		raw, _ := io.ReadAll(res.Body)
+		var out map[string]any
+		_ = json.Unmarshal(raw, &out)
+		return res.StatusCode, out
+	}
+	// Only genui:read (no sessions:read) must not read the business result envelope.
+	code, out := do("GET", "/v1/genui/results/call_scope", "contract")
+	if code != 403 || out["code"] != "insufficient_scope" {
+		t.Fatalf("result read with only genui:read must be 403 insufficient_scope, got %d %v", code, out)
+	}
+	code, _ = do("POST", "/v1/genui/results/call_scope/app-ticket", "contract")
+	if code != 403 {
+		t.Fatalf("app-ticket with only genui:read must be 403, got %d", code)
+	}
+	if code, _ := do("GET", "/v1/genui/results/call_scope", "admin"); code != 200 {
+		t.Fatalf("admin result read status=%d want 200", code)
+	}
+}

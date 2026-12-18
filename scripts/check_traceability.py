@@ -110,13 +110,17 @@ def report_files(root: Path) -> list[Path]:
 
 
 NEGATION_BEFORE = re.compile(r"(不得|不可|不能|禁止|不是|并非|勿|不要|严禁|无权|未|非)[^。；;\n]{0,16}$")
+CLAUSE_SEP = re.compile(r"[，。；,;！？!?\n]")
 
 
 def is_negated_claim(line: str, idx: int) -> bool:
-    """A negation right before the occurrence (e.g. 不得自判已验收) is a
-    prohibition, not a claim, and needs no evidence path."""
+    """A negation in the SAME clause right before the occurrence (e.g.
+    不得自判已验收) is a prohibition, not a claim, and needs no evidence path.
+    The window is cut at clause separators so an earlier negation cannot swallow
+    a later positive claim in the same line."""
     prefix = line[max(0, idx - 24):idx]
-    return bool(NEGATION_BEFORE.search(prefix))
+    tail = CLAUSE_SEP.split(prefix)[-1]
+    return bool(NEGATION_BEFORE.search(tail))
 
 
 def check_acceptance_claims(root: Path) -> list[str]:
@@ -156,7 +160,7 @@ def run_checks(root: Path) -> dict[str, list[str]]:
 
 def _fixture(base: Path, *, orphan_id: bool = False, missing_header: bool = False,
              missing_test: bool = False, claim_no_evidence: bool = False,
-             negated_claim: bool = False) -> Path:
+             negated_claim: bool = False, claim_after_negation: bool = False) -> Path:
     for d in ("features/genui", "docs", "internal/tui"):
         (base / d).mkdir(parents=True, exist_ok=True)
     tus = ["TU01"] + (["TU99"] if orphan_id else [])
@@ -172,6 +176,8 @@ def _fixture(base: Path, *, orphan_id: bool = False, missing_header: bool = Fals
         (base / "features/genui" / name).write_text(header, encoding="utf-8")
     if claim_no_evidence:
         ev_line = "已完成 已验收。\n"
+    elif claim_after_negation:
+        ev_line = "虽然不得自判已验收，但本项已验收。\n不得自判通过，本项已验收。\n"
     elif negated_claim:
         ev_line = "实施方不得用该报告自判已验收；验收由独立验收方判定。\n"
     else:
@@ -199,6 +205,7 @@ def self_test() -> int:
             if errs:
                 failures.append(f"positive fixture failed {name}: {errs}")
         cases = [
+            ("positive claim after a negated clause (same line)", {"claim_after_negation": True}, "acceptance claims"),
             ("orphan requirement id", {"orphan_id": True}, "requirement provenance"),
             ("design header missing 权威需求来源", {"missing_header": True}, "design headers"),
             ("checklist cites missing test", {"missing_test": True}, "checklist tests"),
@@ -218,7 +225,7 @@ def self_test() -> int:
         for f in failures:
             print("FAIL:", f)
         return 1
-    print("PASS: traceability self-test (4 negative fixtures all go red, positive + negated-claim fixtures green)")
+    print("PASS: traceability self-test (5 negative fixtures all go red, positive + negated-claim fixtures green)")
     return 0
 
 

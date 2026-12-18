@@ -34,6 +34,7 @@ from pathlib import Path
 TOKEN_A = "cross-a-" + datetime.datetime.now().strftime("%H%M%S")
 TOKEN_B = "cross-b-" + datetime.datetime.now().strftime("%H%M%S")
 TOKEN_C = "cross-c-" + datetime.datetime.now().strftime("%H%M%S")
+TOKEN_D = "cross-d-" + datetime.datetime.now().strftime("%H%M%S")
 
 
 def free_port() -> int:
@@ -154,6 +155,7 @@ class Harness:
             "ACP_PROD_EXTRA_KEYS": json.dumps([
                 {"token": TOKEN_B, "workspace_id": "ws_b", "environment_id": "dev", "scopes": ["admin:*"]},
                 {"token": TOKEN_C, "workspace_id": "ws_c", "environment_id": "dev", "scopes": ["genui:read", "genui:write", "sessions:read"]},
+                {"token": TOKEN_D, "workspace_id": "ws_d", "environment_id": "dev", "scopes": ["genui:read"]},
             ]),
         }
         self.server = subprocess.Popen([
@@ -592,6 +594,11 @@ try { parent.document.body.innerHTML = "pwned"; } catch (e) {}
     # query beyond its scope: per-query scope enforcement on /v1/genui/query.
     code_q403, q403 = h.http("POST", "/v1/genui/query", {"query": "escalations.open"}, token=TOKEN_C)
     code_qok, _ = h.http("POST", "/v1/genui/query", {"query": "sessions.page"}, token=TOKEN_C)
+    code_rg, rg = h.http("GET", "/v1/genui/results/call_browser", token=TOKEN_D)
+    code_rt, rt = h.http("POST", "/v1/genui/results/call_browser/app-ticket", {}, token=TOKEN_D)
+    h.check("SEC", "result envelope read/app-ticket need sessions:read (only genui:read key gets 403)",
+            code_rg == 403 and isinstance(rg, dict) and rg.get("code") == "insufficient_scope" and code_rt == 403,
+            f"result={code_rg} {rg} app-ticket={code_rt}")
     h.check("SEC", "raw /v1/genui/query enforces per-query scope (403 beyond scope, 200 permitted)",
             code_q403 == 403 and isinstance(q403, dict) and q403.get("code") == "insufficient_scope" and code_qok == 200,
             f"403={code_q403} {q403} ok={code_qok}")

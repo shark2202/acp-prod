@@ -309,12 +309,28 @@ func (s *Server) handleGenUIResultPut(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// requireResultDataScope: a result envelope carries business/tool output
+// (structured/safe_text/app_ref), so reading it requires the data-read scope
+// sessions:read in addition to the GenUI contract scope genui:read.
+func (s *Server) requireResultDataScope(w http.ResponseWriter, r *http.Request, p ports.Principal, callID string) bool {
+	if err := s.authorizeP(r.Context(), p, "sessions:read", ports.ResourceRef{
+		WorkspaceID: p.WorkspaceID, EnvironmentID: p.EnvironmentID, Kind: "result", Key: callID,
+	}); err != nil {
+		writeProblem(w, r, err)
+		return false
+	}
+	return true
+}
+
 func (s *Server) handleGenUIResultGet(w http.ResponseWriter, r *http.Request) {
 	if !s.genuiReady(w, r) {
 		return
 	}
 	p, ok := s.genuiAuth(w, r, "genui:read", "genui_result", r.PathValue("call_id"))
 	if !ok {
+		return
+	}
+	if !s.requireResultDataScope(w, r, p, r.PathValue("call_id")) {
 		return
 	}
 	out, err := s.deps.GenUI.GetResult(r.Context(), envScope(p), r.PathValue("call_id"))
@@ -378,6 +394,9 @@ func (s *Server) handleGenUIAppTicket(w http.ResponseWriter, r *http.Request) {
 	callID := r.PathValue("call_id")
 	p, ok := s.genuiAuth(w, r, "genui:read", "genui_result", callID)
 	if !ok {
+		return
+	}
+	if !s.requireResultDataScope(w, r, p, callID) {
 		return
 	}
 	body := map[string]any{}

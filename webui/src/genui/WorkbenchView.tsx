@@ -77,13 +77,21 @@ export function WorkbenchView() {
   const requestedTemplate = params.get("template") ?? "";
   const requestedWorkbench = params.get("workbench") ?? "";
 
-  const [templates, setTemplates] = useState<GenUITemplate[]>([]);
-  const [templateId, setTemplateId] = useState(requestedTemplate || "sessions-approvals");
+  // Built-in template definitions are cached in sessionStorage: restore the
+  // compiled structure synchronously on reload/first render (snapshots are
+  // still re-fetched) so reload recovery does not wait for a definition fetch.
+  const cachedTemplates = useMemo(() => readTemplatesCache(templatesCacheKey(auth.baseUrl || "")) ?? [], [auth.baseUrl]);
+  const initialTemplateId = requestedTemplate || "sessions-approvals";
+  const cachedChosen = !requestedWorkbench ? cachedTemplates.find((t) => t.id === initialTemplateId) ?? cachedTemplates[0] : undefined;
+  const [templates, setTemplates] = useState<GenUITemplate[]>(cachedTemplates);
+  const [templateId, setTemplateId] = useState(initialTemplateId);
   const [workbench, setWorkbench] = useState(requestedWorkbench);
-  const [plan, setPlan] = useState<GenUIPlan | null>(null);
+  const [plan, setPlan] = useState<GenUIPlan | null>(
+    cachedChosen ? { ...cachedChosen.definition, generation: 0, digest: "" } : null,
+  );
   const [revision, setRevision] = useState(0);
   const [snapshots, setSnapshots] = useState<Record<string, GenUISnapshot | undefined>>({});
-  const [active, setActive] = useState("");
+  const [active, setActive] = useState(cachedChosen ? cachedChosen.definition.home : "");
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -109,6 +117,8 @@ export function WorkbenchView() {
   } | null>(null);
   const refreshSeq = useRef(0);
   const lastRefreshAt = useRef(0);
+  const lastEventSeq = useRef(0);
+  const eventRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const caps = useMemo<GenUICaps>(
     () => ({
@@ -274,6 +284,14 @@ export function WorkbenchView() {
           return;
         }
         setTemplateId(chosen.id);
+        const sameStructure =
+          plan && plan.generation === 0 && JSON.stringify(definitionOfPlan(plan)) === JSON.stringify(chosen.definition);
+        if (sameStructure && active === chosen.definition.home) {
+          // Structure already restored from cache; the [plan, active] effect
+          // re-fetches the business snapshots.
+          setLoadError("");
+          return;
+        }
         setPlan({ ...chosen.definition, generation: 0, digest: "" });
         setRevision(0);
         setActive(chosen.definition.home);
@@ -312,6 +330,22 @@ export function WorkbenchView() {
     if (events.resyncToken > 0 && plan && Date.now() - lastRefreshAt.current > 400) void refresh(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events.resyncToken]);
+
+  useEffect(() => {
+    // Live approval/escalation events refresh the active page snapshots
+    // (debounced); other event types still rely on resync or explicit refresh.
+    const fresh = events.visible.filter((e) => e.seq > lastEventSeq.current);
+    if (!fresh.length) return;
+    lastEventSeq.current = Math.max(...fresh.map((e) => e.seq));
+    if (!fresh.some((e) => /^(approval|escalation)\./.test(e.type))) return;
+    if (eventRefreshTimer.current) clearTimeout(eventRefreshTimer.current);
+    eventRefreshTimer.current = setTimeout(() => {
+      if (Date.now() - lastRefreshAt.current > 200) void refresh(true);
+    }, 150);
+    return () => {
+      if (eventRefreshTimer.current) clearTimeout(eventRefreshTimer.current);
+    };
+  }, [events.visible, refresh]);
 
   const blockFromNode = useCallback(
     (name: string, out: Block[]): void => {

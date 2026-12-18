@@ -36,7 +36,7 @@ import urllib.request
 from pathlib import Path
 
 SLA_MS = 5000
-REPS = 12
+REPS = 16
 
 
 def free_port() -> int:
@@ -290,12 +290,11 @@ def main() -> int:
         baseline_agg = {k: agg(v) for k, v in baseline.items()}
 
         comparable = [
-            ("g01_first_render_home_and_approvals", "b01_first_render_home", "打开首页并读取待决审批数"),
-            ("g02_open_approvals_select_row", "b02_open_approvals", "打开审批列表并看到待决项"),
-            ("g04_pure_data_refresh", "b03_pure_data_refresh", "纯数据刷新（重新取数）"),
-            ("g05_mobile_reflow", "b04_mobile_reflow", "移动端 390px 重排"),
-            ("g06_reload_recovery", "b05_reload_recovery", "F5 重载恢复"),
-            ("g09_approve_with_confirm", "b06_approve", "批准一条审批"),
+            ("g01_first_render", "b01_first_render", "首次渲染（goto 首页 → 主内容可见）"),
+            ("g02_open_approvals", "b02_open_approvals", "进入审批视图（goto 首页 → 点审批入口 → 列表可见）"),
+            ("g03_reload_recovery", "b03_reload_recovery", "重载恢复（goto 首页 → reload → 结构恢复）"),
+            ("g04_mobile_reflow", "b04_mobile_reflow", "移动端 390px 重排（进入审批视图 → resize）"),
+            ("g05_approve_with_confirm", "b05_approve", "批准一条审批（N=1，人工确认 1 次）"),
         ]
         comp_rows = []
         g_lat_all, b_lat_all = [], []
@@ -323,8 +322,8 @@ def main() -> int:
         b_ontime = round(b_ontime_all / b_total, 3) if b_total else 0.0
         g_pass_rate = round(g_pass_all / g_total, 3) if g_total else 0.0
         b_pass_rate = round(b_pass_all / b_total, 3) if b_total else 0.0
-        human_g = genui_agg.get("g09_approve_with_confirm", {}).get("human_interventions", 0)
-        human_b = baseline_agg.get("b06_approve", {}).get("human_interventions", 0)
+        human_g = genui_agg.get("g05_approve_with_confirm", {}).get("human_interventions", 0)
+        human_b = baseline_agg.get("b05_approve", {}).get("human_interventions", 0)
         model_g = sum(v["model_calls"] for v in genui_agg.values()) + model_calls_evidenced
         model_b = sum(v["model_calls"] for v in baseline_agg.values())
         # unit cost per on-time accepted root goal (counts; no monetary pricing data)
@@ -424,15 +423,15 @@ def write_report(path: Path, rep: dict, ev: Path) -> None:
     env = rep["env"]
     lines.append(f"- 固定条件：权限={env['permissions']}；设备={env['device']}；网络={env['network']}；浏览器={env['browser']}；agent={env['agent']}；每任务重复 N={env['reps']}（审批任务 N=1）；按期 SLA={env['sla_ms']}ms。")
     lines.append("- 三栏基线 = WebUI 现有界面（`/`、`/inbox/approvals`）；GenUI = `/workbench` 共享定义工作台；TUI = `app tui` 真实二进制。")
-    lines.append("- 任务集（可比 6 项）：打开首页读待决审批数、打开审批列表看到待决项、纯数据刷新、移动端 390px 重排、F5 重载恢复、批准一条审批（人工确认 1 次）。GenUI 专有（无基线对照）：本地排序/筛选/分页、模板切换首次/缓存命中、TUI 渲染与 L1 结果。\n")
+    lines.append("- 任务集（可比 5 项，两侧同结构计时）：首次渲染、进入审批视图、F5 重载恢复、移动端 390px 重排、批准一条审批（N=1，人工确认 1 次）。信息项（结构不同，不计入 P95 对比）：GenUI 显式刷新按钮 vs 基线整页 reload（基线无刷新控件）。GenUI 专有（无基线对照）：本地排序/筛选/分页、模板切换首次/缓存命中、TUI 渲染与 L1 结果。\n")
     lines.append("## 2. GenUI 侧结果（按首次生成 / 缓存命中 / 纯数据刷新分组）\n")
     lines.append("| 任务 | 通过 | 通过率 | P50 | P95 | 按期率 | 模型调用 | 业务写入 | 人工干预 |")
     lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     groups = [
-        ("首次生成", ["g01_first_render_home_and_approvals", "g02_open_approvals_select_row", "g07_template_switch_first", "tui_first_render", "tui_approvals_page"]),
-        ("缓存命中", ["g08_template_switch_cache_hit", "tui_cache_hit_repeat"]),
-        ("纯数据刷新", ["g04_pure_data_refresh", "g05_mobile_reflow", "g06_reload_recovery", "tui_narrow_reflow", "tui_result_l1"]),
-        ("交互/审批与专有能力", ["g03_local_sort_filter_page", "g09_approve_with_confirm"]),
+        ("首次生成", ["g01_first_render", "g02_open_approvals", "g08_template_switch_first", "tui_first_render", "tui_approvals_page"]),
+        ("缓存命中", ["g09_template_switch_cache_hit", "tui_cache_hit_repeat"]),
+        ("纯数据刷新", ["g03_reload_recovery", "g04_mobile_reflow", "g06_pure_data_refresh", "tui_narrow_reflow", "tui_result_l1"]),
+        ("交互/审批与专有能力", ["g07_local_sort_filter_page", "g05_approve_with_confirm"]),
     ]
     for title, keys in groups:
         lines.append(f"| **{title}** | | | | | | | | |")
@@ -441,7 +440,7 @@ def write_report(path: Path, rep: dict, ev: Path) -> None:
     lines.append("\n## 3. 三栏基线结果\n")
     lines.append("| 任务 | 通过 | 通过率 | P50 | P95 | 按期率 | 模型调用 | 业务写入 | 人工干预 |")
     lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
-    for k in ["b01_first_render_home", "b02_open_approvals", "b03_pure_data_refresh", "b04_mobile_reflow", "b05_reload_recovery", "b06_approve"]:
+    for k in ["b01_first_render", "b02_open_approvals", "b03_reload_recovery", "b04_mobile_reflow", "b05_approve", "b06_refresh_reload"]:
         lines.append(fmt_row(task_row(k, b.get(k))))
     lines.append("\n## 4. 跨端与基线对比（可比 6 项）\n")
     lines.append("| 指标 | GenUI | 三栏基线 |")
@@ -466,7 +465,7 @@ def write_report(path: Path, rep: dict, ev: Path) -> None:
     lines.append("## 6. 诚实边界与未测量项\n")
     lines.append("- **无真实模型接入**：本次环境 `fake-agent` 不调用任何 LLM，`turn` 表增量为 0，模型调用=0、令牌=0；因此“首次生成”指共享定义模板的编译与首次渲染（无生成器调用），“缓存命中”指已加载模板/快照的重复渲染，“纯数据刷新”指重新查询快照；不宣称模型提示缓存收益。")
     lines.append("- **无货币定价数据**：不把调用/人工干预换算成货币金额，也不宣称“降本”；单位成本仅报告可核对的计数（模型调用、令牌、人工干预）。")
-    lines.append("- **样本量与环境**：单机回环网络、Chrome headless、N=5（审批任务 N=1）；P95 受本机负载影响，仅代表本次样本，不构成跨设备 SLA。")
+    lines.append(f"- **样本量与环境**：单机回环网络、Chrome headless、N={env['reps']}（审批任务 N=1）；P95 受本机负载影响，仅代表本次样本，不构成跨设备 SLA。")
     lines.append("- **存储**：仅记录 DB 文件字节增量；不包含对象存储/日志轮转长期成本。")
     lines.append("- **十万休眠 Agent**：模板按需在用户打开/切换时编译渲染，无后台预生成路径（代码中不存在预生成循环）；未做十万规模压测。")
     lines.append("- **外部工具**：本次任务集不调用外部 MCP 工具（外部工具调用=0）；MCP Apps 隔离宿主与 L2/L3 见 terminal-acceptance.md。")
