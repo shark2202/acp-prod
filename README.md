@@ -90,6 +90,7 @@ flowchart LR
 | [05-mechanisms.md](docs/05-mechanisms.md) | trigger / webhook / sender / channel / sentinel 逐项设计 |
 | [06-roadmap.md](docs/06-roadmap.md) | M0–M5 里程碑、验收标准、依赖与发布门 |
 | [07-security-ops.md](docs/07-security-ops.md) | 威胁模型、安全控制、可观测性、SLO、容量与运行手册 |
+| [CHANGELOG.md](docs/CHANGELOG.md) | 对外契约变更、影响与迁移（破坏性变更标注） |
 | [08-risks-and-decisions.md](docs/08-risks-and-decisions.md) | ADR、风险登记、开放问题 |
 | [09-config-and-mcp.md](docs/09-config-and-mcp.md) | 文件面布局、声明式配置、冲突处理、MCP 工具目录与权限预设 |
 | [10-acp-capabilities.md](docs/10-acp-capabilities.md) | ACP 协议能力清单与协作边界（v1 稳定 / v2 Preview、子会话、MCP、权限、终端） |
