@@ -16,11 +16,11 @@ status: living
 | 指标 | 实测 |
 |---|---|
 | FR 总数 | 116 |
-| `/v1` 路由 | 125 |
+| `/v1` 路由 | 126 |
 | OpenAPI path / op | 59 / 80 |
 | OpenAPI 已路由 | 80 / 80（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 594（internal）/ 595（internal+cmd） |
+| 测试函数 | 597（internal）/ 598（internal+cmd） |
 | CLI case 标签（含嵌套） | 114 |
 | docs（00–18） | 19 |
 

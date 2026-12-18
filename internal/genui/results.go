@@ -31,6 +31,7 @@ type Result struct {
 const (
 	maxStructuredBytes = 32768
 	maxSafeTextBytes   = 8192
+	maxAppHTMLBytes    = 65536
 )
 
 // PutResult registers a tool result envelope for a call. Later versions replace
@@ -74,6 +75,13 @@ func (s *Service) PutResult(ctx context.Context, p ports.Principal, callID strin
 		}
 		res.AppRef = ref
 	}
+	appHTML, _ := body["app_html"].(string)
+	if len(appHTML) > maxAppHTMLBytes {
+		return nil, validationFailed("app_html exceeds size limit", "/app_html")
+	}
+	if appHTML != "" && res.AppRef == nil {
+		return nil, validationFailed("app_html requires app_ref", "/app_html")
+	}
 	now := s.now()
 	var structuredJSON, appRefJSON any
 	if res.Structured != nil {
@@ -96,12 +104,12 @@ func (s *Service) PutResult(ctx context.Context, p ports.Principal, callID strin
 			res.ResultVersion = cur + 1
 		}
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO genui_result(workspace_id, environment_id, call_id, result_version, structured_json, safe_text, app_ref_json, created_at)
-			VALUES (?,?,?,?,?,?,?,?)
+			INSERT INTO genui_result(workspace_id, environment_id, call_id, result_version, structured_json, safe_text, app_ref_json, app_html, created_at)
+			VALUES (?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(workspace_id, environment_id, call_id) DO UPDATE SET
 			  result_version=excluded.result_version, structured_json=excluded.structured_json,
-			  safe_text=excluded.safe_text, app_ref_json=excluded.app_ref_json, created_at=excluded.created_at`,
-			p.WorkspaceID, p.EnvironmentID, callID, res.ResultVersion, structuredJSON, res.SafeText, appRefJSON, nowRFC(now))
+			  safe_text=excluded.safe_text, app_ref_json=excluded.app_ref_json, app_html=excluded.app_html, created_at=excluded.created_at`,
+			p.WorkspaceID, p.EnvironmentID, callID, res.ResultVersion, structuredJSON, res.SafeText, appRefJSON, nullableString(appHTML), nowRFC(now))
 		return err
 	})
 	if err != nil {
@@ -119,7 +127,17 @@ func (s *Service) PutResult(ctx context.Context, p ports.Principal, callID strin
 	if res.AppRef != nil {
 		out["app_ref"] = res.AppRef
 	}
+	if appHTML != "" {
+		out["app_available"] = true
+	}
 	return out, nil
+}
+
+func nullableString(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 // GetResult reads one registered result envelope within the caller's scope.
@@ -213,4 +231,8 @@ func (s *Service) readResultTx(ctx context.Context, tx *sql.Tx, ws, eid, callID 
 		}
 	}
 	return out, nil
+}
+
+func jsonUnmarshal(raw string, v any) error {
+	return json.Unmarshal([]byte(raw), v)
 }

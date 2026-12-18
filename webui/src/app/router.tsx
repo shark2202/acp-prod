@@ -13,6 +13,7 @@ import { EventsView } from "./views/EventsView";
 import { SettingsView } from "./views/SettingsView";
 import { WorkbenchView } from "../genui/WorkbenchView";
 import { HandoffRedeemView } from "../genui/HandoffRedeemView";
+import { McpAppHostView } from "../genui/McpAppHostView";
 
 const SessionView = lazy(() =>
   import("./views/SessionView").then((module) => ({ default: module.SessionView })),
@@ -53,6 +54,7 @@ export const routes = [
       { path: "events", element: <EventsView /> },
       { path: "workbench", element: <WorkbenchView /> },
       { path: "handoff/redeem", element: <HandoffRedeemView /> },
+      { path: "mcp-app", element: <McpAppHostView /> },
       { path: "settings", element: <SettingsView /> },
       { path: "*", element: <NotFoundView /> },
     ],

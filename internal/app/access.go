@@ -329,6 +329,9 @@ func (a *Access) handlerFor(rt *Runtime) http.Handler {
 	// Inbound webhooks live outside /v1 and authenticate with HMAC inside the
 	// ingress; the api handler special-cases /hooks/ so Bearer never applies.
 	root.Handle("/hooks/", apiHandler)
+	// One-time MCP App view tickets are loaded by the sandboxed iframe without
+	// the parent bearer; the API handler serves them under /app-view/.
+	root.Handle("/app-view/", apiHandler)
 	a.Health.Register(root)
 	root.Handle("GET /metrics", a.metricsHandler(rt))
 	return observer.WriteGuard(a.Health.Ready, root)

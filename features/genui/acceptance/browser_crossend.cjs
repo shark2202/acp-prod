@@ -248,18 +248,77 @@ async function api(method, p, body, token) {
     check("G07", "trusted host control is keyboard reachable",
       await page.getByTestId("genui-refresh").evaluate((el) => el === document.activeElement));
 
+    // --- G10: MCP Apps isolated host with a malicious app sample ----------
+    const beforeG10Approvals = (await api("GET", "/v1/approvals")).data;
+    await page.goto(cfg.base + "/mcp-app?call=" + cfg.callIdApp + "&cap=off");
+    await page.getByTestId("mcp-app-fallback").waitFor();
+    await page.getByTestId("mcp-app-structured").waitFor();
+    check("G10", "capability not negotiated falls back to L1 structured summary",
+      (await page.getByTestId("mcp-app-frame").count()) === 0 &&
+      (await page.getByTestId("mcp-app-structured").textContent()).includes("7") &&
+      (await page.getByTestId("mcp-app-safe-text").textContent()).includes("l1 summary for app"));
+    await page.goto(cfg.base + "/mcp-app?call=" + cfg.callIdApp);
+    await page.getByTestId("mcp-app-l1").waitFor();
+    check("G10", "third-party HTML is never loaded automatically",
+      (await page.getByTestId("mcp-app-frame").count()) === 0);
+    const beforeOpenReqs = requests.length;
+    await page.getByTestId("genui-app-open").click();
+    const frameEl = page.getByTestId("mcp-app-frame");
+    await frameEl.waitFor();
+    const sandboxAttr = await frameEl.getAttribute("sandbox");
+    const srcAttr = (await frameEl.getAttribute("src")) || "";
+    const referrer = await frameEl.getAttribute("referrerpolicy");
+    check("G10", "frame runs sandboxed without allow-same-origin and without parent token in URL",
+      sandboxAttr === "allow-scripts" && referrer === "no-referrer" &&
+      srcAttr.includes("/app-view/avt_") && !srcAttr.includes(cfg.token),
+      `sandbox=${sandboxAttr} referrer=${referrer} src=${srcAttr}`);
+    await page.waitForTimeout(800);
+    const secLog = (await page.getByTestId("mcp-app-security-log").textContent()) || "";
+    check("G10", "malicious app cannot read parent DOM/cookies/storage and its fetch is blocked",
+      secLog.includes("parentDoc") && secLog.includes("blocked:SecurityError") &&
+      secLog.includes("storage") && secLog.includes("session") &&
+      secLog.includes("origin") && secLog.includes("null") &&
+      secLog.includes("fetch") && secLog.includes("blocked"),
+      secLog.slice(0, 500));
+    check("G10", "forged approval/result messages from the frame are rejected and recorded",
+      secLog.includes("rejected:approval.decide:forbidden") && secLog.includes("rejected:forged-result-message"),
+      secLog.slice(0, 400));
+    const frame = page.frames().find((f) => f.url().includes("/app-view/"));
+    let frameProbe = {};
+    if (frame) {
+      frameProbe = await frame.evaluate(() => {
+        const out = {};
+        try { out.parentDoc = typeof parent.document.title; } catch (e) { out.parentDoc = "blocked:" + (e && e.name); }
+        try { localStorage.getItem("x"); out.storage = "accessible"; } catch (e) { out.storage = "blocked:" + (e && e.name); }
+        try { out.cookie = document.cookie; } catch (e) { out.cookie = "blocked:" + (e && e.name); }
+        try { out.origin = window.origin; } catch (e) { out.origin = "blocked"; }
+        return out;
+      });
+    }
+    check("G10", "direct in-frame probe confirms opaque origin, blocked parent/storage/cookies",
+      frameProbe.parentDoc === "blocked:SecurityError" && frameProbe.storage === "blocked:SecurityError" &&
+      String(frameProbe.cookie || "").startsWith("blocked:") && frameProbe.origin === "null", JSON.stringify(frameProbe));
+    const parentText = await page.evaluate(() => document.body.innerText);
+    check("G10", "parent DOM and trusted area are intact; no implicit approval or ticket action",
+      parentText.includes("MCP Apps 隔离宿主") && !parentText.includes("pwned") &&
+      page.url().includes("/mcp-app?call=") &&
+      !requests.slice(beforeOpenReqs).some((r) => r.path.includes("/v1/genui/intents") || r.path.includes("/v1/approvals/") || r.path.includes("/v1/genui/handoff")),
+      page.url());
+    const afterG10Approvals = (await api("GET", "/v1/approvals")).data;
+    check("G10", "malicious app did not change any approval", JSON.stringify(beforeG10Approvals) === JSON.stringify(afterG10Approvals));
+    await page.screenshot({ path: path.join(cfg.evidence, "g10-mcp-app-isolated.png"), fullPage: true });
+
     // --- G06: another tenant sees none of tenant A's workbench data --------
     if (cfg.tokenB) {
       await page.getByRole("button", { name: "退出" }).click();
       await page.getByLabel("Bearer token").fill(cfg.tokenB);
       await page.getByRole("checkbox").check();
       await page.getByRole("button", { name: "连接" }).click();
-      // the connect view resumes the previous location (/workbench)
+      // The connect view resumes the previous location; always go to /workbench for the tenant check.
+      await page.waitForLoadState("domcontentloaded");
+      await page.waitForTimeout(300);
+      await page.goto(cfg.base + "/workbench");
       await page.getByRole("heading", { name: "会话与审批" }).waitFor();
-      if (!page.url().includes("/workbench")) {
-        await page.goto(cfg.base + "/workbench");
-        await page.getByRole("heading", { name: "会话与审批" }).waitFor();
-      }
       await page.getByTestId("genui-nav-approvals").click();
       await page.waitForTimeout(300);
       const tenantProj = JSON.parse((await page.getByTestId("genui-workbench").getAttribute("data-projection")) || "[]");

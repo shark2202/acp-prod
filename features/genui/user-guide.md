@@ -41,9 +41,8 @@ export ACP_PROD_TOKEN="$(openssl rand -hex 24)"
 ```bash
 export ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_TOKEN=$ACP_PROD_TOKEN
 
-./app/dist/app tui                              # 集成包入口（等价于 ./bin/acp-tui）
+./app/dist/app tui                              # 集成包入口（交互：单键 1/2/3 切屏，j/k 移动，n/p 翻页，r 刷新，q 退出）
 ./bin/acp-tui                                   # 可选独立二进制
-./app/dist/app tui                              # 交互：单键 1/2/3 切屏，j/k 移动，n/p 翻页，r 刷新，q 退出
 ./bin/acp-tui --once                            # 单帧输出（脚本/CI）
 ./bin/acp-tui --template incident-triage --once # 切换内置模板（会话与审批 / 异常排查）
 ./bin/acp-tui --workbench ops --once            # 渲染已发布工作台（含回滚后的版本）
@@ -209,6 +208,17 @@ CGO_ENABLED=0 go build -o bin/app ./app
 - **并发不覆盖**：两个成员从同一 `base` 导入/发布，先到者生成新修订，后到者收到 `409 application/problem+json`（`type=https://acp.prod/errors/revision_conflict`），带 `current_revision`、`current_digest` 与字段级 `diff`；载入当前修订（`base=current_revision`）重试即可合并自己的修改。
 - **WebUI**：工作台页「编辑 / 发布定义」中提供「导出模板」「导入模板」按钮与冲突差异面板（载入当前修订并重新应用 / 回滚上一修订）。
 - **HTTP**：`GET /v1/genui/workbench/{workbench}/export`（`genui:read`）、`POST /v1/genui/workbench/{workbench}/import`（`genui:write`，body `{base, template}`）。
+
+## 5.3.1 MCP Apps 隔离宿主（G10）
+
+WebUI 路由 `/mcp-app?call=<call_id>` 在浏览器内以隔离 iframe 承载第三方 MCP Apps HTML：
+
+- **显式打开**：页面先展示 L1 结构化结果 / 安全摘要 / 「只有应用资源无法显示」；点击「在隔离宿主中打开应用」才向服务端申请一次性、短时（默认 60s，最长 120s）的 app-view 票据。
+- **隔离边界**：iframe `sandbox="allow-scripts"`（不含 `allow-same-origin` / `allow-top-navigation` / `allow-popups` / `allow-forms` / `allow-fullscreen`）+ `referrerpolicy="no-referrer"`，加载 `GET /app-view/<ticket>`（不带父页 Bearer）。该响应带 `Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'` 与 `Cache-Control: no-store` → iframe 为不透明源（`window.origin === "null"`），读不到父页 DOM/cookie/localStorage/sessionStorage，也发不出任何网络请求。
+- **只传白名单结果**：父页只通过 `postMessage` 向 iframe 发送已授权的白名单结果数据（`call_id`、`result_version`、`structured`、`safe_text`），不含 token、审批、会话列表或票据；父页只接受 `mcp-app:ready` / `mcp-app:probe` / `acp:result:ack` 通知，其余消息（伪造 `approval.decide`、`acp:result`、`navigate` 等）一律忽略并记入页面的安全日志，绝不触发审批、票据或导航。
+- **可信操作区**：位于 iframe 之外（`.genui-trusted`），iframe 容器有固定最大高度、无全屏权限，不能覆盖可信区域。
+- **能力协商与回退**：当 iframe 能力未协商/被禁用（例如 `?cap=off` 或 `?noiframe=1`，或运行环境无 `HTMLIFrameElement`）时回退到 L1 结构化 / 安全摘要 / 明确不可显示提示，不加载第三方 HTML，也不阻塞其它页面与任务。
+- **服务端**：`PUT /v1/genui/results/{call_id}` 可携带 `app_ref` + `app_html`（≤64KB）；`POST /v1/genui/results/{call_id}/app-ticket`（需 `genui:read`）签发一次性票据；`GET /app-view/{ticket}` 免 Bearer 但一次性消费、过期/重放/结果版本变化/未知票据一律 404，签发与消费（含拒绝）写入审计（`genui.app.ticket` / `genui.app.view`），不放宽任何 `/v1` 授权。
 
 ## 5.4 MCP 工具桥（`app mcp` 或独立 `acp-mcp`）
 

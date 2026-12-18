@@ -839,3 +839,63 @@ func TestImportTemplateConflictAndAtomicFailure(t *testing.T) {
 		t.Fatal("unsupported format must fail")
 	}
 }
+
+func TestAppViewTicketIsOneTimeShortLivedAndScoped(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"genui:read": true, "genui:write": true}}, Now: func() time.Time { return now }})
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev"}
+	ref := map[string]any{"app_id": "acme.incident", "version": "2", "mime_type": "text/html", "resource_uri": "ui://acme/app.html"}
+	html := `<script>parent.document.title = "pwned";</script><p>app</p>`
+	if _, err := svc.PutResult(ctx, p, "call_app", map[string]any{"app_ref": ref, "app_html": html}); err != nil {
+		t.Fatalf("put result: %v", err)
+	}
+	// A result without app HTML cannot issue an app ticket.
+	if _, err := svc.PutResult(ctx, p, "call_plain", map[string]any{"structured": map[string]any{"value": 1}}); err != nil {
+		t.Fatalf("put plain: %v", err)
+	}
+	if _, err := svc.IssueAppTicket(ctx, p, "call_plain", nil); err == nil {
+		t.Fatal("app ticket requires an app resource")
+	}
+	issued, err := svc.IssueAppTicket(ctx, p, "call_app", nil)
+	if err != nil {
+		t.Fatalf("issue ticket: %v", err)
+	}
+	ticket := issued["ticket"].(string)
+	if !strings.HasPrefix(issued["path"].(string), "/app-view/avt_") || issued["one_time"] != true {
+		t.Fatalf("unexpected ticket payload: %v", issued)
+	}
+	view, err := svc.ServeAppView(ctx, ticket)
+	if err != nil {
+		t.Fatalf("serve app view: %v", err)
+	}
+	if view["html"] != html || view["mime_type"] != "text/html" || view["result_version"].(int64) != 1 {
+		t.Fatalf("unexpected app view: %v", view)
+	}
+	// One-time: the same ticket cannot be replayed.
+	if _, err := svc.ServeAppView(ctx, ticket); err == nil {
+		t.Fatal("second app view load must fail (one-time ticket)")
+	}
+	// Expired tickets fail.
+	issued2, err := svc.IssueAppTicket(ctx, p, "call_app", map[string]any{"ttl_seconds": 1})
+	if err != nil {
+		t.Fatalf("issue2: %v", err)
+	}
+	now = now.Add(2 * time.Second)
+	if _, err := svc.ServeAppView(ctx, issued2["ticket"].(string)); err == nil {
+		t.Fatal("expired app ticket must fail")
+	}
+	// Foreign tenant cannot issue a ticket for another tenant's result.
+	tenantB := ports.Principal{Kind: "api_key", WorkspaceID: "ws_b", EnvironmentID: "dev"}
+	if _, err := svc.IssueAppTicket(ctx, tenantB, "call_app", nil); err == nil {
+		t.Fatal("foreign tenant app ticket must fail")
+	}
+	var audits int
+	if err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE surface='genui' AND action IN ('genui.app.ticket','genui.app.view')`).Scan(&audits); err != nil {
+		t.Fatal(err)
+	}
+	if audits < 3 {
+		t.Fatalf("want app ticket/view audit rows, got %d", audits)
+	}
+}

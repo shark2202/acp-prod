@@ -386,6 +386,17 @@ export class ApiClient {
     return this.request<Record<string, unknown>>(`/v1/genui/results/${encodeURIComponent(callId)}`);
   }
 
+  genuiIssueAppTicket(callId: string) {
+    return this.request<{
+      ticket: string;
+      path: string;
+      call_id: string;
+      result_version: number;
+      expires_at: string;
+      one_time: boolean;
+    }>(`/v1/genui/results/${encodeURIComponent(callId)}/app-ticket`, { method: "POST", body: {} });
+  }
+
   genuiHandoffIssue(body: { session_id: string; call_id: string; result_version?: number; host: string; ttl_seconds?: number }) {
     return this.request<Record<string, unknown>>("/v1/genui/handoff/tickets", { method: "POST", body });
   }

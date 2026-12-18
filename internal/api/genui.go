@@ -25,6 +25,8 @@ type GenUIAdmin interface {
 	SubmitIntent(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
 	PutResult(ctx context.Context, p ports.Principal, callID string, body map[string]any) (map[string]any, error)
 	GetResult(ctx context.Context, env ports.EnvScope, callID string) (map[string]any, error)
+	IssueAppTicket(ctx context.Context, p ports.Principal, callID string, body map[string]any) (map[string]any, error)
+	ServeAppView(ctx context.Context, ticket string) (map[string]any, error)
 	IssueHandoff(ctx context.Context, p ports.Principal, body map[string]any) (map[string]any, error)
 	RedeemHandoff(ctx context.Context, p ports.Principal, ticketID string, body map[string]any) (map[string]any, error)
 	RevokeHandoff(ctx context.Context, p ports.Principal, ticketID string) (map[string]any, error)
@@ -365,4 +367,59 @@ func (s *Server) handleGenUIWorkbenchImport(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleGenUIAppTicket(w http.ResponseWriter, r *http.Request) {
+	if !s.genuiReady(w, r) {
+		return
+	}
+	callID := r.PathValue("call_id")
+	p, ok := s.genuiAuth(w, r, "genui:read", "genui_result", callID)
+	if !ok {
+		return
+	}
+	body := map[string]any{}
+	if r.ContentLength != 0 {
+		_ = decodeJSON(r, &body)
+	}
+	out, err := s.deps.GenUI.IssueAppTicket(r.Context(), p, callID, body)
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+const appViewCSP = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'"
+
+// handleAppView serves a third-party MCP App HTML resource for a one-time,
+// short-lived ticket. It intentionally bypasses Bearer auth (the sandboxed
+// iframe must not carry the parent credential); the ticket grants exactly one
+// read of one authorized result and the response is locked down by CSP sandbox.
+func (s *Server) handleAppView(w http.ResponseWriter, r *http.Request) {
+	if s.deps.GenUI == nil {
+		writeProblem(w, r, ports.ErrUnsupported)
+		return
+	}
+	out, err := s.deps.GenUI.ServeAppView(r.Context(), r.PathValue("ticket"))
+	if err != nil {
+		writeProblem(w, r, err)
+		return
+	}
+	html, _ := out["html"].(string)
+	mime, _ := out["mime_type"].(string)
+	if mime == "" {
+		mime = "text/html"
+	}
+	w.Header().Set("Content-Type", mime+"; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", appViewCSP)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(html))
 }
