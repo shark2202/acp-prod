@@ -8,7 +8,7 @@ status: stable
 
 # 架构 · 运行时端口契约
 
-> 本文把 [17-interface-catalog.md §4](../docs/17-interface-catalog.md) 的「建议签名（未实现）」收敛为**可实现的 Go 端口契约**，并把 [17 §7](../docs/17-interface-catalog.md) 标为 P0 缺口的 9 个端口全部形式化。端口是模块间唯一耦合面：实现包互不 `import`，只经由本文件定义的接口协作（见 [layering-and-modules.md](layering-and-modules.md) §2）。
+> 本文把 [17-interface-catalog.md §5](../docs/17-interface-catalog.md) 的「初版建议签名」收敛为**可实现的 Go 端口契约**，并把 [17 §7](../docs/17-interface-catalog.md) 标为 P0 缺口的 9 个端口全部形式化。端口是模块间唯一耦合面：实现包互不 `import`，只经由本文件定义的接口协作（见 [layering-and-modules.md](layering-and-modules.md) §2）。
 
 ## 1. 约定
 

@@ -12,13 +12,15 @@ status: stable
 > 目的：一张表看清“谁对谁、走什么传输、方法/类型是什么、是否已形式化”，并标出尚未收敛成端口的隐含接口。
 > 所有权与边界以各专题文档为准；本文只做**索引、签名与缺口**，不重复业务细节。
 
+**阅读范围**　§1.2 和 §5 保留设计阶段的接口分类。当前 Go 端口以 [ports.go](../internal/ports/ports.go) 为准。AgentAdapter、Supervisor、TurnQueue、Scheduler 等均已有定义。
+
 **图例**
 
 | 标记 | 含义 |
 | --- | --- |
 | ✅ **形式化** | 已有明确方法/字段/schema 或协议方法表，可直接实现与测试 |
 | ◐ **部分形式化** | 行为、字段或帧已定义，但缺统一签名/schema，或只在某一形态定义 |
-| ✗ **隐含** | 只有行为描述，尚无端口定义；§5 给出建议签名（**未实现**） |
+| ✗ **隐含** | 初稿仅有行为描述，§5 给出当时的建议签名 |
 
 **方向**：`C→S` 客户端到服务端；`S→C` 服务端到客户端；`↔` 双向；`内部` 进程内调用。
 
@@ -301,7 +303,7 @@ type ReplySink func(ctx context.Context, r Reply) error
 
 ## 4. 隐含接口（尚未形式化）
 
-以下端口只有行为描述。本节给出**建议签名（未实现）**，用于后续收敛；不是现状。
+以下签名是历史设计示例。实现与差异请对照 [端口契约](../architecture/port-contracts.md) 和 Go 定义。
 
 | 端口 | 当前行为来源 | 缺口 |
 | --- | --- | --- |
@@ -327,7 +329,7 @@ type ReplySink func(ctx context.Context, r Reply) error
 | `Observer` | 07 §8 | 指标/日志/追踪行为有，无端口 |
 | `Health` | 07/16 | 无 `/healthz` `/readyz` 端点定义 |
 
-**横切端口建议签名（未实现）**
+**横切端口建议签名（历史设计）**
 
 ```go
 type Authenticator interface {
@@ -352,7 +354,7 @@ type Observer interface {
 }
 ```
 
-**建议签名（示例，未实现）**
+**建议签名（历史示例）**
 
 ```go
 type AgentAdapter interface {

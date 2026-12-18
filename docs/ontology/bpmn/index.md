@@ -2,14 +2,14 @@
 
 生成物：`python3 modeling/diagram_export.py`；源是 `modeling/ontology/process/*.yaml`。
 
-每个流程有两种形态：`bpmn/<id>.bpmn`（BPMN 2.0 XML，可导入 bpmn.io / Camunda）与
-`bpmn/<id>.svg`（泳道 + 任务 + 排他网关 + 失败分支，直接可看）。
+每个流程有两种形态：`<id>.bpmn`（BPMN 2.0 XML，可导入 bpmn.io / Camunda）与
+`<id>.svg`（泳道 + 任务 + 排他网关 + 失败分支，直接可看）。
 
 ## 常驻会话建立与多轮对话（P-SESSION）
 
 - 类别：core；触发：POST /v1/sessions（managed），或外部 ACP client 经网关接管（gateway）
 - 参与者：User、API、AuthService、ResourceStore、Supervisor、AgentAdapter、ACP Agent、EventLog
-- 图：[svg](bpmn/P-SESSION.svg) · [bpmn](bpmn/P-SESSION.bpmn)
+- 图：[svg](P-SESSION.svg) · [bpmn](P-SESSION.bpmn)
 
 ```mermaid
 flowchart TD
@@ -43,7 +43,7 @@ flowchart TD
 
 - 类别：core；触发：POST /v1/sessions/{id}/turns，或内部机制等价入队
 - 参与者：User、API、TurnQueue、Supervisor、ACP Agent、ApprovalService、EventLog、ResourceStore
-- 图：[svg](bpmn/P-TURN.svg) · [bpmn](bpmn/P-TURN.bpmn)
+- 图：[svg](P-TURN.svg) · [bpmn](P-TURN.bpmn)
 
 ```mermaid
 flowchart TD
@@ -78,7 +78,7 @@ flowchart TD
 
 - 类别：core；触发：idle_ttl / max_lifetime / LRU 触发回收；或回收后的下一次输入
 - 参与者：Supervisor、ResourceStore、AgentAdapter、ACP Agent、EventLog
-- 图：[svg](bpmn/P-RESUME.svg) · [bpmn](bpmn/P-RESUME.bpmn)
+- 图：[svg](P-RESUME.svg) · [bpmn](P-RESUME.bpmn)
 
 ```mermaid
 flowchart TD
@@ -99,7 +99,7 @@ flowchart TD
 
 - 类别：mechanism；触发：Scheduler 到点；或 POST /v1/triggers/{id}/run
 - 参与者：Scheduler、ResourceStore、TurnQueue、Supervisor、AgentAdapter、EventLog
-- 图：[svg](bpmn/P-TRIGGER.svg) · [bpmn](bpmn/P-TRIGGER.bpmn)
+- 图：[svg](P-TRIGGER.svg) · [bpmn](P-TRIGGER.bpmn)
 
 ```mermaid
 flowchart TD
@@ -126,7 +126,7 @@ flowchart TD
 
 - 类别：mechanism；触发：POST /hooks/{endpoint_key}
 - 参与者：WebhookIngress、ResourceStore、WebhookMatcher、TurnQueue、EventLog
-- 图：[svg](bpmn/P-WEBHOOK.svg) · [bpmn](bpmn/P-WEBHOOK.bpmn)
+- 图：[svg](P-WEBHOOK.svg) · [bpmn](P-WEBHOOK.bpmn)
 
 ```mermaid
 flowchart TD
@@ -157,7 +157,7 @@ flowchart TD
 
 - 类别：mechanism；触发：POST /v1/messages（API/MCP/agent）
 - 参与者：User、API、SenderWorker、ResourceStore、Sender、SenderPool、External Provider、EventLog
-- 图：[svg](bpmn/P-SENDER.svg) · [bpmn](bpmn/P-SENDER.bpmn)
+- 图：[svg](P-SENDER.svg) · [bpmn](P-SENDER.bpmn)
 
 ```mermaid
 flowchart TD
@@ -188,7 +188,7 @@ flowchart TD
 
 - 类别：mechanism；触发：平台入站消息，或会话回合输出
 - 参与者：ChannelHost、Channel、ChannelBinding、TurnQueue、Supervisor、EventLog
-- 图：[svg](bpmn/P-CHANNEL.svg) · [bpmn](bpmn/P-CHANNEL.bpmn)
+- 图：[svg](P-CHANNEL.svg) · [bpmn](P-CHANNEL.bpmn)
 
 ```mermaid
 flowchart TD
@@ -213,7 +213,7 @@ flowchart TD
 
 - 类别：mechanism；触发：周期评估 tick（默认 classify_after_seconds 后）
 - 参与者：SentinelEvaluator、Supervisor、Escalation、Notifier、ApprovalService、ChannelHost、Sender、EventLog
-- 图：[svg](bpmn/P-SENTINEL.svg) · [bpmn](bpmn/P-SENTINEL.bpmn)
+- 图：[svg](P-SENTINEL.svg) · [bpmn](P-SENTINEL.bpmn)
 
 ```mermaid
 flowchart TD
@@ -246,7 +246,7 @@ flowchart TD
 
 - 类别：mechanism；触发：分类器 continue 且 nudge 已启用；或 acp_session_complete / POST complete
 - 参与者：SentinelEvaluator、Supervisor、TurnQueue、AgentSession、MCPAdapter、API、EventLog
-- 图：[svg](bpmn/P-NUDGE-COMPLETE.svg) · [bpmn](bpmn/P-NUDGE-COMPLETE.bpmn)
+- 图：[svg](P-NUDGE-COMPLETE.svg) · [bpmn](P-NUDGE-COMPLETE.bpmn)
 
 ```mermaid
 flowchart TD
@@ -275,7 +275,7 @@ flowchart TD
 
 - 类别：mechanism；触发：agent 发 session/request_permission
 - 参与者：ACP Agent、ApprovalService、User、API、WS、Supervisor、EventLog
-- 图：[svg](bpmn/P-APPROVAL.svg) · [bpmn](bpmn/P-APPROVAL.bpmn)
+- 图：[svg](P-APPROVAL.svg) · [bpmn](P-APPROVAL.bpmn)
 
 ```mermaid
 flowchart TD
@@ -294,7 +294,7 @@ flowchart TD
 
 - 类别：control；触发：文件变更（500ms 防抖）、PATCH/PUT /v1 资源、MCP 工具写入
 - 参与者：User、CLI、API、MCPAdapter、ConfigProvider、ConfigReconciler、ResourceStore、EventLog、SecretResolver
-- 图：[svg](bpmn/P-CONFIG.svg) · [bpmn](bpmn/P-CONFIG.bpmn)
+- 图：[svg](P-CONFIG.svg) · [bpmn](P-CONFIG.bpmn)
 
 ```mermaid
 flowchart TD
@@ -323,7 +323,7 @@ flowchart TD
 
 - 类别：control；触发：会话注入 acp_prod MCP server 后 agent 调用 acp_* 工具
 - 参与者：AgentSession、MCPAdapter、API、ApprovalService、ResourceStore、AuthService、EventLog
-- 图：[svg](bpmn/P-MCP.svg) · [bpmn](bpmn/P-MCP.bpmn)
+- 图：[svg](P-MCP.svg) · [bpmn](P-MCP.bpmn)
 
 ```mermaid
 flowchart TD
@@ -352,7 +352,7 @@ flowchart TD
 
 - 类别：mechanism；触发：领域资源变更写 outbox；客户端订阅 WS/SSE
 - 参与者：EventLog、EventBus、WS、SSE、EventSubscription、Outbox、ResourceStore
-- 图：[svg](bpmn/P-EVENTS.svg) · [bpmn](bpmn/P-EVENTS.bpmn)
+- 图：[svg](P-EVENTS.svg) · [bpmn](P-EVENTS.bpmn)
 
 ```mermaid
 flowchart TD
@@ -371,7 +371,7 @@ flowchart TD
 
 - 类别：control；触发：人在源环境 config/export，在目标环境 config/apply
 - 参与者：User、CLI、API、ConfigProvider、ConfigReconciler、AuditLog
-- 图：[svg](bpmn/P-PROMOTE.svg) · [bpmn](bpmn/P-PROMOTE.bpmn)
+- 图：[svg](P-PROMOTE.svg) · [bpmn](P-PROMOTE.bpmn)
 
 ```mermaid
 flowchart TD
@@ -388,7 +388,7 @@ flowchart TD
 
 - 类别：ops；触发：人经 CLI/API 查看状态、取消、重放、备份
 - 参与者：User、CLI、Observer、ResourceStore、Supervisor、ObjectStore、AuditLog
-- 图：[svg](bpmn/P-OPS.svg) · [bpmn](bpmn/P-OPS.bpmn)
+- 图：[svg](P-OPS.svg) · [bpmn](P-OPS.bpmn)
 
 ```mermaid
 flowchart TD
@@ -407,7 +407,7 @@ flowchart TD
 
 - 类别：control；触发：MCP acp_playbook_run 或 POST /v1/playbook-runs
 - 参与者：Agent、MCP、API、AuthService、ResourceStore、PlaybookService、PythonBridge、EventLog
-- 图：[svg](bpmn/P-PLAYBOOK.svg) · [bpmn](bpmn/P-PLAYBOOK.bpmn)
+- 图：[svg](P-PLAYBOOK.svg) · [bpmn](P-PLAYBOOK.bpmn)
 
 ```mermaid
 flowchart TD
@@ -444,7 +444,7 @@ flowchart TD
 
 - 类别：control；触发：P-PLAYBOOK 对 pending item 调用
 - 参与者：PlaybookService、ResourceStore、Supervisor、AgentSession、TurnQueue、ApprovalService
-- 图：[svg](bpmn/P-PLAYBOOK-DISPATCH.svg) · [bpmn](bpmn/P-PLAYBOOK-DISPATCH.bpmn)
+- 图：[svg](P-PLAYBOOK-DISPATCH.svg) · [bpmn](P-PLAYBOOK-DISPATCH.bpmn)
 
 ```mermaid
 flowchart TD
