@@ -1,6 +1,6 @@
 # Terminal GenUI 与 MCP Apps
 
-状态为设计提案。阅读 [共享需求](README.md)、[应用级设计](design.md)、[跨端证明](terminal-proof.md) 与 [真机验收](terminal-acceptance.md)。
+状态：已定稿、已实现并通过独立验收（第五轮 137/0/5；后续轮次修复：G08 样本内达标、货币成本未触发、真实模型样本 N=1；G09/G10 已验收）。当前 main `47e2b41`。设计状态最终以 codex 确认为准。 阅读 [共享需求](README.md)、[应用级设计](design.md)、[跨端证明](terminal-proof.md) 与 [真机验收](terminal-acceptance.md)。
 
 权威需求来源：[docs/11-prd.md](../../docs/11-prd.md)；[README.md](README.md)（终端交付）。
 
