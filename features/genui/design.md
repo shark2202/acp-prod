@@ -1,5 +1,7 @@
 # 应用级 GenUI 设计
 
+状态：随 [共享需求](README.md) 的状态段。权威需求来源：[docs/11-prd.md](../../docs/11-prd.md)、[README.md](README.md)、[terminal.md](terminal.md)。
+
 [需求与验收](README.md) · [状态机与证明](proof.md)
 
 [终端投影设计](terminal.md) 定义共享语义、终端能力协商和可选交接。下表的 React 宿主、浏览器存储和页面路由仅适用于 WebUI。TUI 可独立加载同版本的语义模板。

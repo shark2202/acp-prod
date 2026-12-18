@@ -94,6 +94,7 @@ docs-check: closure-check model-check ontology-check
 	python3 contracts/check_consistency.py
 	python3 features/agent-groups/tools/check_design.py
 	python3 webui/tools/check_design.py
+	python3 scripts/check_traceability.py
 
 .PHONY: genui-proof
 genui-proof:

@@ -1,5 +1,7 @@
 # GenUI 不变量与形式证明
 
+状态：随 [共享需求](README.md) 的状态段。权威需求来源：[docs/11-prd.md](../../docs/11-prd.md)、[design.md](design.md)、[terminal-proof.md](terminal-proof.md)。
+
 本文证明 [设计](design.md) 的抽象安全性质。机器证明覆盖 I1 至 I5。I6 是组件结构的数学证明。两者均不声称 React、服务端、浏览器沙箱已经实现这些约束。
 
 跨端投影、不同键争用同一审批及浏览器交接另见 [I7 至 I10](terminal-proof.md)。两套证明共用 `make genui-proof`。下文检查数只计原工作台模型。

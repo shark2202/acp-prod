@@ -1,5 +1,7 @@
 # 跨端不变量与形式证明
 
+状态：随 [共享需求](README.md) 的状态段。权威需求来源：[docs/11-prd.md](../../docs/11-prd.md)、[terminal.md](terminal.md)、[README.md](README.md)。
+
 [终端需求](terminal.md) · [单工作台模型 I1 至 I6](proof.md) · [Z3 证明程序](prove_terminal.py)
 
 **交付边界。** 本文规定服务端与客户端必须满足的条件。现有 [Headless 入口](../../cmd/server/main.go) 可独立运行。[验收清单](../../docs/18-acceptance-checklist.md) 仍保留独立验证要求。[Fleet 接口](../fleet/api-proposal.md) 是提案。以下模型没有证明现有服务已提供原子审批、交接服务或十万身份容量。

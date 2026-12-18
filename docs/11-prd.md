@@ -36,6 +36,29 @@ ACP Prod 通过 ACP 协议驱动同机的外部 Harness。默认交付独立的 
 
 **跨端呈现。** 同一份语义定义可投影到浏览器与终端。TUI 原生渲染受限的 OpenUI Lang 子集，动态组织导航、分区、表单、列表与操作。参见 [终端需求与设计](../features/genui/terminal.md)。这些是拟议能力。
 
+**GenUI 需求追踪。** 应用级需求编号 G01–G10 与终端需求编号 TU01–TU08 的唯一出处分别是 [features/genui/README.md](../features/genui/README.md) 与 [features/genui/terminal.md](../features/genui/terminal.md)；追踪关系由 `scripts/check_traceability.py` 机检。
+
+| 编号 | 目标 | 需求出处 |
+| --- | --- | --- |
+| G01 | 整个应用可生成 | [features/genui/README.md](../features/genui/README.md) |
+| G02 | 可控发布 | [features/genui/README.md](../features/genui/README.md) |
+| G03 | 数据与布局独立 | [features/genui/README.md](../features/genui/README.md) |
+| G04 | 可信动作 | [features/genui/README.md](../features/genui/README.md) |
+| G05 | 持久化和恢复 | [features/genui/README.md](../features/genui/README.md) |
+| G06 | 作用域隔离 | [features/genui/README.md](../features/genui/README.md) |
+| G07 | 无障碍与退化 | [features/genui/README.md](../features/genui/README.md) |
+| G08 | 效率、质量、成本 | [features/genui/README.md](../features/genui/README.md) |
+| G09 | 团队模板 | [features/genui/README.md](../features/genui/README.md) |
+| G10 | MCP Apps | [features/genui/README.md](../features/genui/README.md) |
+| TU01 | 整个工作台可生成 | [features/genui/terminal.md](../features/genui/terminal.md) |
+| TU02 | 共享 OpenUI 语义 | [features/genui/terminal.md](../features/genui/terminal.md) |
+| TU03 | 适配终端 | [features/genui/terminal.md](../features/genui/terminal.md) |
+| TU04 | 安全退化 | [features/genui/terminal.md](../features/genui/terminal.md) |
+| TU05 | MCP Apps L1 | [features/genui/terminal.md](../features/genui/terminal.md) |
+| TU06 | 两端共同决策 | [features/genui/terminal.md](../features/genui/terminal.md) |
+| TU07 | MCP Apps L2 | [features/genui/terminal.md](../features/genui/terminal.md) |
+| TU08 | MCP Apps L3 | [features/genui/terminal.md](../features/genui/terminal.md) |
+
 **MCP Apps。** MCP Server 提供应用资源。[WebUI 可选宿主](../webui/docs/02-requirements.md) 负责 HTML 交互与沙箱。TUI 优先展示结构化结果，可由用户显式转交受信浏览器，或使用专用终端适配器。Harness 负责工具选择与调用。Runtime 管理 MCP 配置、凭据及受控路径上的授权与审计，不依赖浏览器。协议转发按需另行设计。ACP Prod 自身对外提供 MCP Apps 属于独立的服务端扩展，不纳入核心交付。
 
 关闭 WebUI 和 TUI 后，无需人工输入的任务必须继续执行。确需人工决定时，仅暂停受影响的动作，保留 API 审批或答复路径。缺少界面不能视为授权。
