@@ -74,6 +74,8 @@ func TestHelperProcess(t *testing.T) {
 			if len(srv.Script) > 0 {
 				srv.Script[0].StopReason = strings.TrimPrefix(a, "stop=")
 			}
+		case a == "omit-usage=1":
+			srv.OmitUsage = true
 		case a == "crash=1":
 			srv.CrashOnPrompt = true
 		case strings.HasPrefix(a, "capture="):

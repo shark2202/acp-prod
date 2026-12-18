@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { friendlyError, type FriendlyError } from "../core/errors";
 import { newId } from "../core/id";
 import { applyTurnEvent, emptyTurnView, turnFromApi } from "../core/reducer";
-import type { EventEnvelope, Turn, TurnView } from "../core/types";
+import type { EventEnvelope, Turn, TurnView, Usage } from "../core/types";
 import { useAuthStore } from "./auth";
 
 interface TurnListState {
@@ -58,6 +58,23 @@ function mergeView(loaded: TurnView, existing: TurnView | undefined): TurnView {
 
 const verifying = new Set<string>();
 
+// Usage received before the turn list finished loading (fast agent: the
+// terminal event can beat the turns reload) is buffered per turn and merged
+// once the turn appears, so turn meta never silently loses usage.
+const pendingUsage = new Map<string, Usage>();
+
+function bufferUsage(turnId: string, data: Record<string, unknown> | undefined): void {
+  if (!data) return;
+  if (!("input_tokens" in data) && !("output_tokens" in data) && !("tokens_reported" in data) && !("cost_status" in data)) return;
+  pendingUsage.set(turnId, { ...(pendingUsage.get(turnId) ?? {}), ...(data as Usage) });
+}
+
+function takePendingUsage(turnId: string): Usage | undefined {
+  const usage = pendingUsage.get(turnId);
+  if (usage) pendingUsage.delete(turnId);
+  return usage;
+}
+
 export const useTurnsStore = create<TurnsState>((set, get) => ({
   bySession: {},
   stateBySession: {},
@@ -82,7 +99,11 @@ export const useTurnsStore = create<TurnsState>((set, get) => ({
       const loaded = (page.data ?? []).map(turnFromApi).reverse();
       const existing = get().bySession[sessionId] ?? [];
       const existingById = new Map(existing.map((turn) => [turn.id, turn]));
-      const merged = loaded.map((turn) => mergeView(turn, existingById.get(turn.id)));
+      const merged = loaded.map((turn) => {
+        const base = mergeView(turn, existingById.get(turn.id));
+        const pending = takePendingUsage(turn.id);
+        return pending ? { ...base, usage: { ...(base.usage ?? {}), ...pending } } : base;
+      });
       const optimistic = existing.filter((turn) => turn.status === "sending");
       set((state) => ({
         bySession: { ...state.bySession, [sessionId]: [...merged, ...optimistic] },
@@ -186,7 +207,10 @@ export const useTurnsStore = create<TurnsState>((set, get) => ({
     const list = state.turnsFor(sessionId);
     const index = list.findIndex((turn) => turn.id === turnId);
     if (index === -1) {
-      if (event.type === "turn.queued" || event.type === "turn.started") {
+      if (event.type === "turn.completed" || event.type === "turn.failed" || event.type === "turn.cancelled" || event.type === "turn.usage") {
+        bufferUsage(turnId, event.data as Record<string, unknown> | undefined);
+        void get().load(sessionId, true);
+      } else if (event.type === "turn.queued" || event.type === "turn.started") {
         void get().load(sessionId, true);
       }
       return;

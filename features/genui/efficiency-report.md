@@ -92,6 +92,7 @@ python3 features/genui/acceptance/measure_g08_real.py --repo .   # 1 轮真实�
 - **令牌/费用：agent 未上报 usage**（服务端 `usage_record` 的 input/output tokens 均为 0，`/v1/usage?group_by=session` 返回 0/0），因此真实令牌数**未获取**；见 §8。
 - GenUI 读路径（同一真实-agent 服务，真实 Chrome + 真实 `app tui`，每任务 N=1）：首次渲染、进入审批视图、重载恢复、移动端重排、批准审批、纯数据刷新、本地排序/筛选/分页、模板切换首次/缓存命中 —— 浏览器任务 **9/9 通过**；TUI 首次渲染/缓存命中/纯刷新/窄屏/L1 结果 **5/5 通过**；运行前后 `turn` 表不变（0 新增）、usage tokens 增量 **0/0**、`genui_workbench` 行数 **0**（没有为任何 agent 预生成工作台）。
 - 结论：**模板编译/渲染与真实模型生成分开计量**；GenUI 读路径在真实-agent 服务上模型调用=0、令牌=0（读路径不烧模型），该子项**达标（样本内）**；真实模型生成本身只有 1 个成功样本，**不构成模型成本基线**（见 §8/§10）。
+- 用量采集更新（lane/usage-real）：真实 `pi-acp` 回合 succeeded，但响应里没有 token usage，只有 `usage_update` 上下文占用；服务端现在如实返回 `tokens_reported=false`、`input_tokens/output_tokens=0`、`cost_usd=null`、`cost_status=unreported_tokens`，并把 `context_reported=true / context_tokens=1000000` 单独记录 → 证明「未上报 ≠ 0 消耗」是产品级固定语义，能力上限在 agent 侧（`pi-acp` 未在 `session/prompt` 响应里上报 token）。
 
 ## 8. 货币成本
 

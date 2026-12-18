@@ -11,6 +11,28 @@ import (
 	"acpprod/internal/ports"
 )
 
+// attachTurnUsage adds the terminal turn.completed usage payload (snake_case,
+// including cost_status/cost_usd/currency for reported usage) to a turn map so
+// a cold page load shows turn-level cost instead of waiting for live events.
+func (r *Runtime) attachTurnUsage(ctx context.Context, env ports.EnvScope, m map[string]any) {
+	id, _ := m["id"].(string)
+	if id == "" {
+		return
+	}
+	var data string
+	if err := r.DB.QueryRowContext(ctx, `
+		SELECT COALESCE(data,'{}') FROM event
+		 WHERE workspace_id=? AND environment_id=? AND turn_id=? AND type='turn.completed'
+		 ORDER BY seq DESC LIMIT 1`, env.WorkspaceID, env.EnvironmentID, id).Scan(&data); err != nil {
+		return
+	}
+	var usage map[string]any
+	if json.Unmarshal([]byte(data), &usage) != nil || len(usage) == 0 {
+		return
+	}
+	m["usage"] = usage
+}
+
 // TurnList returns a session's turns newest-first (GET
 // /v1/sessions/{id}/turns), paginated by rowid.
 func (r *Runtime) TurnList(ctx context.Context, env ports.EnvScope, sessionID, after string, limit int) ([]map[string]any, string, bool, error) {
@@ -64,6 +86,9 @@ func (r *Runtime) TurnList(ctx context.Context, env ports.EnvScope, sessionID, a
 	if hasMore && len(out) > 0 {
 		next = strconv.FormatInt(rowids[limit-1], 10)
 	}
+	for _, m := range out {
+		r.attachTurnUsage(ctx, env, m)
+	}
 	return out, next, hasMore, nil
 }
 
@@ -85,7 +110,9 @@ func (r *Runtime) TurnGet(ctx context.Context, env ports.EnvScope, id string) (m
 	if err != nil {
 		return nil, err
 	}
-	return turnMap(id2, session, status, source, input, output, errText, idem, queued, started, ended), nil
+	m := turnMap(id2, session, status, source, input, output, errText, idem, queued, started, ended)
+	r.attachTurnUsage(ctx, env, m)
+	return m, nil
 }
 
 // TriggerRunList returns a trigger's run records (GET
@@ -181,6 +208,9 @@ func (r *Runtime) AgentList(ctx context.Context, env ports.EnvScope, after strin
 	next := ""
 	if hasMore && len(out) > 0 {
 		next = strconv.FormatInt(rowids[limit-1], 10)
+	}
+	for _, m := range out {
+		r.attachTurnUsage(ctx, env, m)
 	}
 	return out, next, hasMore, nil
 }

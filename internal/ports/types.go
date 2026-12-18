@@ -29,17 +29,17 @@ const EventTypeStreamLag = "stream.lag"
 
 // Event is the in-process form of contracts/event-catalog.md envelopes.
 type Event struct {
-	ID            string
-	Seq           uint64
-	WorkspaceID   string
-	EnvironmentID string
-	SessionID     string
-	TurnID        string
-	Type          string
-	OccurredAt    time.Time
-	Data          map[string]any
-	TraceID       string
-	StorageRef    string
+	ID            string         `json:"id"`
+	Seq           uint64         `json:"seq"`
+	WorkspaceID   string         `json:"workspace_id"`
+	EnvironmentID string         `json:"environment_id"`
+	SessionID     string         `json:"session_id,omitempty"`
+	TurnID        string         `json:"turn_id,omitempty"`
+	Type          string         `json:"type"`
+	OccurredAt    time.Time      `json:"occurred_at"`
+	Data          map[string]any `json:"data,omitempty"`
+	TraceID       string         `json:"trace_id,omitempty"`
+	StorageRef    string         `json:"storage_ref,omitempty"`
 }
 
 // Resource is a stored resource row plus its CAS generation.
@@ -113,13 +113,25 @@ type Delivery struct {
 	NextAttempt    time.Time
 }
 
-// Usage is a turn/session usage snapshot.
+// Usage is a turn/session usage snapshot. Reported distinguishes "the agent
+// actually supplied token usage" from "no usage was reported": an unreported
+// turn must never be accounted as zero consumption.
 type Usage struct {
-	InputTokens   int64
-	OutputTokens  int64
-	ActiveMinutes int64
-	Turns         int64
-	CostUSD       float64
+	InputTokens       int64   `json:"input_tokens"`
+	OutputTokens      int64   `json:"output_tokens"`
+	CachedInputTokens int64   `json:"cached_input_tokens"`
+	ActiveMinutes     int64   `json:"active_minutes"`
+	Turns             int64   `json:"turns"`
+	CostUSD           float64 `json:"cost_usd"`
+	CostStatus        string  `json:"cost_status,omitempty"`
+	Currency          string  `json:"currency,omitempty"`
+	Reported          bool    `json:"tokens_reported"`
+	Model             string  `json:"model,omitempty"`
+	Provider          string  `json:"provider,omitempty"`
+	// ContextUsed/ContextSize come from ACP usage_update (context occupancy),
+	// which is NOT token billing usage and is reported separately.
+	ContextUsed int64 `json:"context_used,omitempty"`
+	ContextSize int64 `json:"context_size,omitempty"`
 }
 
 // TypedError is the structured failure carried by a TurnResult.
@@ -194,11 +206,11 @@ type SessionHandle struct {
 
 // SessionSnapshot is the WS session.snapshot projection.
 type SessionSnapshot struct {
-	SessionID  string
-	Status     string
-	WaitReason string
-	Depth      int
-	Usage      Usage
+	SessionID  string `json:"session_id"`
+	Status     string `json:"status"`
+	WaitReason string `json:"wait_reason,omitempty"`
+	Depth      int    `json:"depth"`
+	Usage      Usage  `json:"usage"`
 }
 
 // ConfigOptionResult is the agent's session/set_config_option projection: the

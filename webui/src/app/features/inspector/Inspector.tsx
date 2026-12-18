@@ -53,7 +53,7 @@ export function Inspector({ sessionId }: { sessionId: string }) {
             <dt>{t("session.workdir")}</dt><dd>{session.workdir ?? t("common.unknown")}</dd>
             <dt>{t("session.permission")}</dt><dd>{session.permission_policy ?? t("common.unknown")}</dd>
             <dt>{t("session.supervision")}</dt><dd>{String(session.supervision_enabled ?? false)}</dd>
-            <dt>{t("session.usage")}</dt><dd>{usageText(session.usage)} / {usageCost(session.usage)}</dd>
+            <dt>{t("session.usage")}</dt><dd data-testid="session-usage">{usageText(session.usage, t)} / {usageCost(session.usage, t)}</dd>
             <dt>metadata</dt><dd><pre>{asText(session.metadata ?? {})}</pre></dd>
           </dl>
         ) : null}
@@ -97,8 +97,8 @@ export function Inspector({ sessionId }: { sessionId: string }) {
         ) : null}
         {inspector.tab === "usage" ? (
           <dl className="acp-identity">
-            <dt>input</dt><dd>{usageText(session?.usage)}</dd>
-            <dt>cost</dt><dd>{usageCost(session?.usage)}</dd>
+            <dt>input</dt><dd>{usageText(session?.usage, t)}</dd>
+            <dt>cost</dt><dd>{usageCost(session?.usage, t)}</dd>
             <dt>active</dt><dd>{session?.usage?.active_minutes ?? t("common.unknown")}</dd>
           </dl>
         ) : null}

@@ -61,8 +61,18 @@ export interface Usage {
   output_tokens?: number;
   inputTokens?: number;
   outputTokens?: number;
-  cost_usd?: number;
+  cached_input_tokens?: number;
+  cost_usd?: number | null;
   active_minutes?: number;
+  tokens_reported?: boolean;
+  context_reported?: boolean;
+  context_tokens?: number | null;
+  cost_status?: "ok" | "unreported_tokens" | "no_pricing" | "invalid_pricing" | string;
+  currency?: string;
+  pricing_source?: string;
+  pricing_fetched_at?: string;
+  model?: string;
+  provider?: string;
   [key: string]: unknown;
 }
 

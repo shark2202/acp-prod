@@ -65,8 +65,8 @@ export function TurnBlock({
         ) : null}
         <div className="acp-turn-meta">
           <span>{t(`status.${turn.status}`)}</span>
-          {turn.usage ? <span>{usageText(turn.usage)}</span> : null}
-          {turn.usage ? <span>{usageCost(turn.usage)}</span> : null}
+          {turn.usage ? <span data-testid="turn-usage">{usageText(turn.usage, t)}</span> : null}
+          {turn.usage ? <span data-testid="turn-cost">{usageCost(turn.usage, t)}</span> : null}
           {turn.stopReason ? <span>{turn.stopReason}</span> : null}
           {turn.source ? <span>{turn.source}</span> : null}
         </div>

@@ -112,17 +112,55 @@ export function formatInt(value: number | undefined): string {
   return new Intl.NumberFormat("zh-CN").format(value);
 }
 
-export function usageText(usage: Usage | undefined): string {
+const USAGE_FALLBACK: Record<string, string> = {
+  "usage.unreported": "未上报",
+  "usage.notComputable": "不可计算",
+  "usage.noPricing": "无价目表",
+  "usage.invalidPricing": "价目表非法",
+};
+
+type Translator = (key: string) => string;
+
+function usageT(t: Translator | undefined): Translator {
+  return t ?? ((key: string) => USAGE_FALLBACK[key] ?? key);
+}
+
+// "unreported" must never render as 0/0: the agent did not report usage.
+export function usageText(usage: Usage | undefined, t?: Translator): string {
   if (!usage) return "—";
+  const tr = usageT(t);
+  if (usage.tokens_reported === false || usage.cost_status === "unreported_tokens") {
+    return tr("usage.unreported");
+  }
   const input = usage.input_tokens ?? usage.inputTokens;
   const output = usage.output_tokens ?? usage.outputTokens;
+  // Legacy/unknown payloads keep the neutral dash; only an explicit
+  // tokens_reported=false is "unreported".
   if (input === undefined && output === undefined) return "—";
   return `${formatInt(input)} / ${formatInt(output)}`;
 }
 
-export function usageCost(usage: Usage | undefined): string {
-  const cost = usage?.cost_usd;
-  if (cost === undefined || cost === null || !Number.isFinite(cost)) return "—";
+export function usageCost(usage: Usage | undefined, t?: Translator): string {
+  if (!usage) return "—";
+  const tr = usageT(t);
+  switch (usage.cost_status) {
+    case "unreported_tokens":
+      return tr("usage.notComputable");
+    case "no_pricing":
+      return tr("usage.noPricing");
+    case "invalid_pricing":
+      return tr("usage.invalidPricing");
+  }
+  const cost = usage.cost_usd;
+  if (cost === undefined || cost === null || !Number.isFinite(cost)) {
+    return tr("usage.notComputable");
+  }
+  const currency = usage.currency;
+  // Only a genuinely reported zero prints $0.00; tiny non-zero amounts must
+  // stay visibly non-zero (e.g. 5e-06 USD must not collapse to $0.00).
+  if (cost === 0) return currency && currency !== "USD" ? `0.00 ${currency}` : "$0.00";
+  if (cost > 0 && cost < 0.01) return currency && currency !== "USD" ? `< 0.01 ${currency}` : "< $0.01";
+  if (currency && currency !== "USD") return `${cost.toFixed(2)} ${currency}`;
   return `$${cost.toFixed(2)}`;
 }
 

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"acpprod/app/webui"
 )
 
 func TestWithUIRoutesAPISurfaces(t *testing.T) {
@@ -29,11 +31,11 @@ func TestWithUIRoutesAPISurfaces(t *testing.T) {
 	}
 }
 
+// The no-assets fallback is tested against an explicit empty-asset handler, not
+// the workspace: a0 must stay green both before and after scripts/build-app.sh
+// stages app/webui/dist (a previously staged tree must not flip this assertion).
 func TestWithUIFailsClosedWithoutAssets(t *testing.T) {
-	api := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	srv := httptest.NewServer(withUI(api))
+	srv := httptest.NewServer(webui.UnavailableHandler())
 	defer srv.Close()
 	resp, err := http.Get(srv.URL + "/")
 	if err != nil {
