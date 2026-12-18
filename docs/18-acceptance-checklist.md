@@ -20,7 +20,7 @@ status: living
 | OpenAPI path / op | 59 / 80 |
 | OpenAPI 已路由 | 80 / 80（缺 0） |
 | MCP 工具已路由 | 25 / 25 |
-| 测试函数 | 566（internal）/ 567（internal+cmd） |
+| 测试函数 | 572（internal）/ 573（internal+cmd） |
 | CLI case 标签（含嵌套） | 108 |
 | docs（00–18） | 19 |
 

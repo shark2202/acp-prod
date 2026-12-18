@@ -3,78 +3,305 @@ package tui
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"strings"
 	"testing"
 	"time"
+
+	"acpprod/internal/genui"
 )
 
-// fakeRunner answers the four CLI calls the dashboard makes and records them.
-type fakeRunner struct {
-	calls [][]string
+type wbRunner struct {
+	calls     [][]string
+	snapshots map[string]map[string]any
+	workbench map[string]any
 }
 
-func (f *fakeRunner) Run(_ context.Context, args []string, _ io.Reader, stdout, _ io.Writer) (int, error) {
+func (f *wbRunner) Run(_ context.Context, args []string, _ io.Reader, stdout, _ io.Writer) (int, error) {
 	f.calls = append(f.calls, append([]string(nil), args...))
 	switch {
-	case args[0] == "sessions":
-		io.WriteString(stdout, `{"data":[{"id":"sess_1","status":"idle","agent_id":"fake"}]}`)
-	case args[0] == "approvals":
-		io.WriteString(stdout, `{"data":[{"id":"ap_1","status":"pending","kind":"permission","expires_at":"2026-12-13T00:05:00Z"},{"id":"ap_2","status":"approved","kind":"permission"}]}`)
-	case args[0] == "escalations":
-		io.WriteString(stdout, `{"data":[{"id":"esc_1","status":"open","reason":"blocker"}]}`)
-	case args[0] == "turns":
-		io.WriteString(stdout, `{"data":[{"id":"turn_1","status":"succeeded"},{"id":"turn_2","status":"succeeded"}]}`)
-	default:
-		return 2, nil
+	case len(args) >= 2 && args[0] == "genui" && args[1] == "templates":
+		raw, _ := json.Marshal(map[string]any{"templates": genui.Templates()})
+		_, _ = stdout.Write(raw)
+		return 0, nil
+	case len(args) >= 2 && args[0] == "genui" && args[1] == "workbench":
+		raw, _ := json.Marshal(f.workbench)
+		_, _ = stdout.Write(raw)
+		return 0, nil
+	case len(args) >= 2 && args[0] == "genui" && args[1] == "query":
+		q := ""
+		for i := 0; i+1 < len(args); i++ {
+			if args[i] == "--query" {
+				q = args[i+1]
+			}
+		}
+		snap := f.snapshots[q]
+		if snap == nil {
+			snap = map[string]any{"structured": map[string]any{"items": []any{}, "count": 0}}
+		}
+		raw, _ := json.Marshal(snap)
+		_, _ = stdout.Write(raw)
+		return 0, nil
 	}
-	return 0, nil
+	return 2, nil
 }
 
-func TestOnceRendersSessionsAndTurns(t *testing.T) {
-	f := &fakeRunner{}
+func (f *wbRunner) count(prefix ...string) int {
+	n := 0
+	for _, c := range f.calls {
+		if len(c) >= len(prefix) {
+			ok := true
+			for i, p := range prefix {
+				if c[i] != p {
+					ok = false
+				}
+			}
+			if ok {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+func defaultSnapshots() map[string]map[string]any {
+	return map[string]map[string]any{
+		"approvals.pendingCount": {"structured": map[string]any{"value": float64(1), "unit": "条"}},
+		"approvals.pending": {"structured": map[string]any{"items": []any{
+			map[string]any{"id": "apr_1", "session_id": "sess_1", "kind": "permission", "status": "pending", "version": float64(0), "expires_at": "2026-12-19T00:00:00Z"},
+		}, "count": float64(1)}},
+		"escalations.open": {"structured": map[string]any{"items": []any{
+			map[string]any{"id": "esc_1", "session_id": "sess_1", "kind": "blocker", "status": "open", "reason": "blocker"},
+		}, "count": float64(1)}},
+		"escalations.openCount": {"structured": map[string]any{"value": float64(1), "unit": "条"}},
+		"turns.failed": {"structured": map[string]any{"items": []any{
+			map[string]any{"id": "turn_bad", "session_id": "sess_1", "status": "failed", "error": "boom"},
+		}, "count": float64(1)}},
+		"turns.failedCount": {"structured": map[string]any{"value": float64(1), "unit": "条"}},
+		"sessions.page": {"structured": map[string]any{"items": []any{
+			map[string]any{"id": "sess_1", "status": "idle", "agent_id": "fake", "name": "one"},
+		}, "count": float64(1)}},
+		"turns.recent": {"structured": map[string]any{"items": []any{
+			map[string]any{"id": "turn_1", "session_id": "sess_1", "status": "succeeded"},
+		}, "count": float64(1)}},
+	}
+}
+
+func newRunner() *wbRunner { return &wbRunner{snapshots: defaultSnapshots()} }
+
+func TestOnceRendersSessionsApprovalsTemplate(t *testing.T) {
+	f := newRunner()
 	var out bytes.Buffer
-	if err := Run(context.Background(), f, strings.NewReader(""), &out, Options{Once: true}); err != nil {
+	opts := Options{Once: true, Template: "sessions-approvals", Color: "never", Unicode: "never"}
+	if err := Run(context.Background(), f, strings.NewReader(""), &out, opts); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	got := out.String()
-	for _, want := range []string{"Sessions", "sess_1", "idle", "该会话的回合", "turn_1", "acp approvals decide"} {
+	for _, want := range []string{"会话与审批", "[1] sessions", "sess_1", "动作走可信 CLI", "acp approvals decide"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("frame missing %q:\n%s", want, got)
 		}
 	}
-	if len(f.calls) < 2 || strings.Join(f.calls[0], " ") != "sessions list --output json" {
-		t.Fatalf("unexpected CLI calls: %v", f.calls)
+	if strings.ContainsRune(got, 0x1b) {
+		t.Fatalf("non-interactive frame must not contain raw ESC:\n%q", got)
 	}
-	if strings.Join(f.calls[1], " ") != "turns list --session sess_1 --output json" {
-		t.Fatalf("turn fetch should target the selected session: %v", f.calls[1])
+	if f.count("genui", "query") == 0 {
+		t.Fatalf("workbench must read snapshots through genui query: %v", f.calls)
 	}
 }
 
-func TestStatusFilterHidesSettledApprovals(t *testing.T) {
-	f := &fakeRunner{}
+func TestTemplatesSwitchWholeWorkbench(t *testing.T) {
+	a := newRunner()
+	var outA bytes.Buffer
+	if err := Run(context.Background(), a, strings.NewReader(""), &outA, Options{Once: true, Template: "sessions-approvals", Color: "never"}); err != nil {
+		t.Fatalf("Run A: %v", err)
+	}
+	b := newRunner()
+	var outB bytes.Buffer
+	if err := Run(context.Background(), b, strings.NewReader(""), &outB, Options{Once: true, Template: "incident-triage", Color: "never"}); err != nil {
+		t.Fatalf("Run B: %v", err)
+	}
+	frameA, frameB := outA.String(), outB.String()
+	if frameA == frameB {
+		t.Fatal("two templates must render differently")
+	}
+	for _, want := range []string{"异常排查", "[1] attention", "需要关注", "待决审批: 1 条", "失败回合: 1 条", "nav(top)"} {
+		if !strings.Contains(frameB, want) {
+			t.Fatalf("incident template missing %q:\n%s", want, frameB)
+		}
+	}
+	c := newRunner()
+	var outC bytes.Buffer
+	if err := Run(context.Background(), c, strings.NewReader(""), &outC, Options{Once: true, Template: "incident-triage", Page: "failed", Color: "never"}); err != nil {
+		t.Fatalf("Run C: %v", err)
+	}
+	frameC := outC.String()
+	for _, want := range []string{"失败回合", "排障建议", "boom", "turn_bad"} {
+		if !strings.Contains(frameC, want) {
+			t.Fatalf("failed page missing %q:\n%s", want, frameC)
+		}
+	}
+	if strings.Contains(frameB, "会话与审批") || strings.Contains(frameA, "异常排查") {
+		t.Fatal("templates must not leak each other's home/nav")
+	}
+	if strings.Contains(frameA, "排障建议") {
+		t.Fatal("OpenUI content belongs to the incident template only")
+	}
+}
+
+func TestTerminalAdaptationNarrowNoColorAscii(t *testing.T) {
+	f := newRunner()
+	var narrow bytes.Buffer
+	if err := Run(context.Background(), f, strings.NewReader(""), &narrow, Options{Once: true, Template: "sessions-approvals", Width: 40, Color: "never", Unicode: "never"}); err != nil {
+		t.Fatalf("narrow: %v", err)
+	}
+	got := narrow.String()
+	if strings.ContainsRune(got, 0x1b) {
+		t.Fatal("no-color mode must not emit ANSI")
+	}
+	if strings.Contains(got, "❯") || strings.Contains(got, "▸") || strings.Contains(got, "█") {
+		t.Fatalf("unicode=never must not emit unicode glyphs:\n%s", got)
+	}
+	for _, ln := range strings.Split(got, "\n") {
+		if DisplayWidth(ln) > 40 {
+			t.Fatalf("narrow frame exceeds 40 columns (%d): %q", DisplayWidth(ln), ln)
+		}
+	}
+	var wide bytes.Buffer
+	if err := Run(context.Background(), f, strings.NewReader(""), &wide, Options{Once: true, Template: "incident-triage", Page: "escalations", Width: 120, Color: "never", Unicode: "always"}); err != nil {
+		t.Fatalf("wide: %v", err)
+	}
+	wgot := wide.String()
+	if !strings.Contains(wgot, "1 条") {
+		t.Fatalf("chart must keep value and unit:\n%s", wgot)
+	}
+	if !strings.Contains(wgot, "█") {
+		t.Fatalf("unicode chart should draw bars:\n%s", wgot)
+	}
+}
+
+func TestSanitizeEscapesControlSequences(t *testing.T) {
+	f := newRunner()
+	f.snapshots["approvals.pending"] = map[string]any{"structured": map[string]any{"items": []any{
+		map[string]any{"id": "apr_\x1b[2J", "session_id": "s", "kind": "\x1b]0;title\x07", "status": "pending",
+			"version": float64(0), "expires_at": "\u202e2026"},
+	}, "count": float64(1)}}
 	var out bytes.Buffer
-	// Screen 2 = approvals; drive the key sequence "2" then quit is interactive,
-	// so assert the filter through the fetch path directly.
-	items, err := fetch(context.Background(), f, []string{"approvals", "list", "--output", "json"}, "pending")
-	if err != nil {
-		t.Fatalf("fetch: %v", err)
+	if err := Run(context.Background(), f, strings.NewReader(""), &out, Options{Once: true, Template: "sessions-approvals", Page: "approvals", Width: 120, Color: "never", Unicode: "always"}); err != nil {
+		t.Fatalf("Run: %v", err)
 	}
-	if len(items) != 1 || items[0]["id"] != "ap_1" {
-		t.Fatalf("want only the pending approval, got %v", items)
+	got := out.String()
+	if strings.ContainsRune(got, 0x1b) {
+		t.Fatalf("untrusted control bytes must not reach the terminal:\n%q", got)
 	}
-	_ = out
-}
-
-func TestFetchSurfacesExitCode(t *testing.T) {
-	_, err := fetch(context.Background(), &fakeRunner{}, []string{"bogus"}, "")
-	if err == nil {
-		t.Fatal("expected an error for a failing CLI call")
+	if strings.ContainsRune(got, 0x07) || strings.ContainsRune(got, 0x202e) {
+		t.Fatal("OSC terminator and bidi control must be escaped")
+	}
+	for _, want := range []string{`\x1b[2J`, `\x1b]0;title\x07`, `\u202e`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("frame missing visible escape %q:\n%s", want, got)
+		}
 	}
 }
 
-// chatRunner answers turns create/get so Chat's send-and-follow loop can run
-// without a server.
+func TestInvalidOpenUIAndUnknownComponentDegradeSafely(t *testing.T) {
+	reg := genui.NewRegistry()
+	tpl, _ := genui.TemplateByID("incident-triage")
+	def := tpl.Definition
+	raw, _ := json.Marshal(def)
+	plan, errs := genui.Compile(raw, reg, reg.Limits)
+	if errs != nil {
+		t.Fatalf("compile: %+v", errs)
+	}
+	plan.Generation = 2
+	// A tampered plan that bypassed the compiler must still render safely.
+	n := plan.Nodes["failed-openui"]
+	n.Content = "Card(title: \"x\") { Unknown(\x1b[2J"
+	plan.Nodes["failed-openui"] = n
+	f := newRunner()
+	f.workbench = map[string]any{"revision": 2, "plan": plan}
+	var out bytes.Buffer
+	if err := Run(context.Background(), f, strings.NewReader(""), &out, Options{Once: true, Workbench: "ops", Page: "failed", Color: "never"}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	got := out.String()
+	if !strings.Contains(got, "OpenUI 内容无法解析") {
+		t.Fatalf("invalid openui must degrade safely:\n%s", got)
+	}
+	if strings.ContainsRune(got, 0x1b) {
+		t.Fatal("degraded frame must not emit raw ESC")
+	}
+}
+
+func TestProjectionIsSharedAndRestricted(t *testing.T) {
+	f := newRunner()
+	var out bytes.Buffer
+	if err := Run(context.Background(), f, strings.NewReader(""), &out, Options{Once: true, Template: "sessions-approvals", ForceInteractive: true, Project: true, ScopeKey: "client"}); err != nil {
+		t.Fatalf("project: %v", err)
+	}
+	var proj []genui.RegisteredIntent
+	if err := json.Unmarshal(out.Bytes(), &proj); err != nil {
+		t.Fatalf("decode projection: %v\n%s", err, out.String())
+	}
+	if len(proj) != 2 {
+		t.Fatalf("want approve+deny intents for apr_1, got %+v", proj)
+	}
+	seen := map[string]bool{}
+	for _, it := range proj {
+		if it.Operation != "approval.decide" || it.ResourceID != "apr_1" || it.ExpectedVersion != 0 || !it.Risky {
+			t.Fatalf("unexpected intent: %+v", it)
+		}
+		seen[it.CanonicalArgs] = true
+	}
+	if !seen[`{"approval_id":"apr_1","decision":"approve"}`] || !seen[`{"approval_id":"apr_1","decision":"deny"}`] {
+		t.Fatalf("canonical args must match the shared contract: %+v", proj)
+	}
+	var restricted bytes.Buffer
+	if err := Run(context.Background(), f, strings.NewReader(""), &restricted, Options{Once: true, Template: "sessions-approvals", Project: true}); err != nil {
+		t.Fatalf("project restricted: %v", err)
+	}
+	var none []genui.RegisteredIntent
+	if err := json.Unmarshal(restricted.Bytes(), &none); err != nil || len(none) != 0 {
+		t.Fatalf("non-interactive projection must drop business intents, got %v %v", none, err)
+	}
+}
+
+func TestKeyboardSwitchesPageAndSelectionByStableID(t *testing.T) {
+	f := newRunner()
+	var out bytes.Buffer
+	opts := Options{Template: "sessions-approvals", ForceInteractive: true, Color: "never", Unicode: "never", Width: 100, Interval: time.Hour}
+	in := strings.NewReader("2jq")
+	if err := Run(context.Background(), f, in, &out, opts); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	got := out.String()
+	if !strings.Contains(got, "[2] approvals") || !strings.Contains(got, "> apr_1") {
+		t.Fatalf("keyboard navigation did not switch to approvals:\n%s", got)
+	}
+	if f.count("approvals", "decide") != 0 || f.count("genui", "act") != 0 {
+		t.Fatalf("navigation must never execute a business action: %v", f.calls)
+	}
+}
+
+func TestReadOnlyReflowMakesNoWrites(t *testing.T) {
+	f := newRunner()
+	for _, width := range []int{40, 80, 120} {
+		var out bytes.Buffer
+		if err := Run(context.Background(), f, strings.NewReader(""), &out, Options{Once: true, Template: "incident-triage", Width: width, Color: "never"}); err != nil {
+			t.Fatalf("width %d: %v", width, err)
+		}
+	}
+	for _, c := range f.calls {
+		if len(c) >= 2 && c[0] == "genui" && (c[1] == "act" || c[1] == "confirm" || c[1] == "publish") {
+			t.Fatalf("reflow must not write: %v", c)
+		}
+		if len(c) >= 2 && c[0] == "approvals" && c[1] == "decide" {
+			t.Fatalf("reflow must not decide approvals: %v", c)
+		}
+	}
+}
+
 type chatRunner struct {
 	sent  []string
 	calls int

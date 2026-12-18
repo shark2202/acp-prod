@@ -19,6 +19,13 @@ func main() {
 	interval := flag.Duration("interval", 2*time.Second, "refresh interval")
 	session := flag.String("session", "", "chat with this session (with --send, or interactively)")
 	send := flag.String("send", "", "send one message, print the agent reply, exit")
+	template := flag.String("template", "sessions-approvals", "built-in workbench template id")
+	workbench := flag.String("workbench", "", "published workbench name (overrides --template)")
+	width := flag.Int("width", 0, "display width override (0 = detect)")
+	color := flag.String("color", "auto", "color mode: auto|always|never")
+	unicodeMode := flag.String("unicode", "auto", "unicode mode: auto|always|never")
+	project := flag.Bool("project", false, "print the shared intent projection and exit")
+	page := flag.String("page", "", "initial page id override")
 	flag.Parse()
 
 	runner := cli.New("", "").WithProfiles()
@@ -37,7 +44,8 @@ func main() {
 		os.Exit(0)
 	}
 	if err := tui.Run(context.Background(), runnerAdapter{runner}, os.Stdin, os.Stdout,
-		tui.Options{Once: *once, Interval: *interval}); err != nil {
+		tui.Options{Once: *once, Interval: *interval, Template: *template, Workbench: *workbench,
+			Width: *width, Color: *color, Unicode: *unicodeMode, Project: *project, Page: *page}); err != nil {
 		os.Stderr.WriteString("acp-tui: " + err.Error() + "\n")
 		code = 1
 	}
