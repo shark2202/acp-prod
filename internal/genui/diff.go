@@ -34,8 +34,8 @@ func (e *RevisionConflict) Error() string { return e.Message }
 // the problem fields (code/status/detail) and adds the diff payload.
 func (e *RevisionConflict) ConflictBody() map[string]any {
 	return map[string]any{
-		"type":             "about:blank",
-		"title":            "revision_conflict",
+		"type":             "https://acp.prod/errors/revision_conflict",
+		"title":            "Conflict",
 		"status":           409,
 		"code":             "revision_conflict",
 		"detail":           e.Message,

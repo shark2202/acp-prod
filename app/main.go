@@ -19,7 +19,9 @@ import (
 	"acpprod/app/webui"
 	"acpprod/internal/appserver"
 	"acpprod/internal/cli"
+	"acpprod/internal/mcpbridge"
 	"acpprod/internal/platform/db"
+	"acpprod/internal/tui"
 )
 
 var version = "dev"
@@ -31,18 +33,36 @@ func main() {
 		usage(os.Stderr)
 		os.Exit(int(cli.ExitUsage))
 	}
+	if handled, code := dispatch(args, os.Stdin, os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
 	switch args[0] {
 	case "serve":
 		runServe(args[1:], logger)
 	case "doctor":
 		runDoctor(args[1:])
-	case "version", "--version", "-v":
-		fmt.Fprintln(os.Stdout, version)
-	case "help", "--help", "-h":
-		usage(os.Stdout)
 	default:
 		runCLI(args)
 	}
+}
+
+// dispatch handles the subcommands that are fully in-process (no runtime
+// startup): the terminal workbench (app tui), the MCP tool bridge (app mcp),
+// version and help. It returns handled=false for serve/doctor/CLI commands.
+func dispatch(args []string, stdin io.Reader, stdout, stderr io.Writer) (bool, int) {
+	switch args[0] {
+	case "tui":
+		return true, tui.RunCLI(args[1:], stdin, stdout, stderr)
+	case "mcp":
+		return true, mcpbridge.Run(args[1:], stdin, stdout, stderr, os.Getenv)
+	case "version", "--version", "-v":
+		fmt.Fprintln(stdout, version)
+		return true, 0
+	case "help", "--help", "-h":
+		usage(stdout)
+		return true, 0
+	}
+	return false, 0
 }
 
 func runServe(args []string, logger *log.Logger) {
@@ -58,7 +78,7 @@ func runServe(args []string, logger *log.Logger) {
 		os.Exit(int(cli.ExitAuth))
 	}
 	if !webui.Available() {
-		logger.Print("serve: WebUI assets are not embedded; build with scripts/build-app.sh (or -tags appassets)")
+		logger.Print("serve: WebUI assets are not embedded. Next step: run scripts/build-app.sh, then start ./app/dist/app serve (or stage webui/dist into app/webui/dist and rebuild with: CGO_ENABLED=0 go build -o bin/app ./app)")
 		os.Exit(int(cli.ExitError))
 	}
 
@@ -137,8 +157,12 @@ func runDoctor(args []string) {
 	fmt.Fprintf(os.Stdout, "agent cmd:     %s\n", envOr("ACP_PROD_AGENT_CMD", "(builtin template)"))
 	fmt.Fprintf(os.Stdout, "token set:     %t (value never printed)\n", os.Getenv("ACP_PROD_TOKEN") != "")
 	if !webui.Available() {
-		fmt.Fprintln(os.Stdout, "warning:       UI assets are not embedded; run scripts/build-app.sh")
+		fmt.Fprintln(os.Stdout, "warning:       UI assets are not embedded; run scripts/build-app.sh, then start ./app/dist/app serve")
+	} else {
+		fmt.Fprintln(os.Stdout, "ui serve:      ready (run `app serve`)")
 	}
+	fmt.Fprintln(os.Stdout, "tui:           available (app tui --once | app tui)")
+	fmt.Fprintln(os.Stdout, "mcp bridge:    available (app mcp --spec <openapi.yaml> [--http ADDR]; needs ACP_PROD_MCP_TOKEN or ACP_PROD_TOKEN)")
 }
 
 func uiURL(listen string) string {
@@ -205,8 +229,10 @@ func extractOpen(args []string) ([]string, bool) {
 func usage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
   app serve [flags]     start the runtime API + embedded WebUI (same origin)
+  app tui [flags]       terminal workbench (same flags as acp-tui: --once --template --workbench --width --color --unicode --page --plan --project --result --trusted-bridge --adapters --session --send --interval)
+  app mcp [flags]       MCP tool bridge over stdio or --http ADDR (--spec/ACP_PROD_OPENAPI; token from ACP_PROD_MCP_TOKEN or ACP_PROD_TOKEN; stdout is JSON-RPC only)
   app <cli command>     run the acp-compatible CLI against ACP_PROD_API_URL
-  app doctor            print configuration and embedded-UI status
+  app doctor            print configuration, embedded-UI and subcommand status
   app version           print the build version
 
 serve flags:
@@ -227,6 +253,8 @@ Examples:
   ACP_PROD_TOKEN=secret app serve
   ACP_PROD_TOKEN=secret app serve --listen 127.0.0.1:8080 --open
   ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_TOKEN=secret app sessions ls
+  ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_TOKEN=secret app tui --once --template sessions-approvals
+  ACP_PROD_MCP_TOKEN=secret ACP_PROD_API_URL=http://127.0.0.1:8080 app mcp --spec contracts/openapi.yaml
 `)
 }
 

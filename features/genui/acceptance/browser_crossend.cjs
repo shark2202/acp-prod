@@ -105,6 +105,19 @@ async function api(method, p, body, token) {
       webProj.some((i) => i.resource_id === cfg.apr1 && i.canonical_args.includes('"decision":"deny"')),
       JSON.stringify(webProj));
 
+    // --- G03: sort / filter / pagination controls are local only -----------
+    const beforeControls = requests.length;
+    await page.getByTestId("genui-sort-pendingApprovals").selectOption("expires_at");
+    await page.getByTestId("genui-sortdir-pendingApprovals").click();
+    await page.getByTestId("genui-filter-pendingApprovals").fill("permission");
+    await page.waitForTimeout(200);
+    const afterControls = requests.length;
+    const controlWrites = requests.slice(beforeControls).filter((r) => r.method !== "GET" && !(r.method === "POST" && r.path === "/v1/genui/query"));
+    check("G03", "sort/filter/pagination controls issue no request and no write",
+      afterControls === beforeControls && controlWrites.length === 0, `requests ${beforeControls}->${afterControls}`);
+    await page.getByTestId("genui-filter-pendingApprovals").fill("");
+    await page.waitForTimeout(100);
+
     // --- TU06-A: browser approves first; terminal CLI deny is rejected -----
     await clickRow(page, cfg.apr1);
     await page.getByTestId("genui-approve").click();

@@ -10,12 +10,15 @@ app serve
   └── /                内嵌 WebUI（SPA + 静态资源）
 ```
 
-CLI 与 WebUI 共用同一个进程、同一个 origin、同一个运行时：
+CLI、WebUI、终端工作台（TUI）与 MCP 工具桥共用同一个二进制：
 
 - `app serve` 启动运行时 + 内嵌 UI；
+- `app tui [flags]` 终端工作台（与 `acp-tui` 同一套参数语义，复用 `internal/tui`）；
+- `app mcp [flags]` MCP 工具桥（stdio 或 `--http ADDR`，与 `acp-mcp` 等价，复用 `internal/mcpbridge`；stdout 仅输出 JSON-RPC）；
 - `app <resource> <verb>` 直接复用 `internal/cli` 的全部命令；
 - 不需要反向代理、不需要 CORS、不需要把 `webui/dist` 单独部署；
-- 浏览器用 Bearer 调 `/v1`，fetch-SSE 同源续传。
+- 浏览器用 Bearer 调 `/v1`，fetch-SSE 同源续传；
+- `fake-agent` 仅用于本地演示/验收，不打包进产品二进制。
 
 ## 构建
 
@@ -27,7 +30,7 @@ bash scripts/build-app.sh
 make app-build
 ```
 
-产物：`app/dist/app`（WebUI 通过 `-tags appassets` 嵌入）。
+产物：`app/dist/app`（WebUI 资产默认嵌入；`-tags appassets` 仍兼容）。
 
 构建脚本会：
 
@@ -35,8 +38,10 @@ make app-build
 2. 将 `webui/dist` 复制到 `app/webui/dist`；
 3. `CGO_ENABLED=0 go build -tags appassets -trimpath` 生成单二进制。
 
-> 不带 `appassets` 的 `go build ./...` 仍可编译，但 UI handler 会返回 503
-> 并提示运行构建脚本；避免静默发布空 UI。
+> 干净检出里 `app/webui/dist` 只有 `.gitkeep`：`go build ./app` 仍可编译，但
+> `app doctor` 会显示 `ui embedded: false`，`app serve` 会给出下一步（先跑
+> `scripts/build-app.sh`，或把 `webui/dist` 拷入 `app/webui/dist` 后重新 `go build ./app`）。
+> 一旦 `app/webui/dist/index.html` 存在，默认 `go build ./app` 即内嵌真实 UI，无需 build tag。
 
 ## 运行
 
@@ -46,6 +51,21 @@ export ACP_PROD_TOKEN='<bearer-token>'
 ```
 
 浏览器打开 `http://127.0.0.1:8080/`，输入同一个 token。
+
+同一个二进制里的其它入口：
+
+```sh
+# 终端工作台（同 acp-tui 参数：--once --template --workbench --width --result --plan --project --session ...）
+ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_TOKEN=$ACP_PROD_TOKEN ./app/dist/app tui --once --template sessions-approvals
+ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_TOKEN=$ACP_PROD_TOKEN ./app/dist/app tui
+
+# MCP 工具桥（stdio 或 --http；token 取 ACP_PROD_MCP_TOKEN，回退 ACP_PROD_TOKEN）
+ACP_PROD_MCP_TOKEN=$ACP_PROD_TOKEN ACP_PROD_API_URL=http://127.0.0.1:8080 ./app/dist/app mcp --spec contracts/openapi.yaml
+./app/dist/app mcp --spec contracts/openapi.yaml --http 127.0.0.1:8090
+
+# 自检：ui embedded / tui / mcp bridge 状态
+./app/dist/app doctor
+```
 
 常用参数（完整列表见 `docs/14-config-reference.md`）：
 

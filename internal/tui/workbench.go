@@ -24,6 +24,7 @@ type workbench struct {
 	title    string
 	snaps    map[string]map[string]any
 	selected map[string]string
+	pages    map[string]int
 	active   string
 	readOnly bool
 }
@@ -53,6 +54,7 @@ func newWorkbench(r Runner, in io.Reader, opts Options) *workbench {
 		reg:      genui.NewRegistry(),
 		snaps:    map[string]map[string]any{},
 		selected: map[string]string{},
+		pages:    map[string]int{},
 	}
 	return wb
 }
@@ -294,6 +296,77 @@ func (w *workbench) ensureSelection(page string) {
 	}
 }
 
+// pageSize is the number of rows per page for lists/tables (read-only paging).
+func (w *workbench) pageSize() int {
+	if w.caps.Height > 0 && w.caps.Height < 18 {
+		return 3
+	}
+	return 5
+}
+
+// pageRows returns the visible slice for a binding and the current page index
+// plus total pages. Paging is purely local (no query, no write).
+func (w *workbench) pageRows(binding string, rows []map[string]any) ([]map[string]any, int, int) {
+	size := w.pageSize()
+	total := (len(rows) + size - 1) / size
+	if total < 1 {
+		total = 1
+	}
+	cur := w.pages[w.active+"/"+binding]
+	if cur >= total {
+		cur = total - 1
+	}
+	if cur < 0 {
+		cur = 0
+	}
+	start := cur * size
+	end := start + size
+	if start > len(rows) {
+		start = len(rows)
+	}
+	if end > len(rows) {
+		end = len(rows)
+	}
+	return rows[start:end], cur, total
+}
+
+func (w *workbench) turnPage(delta int) {
+	_, node, ok := w.selectableNode(w.active)
+	if !ok {
+		return
+	}
+	rows := w.rows(node.Query)
+	size := w.pageSize()
+	total := (len(rows) + size - 1) / size
+	if total <= 1 {
+		return
+	}
+	key := w.active + "/" + node.Query
+	cur := w.pages[key] + delta
+	if cur < 0 {
+		cur = 0
+	}
+	if cur >= total {
+		cur = total - 1
+	}
+	w.pages[key] = cur
+	// Keep the selection inside the visible page (stable row id).
+	visible, _, _ := w.pageRows(node.Query, rows)
+	if len(visible) > 0 {
+		sel := w.selected[w.active]
+		found := false
+		for _, row := range visible {
+			if fmt.Sprint(row["id"]) == sel {
+				found = true
+				break
+			}
+		}
+		if !found {
+			w.selected[w.active] = fmt.Sprint(visible[0]["id"])
+		}
+	}
+}
+
 func (w *workbench) moveSelection(page string, delta int) {
 	_, node, ok := w.selectableNode(page)
 	if !ok {
@@ -510,11 +583,12 @@ func (w *workbench) renderTable(node genui.Node, indent int, lines *[]string) {
 		*lines = append(*lines, pad("(数据不可用)", indent))
 		return
 	}
-	rows := w.rows(node.Query)
-	if len(rows) == 0 {
+	allRows := w.rows(node.Query)
+	if len(allRows) == 0 {
 		*lines = append(*lines, pad("(无条目)", indent))
 		return
 	}
+	rows, curPage, totalPages := w.pageRows(node.Query, allRows)
 	type col struct{ Key, Label, Unit string }
 	var cols []col
 	if len(node.Columns) > 0 {
@@ -571,6 +645,9 @@ func (w *workbench) renderTable(node genui.Node, indent int, lines *[]string) {
 		}
 		*lines = append(*lines, pad(strings.TrimRight(b.String(), " "), indent))
 	}
+	if totalPages > 1 {
+		*lines = append(*lines, pad(fmt.Sprintf("第 %d/%d 页（n 下一页 · p 上一页）", curPage+1, totalPages), indent))
+	}
 }
 
 func (w *workbench) renderList(node genui.Node, indent int, lines *[]string) {
@@ -581,11 +658,12 @@ func (w *workbench) renderList(node genui.Node, indent int, lines *[]string) {
 		*lines = append(*lines, pad("(数据不可用)", indent))
 		return
 	}
-	rows := w.rows(node.Query)
-	if len(rows) == 0 {
+	allRows := w.rows(node.Query)
+	if len(allRows) == 0 {
 		*lines = append(*lines, pad("(无条目)", indent))
 		return
 	}
+	rows, curPage, totalPages := w.pageRows(node.Query, allRows)
 	sel := w.selected[w.active]
 	for _, row := range rows {
 		id := fmt.Sprint(row["id"])
@@ -600,6 +678,9 @@ func (w *workbench) renderList(node genui.Node, indent int, lines *[]string) {
 			}
 			*lines = append(*lines, pad(prefix+ln, indent))
 		}
+	}
+	if totalPages > 1 {
+		*lines = append(*lines, pad(fmt.Sprintf("第 %d/%d 页（n 下一页 · p 上一页）", curPage+1, totalPages), indent))
 	}
 }
 
@@ -722,7 +803,7 @@ func (w *workbench) footer(width int) []string {
 		}
 	}
 	if w.caps.Interactive {
-		out = append(out, "键位：1/2/3 切屏 · j/k 移动 · r 刷新 · q 退出")
+		out = append(out, "键位：1/2/3 切屏 · j/k 移动 · n/p 翻页 · r 刷新 · q 退出")
 	} else {
 		out = append(out, "(非交互输出：只读快照)")
 	}
@@ -923,6 +1004,12 @@ func Run(ctx context.Context, r Runner, in io.Reader, out io.Writer, opts Option
 				paint()
 			case 'k':
 				wb.moveSelection(wb.active, -1)
+				paint()
+			case 'n':
+				wb.turnPage(1)
+				paint()
+			case 'p':
+				wb.turnPage(-1)
 				paint()
 			case 'r':
 				wb.refresh(ctx)

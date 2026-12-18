@@ -450,6 +450,53 @@ describe("GenUI workbench (G01/T01, TU02, G03/G04)", () => {
     expect(row1).toHaveAttribute("aria-selected", "true");
   });
 
+  it("sorts, filters and paginates rows locally without any fetch or write (G03)", async () => {
+    const snaps = defaultSnapshotsForTest();
+    snaps["approvals.pending"] = {
+      structured: {
+        items: Array.from({ length: 7 }, (_, i) => ({
+          id: `apr_${i + 1}`,
+          session_id: "sess_1",
+          kind: i % 2 === 0 ? "permission" : "tool",
+          status: "pending",
+          version: 0,
+          expires_at: `2099-01-0${i + 1}T00:00:00Z`,
+        })),
+      },
+    };
+    const calls = installFetch(
+      baseRoutes({
+        "POST /v1/genui/query": (body) => ({ body: snaps[body.query] ?? snapshotsFor(body.query) }),
+      }),
+    );
+    renderWorkbench();
+    await screen.findByRole("heading", { name: "会话与审批" });
+    await userEvent.click(screen.getByTestId("genui-nav-approvals"));
+    await screen.findByText("审批列表");
+    const callsAfterLoad = calls.length;
+    // page 1 shows 5 of 7 rows
+    expect(screen.getAllByTestId(/^genui-row-/).length).toBe(5);
+    expect(screen.getByTestId("genui-page-pendingApprovals").textContent).toContain("第 1/2 页");
+    await userEvent.click(screen.getByTestId("genui-next-pendingApprovals"));
+    expect(screen.getAllByTestId(/^genui-row-/).length).toBe(2);
+    expect(screen.getByTestId("genui-page-pendingApprovals").textContent).toContain("第 2/2 页");
+    await userEvent.click(screen.getByTestId("genui-prev-pendingApprovals"));
+    expect(screen.getAllByTestId(/^genui-row-/).length).toBe(5);
+    // sort by expires_at descending flips the first row
+    await userEvent.selectOptions(screen.getByTestId("genui-sort-pendingApprovals"), "expires_at");
+    expect(screen.getAllByTestId(/^genui-row-/)[0]).toHaveAttribute("data-testid", "genui-row-apr_1");
+    await userEvent.click(screen.getByTestId("genui-sortdir-pendingApprovals"));
+    expect(screen.getAllByTestId(/^genui-row-/)[0]).toHaveAttribute("data-testid", "genui-row-apr_7");
+    // filter narrows the rows and resets to page 1
+    await userEvent.type(screen.getByTestId("genui-filter-pendingApprovals"), "tool");
+    const filtered = screen.getAllByTestId(/^genui-row-/);
+    expect(filtered.length).toBe(3);
+    for (const row of filtered) expect(row.textContent).toContain("tool");
+    // purely local: no new requests and no writes at all
+    expect(calls.length).toBe(callsAfterLoad);
+    expect(calls.filter((c) => c.method !== "GET" && !(c.method === "POST" && c.path === "/v1/genui/query"))).toEqual([]);
+  });
+
   it("reflows to a narrow list without any business write (G03)", async () => {
     const calls = installFetch(baseRoutes());
     renderWorkbench();

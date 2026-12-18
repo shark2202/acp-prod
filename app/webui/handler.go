@@ -38,7 +38,7 @@ func handlerFor(fsys fs.FS, ok bool) http.Handler {
 			setSecurityHeaders(w)
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte("WebUI assets are not embedded in this build. Run scripts/build-app.sh (or go build -tags appassets) after building webui/dist.\n"))
+			_, _ = w.Write([]byte("WebUI assets are not embedded in this build. Run scripts/build-app.sh (produces ./app/dist/app), or stage webui/dist into app/webui/dist and rebuild with `go build ./app`.\n"))
 		})
 	}
 

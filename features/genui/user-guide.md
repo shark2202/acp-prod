@@ -34,12 +34,16 @@ export ACP_PROD_TOKEN="$(openssl rand -hex 24)"
 - 多租户：`ACP_PROD_EXTRA_KEYS='[{"token":"tok-b","workspace_id":"ws_b","environment_id":"dev","scopes":["admin:*"]}]'` 让同一进程服务多个工作空间（各自隔离审批、工作台与审计）。
 - CLI/TUI 通过 `ACP_PROD_API_URL` 与 `ACP_PROD_TOKEN` 访问服务。
 
-## 3. 终端工作台（acp-tui）
+## 3. 终端工作台（`app tui` 或独立 `acp-tui`）
+
+集成包 `app` 一个二进制即包含 服务 + WebUI + CLI + TUI + MCP 桥：用 `app tui` 启动终端工作台（参数与 `acp-tui` 完全一致）；`acp-tui` 仅作为可选独立二进制保留。
 
 ```bash
 export ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_TOKEN=$ACP_PROD_TOKEN
 
-./bin/acp-tui                                   # 交互：单键 1/2/3 切屏，j/k 移动，r 刷新，q 退出
+./app/dist/app tui                              # 集成包入口（等价于 ./bin/acp-tui）
+./bin/acp-tui                                   # 可选独立二进制
+./app/dist/app tui                              # 交互：单键 1/2/3 切屏，j/k 移动，n/p 翻页，r 刷新，q 退出
 ./bin/acp-tui --once                            # 单帧输出（脚本/CI）
 ./bin/acp-tui --template incident-triage --once # 切换内置模板（会话与审批 / 异常排查）
 ./bin/acp-tui --workbench ops --once            # 渲染已发布工作台（含回滚后的版本）
@@ -53,6 +57,7 @@ export ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_TOKEN=$ACP_PROD_TOKEN
 - 模型文本/工具返回中的 C0/C1/ESC/OSC/双向控制符会被可见转义（`\x1b`、`\u202e`）。
 - 风险动作走可信 CLI，页脚给出可直接复制的完整命令（窄屏自动折行，不截断）。
 - 表格/列表行可用 Tab 聚焦，↑/↓ 在行间移动并选中，Enter/空格 选中当前行；可信动作作用于当前选中行。
+- 分页（TU03）：列表/表格超过一页（默认每页 5 条，矮终端 3 条）时页脚显示 `第 x/y 页`，`n` 下一页、`p` 上一页；翻页是纯本地重排，不新增查询、不写入、不触发模型调用。
 - 对话模式：`./bin/acp-tui --session <id> --send "hello"` 或 `./bin/acp-tui --session <id>`。
 
 ### 3.1 MCP Apps 结果（L1/L3）与显式交接（L2）
@@ -75,12 +80,23 @@ WebUI 只消费公开 `/v1`，必须与 API 同源（反向代理）或由集成
 # 开发：vite dev server 代理 /v1（见 webui/vite.config.ts）
 cd webui && npm run dev
 # 生产：把 webui/dist 交给同源反向代理，/v1、/healthz、/readyz 转发到 acp-prod
-# 或使用集成包：CGO_ENABLED=0 go build -o bin/app ./app && ./bin/app serve
+# 或使用集成包（内嵌 WebUI，同源托管 API + 静态资源）：
+scripts/build-app.sh            # 构建 webui/dist 并内嵌，产物是 app/dist/app（需要 Node/npm）
+./app/dist/app doctor           # 应显示 ui embedded: true
+ACP_PROD_TOKEN=... ./app/dist/app serve --listen 127.0.0.1:8080
+
+# 不想跑 build-app.sh 时的手工等价步骤（默认 go build 即内嵌 app/webui/dist）：
+(cd webui && npm ci && npm run build)
+rm -rf app/webui/dist && mkdir -p app/webui/dist && cp -R webui/dist/. app/webui/dist/
+CGO_ENABLED=0 go build -o bin/app ./app
+./bin/app doctor && ACP_PROD_TOKEN=... ./bin/app serve
 ```
+
+> 干净检出里 `app/webui/dist` 只有 `.gitkeep`，`go build ./app` 仍可编译但 `app serve` 会明确报 “WebUI assets are not embedded” 并给出下一步；`./app doctor` 会显示 `ui embedded: false` 与提示。
 
 打开 WebUI → 输入 API Base URL 与 Bearer token → 连接。左侧导航：
 
-- **工作台**（`/workbench`）：用共享 GenUI 定义驱动动态页面（模板切换、`?workbench=ops` 读取已发布工作台；路由 search 变化时立即切换/回到安全默认模板）。页面内“可信动作”区不在生成树内：选中待决审批后可“批准/拒绝”，先显示服务端规范化目标、参数、期望版本与后果的确认框，确认后才提交意图；服务端拒绝（412/403）会在界面呈现并刷新权威状态。
+- **工作台**（`/workbench`）：用共享 GenUI 定义驱动动态页面（模板切换、`?workbench=ops` 读取已发布工作台；路由 search 变化时立即切换/回到安全默认模板）。表格/列表提供本地筛选、排序（升/降序）与分页控件（每页 5 条），纯本地重排、不发起请求、不产生写入或模型调用。页面内“可信动作”区不在生成树内：选中待决审批后可“批准/拒绝”，先显示服务端规范化目标、参数、期望版本与后果的确认框，确认后才提交意图；服务端拒绝（412/403）会在界面呈现并刷新权威状态。
 - **交接兑换**（`/handoff/redeem?ticket=...`）：L2 浏览器侧一次性票据兑换与拒绝路径。
 - 其余页面（总览、会话、审批、升级、Agents、事件、设置）保持原有 React/OpenUI 能力。
 
@@ -95,7 +111,8 @@ cd webui && npm run dev
 ```
 
 - 错误码遵循 [contracts/error-catalog.md](../../contracts/error-catalog.md)：缺必填字段（如 `POST /v1/approvals` 缺 `session_id`、`POST /v1/genui/intents/confirm` 缺 `operation`/`resource_id`/必填 `args`、非法枚举）返回 `400 invalid_request`；字段语义校验失败返回 `422 validation_failed`；版本/状态冲突 `412 precondition_failed`；未知资源或跨租户 `404 not_found`；不再把校验错误落成 500。
-- 工作台发布冲突的 `409` 使用 `application/problem+json`（与其它错误响应一致），响应体带 `code`/`detail` 与 `current_revision`/`current_digest`/`diff`。
+- 工作台发布冲突的 `409` 使用 `application/problem+json`，`type` 为 `https://acp.prod/errors/revision_conflict`、`title` 为 `Conflict`，响应体带 `code`/`detail` 与 `current_revision`/`current_digest`/`diff`。
+- `POST /v1/genui/intents/confirm` 会交叉校验 `resource_id` 与 `args.approval_id`，不一致立即 `422 validation_failed`（不必等到提交）；未知 query 名称返回 `400 invalid_request`。
 - `GET /v1/approvals/{id}` 需要 `approvals:read`；返回 `id`、`session_id`、`kind`、`status`、`version`、`decision_key`、`decided_by`、`decided_at`、`expires_at`、`request`。未知 id 或跨租户一律 404。
 - 决定走版本化 CAS：`expected_version` 过期或审批已终态返回 412（`precondition_failed`），响应与审计都记录实际结果（approved/denied/rejected）、`decision_key` 与期望版本。
 
@@ -157,6 +174,18 @@ cd webui && npm run dev
   - `./bin/acp-tui --result <call_id> --adapters /path/adapters.json`
   - `ACP_PROD_GENUI_ADAPTERS=/path/a.json:/path/b.json ./bin/acp-tui --result <call_id>`
 - 配置错误（未知 kind、非法签名、缺字段、文件不存在）只打印“适配器配置警告”并退回 L1，不影响其他任务。
+
+## 5.4 MCP 工具桥（`app mcp` 或独立 `acp-mcp`）
+
+```bash
+export ACP_PROD_API_URL=http://127.0.0.1:8080 ACP_PROD_MCP_TOKEN=$ACP_PROD_TOKEN
+./app/dist/app mcp --spec contracts/openapi.yaml                 # stdio：stdout 仅 JSON-RPC
+./app/dist/app mcp --spec contracts/openapi.yaml --http 127.0.0.1:8090   # Streamable HTTP
+```
+
+- token 取 `ACP_PROD_MCP_TOKEN`，回退 `ACP_PROD_TOKEN`；绝不写入 argv/stdout/日志。
+- 工具目录由 OpenAPI 的 `x-acp-*` 声明生成，scope 通过 `/v1/whoami` 内省后过滤。
+- `app doctor` 显示 `tui: available` 与 `mcp bridge: available`。
 
 ## 6. 验证与排障
 

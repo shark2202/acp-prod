@@ -613,3 +613,32 @@ func TestIntentValidationErrorStatuses(t *testing.T) {
 		t.Fatalf("want 422 validation_failed for bad enum, got %v", err)
 	}
 }
+
+func TestObservationItemsConfirmMismatchAndUnknownQuery(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	svc := New(d, Options{Authz: stubAuthz{scopes: map[string]bool{"*": true}}})
+	seedSession(t, d, "sess_1", "ws", "dev")
+	seedApproval(t, d, "apr_1", "sess_1", "ws", "dev")
+	p := ports.Principal{Kind: "api_key", WorkspaceID: "ws", EnvironmentID: "dev"}
+	// resource_id and args.approval_id mismatch is rejected at confirm time.
+	if _, err := svc.ConfirmIntent(ctx, p, map[string]any{
+		"operation": "approval.decide", "resource_id": "apr_1", "expected_version": 0,
+		"args": map[string]any{"approval_id": "apr_other", "decision": "approve"},
+	}); err == nil {
+		t.Fatal("mismatched approval_id must be rejected at confirm")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "validation_failed" || pe.HTTPStatus != 422 {
+		t.Fatalf("want 422 validation_failed, got %v", err)
+	}
+	// Unknown query name is 400 invalid_request, aligned with other endpoints.
+	env := ports.EnvScope{WorkspaceID: "ws", EnvironmentID: "dev"}
+	if _, err := svc.Query(ctx, env, map[string]any{"query": "no.such"}); err == nil {
+		t.Fatal("unknown query must fail")
+	} else if pe, ok := err.(*ports.Error); !ok || pe.Code != "invalid_request" || pe.HTTPStatus != 400 {
+		t.Fatalf("want 400 invalid_request, got %v", err)
+	}
+	body := (&RevisionConflict{Base: 0, CurrentRevision: 1, Message: "m"}).ConflictBody()
+	if body["type"] != "https://acp.prod/errors/revision_conflict" || body["title"] != "Conflict" || body["status"] != 409 {
+		t.Fatalf("conflict problem must be normalized: %v", body)
+	}
+}
