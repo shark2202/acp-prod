@@ -12,6 +12,7 @@
 | 现行接口如何使用 | [API 规范](04-api-contract.md)、[MCP](09-config-and-mcp.md)、[契约](../contracts/index.md) | 发布前同步操作、权限、错误、事件、实现与测试。不能只把草案加入现行契约来消除报错 |
 | 谁负责实现 | [架构](../architecture/index.md)、[详细设计](../detailed-design/index.md)、[Go 端口](../internal/ports/ports.go) | architecture 记录模块边界与需求追踪，detailed-design 记录模块内部行为。代码签名以对应版本源码为准 |
 | 哪些决定仍生效 | [ADR](adr/)、[风险与决定](08-risks-and-decisions.md) | 决定变更注明替代关系。保留历史依据 |
+| 对外契约变更有哪些 | [CHANGELOG](CHANGELOG.md) | 破坏性变更标注变更内容、影响、兼容策略（不双写）与迁移方式 |
 | 哪些只是当时的证据 | [arch](../arch/)、[报告](reports/)、[状态](../STATUS.md)、[交接](../handoff.md) | arch 存放历史评审及往来。报告保留基线、时间、授权与结论。不得用旧报告代替本次发布验证 |
 | 哪些文件由工具生成 | [模型](../modeling/README.md)、[图表](ontology/README.md)、[验收](../acceptance/README.md) | 改源或生成器后重建。检查差异，禁止手改生成段、覆盖历史证据 |
 

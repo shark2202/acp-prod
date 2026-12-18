@@ -209,9 +209,6 @@ func (r *Runtime) AgentList(ctx context.Context, env ports.EnvScope, after strin
 	if hasMore && len(out) > 0 {
 		next = strconv.FormatInt(rowids[limit-1], 10)
 	}
-	for _, m := range out {
-		r.attachTurnUsage(ctx, env, m)
-	}
 	return out, next, hasMore, nil
 }
 

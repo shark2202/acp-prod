@@ -992,12 +992,10 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"session_id":  snap.SessionID,
-		"status":      snap.Status,
-		"wait_reason": snap.WaitReason,
-		"depth":       snap.Depth,
-	})
+	// Struct output (not a handwritten map): the snapshot now carries the full
+	// snake_case usage block (input_tokens/tokens_reported/cost_status/cost_usd)
+	// from ports.SessionSnapshot, so the contract is compile-checked.
+	writeJSON(w, http.StatusOK, snap)
 }
 
 func (s *Server) handleCreateTurn(w http.ResponseWriter, r *http.Request) {
