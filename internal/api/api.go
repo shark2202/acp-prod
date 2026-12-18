@@ -992,10 +992,57 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, err)
 		return
 	}
-	// Struct output (not a handwritten map): the snapshot now carries the full
-	// snake_case usage block (input_tokens/tokens_reported/cost_status/cost_usd)
-	// from ports.SessionSnapshot, so the contract is compile-checked.
-	writeJSON(w, http.StatusOK, snap)
+	// Struct output with a wire-safe usage block: cost_usd is null unless the
+	// cost is computable (cost_status=="ok") and context_used/context_size are
+	// null when the agent never reported context occupancy. This keeps the
+	// snapshot semantically identical to GET /v1/usage (never 0 for unknown).
+	writeJSON(w, http.StatusOK, snapshotWireFrom(snap))
+}
+
+// snapshotUsageWire is the wire contract for a session snapshot's usage block.
+type snapshotUsageWire struct {
+	InputTokens       int64    `json:"input_tokens"`
+	OutputTokens      int64    `json:"output_tokens"`
+	CachedInputTokens int64    `json:"cached_input_tokens"`
+	ActiveMinutes     int64    `json:"active_minutes"`
+	Turns             int64    `json:"turns"`
+	TokensReported    bool     `json:"tokens_reported"`
+	CostUSD           *float64 `json:"cost_usd"`
+	CostStatus        string   `json:"cost_status,omitempty"`
+	Currency          string   `json:"currency,omitempty"`
+	Model             string   `json:"model,omitempty"`
+	Provider          string   `json:"provider,omitempty"`
+	ContextUsed       *int64   `json:"context_used"`
+	ContextSize       *int64   `json:"context_size"`
+}
+
+type sessionSnapshotWire struct {
+	SessionID  string            `json:"session_id"`
+	Status     string            `json:"status"`
+	WaitReason string            `json:"wait_reason,omitempty"`
+	Depth      int               `json:"depth"`
+	Usage      snapshotUsageWire `json:"usage"`
+}
+
+func snapshotWireFrom(snap ports.SessionSnapshot) sessionSnapshotWire {
+	w := sessionSnapshotWire{SessionID: snap.SessionID, Status: snap.Status, WaitReason: snap.WaitReason, Depth: snap.Depth,
+		Usage: snapshotUsageWire{
+			InputTokens: snap.Usage.InputTokens, OutputTokens: snap.Usage.OutputTokens,
+			CachedInputTokens: snap.Usage.CachedInputTokens, ActiveMinutes: snap.Usage.ActiveMinutes,
+			Turns: snap.Usage.Turns, TokensReported: snap.Usage.Reported,
+			CostStatus: snap.Usage.CostStatus, Currency: snap.Usage.Currency,
+			Model: snap.Usage.Model, Provider: snap.Usage.Provider,
+		}}
+	if snap.Usage.CostStatus == "ok" {
+		v := snap.Usage.CostUSD
+		w.Usage.CostUSD = &v
+	}
+	if snap.Usage.ContextSize > 0 {
+		used, size := snap.Usage.ContextUsed, snap.Usage.ContextSize
+		w.Usage.ContextUsed = &used
+		w.Usage.ContextSize = &size
+	}
+	return w
 }
 
 func (s *Server) handleCreateTurn(w http.ResponseWriter, r *http.Request) {

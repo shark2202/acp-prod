@@ -173,7 +173,7 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 	               SUM(u.turns), SUM(u.input_tokens), SUM(u.output_tokens),
 	               SUM(u.active_minutes), SUM(u.cost_usd),
 	               SUM(u.cached_input_tokens), MAX(u.tokens_reported),
-	               MAX(u.context_reported), COALESCE(MAX(u.context_tokens), 0),
+	               MAX(u.context_reported), COALESCE(MAX(u.context_tokens), 0), COALESCE(MAX(u.context_used), 0),
 	               COALESCE(MAX(u.model), ''), COALESCE(MAX(u.provider), '')
 	          FROM ` + from + where +
 		` GROUP BY ` + groupExpr + ` ORDER BY k DESC LIMIT ?`
@@ -188,11 +188,11 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 	out := make([]map[string]any, 0)
 	for rows.Next() {
 		var key string
-		var turns, in, outTok, active, cached, reported, contextReported, contextTokens int64
+		var turns, in, outTok, active, cached, reported, contextReported, contextTokens, contextUsed int64
 		var cost float64
 		var model, provider string
 		if err := rows.Scan(&key, &turns, &in, &outTok, &active, &cost,
-			&cached, &reported, &contextReported, &contextTokens, &model, &provider); err != nil {
+			&cached, &reported, &contextReported, &contextTokens, &contextUsed, &model, &provider); err != nil {
 			return nil, err
 		}
 		item := map[string]any{
@@ -204,9 +204,13 @@ func (r *Runtime) UsageList(ctx context.Context, env ports.EnvScope, q ports.Usa
 			"model":            model, "provider": provider,
 		}
 		if contextReported == 1 {
-			item["context_tokens"] = contextTokens
+			// Unified naming with the session snapshot: context_used (used) and
+			// context_size (limit), never the old ambiguous context_tokens.
+			item["context_used"] = contextUsed
+			item["context_size"] = contextTokens
 		} else {
-			item["context_tokens"] = nil
+			item["context_used"] = nil
+			item["context_size"] = nil
 		}
 		// Money is only produced from reported tokens + a configured price row.
 		switch {
@@ -269,17 +273,18 @@ func recordTurnUsage(ctx context.Context, database *db.DB, ws, env, session stri
 	if snap.ContextSize > 0 {
 		contextReported = 1
 	}
-	var contextTokens any
+	var contextTokens, contextUsed any
 	if contextReported == 1 {
 		contextTokens = snap.ContextSize
+		contextUsed = snap.ContextUsed
 	}
 	_, err := database.ExecContext(ctx, `
 		INSERT INTO usage_record
 		  (id, workspace_id, environment_id, session_id, day, turns,
 		   input_tokens, output_tokens, active_minutes, cost_usd,
 		   emails, webhooks, channel_messages,
-		   tokens_reported, cached_input_tokens, context_tokens, context_reported, model, provider)
-		VALUES (?, ?, ?, ?, ?, 1, ?, ?, 0, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?)
+		   tokens_reported, cached_input_tokens, context_tokens, context_used, context_reported, model, provider)
+		VALUES (?, ?, ?, ?, ?, 1, ?, ?, 0, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(workspace_id, environment_id, session_id, day) DO UPDATE SET
 		  turns = turns + 1,
 		  input_tokens = input_tokens + excluded.input_tokens,
@@ -288,10 +293,11 @@ func recordTurnUsage(ctx context.Context, database *db.DB, ws, env, session stri
 		  tokens_reported = MAX(tokens_reported, excluded.tokens_reported),
 		  context_reported = MAX(context_reported, excluded.context_reported),
 		  context_tokens = COALESCE(excluded.context_tokens, context_tokens),
+		  context_used = COALESCE(excluded.context_used, context_used),
 		  model = COALESCE(NULLIF(excluded.model, ''), model),
 		  provider = COALESCE(NULLIF(excluded.provider, ''), provider)`,
 		idOrRandom("usg_"), ws, env, nullableStr(session), day, snap.Input, snap.Output,
-		reported, snap.Cached, contextTokens, contextReported, snap.Model, snap.Provider)
+		reported, snap.Cached, contextTokens, contextUsed, contextReported, snap.Model, snap.Provider)
 	return err
 }
 
@@ -369,10 +375,10 @@ func backfillUsage(ctx context.Context, database *db.DB) error {
 	}
 	type key struct{ ws, env, session, day string }
 	type agg struct {
-		turns, in, out, cached    int64
-		reported, contextReported int64
-		model, provider           string
-		contextTokens             int64
+		turns, in, out, cached     int64
+		reported, contextReported  int64
+		model, provider            string
+		contextTokens, contextUsed int64
 	}
 	sums := map[key]agg{}
 	for rows.Next() {
@@ -418,6 +424,7 @@ func backfillUsage(ctx context.Context, database *db.DB) error {
 		if payload.ContextReported && payload.ContextSize > 0 {
 			a.contextReported = 1
 			a.contextTokens = payload.ContextSize
+			a.contextUsed = payload.ContextUsed
 		}
 		sums[k] = a
 	}
@@ -427,17 +434,18 @@ func backfillUsage(ctx context.Context, database *db.DB) error {
 	}
 	rows.Close()
 	for k, a := range sums {
-		var contextTokens any
+		var contextTokens, contextUsed any
 		if a.contextReported == 1 {
 			contextTokens = a.contextTokens
+			contextUsed = a.contextUsed
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO usage_record
 			  (id, workspace_id, environment_id, session_id, day, turns,
 			   input_tokens, output_tokens, active_minutes, cost_usd,
 			   emails, webhooks, channel_messages,
-			   tokens_reported, cached_input_tokens, context_tokens, context_reported, model, provider)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?)
+			   tokens_reported, cached_input_tokens, context_tokens, context_used, context_reported, model, provider)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(workspace_id, environment_id, session_id, day) DO UPDATE SET
 			  turns = excluded.turns,
 			  input_tokens = excluded.input_tokens,
@@ -446,10 +454,11 @@ func backfillUsage(ctx context.Context, database *db.DB) error {
 			  tokens_reported = excluded.tokens_reported,
 			  context_reported = excluded.context_reported,
 			  context_tokens = excluded.context_tokens,
+			  context_used = excluded.context_used,
 			  model = excluded.model,
 			  provider = excluded.provider`,
 			idOrRandom("usg_"), k.ws, k.env, k.session, k.day, a.turns, a.in, a.out,
-			a.reported, a.cached, contextTokens, a.contextReported, a.model, a.provider); err != nil {
+			a.reported, a.cached, contextTokens, contextUsed, a.contextReported, a.model, a.provider); err != nil {
 			return err
 		}
 	}
