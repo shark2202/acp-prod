@@ -1,0 +1,733 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { isApiError, type ApiError } from "../core/api";
+import { useAuthStore } from "../state/auth";
+import { useEventsStore } from "../state/events";
+import { useUiStore } from "../state/ui";
+import { openUIPlain, parseOpenUI } from "./openui";
+import { projectIntents } from "./projection";
+import type {
+  GenUICaps,
+  GenUIConfirmation,
+  GenUIIntent,
+  GenUIPlan,
+  GenUIReceipt,
+  GenUISnapshot,
+  GenUITemplate,
+} from "./types";
+
+type Row = Record<string, unknown>;
+
+interface Column {
+  key: string;
+  label: string;
+  unit?: string;
+}
+
+type LeafBlock =
+  | { kind: "title"; text: string }
+  | { kind: "text"; text: string }
+  | { kind: "metric"; label: string; value: string; unit: string }
+  | { kind: "table"; title: string; columns: Column[]; rows: Row[]; binding: string }
+  | { kind: "list"; title: string; primary: string; secondary: string; rows: Row[]; binding: string }
+  | { kind: "keyvalue"; title: string; rows: Row[] }
+  | { kind: "chart"; title: string; unit: string; bars: { label: string; count: number }[] }
+  | { kind: "button"; label: string; page: string; business: boolean }
+  | { kind: "openui"; lines: string[] }
+  | { kind: "openui-error"; preview: string };
+
+type Block = LeafBlock | { kind: "grid"; cols: number; items: LeafBlock[] };
+
+function errorDetail(err: unknown): string {
+  if (isApiError(err)) {
+    const e = err as ApiError;
+    return `${e.code}${e.problem.detail ? ` · ${e.problem.detail}` : ""}`;
+  }
+  return err instanceof Error ? err.message : "请求失败";
+}
+
+export function WorkbenchView() {
+  const auth = useAuthStore();
+  const events = useEventsStore();
+  const ui = useUiStore();
+  const [params, setParams] = useSearchParams();
+  const requestedTemplate = params.get("template") ?? "";
+  const requestedWorkbench = params.get("workbench") ?? "";
+
+  const [templates, setTemplates] = useState<GenUITemplate[]>([]);
+  const [templateId, setTemplateId] = useState(requestedTemplate || "sessions-approvals");
+  const [workbench, setWorkbench] = useState(requestedWorkbench);
+  const [plan, setPlan] = useState<GenUIPlan | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [snapshots, setSnapshots] = useState<Record<string, GenUISnapshot | undefined>>({});
+  const [active, setActive] = useState("");
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [pendingIntent, setPendingIntent] = useState<{
+    operation: string;
+    resource_id: string;
+    expected_version: number;
+    args: Record<string, unknown>;
+  } | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<GenUIConfirmation | null>(null);
+  const [lastReceipt, setLastReceipt] = useState<GenUIReceipt | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState(typeof window !== "undefined" ? window.innerWidth : 1280);
+  const refreshSeq = useRef(0);
+
+  const caps = useMemo<GenUICaps>(
+    () => ({
+      width: viewportWidth,
+      height: typeof window !== "undefined" ? window.innerHeight : 800,
+      interactive: true,
+      color: true,
+      unicode: true,
+      availableCommands: auth.can("approvals:write") ? ["approval.decide"] : [],
+      trustedBridge: true,
+    }),
+    [viewportWidth, auth],
+  );
+  const narrow = viewportWidth < 720;
+
+  const rowsOf = useCallback(
+    (binding: string): Row[] => {
+      const snap = snapshots[binding];
+      const items = (snap?.structured as { items?: unknown } | undefined)?.items;
+      return Array.isArray(items) ? (items as Row[]) : [];
+    },
+    [snapshots],
+  );
+
+  const selectableNode = useCallback(
+    (page: string): { binding: string; kind: string } | null => {
+      if (!plan) return null;
+      const root = plan.pages[page]?.root;
+      let found: { binding: string; kind: string } | null = null;
+      const walk = (name: string): void => {
+        if (found) return;
+        const node = plan.nodes[name];
+        if (!node) return;
+        if (node.kind === "List" || node.kind === "Table") {
+          found = { binding: node.query ?? "", kind: node.kind };
+          return;
+        }
+        for (const child of node.children ?? []) walk(child);
+      };
+      if (root) walk(root);
+      return found;
+    },
+    [plan],
+  );
+
+  const validateSelection = useCallback(
+    (nextSnapshots: Record<string, GenUISnapshot | undefined>) => {
+      setSelected((prev) => {
+        const out = { ...prev };
+        let changed = false;
+        for (const page of Object.keys(out)) {
+          const sel = out[page];
+          if (!sel) continue;
+          const node = selectableNode(page);
+          const items = (nextSnapshots[node?.binding ?? ""]?.structured as { items?: unknown } | undefined)?.items;
+          const rows = Array.isArray(items) ? (items as Row[]) : [];
+          if (!node || !rows.some((r) => String(r.id) === sel)) {
+            delete out[page];
+            changed = true;
+          }
+        }
+        return changed ? out : prev;
+      });
+    },
+    [selectableNode],
+  );
+
+  const ensureSelection = useCallback(
+    (page: string, nextSnapshots: Record<string, GenUISnapshot | undefined>) => {
+      const node = selectableNode(page);
+      if (!node) return;
+      const items = (nextSnapshots[node.binding]?.structured as { items?: unknown } | undefined)?.items;
+      const rows = Array.isArray(items) ? (items as Row[]) : [];
+      if (!rows.length) return;
+      setSelected((prev) => (prev[page] ? prev : { ...prev, [page]: String(rows[0]?.id ?? "") }));
+    },
+    [selectableNode],
+  );
+
+  const refresh = useCallback(async (): Promise<void> => {
+    if (!plan) return;
+    const seq = ++refreshSeq.current;
+    setLoading(true);
+    try {
+      const client = auth.client();
+      const next: Record<string, GenUISnapshot | undefined> = { ...snapshots };
+      for (const binding of Object.keys(plan.queries).sort()) {
+        const registered = plan.queries[binding];
+        if (!registered || registered === "turns.recent") continue;
+        try {
+          next[binding] = await client.genuiQuery({ query: registered, args: {} });
+        } catch {
+          next[binding] = undefined;
+        }
+      }
+      if (seq !== refreshSeq.current) return; // stale response discarded
+      setSnapshots(next);
+      validateSelection(next);
+      ensureSelection(active, next);
+    } finally {
+      if (seq === refreshSeq.current) setLoading(false);
+    }
+  }, [plan, auth, snapshots, validateSelection, ensureSelection, active]);
+
+  const load = useCallback(async (): Promise<void> => {
+    setLoadError("");
+    try {
+      const client = auth.client();
+      if (workbench) {
+        const wb = await client.genuiWorkbench(workbench);
+        setPlan(wb.plan);
+        setRevision(wb.revision);
+        setActive(wb.plan.home);
+      } else {
+        const res = await client.genuiTemplates();
+        const list = res.templates ?? [];
+        setTemplates(list);
+        const chosen = list.find((t) => t.id === templateId) ?? list[0];
+        if (!chosen) {
+          setLoadError("没有可用模板");
+          return;
+        }
+        setTemplateId(chosen.id);
+        setPlan({ ...chosen.definition, generation: 0, digest: "" });
+        setRevision(0);
+        setActive(chosen.definition.home);
+      }
+      setSnapshots({});
+      setSelected({});
+    } catch (err) {
+      setLoadError(errorDetail(err));
+    }
+  }, [auth, workbench, templateId]);
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templateId, workbench, auth.workspace, auth.environment]);
+
+  useEffect(() => {
+    if (plan) void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    if (events.resyncToken > 0 && plan) void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events.resyncToken]);
+
+  const blockFromNode = useCallback(
+    (name: string, out: Block[]): void => {
+      if (!plan) return;
+      const node = plan.nodes[name];
+      if (!node) {
+        out.push({ kind: "text", text: "(未知节点)" });
+        return;
+      }
+      switch (node.kind) {
+        case "Section":
+          out.push({ kind: "title", text: node.title ?? "" });
+          for (const child of node.children ?? []) blockFromNode(child, out);
+          return;
+        case "Grid": {
+          const cols = narrow ? 1 : Math.max(1, Number((node.columns as { wide?: number } | undefined)?.wide ?? 1));
+          const items: LeafBlock[] = [];
+          for (const child of node.children ?? []) {
+            const tmp: Block[] = [];
+            blockFromNode(child, tmp);
+            for (const b of tmp) if (b.kind !== "grid") items.push(b as LeafBlock);
+          }
+          if (cols > 1) out.push({ kind: "grid", cols, items });
+          else out.push(...items);
+          return;
+        }
+        case "Metric": {
+          const binding = node.query ?? "";
+          const structured = snapshots[binding]?.structured as { value?: unknown } | undefined;
+          const value = structured?.value === undefined ? "-" : String(structured.value);
+          out.push({ kind: "metric", label: node.label ?? "", value, unit: node.unit ?? "" });
+          return;
+        }
+        case "Table": {
+          const binding = node.query ?? "";
+          const rows = rowsOf(binding);
+          let columns: Column[] = [];
+          if (Array.isArray(node.columns)) {
+            columns = (node.columns as Column[]).map((c) => ({ key: c.key, label: c.label, unit: c.unit }));
+          } else if (rows.length) {
+            columns = Object.keys(rows[0] ?? {}).sort().map((k) => ({ key: k, label: k }));
+          }
+          out.push({ kind: "table", title: node.title ?? "", columns, rows, binding });
+          return;
+        }
+        case "List": {
+          const binding = node.query ?? "";
+          out.push({
+            kind: "list",
+            title: node.title ?? "",
+            primary: node.primary ?? "id",
+            secondary: node.secondary ?? "",
+            rows: rowsOf(binding),
+            binding,
+          });
+          return;
+        }
+        case "KeyValue":
+          out.push({ kind: "keyvalue", title: node.title ?? "", rows: rowsOf(node.query ?? "") });
+          return;
+        case "Chart": {
+          const group = node.group ?? "session_id";
+          const counts = new Map<string, number>();
+          for (const row of rowsOf(node.query ?? "")) {
+            const key = String(row[group] ?? row.id ?? "");
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+          }
+          const bars = [...counts.entries()]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([label, count]) => ({ label, count }));
+          out.push({ kind: "chart", title: node.title ?? "", unit: node.unit ?? "", bars });
+          return;
+        }
+        case "Text":
+          out.push({ kind: "text", text: node.text ?? "" });
+          return;
+        case "Button": {
+          const def = plan.actions[node.action ?? ""];
+          if (!def) return;
+          out.push({
+            kind: "button",
+            label: node.label ?? "",
+            page: def.kind === "navigate" ? def.page ?? "" : "",
+            business: def.kind !== "navigate",
+          });
+          return;
+        }
+        case "OpenUI": {
+          const parsed = parseOpenUI(node.content ?? "");
+          if (!parsed) {
+            out.push({ kind: "openui-error", preview: (node.content ?? "").slice(0, 60) });
+            return;
+          }
+          out.push({ kind: "openui", lines: openUIPlain(parsed) });
+          return;
+        }
+        default:
+          out.push({ kind: "text", text: `(不支持的组件: ${node.kind})` });
+      }
+    },
+    [plan, snapshots, narrow, rowsOf],
+  );
+
+  const blocks = useMemo<Block[]>(() => {
+    if (!plan) return [];
+    const page = plan.pages[active];
+    if (!page) return [];
+    const out: Block[] = [];
+    blockFromNode(page.root, out);
+    return out;
+  }, [plan, active, blockFromNode]);
+
+  const selectedRow = useMemo<Row | null>(() => {
+    const sel = selected[active];
+    if (!sel) return null;
+    const node = selectableNode(active);
+    if (!node) return null;
+    return rowsOf(node.binding).find((r) => String(r.id) === sel) ?? null;
+  }, [selected, active, selectableNode, rowsOf]);
+
+  const selectedBinding = useMemo(() => selectableNode(active)?.binding ?? "", [selectableNode, active]);
+
+  const availableIntents = useMemo<GenUIIntent[]>(() => {
+    if (!plan) return [];
+    return projectIntents(plan, snapshots, caps);
+  }, [plan, snapshots, caps]);
+
+  function selectPage(page: string): void {
+    setActive(page);
+    const node = selectableNode(page);
+    if (!node) return;
+    const rows = rowsOf(node.binding);
+    if (rows.length && !selected[page]) {
+      setSelected((prev) => ({ ...prev, [page]: String(rows[0]?.id ?? "") }));
+    }
+  }
+
+  function switchTemplate(id: string): void {
+    setTemplateId(id);
+    setWorkbench("");
+    setParams(id === "sessions-approvals" ? {} : { template: id }, { replace: true });
+  }
+
+  async function startConfirm(decision: "approve" | "deny"): Promise<void> {
+    if (!selectedRow) return;
+    const intent = {
+      operation: "approval.decide",
+      resource_id: String(selectedRow.id ?? ""),
+      expected_version: Number(selectedRow.version ?? 0),
+      args: { approval_id: String(selectedRow.id ?? ""), decision },
+    };
+    try {
+      setBusy(true);
+      setPendingIntent(intent);
+      setPendingConfirm(await auth.client().genuiConfirm(intent));
+    } catch (err) {
+      setPendingConfirm(null);
+      setPendingIntent(null);
+      ui.toast("确认请求被拒绝", "danger", errorDetail(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function cancelConfirm(): void {
+    setPendingConfirm(null);
+    setPendingIntent(null);
+  }
+
+  async function submitConfirmed(): Promise<void> {
+    if (!pendingConfirm || !pendingIntent) return;
+    try {
+      setBusy(true);
+      const receipt = await auth.client().genuiAct({
+        ...pendingIntent,
+        confirmation_id: pendingConfirm.confirmation_id,
+      });
+      setLastReceipt(receipt);
+      ui.toast("已提交并生效", "success");
+    } catch (err) {
+      ui.toast("提交被拒绝", "danger", errorDetail(err));
+    } finally {
+      setPendingConfirm(null);
+      setPendingIntent(null);
+      setBusy(false);
+      await refresh();
+    }
+  }
+
+  const pageTitle = workbench ? workbench : templates.find((t) => t.id === templateId)?.title ?? "工作台";
+
+  return (
+    <div
+      className="acp-page genui-workbench"
+      data-testid="genui-workbench"
+      data-theme={plan?.theme ?? "default"}
+      data-active={active}
+      data-revision={revision}
+      data-projection={JSON.stringify(availableIntents)}
+    >
+      <header className="acp-page-head">
+        <div>
+          <h1>{pageTitle}</h1>
+          <p className="acp-muted">
+            定义驱动的工作台 · 主题 {plan?.theme ?? "-"} · 修订 {revision} · 只读刷新不调用模型
+          </p>
+        </div>
+        <div className="genui-toolbar">
+          {!workbench ? (
+            <select
+              className="acp-select"
+              aria-label="选择模板"
+              data-testid="genui-template"
+              value={templateId}
+              onChange={(e) => switchTemplate(e.target.value)}
+            >
+              {templates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.title}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <button className="acp-button" type="button" disabled={loading} data-testid="genui-refresh" onClick={() => void refresh()}>
+            刷新
+          </button>
+        </div>
+      </header>
+
+      {loadError ? (
+        <p className="genui-error" role="alert" data-testid="genui-load-error">
+          {loadError}
+        </p>
+      ) : null}
+
+      {plan ? (
+        <nav className="genui-nav" data-placement={plan.navigation.placement} aria-label="工作台导航">
+          {plan.navigation.items.map((page, i) => (
+            <button
+              key={page}
+              type="button"
+              className={`genui-nav-item${page === active ? " active" : ""}`}
+              data-testid={`genui-nav-${page}`}
+              onClick={() => selectPage(page)}
+            >
+              {i + 1}. {page}
+            </button>
+          ))}
+        </nav>
+      ) : null}
+
+      {plan ? (
+        <div className="genui-body" data-narrow={narrow ? "true" : "false"}>
+          {blocks.map((block, bi) => {
+            switch (block.kind) {
+              case "title":
+                return (
+                  <h2 key={bi} className="genui-section-title">
+                    {block.text}
+                  </h2>
+                );
+              case "text":
+                return (
+                  <p key={bi} className="genui-text">
+                    {block.text}
+                  </p>
+                );
+              case "metric":
+                return (
+                  <div key={bi} className="genui-metric">
+                    <span className="genui-metric-label">{block.label}</span>
+                    <strong className="genui-metric-value">{block.value}</strong>
+                    <span className="genui-metric-unit">{block.unit}</span>
+                  </div>
+                );
+              case "grid":
+                return (
+                  <div key={bi} className="genui-grid" style={{ gridTemplateColumns: `repeat(${block.cols}, minmax(0, 1fr))` }}>
+                    {block.items.map((item, ii) =>
+                      item.kind === "metric" ? (
+                        <div key={ii} className="genui-metric">
+                          <span className="genui-metric-label">{item.label}</span>
+                          <strong className="genui-metric-value">{item.value}</strong>
+                          <span className="genui-metric-unit">{item.unit}</span>
+                        </div>
+                      ) : item.kind === "text" ? (
+                        <p key={ii} className="genui-text">
+                          {item.text}
+                        </p>
+                      ) : null,
+                    )}
+                  </div>
+                );
+              case "table":
+                return (
+                  <section key={bi} className="genui-block">
+                    {block.title ? <h3>{block.title}</h3> : null}
+                    {!block.rows.length ? (
+                      <p className="acp-muted">(无条目)</p>
+                    ) : narrow ? (
+                      <ul className="genui-list" data-testid="genui-table-narrow">
+                        {block.rows.map((row) => (
+                          <li
+                            key={String(row.id)}
+                            className={selected[active] === String(row.id) ? "selected" : ""}
+                            data-testid={`genui-row-${String(row.id)}`}
+                            onClick={() => setSelected((prev) => ({ ...prev, [active]: String(row.id ?? "") }))}
+                          >
+                            {block.columns.map((col) => (
+                              <div key={col.key}>
+                                <span className="acp-muted">{col.label}: </span>
+                                {String(row[col.key] ?? "")}
+                                {col.unit ? ` ${col.unit}` : ""}
+                              </div>
+                            ))}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <table className="genui-table">
+                        <thead>
+                          <tr>
+                            {block.columns.map((col) => (
+                              <th key={col.key}>{col.label}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {block.rows.map((row) => (
+                            <tr
+                              key={String(row.id)}
+                              className={selected[active] === String(row.id) ? "selected" : ""}
+                              data-testid={`genui-row-${String(row.id)}`}
+                              onClick={() => setSelected((prev) => ({ ...prev, [active]: String(row.id ?? "") }))}
+                            >
+                              {block.columns.map((col) => (
+                                <td key={col.key}>
+                                  {String(row[col.key] ?? "")}
+                                  {col.unit ? ` ${col.unit}` : ""}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </section>
+                );
+              case "list":
+                return (
+                  <section key={bi} className="genui-block">
+                    {block.title ? <h3>{block.title}</h3> : null}
+                    {!block.rows.length ? (
+                      <p className="acp-muted">(无条目)</p>
+                    ) : (
+                      <ul className="genui-list">
+                        {block.rows.map((row) => (
+                          <li
+                            key={String(row.id)}
+                            className={selected[active] === String(row.id) ? "selected" : ""}
+                            data-testid={`genui-row-${String(row.id)}`}
+                            onClick={() => setSelected((prev) => ({ ...prev, [active]: String(row.id ?? "") }))}
+                          >
+                            <strong>{String(row[block.primary] ?? "")}</strong>
+                            {block.secondary ? <span className="acp-muted"> {String(row[block.secondary] ?? "")}</span> : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              case "keyvalue":
+                return (
+                  <section key={bi} className="genui-block">
+                    {block.title ? <h3>{block.title}</h3> : null}
+                    {block.rows.map((row, ri) => (
+                      <dl key={ri} className="genui-kv">
+                        {Object.keys(row)
+                          .sort()
+                          .map((key) => (
+                            <div key={key}>
+                              <dt>{key}</dt>
+                              <dd>{String(row[key] ?? "")}</dd>
+                            </div>
+                          ))}
+                      </dl>
+                    ))}
+                  </section>
+                );
+              case "chart":
+                return (
+                  <section key={bi} className="genui-block">
+                    <h3>{block.title}</h3>
+                    {!block.bars.length ? (
+                      <p className="acp-muted">(无数据)</p>
+                    ) : (
+                      block.bars.map((bar) => (
+                        <div key={bar.label} className="genui-bar-row">
+                          <span className="genui-bar-label">{bar.label}</span>
+                          <span className="genui-bar" style={{ width: `${Math.min(100, bar.count * 12)}%` }} />
+                          <span className="genui-bar-value">
+                            {bar.count} {block.unit}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </section>
+                );
+              case "button":
+                if (block.business) {
+                  return (
+                    <p key={bi} className="acp-muted">
+                      [{block.label}]（动作走可信动作条）
+                    </p>
+                  );
+                }
+                return (
+                  <button key={bi} className="acp-button" type="button" onClick={() => selectPage(block.page)}>
+                    {block.label}
+                  </button>
+                );
+              case "openui":
+                return (
+                  <div key={bi} className="genui-openui">
+                    {block.lines.map((line, li) => (
+                      <p key={li}>{line}</p>
+                    ))}
+                  </div>
+                );
+              case "openui-error":
+                return (
+                  <p key={bi} className="genui-error">
+                    (OpenUI 内容无法解析，已安全退化: {block.preview})
+                  </p>
+                );
+              default:
+                return null;
+            }
+          })}
+
+          <section className="genui-trusted" data-testid="genui-trusted">
+            <h3>可信动作</h3>
+            {!selectedRow ? (
+              <p className="acp-muted">选择一条记录以查看可用动作。</p>
+            ) : (
+              <>
+                <p className="acp-muted">
+                  目标：{selectedBinding} / {String(selectedRow.id ?? "")}（版本 {String(selectedRow.version ?? 0)}）
+                </p>
+                {selectedBinding && plan.queries[selectedBinding] === "approvals.pending" ? (
+                  !availableIntents.length ? (
+                    <p className="acp-muted" data-testid="genui-no-actions">
+                      当前凭据没有可提交的业务动作（只读）。
+                    </p>
+                  ) : (
+                    <div className="genui-action-row">
+                      <button className="acp-button" type="button" data-testid="genui-approve" disabled={busy} onClick={() => void startConfirm("approve")}>
+                        批准
+                      </button>
+                      <button className="acp-button danger" type="button" data-testid="genui-deny" disabled={busy} onClick={() => void startConfirm("deny")}>
+                        拒绝
+                      </button>
+                    </div>
+                  )
+                ) : null}
+              </>
+            )}
+
+            {lastReceipt ? (
+              <p className="genui-receipt" data-testid="genui-receipt" role="status">
+                受理：{lastReceipt.operation} / {lastReceipt.resource_id} → {lastReceipt.outcome} {lastReceipt.decision ?? ""}
+                （版本 {lastReceipt.resource?.version ?? "-"}）
+              </p>
+            ) : null}
+
+            {pendingConfirm ? (
+              <div className="genui-confirm" role="dialog" aria-label="确认动作" data-testid="genui-confirm">
+                <h4>确认真实动作</h4>
+                <p>
+                  <strong>{pendingConfirm.summary.operation}</strong> → {pendingConfirm.summary.resource_kind}{" "}
+                  {pendingConfirm.summary.resource_id}
+                </p>
+                <p className="acp-muted">参数：{pendingConfirm.summary.canonical_args}</p>
+                <p className="acp-muted">期望版本：{pendingConfirm.summary.expected_version}</p>
+                <p className="acp-muted">{pendingConfirm.summary.consequence}</p>
+                <p className="acp-muted">确认有效期至：{pendingConfirm.summary.expires_at}</p>
+                <div className="genui-action-row">
+                  <button className="acp-button" type="button" data-testid="genui-confirm-submit" disabled={busy} onClick={() => void submitConfirmed()}>
+                    确认提交
+                  </button>
+                  <button className="acp-button" type="button" data-testid="genui-confirm-cancel" onClick={cancelConfirm}>
+                    取消
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </section>
+        </div>
+      ) : null}
+    </div>
+  );
+}

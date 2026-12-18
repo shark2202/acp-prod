@@ -306,4 +306,83 @@ export class ApiClient {
   getAgent(id: string): Promise<Agent> {
     return this.request<Agent>(`/v1/agents/${encodeURIComponent(id)}`);
   }
+
+  // --- shared GenUI semantic contract ---------------------------------------
+  genuiTemplates() {
+    return this.request<{ templates: import("../genui/types").GenUITemplate[] }>("/v1/genui/templates");
+  }
+
+  genuiWorkbench(workbench: string) {
+    return this.request<{ revision: number; plan: import("../genui/types").GenUIPlan; digest: string }>(
+      "/v1/genui/workbench",
+      { query: { workbench } },
+    );
+  }
+
+  genuiPublish(workbench: string, body: { base: number; template?: string; definition?: unknown }) {
+    return this.request<{ workbench: string; revision: number; digest: string }>(
+      `/v1/genui/workbench/${encodeURIComponent(workbench)}`,
+      { method: "PUT", body },
+    );
+  }
+
+  genuiRollback(workbench: string, toRevision: number) {
+    return this.request<{ workbench: string; revision: number; digest: string }>(
+      `/v1/genui/workbench/${encodeURIComponent(workbench)}/rollback`,
+      { method: "POST", body: { to_revision: toRevision } },
+    );
+  }
+
+  genuiQuery(body: { query: string; args?: Record<string, unknown>; generation?: number }) {
+    return this.request<import("../genui/types").GenUISnapshot>("/v1/genui/query", { method: "POST", body });
+  }
+
+  genuiConfirm(body: { operation: string; resource_id: string; expected_version: number; args: Record<string, unknown> }) {
+    return this.request<import("../genui/types").GenUIConfirmation>("/v1/genui/intents/confirm", {
+      method: "POST",
+      body,
+    });
+  }
+
+  genuiAct(body: {
+    operation: string;
+    resource_id: string;
+    expected_version: number;
+    args: Record<string, unknown>;
+    confirmation_id?: string;
+  }) {
+    return this.request<import("../genui/types").GenUIReceipt>("/v1/genui/intents", { method: "POST", body });
+  }
+
+  genuiPutResult(callId: string, body: Record<string, unknown>) {
+    return this.request<Record<string, unknown>>(`/v1/genui/results/${encodeURIComponent(callId)}`, {
+      method: "PUT",
+      body,
+    });
+  }
+
+  genuiGetResult(callId: string) {
+    return this.request<Record<string, unknown>>(`/v1/genui/results/${encodeURIComponent(callId)}`);
+  }
+
+  genuiHandoffIssue(body: { session_id: string; call_id: string; result_version?: number; host: string; ttl_seconds?: number }) {
+    return this.request<Record<string, unknown>>("/v1/genui/handoff/tickets", { method: "POST", body });
+  }
+
+  genuiHandoffRedeem(id: string, body: Record<string, unknown> = {}) {
+    return this.request<import("../genui/types").GenUIRedeemResult>(
+      `/v1/genui/handoff/tickets/${encodeURIComponent(id)}/redeem`,
+      { method: "POST", body },
+    );
+  }
+
+  genuiHandoffRevoke(id: string) {
+    return this.request<Record<string, unknown>>(`/v1/genui/handoff/tickets/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  genuiEpochSwitch(sessionId: string) {
+    return this.request<Record<string, unknown>>("/v1/genui/epoch/switch", { method: "POST", body: { session_id: sessionId } });
+  }
 }

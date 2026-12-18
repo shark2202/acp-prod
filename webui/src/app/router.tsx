@@ -11,6 +11,8 @@ import { EscalationsView } from "./views/EscalationsView";
 import { AgentsView } from "./views/AgentsView";
 import { EventsView } from "./views/EventsView";
 import { SettingsView } from "./views/SettingsView";
+import { WorkbenchView } from "../genui/WorkbenchView";
+import { HandoffRedeemView } from "../genui/HandoffRedeemView";
 
 const SessionView = lazy(() =>
   import("./views/SessionView").then((module) => ({ default: module.SessionView })),
@@ -49,6 +51,8 @@ export const routes = [
       { path: "inbox/escalations", element: <EscalationsView /> },
       { path: "agents", element: <AgentsView /> },
       { path: "events", element: <EventsView /> },
+      { path: "workbench", element: <WorkbenchView /> },
+      { path: "handoff/redeem", element: <HandoffRedeemView /> },
       { path: "settings", element: <SettingsView /> },
       { path: "*", element: <NotFoundView /> },
     ],

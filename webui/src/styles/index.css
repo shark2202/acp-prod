@@ -611,3 +611,32 @@
     }
   }
 }
+
+/* Shared GenUI workbench + handoff redemption */
+.genui-toolbar { display: flex; gap: 8px; align-items: center; }
+.genui-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.genui-nav-item { border: 1px solid var(--border, #d0d5dd); background: transparent; border-radius: 6px; padding: 6px 10px; cursor: pointer; color: inherit; }
+.genui-nav-item.active { font-weight: 700; border-color: var(--accent, #2563eb); }
+.genui-body { display: flex; flex-direction: column; gap: 12px; }
+.genui-grid { display: grid; gap: 12px; }
+.genui-metric { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border: 1px solid var(--border, #d0d5dd); border-radius: 8px; }
+.genui-metric-value { font-size: 1.4rem; }
+.genui-table { width: 100%; border-collapse: collapse; }
+.genui-table th, .genui-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border, #e4e7ec); }
+.genui-table tr.selected, .genui-list li.selected { background: rgba(37, 99, 235, 0.12); }
+.genui-list { list-style: none; margin: 0; padding: 0; }
+.genui-list li { padding: 4px 8px; border-bottom: 1px solid var(--border, #e4e7ec); cursor: pointer; }
+.genui-kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+.genui-kv > div { display: contents; }
+.genui-kv dt { color: var(--muted, #667085); }
+.genui-kv dd { margin: 0; }
+.genui-bar-row { display: flex; align-items: center; gap: 8px; }
+.genui-bar { display: inline-block; height: 10px; background: var(--accent, #2563eb); border-radius: 3px; }
+.genui-trusted { margin-top: 16px; padding: 12px; border: 1px dashed var(--border, #98a2b3); border-radius: 8px; }
+.genui-action-row { display: flex; gap: 8px; margin-top: 8px; }
+.genui-confirm { margin-top: 12px; padding: 12px; border: 1px solid var(--accent, #2563eb); border-radius: 8px; }
+.genui-error { color: #b42318; }
+.genui-receipt { margin-top: 8px; font-weight: 600; }
+.genui-refusal { margin-top: 16px; padding: 12px; border: 1px solid #b42318; border-radius: 8px; }
+.genui-mounted { margin-top: 16px; padding: 12px; border: 1px solid var(--border, #d0d5dd); border-radius: 8px; }
+.genui-pre { overflow-x: auto; font-size: 0.85rem; }
